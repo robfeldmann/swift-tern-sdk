@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run the oracles against the pinned Stencil SDKs and compare with Tests/Vectors/ (pass `-- --write` to replace the committed vectors)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+scripts/oracles.py "$@"

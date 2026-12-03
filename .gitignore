@@ -18,6 +18,9 @@ Package.resolved
 # Xcode's per-user state
 xcuserdata/
 
+# Checkouts the tasks fetch (scripts/oracles.py)
+.tools/
+
 # Machine-local files
 mise.local.toml
 AGENTS.local.md
