@@ -14,6 +14,59 @@
     }
   ],
   "files": {
+    "Sources/TSPWire/JSONCoding.swift": {
+      "hunks": [
+        {
+          "reason": "comparing nodes is not a recursion either, and freeing a value needs about 80 KiB at the nesting limit: the comment says what holds there",
+          "original": [
+            "  /// recursion; freeing a value still recurses, and this limit keeps that well within a",
+            "  /// thread's stack."
+          ],
+          "copy": [
+            "  /// recursion, and neither does comparing; freeing a value still recurses, which needs",
+            "  /// about 80 KiB at this depth, well within a thread's stack."
+          ]
+        }
+      ]
+    },
+    "Sources/TSPWire/Node.swift": {
+      "hunks": [
+        {
+          "reason": "Node compares on a stack: the synthesized equality recursed through the children and overflowed a 128 KiB thread stack on Windows at the nesting limit",
+          "original": [],
+          "copy": [
+            "  }",
+            "}",
+            "",
+            "extension Node {",
+            "  /// Whether two nodes are equal with equal subtrees, compared on a stack rather than by",
+            "  /// recursion, so a subtree as deep as a body may nest compares within a thread's stack",
+            "  /// as reading and writing it do. A node without children compares without allocating.",
+            "  ///",
+            "  /// Every stored property is compared here: a property added to ``Node`` is added to",
+            "  /// this comparison too.",
+            "  public static func == (lhs: Self, rhs: Self) -> Bool {",
+            "    var pairs: [(Self, Self)] = []",
+            "    var (left, right) = (lhs, rhs)",
+            "    while true {",
+            "      guard",
+            "        left.id == right.id, left.kind == right.kind, left.props == right.props,",
+            "        left.otherFields == right.otherFields,",
+            "        left.children.count == right.children.count",
+            "      else {",
+            "        return false",
+            "      }",
+            "      pairs.append(contentsOf: zip(left.children, right.children))",
+            "      guard let next = pairs.popLast() else {",
+            "        return true",
+            "      }",
+            "      (left, right) = next",
+            "    }"
+          ],
+          "after": "    return (node, children)"
+        }
+      ]
+    },
     "Sources/TSPWire/ProgramStreamDecoder.swift": {
       "hunks": [
         {
@@ -38,6 +91,9 @@
         }
       ]
     },
+    "Tests/TSPWireTests/Fixtures/README.md": {
+      "own": "the package's own recordings guide: the original describes omp's sessions and the SDK's examples, which are not held here"
+    },
     "Tests/TSPWireTests/JSONTestSuiteTests.swift": {
       "hunks": [
         {
@@ -56,6 +112,92 @@
             "    .flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])",
             "    .filter { $0.hasSuffix(\".json\") }.sorted()"
           ]
+        }
+      ]
+    },
+    "Tests/TSPWireTests/JSONValueTests.swift": {
+      "hunks": [
+        {
+          "reason": "a stack too small ends the process, so the deep-body test runs in an exit test that fails it alone, and the test throws nothing",
+          "original": [
+            "    async throws"
+          ],
+          "copy": [
+            "    async"
+          ]
+        },
+        {
+          "reason": "the deep-body test runs in an exit test: an overflow fails it rather than ending the run, and its work, the tree's construction too, runs on the small thread",
+          "original": [
+            "    // A secondary thread, and a Swift concurrency thread, gets 512 KiB of stack.",
+            "    let limit = JSONValue.nestingLimit",
+            "    let arrays = Array(",
+            "      (String(repeating: \"[\", count: limit) + String(repeating: \"]\", count: limit)).utf8)",
+            "    // Each node nests two levels; a frame's object, its ops and the op take three.",
+            "    var tree = Node(id: \"leaf\", kind: .text)",
+            "    for level in 0..<((limit - 3) / 2 - 1) {",
+            "      tree = Node(id: \"n\\(level)\", kind: .col, children: [tree])"
+          ],
+          "copy": [
+            "    // The smallest stack a secondary thread, or a Swift concurrency thread, gets by",
+            "    // default is Apple's, 512 KiB (`Thread.stackSize`'s documentation); Windows's is",
+            "    // 1 MiB, what an executable reserves unless it asks for more, and glibc's is 8 MiB,",
+            "    // the `RLIMIT_STACK` soft limit. 128 KiB is a quarter of Apple's.",
+            "    //",
+            "    // A stack too small ends the process, on every platform, so the work runs in a",
+            "    // process of its own: an overflow fails this test, and the run goes on.",
+            "    await #expect(processExitsWith: .success) {",
+            "      let passed = await Self.onThread(stackKiB: 128) {",
+            "        let limit = JSONValue.nestingLimit",
+            "        let arrays = Array(",
+            "          (String(repeating: \"[\", count: limit) + String(repeating: \"]\", count: limit))",
+            "            .utf8)",
+            "        // Each node nests two levels; a frame's object, its ops and the op take three.",
+            "        var tree = Node(id: \"leaf\", kind: .text)",
+            "        for level in 0..<((limit - 3) / 2 - 1) {",
+            "          tree = Node(id: \"n\\(level)\", kind: .col, children: [tree])",
+            "        }",
+            "        let frame = ProgramMessage.frame(",
+            "          Frame(",
+            "            surface: \"s1\", sequence: 1,",
+            "            operations: [.add(id: tree.id, parent: \"main\", before: nil, node: tree)]))",
+            "        let body = frame.encodedBody()",
+            "",
+            "        guard let value = try? JSONValue(parsing: arrays),",
+            "          let again = try? JSONValue(parsing: value.encoded()),",
+            "          let read = try? ProgramMessage(verb: \"f\", parameters: [], body: body)",
+            "        else {",
+            "          return false",
+            "        }",
+            "        return value == again && read == frame && read.encodedBody() == body",
+            "      }",
+            "      if !passed {",
+            "        exit(EXIT_FAILURE)",
+            "      }"
+          ]
+        },
+        {
+          "reason": "the deep-body test runs in an exit test: an overflow fails it rather than ending the run, and its work, the tree's construction too, runs on the small thread",
+          "original": [
+            "    let frame = ProgramMessage.frame(",
+            "      Frame(",
+            "        surface: \"s1\", sequence: 1,",
+            "        operations: [.add(id: tree.id, parent: \"main\", before: nil, node: tree)]))",
+            "    let body = frame.encodedBody()",
+            "",
+            "    let passed = await Self.onThread(stackKiB: 128) {",
+            "      guard let value = try? JSONValue(parsing: arrays),",
+            "        let again = try? JSONValue(parsing: value.encoded()),",
+            "        let read = try? ProgramMessage(verb: \"f\", parameters: [], body: body)",
+            "      else {",
+            "        return false",
+            "      }",
+            "      return value == again && read == frame && read.encodedBody() == body",
+            "    }",
+            "",
+            "    #expect(passed)"
+          ],
+          "copy": []
         }
       ]
     },
@@ -234,9 +376,6 @@
           "copy": []
         }
       ]
-    },
-    "Tests/TSPWireTests/Fixtures/README.md": {
-      "own": "the package's own recordings guide: the original describes omp's sessions and the SDK's examples, which are not held here"
     }
   },
   "notMovedUnder": [
@@ -252,5 +391,9 @@
       "pattern": "Tests/TSPWireTests/Fixtures/tern-sdk-0.2.0-example-*",
       "reason": "recordings of the TypeScript SDK's examples; this package holds only the elements program's"
     }
-  ]
+  ],
+  "added": {
+    "Tests/TernWireTests/NodeEqualityTests.swift": "holds Node's hand-written equality to every stored property and to subtrees, which the original, with a synthesized equality, needs no test for",
+    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing only Foundation and Synchronization, a rule of this package"
+  }
 }

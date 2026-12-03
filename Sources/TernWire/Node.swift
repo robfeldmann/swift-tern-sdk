@@ -103,10 +103,14 @@ public struct Node: JSONRepresentable {
 extension Node {
   /// Whether two nodes are equal with equal subtrees, compared on a stack rather than by
   /// recursion, so a subtree as deep as a body may nest compares within a thread's stack
-  /// as reading and writing it do.
+  /// as reading and writing it do. A node without children compares without allocating.
+  ///
+  /// Every stored property is compared here: a property added to ``Node`` is added to
+  /// this comparison too.
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    var pairs = [(lhs, rhs)]
-    while let (left, right) = pairs.popLast() {
+    var pairs: [(Self, Self)] = []
+    var (left, right) = (lhs, rhs)
+    while true {
       guard
         left.id == right.id, left.kind == right.kind, left.props == right.props,
         left.otherFields == right.otherFields,
@@ -115,8 +119,11 @@ extension Node {
         return false
       }
       pairs.append(contentsOf: zip(left.children, right.children))
+      guard let next = pairs.popLast() else {
+        return true
+      }
+      (left, right) = next
     }
-    return true
   }
 }
 
