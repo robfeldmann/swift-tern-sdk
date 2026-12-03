@@ -56,4 +56,4 @@ Deleting the guest loses nothing the repository does not hold. What the files pi
 
 ## Watching the frontmost app
 
-Run every `vm:` task through `mise run focus:watch -- <command>` when someone is using the Mac: it runs the command and exits 70 when the frontmost application changed while it ran. `scripts/frontmost-watch.swift` does the watching; it creates no window and activates nothing.
+Run every `vm:linux-*` task through `mise run focus:watch -- <command>` when someone is using the Mac: it runs the command and exits 70 when the frontmost application changed while it ran. `scripts/frontmost-watch.swift` does the watching; it creates no window and activates nothing. The Windows guest's tasks that can start or activate UTM run through it too, and an agent starts that guest only before a milestone's review, at night: [its guide](windows-vm.md) has the list and the rule.

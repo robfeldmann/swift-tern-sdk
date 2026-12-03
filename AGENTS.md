@@ -15,7 +15,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 - `docs/`: project memory, an IWE workspace mapped by `docs/index.md`: `guides/` (how a part of the system is used), `plans/` (one plan per piece of work) and `log.md`.
 - `hk.pkl`: the checks and fixes; `mise-tasks/`: every task (`mise tasks` lists them).
 - `scripts/`: `swift-format.sh`, `check-iwe.py` and `check-vectors.py`, which the checks run; `oracles.py`, which `mise run oracles` runs; `ledger.py`, which `mise run ledger` runs after its own tests, `test-ledger.py`; and `build-static-linux.sh`, `build-wasm.sh` and `install-swift-sdk.sh`, which CI runs and `scripts/config/swift-sdks.json` pins.
-- `scripts/vm.py` and `scripts/config/lima/swift-tern-sdk-linux.yaml`: the Lima Linux guest the `vm:linux-*` tasks use (`docs/guides/vms.md`), and the UTM Windows guest the `vm:windows-*` tasks use with `scripts/provision-windows-vm.ps1` and `scripts/run-windows-tests.ps1` (`docs/guides/windows-vm.md`); `scripts/frontmost-watch.swift` is what `mise run focus:watch -- <command>` runs.
+- `scripts/vm.py` and `scripts/config/lima/swift-tern-sdk-linux.yaml`: the Lima Linux guest the `vm:linux-*` tasks use (`docs/guides/vms.md`), and the UTM Windows guest the `vm:windows-*` tasks use with `scripts/provision-windows-vm.ps1` and `scripts/run-windows-tests.ps1` (`docs/guides/windows-vm.md`); `scripts/frontmost-watch.swift` is what `mise run focus:watch -- <command>` runs; `scripts/utm-automation.swift` checks, without a prompt, whether the app running a task may control UTM; `scripts/config/windows-vm.json` pins what the provisioning script downloads; `scripts/test-vm.py` tests the script's pure functions (`mise run test-scripts`, part of the gate).
 - `.github/`: the workflow and the action that selects a toolchain.
 
 ## Swift
@@ -42,7 +42,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 ## The gate
 
 1. `mise run quality:format` applies every fix (SwiftLint `--fix`, swift-format, rumdl, taplo, `iwe normalize`). Spelling is checked, never rewritten.
-2. `mise run check` runs the oracles against the committed vectors (the first run fetches the pinned SDKs, and no later run needs the network; CI runs it too), the ledger of the ports' tests, the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
+2. `mise run check` runs the oracles against the committed vectors (the first run fetches the pinned SDKs, and no later run needs the network; CI runs it too), the ledger of the ports' tests, the tests of `scripts/vm.py`'s pure functions, the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
 
 While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run vm:linux-check` runs the tests in the Linux guest (`vm:linux-check-swift-6.4` with Swift 6.4; the guide says how the guest is made and deleted), and `mise run vm:windows-check` the tests in the Windows guest; neither is part of the gate. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
 
@@ -54,6 +54,7 @@ While iterating, `mise run test -- --filter <name>` runs some tests and `hk chec
 
 ## Safety
 
-- A `vm:` task starts a virtual machine on this Mac, never an app on screen. Run it through `mise run focus:watch -- <command>`: it exits 70 when the frontmost app changed while the command ran; rerun once, and if it is 70 again and the app that came forward is one the command started, stop. The `vm:windows-*` tasks that start a guest launch UTM.app and activate it once, so they exit 70 by design: run one only with the owner's say, once, and never retry it.
+- A `vm:` task starts a virtual machine on this Mac, never an app on screen. Run it through `mise run focus:watch -- <command>`: it exits 70 when the frontmost app changed while the command ran. Rerun a `vm:linux-*` task once; never retry a `vm:windows-*` task that failed.
+- An agent starts the Windows guest only before a milestone's review, at night; between milestones CI alone proves Windows. The tasks that can start or activate UTM, `vm:windows-start`, `-stop`, `-provision`, `-push`, `-check` and `-ssh`, always run through `focus:watch`; `vm:status`, `vm:windows-ip`, `-snapshot`, `-restore`, `-create` and `-delete` send UTM nothing. A start that stops for a missing Automation grant, or for anything else, is reported to the owner, not retried. An agent never runs `mise run vm:windows-grant`: it shows a macOS prompt, and is the owner's, once.
 - The gate never starts a program outside this package and never reads anyone's sessions.
 - Keep credentials, private identities, host names and employer or client details out of files, fixtures and output.
