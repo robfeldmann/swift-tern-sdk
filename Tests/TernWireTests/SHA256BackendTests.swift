@@ -221,6 +221,39 @@ struct SHA256BackendTests {
     }
   #endif
 
+  #if canImport(CryptoKit)
+    /// Which way a span reaches CryptoKit follows the SDK: in place where its CryptoKit
+    /// takes a span, which only Xcode 27's does. The test names the SDK by SwiftUI's
+    /// module version, 8 from Xcode 27 and 7 before it, and the source by CryptoKit's own,
+    /// so a wrong number in either shows here.
+    @Test
+    func `a span reaches CryptoKit in place exactly where the SDK's CryptoKit takes one`()
+    {
+      #if canImport(SwiftUI, _version: 8)
+        #expect(CryptoKitSHA256.spanPath == "in place")
+      #else
+        #expect(CryptoKitSHA256.spanPath == "in pieces")
+      #endif
+    }
+
+    @Test(arguments: [0, 1, 63, 64, 65_535, 65_536, 65_537, 131_072, 200_001])
+    func `a span taken in 64 KiB pieces hashes as it does in place`(count: Int) {
+      var generator = Generator(state: UInt64(count) &+ 0x51ED_2701)
+      let bytes = generator.bytes(count)
+      var pieces = CryptoKitSHA256()
+      pieces.updateInPieces(bytes.span)
+      var direct = CryptoKitSHA256()
+      direct.update(bytes.span)
+      var array = CryptoKitSHA256()
+      array.update(bytes)
+
+      let expected = Implementation.swift.digest(bytes)
+      #expect(pieces.finish() == expected)
+      #expect(direct.finish() == expected)
+      #expect(array.finish() == expected)
+    }
+  #endif
+
   /// Apple's platforms hash with CryptoKit and every other platform with Swift. The
   /// condition is `canImport(Darwin)`, not the one the source tests, so a wrong
   /// condition there cannot hide itself here.

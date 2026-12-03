@@ -10,8 +10,18 @@
     /// The name of the implementation.
     static let name = "CryptoKit"
 
-    /// The most bytes of a span copied at once on a toolchain whose CryptoKit takes no
-    /// span, which is a sixteenth of what a blob can hold.
+    /// How a span reaches CryptoKit: `in place` where CryptoKit takes a span, `in pieces`
+    /// where it does not.
+    static let spanPath: String = {
+      #if canImport(CryptoKit, _version: 383)
+        "in place"
+      #else
+        "in pieces"
+      #endif
+    }()
+
+    /// The most bytes of a span copied at once on an SDK whose CryptoKit takes no span,
+    /// which is a sixteenth of what a blob can hold.
     private static let chunk = 64 * 1_024
 
     /// CryptoKit's running hash.
@@ -22,24 +32,35 @@
 
     /// Takes in the next bytes of the message.
     ///
-    /// Swift 6.4's CryptoKit takes the span as it is. Swift 6.3's takes only an unsafe
-    /// buffer or a `DataProtocol` value, and a span is neither, so the bytes go through
-    /// an array of at most 64 KiB, reused, rather than the whole input copied at once.
+    /// An SDK whose CryptoKit is at least version 383 (Xcode 27, which added
+    /// `update(bytes:)` taking a `RawSpan`; Xcode 26's carries 324) takes the span as it
+    /// is. The module's version says what the SDK has, where the compiler's does not: a
+    /// Swift 6.4 compiler can build against Xcode 26's SDK. Any other CryptoKit takes
+    /// only an unsafe buffer or a `DataProtocol` value, and a span is neither, so the
+    /// bytes go through ``updateInPieces(_:)``.
     mutating func update(_ bytes: Span<UInt8>) {
-      #if compiler(>=6.4)
+      #if canImport(CryptoKit, _version: 383)
         hasher.update(bytes: bytes.bytes)
       #else
-        var piece: [UInt8] = []
-        piece.reserveCapacity(min(bytes.count, Self.chunk))
-        var offset = 0
-        while offset < bytes.count {
-          let end = min(offset + Self.chunk, bytes.count)
-          piece.removeAll(keepingCapacity: true)
-          piece.append(copying: bytes.extracting(offset..<end))
-          hasher.update(data: piece)
-          offset = end
-        }
+        updateInPieces(bytes)
       #endif
+    }
+
+    /// Takes in the next bytes of the message by copying them, at most 64 KiB at a time,
+    /// into an array that serves the pieces of this call and is allocated by it, rather
+    /// than copying the whole input at once. It is compiled with every SDK so that a test
+    /// holds it to the in-place path where both exist.
+    mutating func updateInPieces(_ bytes: Span<UInt8>) {
+      var piece: [UInt8] = []
+      piece.reserveCapacity(min(bytes.count, Self.chunk))
+      var offset = 0
+      while offset < bytes.count {
+        let end = min(offset + Self.chunk, bytes.count)
+        piece.removeAll(keepingCapacity: true)
+        piece.append(copying: bytes.extracting(offset..<end))
+        hasher.update(data: piece)
+        offset = end
+      }
     }
 
     /// Takes in the next bytes of the message, which CryptoKit reads in place.

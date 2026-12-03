@@ -7,10 +7,13 @@ import Testing
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
 /// `#if canImport(CryptoKit)`.
 struct ImportBoundaryTests {
-  /// What one import of a source is: its line, its module, and the conditions of the
-  /// `#if` blocks it sits in, outermost first. A condition is the `#if`'s own text, or
-  /// `else` and its text for a branch that runs when the text does not hold.
-  typealias Import = (line: Int, module: String, conditions: [String])
+  /// What one import of a source is: its line, its module, the conditions of the
+  /// `#if` blocks it sits in, outermost first, and the attributes and access level
+  /// written before `import`. A condition is the `#if`'s own text, or `else` and its
+  /// text for a branch that runs when the text does not hold.
+  typealias Import = (
+    line: Int, module: String, conditions: [String], modifiers: [String]
+  )
 
   /// An import that a single file may make, and only inside one condition.
   struct Exception {
@@ -65,8 +68,8 @@ struct ImportBoundaryTests {
         _ = conditions.popLast()
       }
       for statement in line.split(separator: ";") {
-        if let module = importedModule(statement) {
-          imports.append((number + 1, module, conditions))
+        if let parsed = parsedImport(statement) {
+          imports.append((number + 1, parsed.module, conditions, parsed.modifiers))
         }
       }
     }
@@ -85,15 +88,18 @@ struct ImportBoundaryTests {
     var lines: [String] = []
     var line = ""
     var inBlockComment = 0
-    var inMultilineString = false
-    var inString = false
+    // The string literal being read: how many `#`s open it and close it, and whether it
+    // spans lines.
+    var string: (hashes: Int, multiline: Bool)?
     var characters = Array(source)[...]
     while let character = characters.popFirst() {
       let next = characters.first
       if character.isNewline {
         lines.append(line)
         line = ""
-        inString = false
+        if string?.multiline != true {
+          string = nil
+        }
         continue
       }
       if inBlockComment > 0 {
@@ -106,18 +112,21 @@ struct ImportBoundaryTests {
         }
         continue
       }
-      if inMultilineString {
-        if character == "\"", characters.prefix(2) == ["\"", "\""] {
-          inMultilineString = false
-          characters.removeFirst(2)
-        }
-        continue
-      }
-      if inString {
-        if character == "\\" {
-          _ = characters.popFirst()
-        } else if character == "\"" {
-          inString = false
+      if let open = string {
+        let hashes = Array(repeating: Character("#"), count: open.hashes)
+        let quotes = Array(repeating: Character("\""), count: open.multiline ? 3 : 1)
+        if character == "\\", characters.starts(with: hashes) {
+          // An escape: a backslash and as many `#`s as opened the string. The escaped
+          // character is skipped, unless it ends the line.
+          characters.removeFirst(hashes.count)
+          if let escaped = characters.first, !escaped.isNewline {
+            characters.removeFirst()
+          }
+        } else if character == quotes[0],
+          characters.starts(with: quotes.dropFirst() + hashes)
+        {
+          characters.removeFirst(quotes.count - 1 + hashes.count)
+          string = nil
         }
         continue
       }
@@ -130,13 +139,18 @@ struct ImportBoundaryTests {
       case ("/", "*"):
         inBlockComment = 1
         characters.removeFirst()
-      case ("\"", _) where characters.prefix(2) == ["\"", "\""]:
-        inMultilineString = true
-        characters.removeFirst(2)
-      case ("\"", _):
-        inString = true
       default:
-        line.append(character)
+        // A string literal opens with any number of `#`s, then `"` or `"""`.
+        let hashes = character == "#" ? 1 + characters.prefix { $0 == "#" }.count : 0
+        let quote = hashes == 0 ? character : characters.dropFirst(hashes - 1).first
+        guard quote == "\"" else {
+          line.append(character)
+          continue
+        }
+        characters.removeFirst(hashes)
+        let multiline = characters.prefix(2) == ["\"", "\""]
+        characters.removeFirst(multiline ? 2 : 0)
+        string = (hashes, multiline)
       }
     }
     lines.append(line)
@@ -146,8 +160,18 @@ struct ImportBoundaryTests {
   /// The module `statement` imports, or nil for a statement that is not an import. A
   /// `#if` line, which only tests whether a module can be imported, is not one.
   private static func importedModule(_ statement: Substring) -> String? {
+    parsedImport(statement)?.module
+  }
+
+  /// The module `statement` imports and the attributes and access level written before
+  /// `import`, or nil for a statement that is not an import.
+  private static func parsedImport(_ statement: Substring)
+    -> (module: String, modifiers: [String])?
+  {
     var words = statement.split(whereSeparator: \.isWhitespace)[...]
+    var modifiers: [String] = []
     while let first = words.first, first.hasPrefix("@") || accessLevels.contains(first) {
+      modifiers.append(String(first))
       words.removeFirst()
     }
     guard words.popFirst() == "import" else {
@@ -156,7 +180,7 @@ struct ImportBoundaryTests {
     if let kind = words.first, importKinds.contains(kind) {
       words.removeFirst()
     }
-    return words.first?.split(separator: ".").first.map(String.init)
+    return words.first?.split(separator: ".").first.map { (String($0), modifiers) }
   }
 
   /// The imports of the file `file` that `allowed` does not list and `exceptions` does
@@ -178,6 +202,12 @@ struct ImportBoundaryTests {
       }
       if !found.conditions.contains(exception.condition) {
         return "\(found.line): \(found.module), outside #if \(exception.condition)"
+      }
+      // Anything but a plain or `internal` import would show the module to a consumer
+      // of `TernWire`, or to the compiler in some other way than the file's own.
+      let shown = found.modifiers.filter { $0 != "internal" }
+      if !shown.isEmpty {
+        return "\(found.line): \(found.module), imported \(shown.joined(separator: " "))"
       }
       return nil
     }
@@ -280,7 +310,7 @@ struct ImportBoundaryTests {
       ).isEmpty)
     #expect(
       Self.cryptoKitOffenders(
-        "#if canImport(CryptoKit)\n  @preconcurrency import CryptoKit\n#endif\nstruct S {}\n",
+        "#if canImport(CryptoKit)\n  internal import CryptoKit\n#endif\nstruct S {}\n",
         file: file
       ).isEmpty)
   }
@@ -331,5 +361,66 @@ struct ImportBoundaryTests {
       Self.cryptoKitOffenders(
         "import Foundation\nimport Synchronization\n", file: "A.swift")
         == ["1: Foundation", "2: Synchronization"])
+  }
+
+  @Test func `CryptoKit is refused when imported with an attribute or an access level`() {
+    let file = "CryptoKitSHA256.swift"
+    let cases: [(written: String, shown: String)] = [
+      ("public import CryptoKit", "public"),
+      ("package import CryptoKit", "package"),
+      ("@_exported import CryptoKit", "@_exported"),
+      ("@_exported public import CryptoKit", "@_exported public"),
+      ("@preconcurrency import CryptoKit", "@preconcurrency"),
+      ("@_spi(Testing) internal import CryptoKit", "@_spi(Testing)"),
+    ]
+    for (written, shown) in cases {
+      #expect(
+        Self.cryptoKitOffenders(
+          "#if canImport(CryptoKit)\n\(written)\n#endif\n", file: file)
+          == ["2: CryptoKit, imported \(shown)"],
+        "\(written)")
+    }
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if canImport(CryptoKit)\ninternal import CryptoKit\n#endif\n", file: file
+      ).isEmpty)
+  }
+
+  @Test func `an import after a raw string with a quote and a backslash is found`() {
+    let source = ##"let s = #"a\"#; import Foundation"## + "\n"
+
+    #expect(Self.importedModules(in: source) == ["Foundation"])
+    #expect(
+      Self.importedModules(in: ###"let s = ##"a\"#"##; import Foundation"###)
+        == ["Foundation"])
+  }
+
+  @Test func `an import after a multi-line raw string with quotes in it is found`() {
+    let source = ##"""
+      let s = #"""
+        text
+        """
+        still text
+        \#"""
+        import Combine
+        """#
+      import Foundation
+      """##
+
+    #expect(Self.importedModules(in: source) == ["Foundation"])
+  }
+
+  @Test func `an import inside a raw string is not found, whatever it escapes`() {
+    let source = ##"""
+      let a = #"quote \#" ; import Combine"#
+      let b = ##"one # and "# ; import AppKit"##
+      let c = #"""
+        \#
+        import UIKit
+        """#
+      import Foundation
+      """##
+
+    #expect(Self.importedModules(in: source) == ["Foundation"])
   }
 }
