@@ -13,6 +13,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 - `docs/`: project memory, an IWE workspace mapped by `docs/index.md`: `guides/` (how a part of the system is used), `plans/` (one plan per piece of work) and `log.md`.
 - `hk.pkl`: the checks and fixes; `mise-tasks/`: every task (`mise tasks` lists them).
 - `scripts/`: `swift-format.sh` and `check-iwe.py`, which the checks run, and `build-static-linux.sh`, `build-wasm.sh` and `install-swift-sdk.sh`, which CI runs and `scripts/config/swift-sdks.json` pins.
+- `scripts/vm.py` and `scripts/config/lima/swift-tern-sdk-linux.yaml`: the Lima Linux guest the `vm:linux-*` tasks use (`docs/guides/vms.md`); `scripts/frontmost-watch.swift` is what `mise run focus:watch -- <command>` runs.
 - `.github/`: the workflow and the action that selects a toolchain.
 
 ## Swift
@@ -41,7 +42,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 1. `mise run quality:format` applies every fix (SwiftLint `--fix`, swift-format, rumdl, taplo, `iwe normalize`). Spelling is checked, never rewritten.
 2. `mise run check` runs the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
 
-While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
+While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run vm:linux-check` runs the tests in the Linux guest (`vm:linux-check-swift-6.4` with Swift 6.4; the guide says how the guest is made and deleted); neither is part of the gate. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
 
 ## Commits
 
@@ -51,5 +52,6 @@ While iterating, `mise run test -- --filter <name>` runs some tests and `hk chec
 
 ## Safety
 
+- A `vm:` task starts a virtual machine on this Mac, never an app on screen. Run it through `mise run focus:watch -- <command>`: it exits 70 when the frontmost app changed while the command ran; rerun once, and if it is 70 again and the app that came forward is one the command started, stop.
 - The gate never starts a program outside this package and never reads anyone's sessions.
 - Keep credentials, private identities, host names and employer or client details out of files, fixtures and output.

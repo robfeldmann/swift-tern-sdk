@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Stop the Lima Linux VM"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+exec python3 scripts/vm.py linux-stop "$@"

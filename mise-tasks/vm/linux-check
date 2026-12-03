@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests in the Lima Linux VM with the floor's Swift (pass `-- --filter <name>` for some of them)"
+#USAGE arg "[args]..." help="Extra swift test arguments, for example --filter FramingTests" var=#true
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+exec python3 scripts/vm.py linux-check -- "$@"

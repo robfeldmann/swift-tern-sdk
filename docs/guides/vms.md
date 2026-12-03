@@ -1,0 +1,57 @@
+---
+type: guide
+description: The Linux guest the package's tests run in on this Mac, how Lima makes it, where it lives, how a run uses it, and how to delete it
+---
+
+# The Linux guest
+
+`mise run vm:linux-check` runs the package's tests on Linux, in a [Lima](https://lima-vm.io/) guest on this Mac. `scripts/vm.py` drives it; the `vm:` tasks in `mise-tasks/vm/` call that script. The guest is a place to prove the package on Linux before CI does, and it is separate from the gate: `mise run check` never starts it.
+
+Requirements: an Apple silicon Mac and `limactl` (`brew install lima`; Lima 2.0 or later).
+
+## Tasks
+
+| Task                                | What it does                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `mise run vm:linux-check`           | Runs `swift test` in the guest with the floor's Swift (`.swift-version`) and exits with its status  |
+| `mise run vm:linux-check-swift-6.4` | The same with Swift 6.4, which swiftly installs in the guest on first use                           |
+| `mise run vm:linux-delete`          | Deletes the guest and its disk                                                                      |
+| `mise run vm:linux-ssh`             | Opens a shell in the guest, or runs the command after `--` there; starts the guest if it is stopped |
+| `mise run vm:linux-start`           | Creates the guest on first use, then starts it                                                      |
+| `mise run vm:linux-stop`            | Stops the guest                                                                                     |
+| `mise run vm:status`                | Lists the Lima guests under `LIMA_HOME`                                                             |
+
+Arguments after `--` reach `swift test`: `mise run vm:linux-check -- --filter FramingTests`. A check starts a stopped guest and stops it again when it ends; a guest that was already running stays running.
+
+## Where it lives
+
+Lima keeps its guests under `~/.local/share/vms/lima/`, outside the repository and outside Lima's own default (`~/.lima`). `scripts/vm.py` sets `LIMA_HOME` to that folder for its own commands only, unless the variable is already set. Run `limactl` by hand with the same value to see the guest: `LIMA_HOME=~/.local/share/vms/lima limactl list`.
+
+The guest is named `swift-tern-sdk-linux` (`TERN_SDK_LINUX_VM_NAME` picks another name) and is defined by `scripts/config/lima/swift-tern-sdk-linux.yaml`: Ubuntu 24.04 on the host's architecture with Apple's Virtualization framework, 4 CPUs, 8 GiB of memory and a 40 GiB disk that grows as it is used. First start installs the packages a Swift toolchain needs, [swiftly](https://www.swift.org/install/linux/), and the Swift release in `.swift-version`. It needs network access and takes a few minutes; later starts take seconds.
+
+## The checkout and the build
+
+A Lima guest mounts one checkout, at the same path it has on the host and writable. Each worktree has a path of its own, so one guest serves them in turn: `vm:linux-start` and `vm:linux-check` re-point a stopped guest at the checkout they run from (`limactl edit`), keeping its toolchains and caches. A running guest mounted on another checkout is refused; stop it first.
+
+The guest never builds into the mounted `.build`. `swift test` runs with `--scratch-path ~/.cache/swift-tern-sdk/<checkout folder>/swift-<release>` on the guest's own disk, so macOS and Linux products never mix, a build is as fast as the guest's disk, and each Swift release has a folder of its own. Dependencies are cloned into that folder too. `Package.resolved` is the one file the guest writes into the checkout, and Git ignores it.
+
+Deleting the guest, or `rm -rf ~/.cache/swift-tern-sdk` inside it, makes the next check build from nothing.
+
+## Linux differences
+
+- `Bundle.urls(forResourcesWithExtension:subdirectory:)` returns `[NSURL]?` on Linux and `[URL]?` on Apple platforms, with different members (`NSURL.lastPathComponent` is optional). The tests list a fixtures folder with `FileManager.contentsOfDirectory(atPath:)` instead.
+- `swiftly install` exits 1 after the first install of a release it reports as installed (observed with 6.4.3 on swiftly in the guest), so `scripts/vm.py` ignores its status and lets `swiftly run` fail when a release is missing.
+
+## Delete and rebuild
+
+``` sh
+mise run vm:linux-stop
+mise run vm:linux-delete
+mise run vm:linux-start
+```
+
+The guest is reproducible from the files in this repository, so deleting it loses nothing.
+
+## Watching the frontmost app
+
+Run every `vm:` task through `mise run focus:watch -- <command>` when someone is using the Mac: it runs the command and exits 70 when the frontmost application changed while it ran. `scripts/frontmost-watch.swift` does the watching; it creates no window and activates nothing.

@@ -1,0 +1,63 @@
+minimumLimaVersion: 2.0.0
+
+base:
+  - template:ubuntu-24.04
+
+cpus: 4
+memory: 8GiB
+disk: 40GiB
+
+mounts: []
+
+param:
+  ProjectDir: "."
+
+provision:
+  - mode: system
+    script: |
+      #!/usr/bin/env bash
+      set -euxo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update
+      # What a swift.org toolchain needs on Ubuntu 24.04, and what swiftly itself needs.
+      apt-get install -y \
+        binutils \
+        build-essential \
+        ca-certificates \
+        curl \
+        git \
+        gnupg2 \
+        libc6-dev \
+        libcurl4-openssl-dev \
+        libedit2 \
+        libgcc-13-dev \
+        libpython3-dev \
+        libsqlite3-0 \
+        libstdc++-13-dev \
+        libxml2-dev \
+        libz3-dev \
+        pkg-config \
+        tzdata \
+        unzip \
+        zlib1g-dev
+
+  - mode: user
+    script: |
+      #!/usr/bin/env bash
+      set -euxo pipefail
+
+      project_dir="$PARAM_ProjectDir"
+      swift_version="$(tr -d '[:space:]' < "$project_dir/.swift-version")"
+      arch="$(uname -m)"
+
+      if [[ ! -x "$HOME/.local/share/swiftly/bin/swiftly" ]]; then
+        curl -fsSLO "https://download.swift.org/swiftly/linux/swiftly-${arch}.tar.gz"
+        tar -xzf "swiftly-${arch}.tar.gz"
+        ./swiftly init --skip-install --quiet-shell-followup --assume-yes
+      fi
+
+      # shellcheck disable=SC1091
+      source "$HOME/.local/share/swiftly/env.sh"
+
+      swiftly install "$swift_version" --use --assume-yes || swiftly use "$swift_version"
+      swift --version
