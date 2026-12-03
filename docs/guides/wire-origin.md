@@ -23,11 +23,11 @@ A hunk lists the original's lines, after the renames, and the lines the copy has
 - `ProgramStreamDecoder` has no `Equatable` conformance below Swift 6.4, so its conformance is an extension behind `#if compiler(>=6.4)`.
 - `JSONTestSuiteTests` reads the names of its cases from the folder, since `Bundle.urls(forResourcesWithExtension:)` gives `[NSURL]` on Linux.
 - A test that reads a recording of omp, or the corpus of them that `TSP_CORPUS` names, stays in swift-tsp. This package holds only the JSON test suite and recordings of the elements program, so `Recording.swift`, `RecordingTests.swift` and `StreamRecordingTests.swift` differ from their originals where those tests were, and a test of `RecordingTests` reads an elements recording where the original read one of omp's.
-- `Node` compares on a stack, as `JSONValue` does, where the original's synthesized equality recursed through the children and overflowed a 128 KiB thread stack on Windows at `JSONValue.nestingLimit`; `JSONCoding.swift`'s comment on the limit says so, and `JSONValueTests`' deep-body test runs in an exit test, so an overflow fails it rather than ending the run.
+- `Node` compares children that share storage as equal and the rest in order, by recursion for its first levels and on a stack below them, where the original's synthesized equality recursed through every level and overflowed a 128 KiB thread stack on Windows at `JSONValue.nestingLimit`; `JSONCoding.swift`'s comment on the limit says so, and `JSONValueTests`' deep-body test runs in an exit test, so an overflow fails it rather than ending the run.
 
 The fixtures are compared too. The JSON test suite and the elements program's recordings are the originals' bytes; omp's recordings, the examples' recordings and `gallery/` are not held here (`notMovedUnder`, with one reason each); `Fixtures/README.md` describes only the recordings held here, so it is `own`. A `skip` may only name a folder with no `.swift` file on either side.
 
-Two test files have no original and are listed in `added`: `ImportBoundaryTests`, which holds `TernWire` to importing only Foundation and Synchronization, and `NodeEqualityTests`, which holds `Node`'s hand-written equality to every stored property.
+Two test files have no original and are listed in `added`: `ImportBoundaryTests`, which holds `TernWire` to importing only Foundation and Synchronization, and `NodeEqualityTests`, which holds `Node`'s hand-written equality to every stored property, to subtrees at every depth, to skipping children that share storage and to stopping at the first difference.
 
 ## Comparing
 

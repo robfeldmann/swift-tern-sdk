@@ -16,6 +16,18 @@ struct NodeEqualityTests {
       otherFields: ["o": other])
   }
 
+  /// A chain `levels` deep, each node with a sibling leaf after the one below, whose
+  /// bottom node is a leaf of `leafKind`.
+  private static func chain(levels: Int, leafKind: Kind = .text) -> Node {
+    var node = Node(id: "bottom", kind: leafKind)
+    for level in 0..<levels {
+      node = Node(
+        id: "n\(level)", kind: .col,
+        children: [node, Node(id: "side\(level)", kind: .text)])
+    }
+    return node
+  }
+
   @Test
   func `every stored property is one of the five that are compared`() {
     // A property added to `Node` fails here until `==` compares it and this lists it.
@@ -58,5 +70,55 @@ struct NodeEqualityTests {
       #expect(node != Self.node())
       #expect(Self.node() != node)
     }
+  }
+
+  @Test
+  func `nodes nested deeper than the recursion reach compare in every position`() {
+    // Far past the levels that compare by recursion, where a stack takes over: equal
+    // trees built apart, a difference in the bottom leaf, and one in a sibling leaf
+    // that the walk reaches only on its way back up.
+    let levels = JSONValue.nestingLimit / 2
+    let tree = Self.chain(levels: levels)
+    var sibling = Self.chain(levels: levels)
+    sibling.children[0].children[0].children[1].kind = .ansi
+
+    #expect(tree == Self.chain(levels: levels))
+    #expect(tree != Self.chain(levels: levels, leafKind: .ansi))
+    #expect(Self.chain(levels: levels, leafKind: .ansi) != tree)
+    #expect(tree != sibling)
+    #expect(sibling != tree)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func
+    `children that share storage are equal without a walk, and the first difference ends one`()
+  {
+    // 111,111 nodes. A walk of the whole tree, which a comparison that skips nothing
+    // makes each time, takes milliseconds in a release build, so these comparisons, as
+    // many as they are, take minutes then; skipping children that share storage and
+    // stopping at the first difference takes milliseconds. The limit fails the test if
+    // either is lost.
+    func tree(_ id: String, depth: Int) -> Node {
+      guard depth > 0 else {
+        return Node(id: id, kind: .text)
+      }
+      return Node(
+        id: id, kind: .col,
+        children: (0..<10).map { tree("\(id).\($0)", depth: depth - 1) })
+    }
+    let original = tree("n", depth: 5)
+    let copy = original
+    var firstLeafReplaced = original
+    firstLeafReplaced.children[0].children[0].children[0].children[0].children[0] =
+      Node(id: "other", kind: .text)
+
+    var comparisons = 0
+    for _ in 0..<100_000 {
+      if original == copy && original != firstLeafReplaced {
+        comparisons += 1
+      }
+    }
+
+    #expect(comparisons == 100_000)
   }
 }
