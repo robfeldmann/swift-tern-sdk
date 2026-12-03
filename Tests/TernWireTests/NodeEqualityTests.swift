@@ -17,13 +17,19 @@ struct NodeEqualityTests {
   }
 
   /// A chain `levels` deep, each node with a sibling leaf after the one below, whose
-  /// bottom node is a leaf of `leafKind`.
-  private static func chain(levels: Int, leafKind: Kind = .text) -> Node {
+  /// bottom node is a leaf of `leafKind`. The node made in loop pass `level` (0 is the
+  /// bottom one, `levels - 1` the root) has a sibling leaf of kind `ansi`, not `text`,
+  /// when `changed` is `level`.
+  private static func chain(
+    levels: Int, changed: Int? = nil, leafKind: Kind = .text
+  ) -> Node {
     var node = Node(id: "bottom", kind: leafKind)
     for level in 0..<levels {
       node = Node(
         id: "n\(level)", kind: .col,
-        children: [node, Node(id: "side\(level)", kind: .text)])
+        children: [
+          node, Node(id: "side\(level)", kind: level == changed ? .ansi : .text),
+        ])
     }
     return node
   }
@@ -73,31 +79,37 @@ struct NodeEqualityTests {
   }
 
   @Test
-  func `nodes nested deeper than the recursion reach compare in every position`() {
-    // Far past the levels that compare by recursion, where a stack takes over: equal
-    // trees built apart, a difference in the bottom leaf, and one in a sibling leaf
-    // that the walk reaches only on its way back up.
+  func `nodes nested deeper than the recursion reach differ wherever a leaf differs`() {
+    // The levels past the recursion's reach compare on a stack; this holds that the stack
+    // reaches every leaf of a chain as deep as a body may nest: the bottom one, and the
+    // sibling leaf at the root, at the hand-off between recursion and stack (the node
+    // made in pass 111 is 16 levels below the root), in the middle and near the bottom,
+    // each reached only after the walk has gone down the chain and come back up.
     let levels = JSONValue.nestingLimit / 2
     let tree = Self.chain(levels: levels)
-    var sibling = Self.chain(levels: levels)
-    sibling.children[0].children[0].children[1].kind = .ansi
 
     #expect(tree == Self.chain(levels: levels))
     #expect(tree != Self.chain(levels: levels, leafKind: .ansi))
     #expect(Self.chain(levels: levels, leafKind: .ansi) != tree)
-    #expect(tree != sibling)
-    #expect(sibling != tree)
+    for changed in [0, 1, 64, 110, 111, 112, levels - 1] {
+      #expect(tree != Self.chain(levels: levels, changed: changed))
+      #expect(Self.chain(levels: levels, changed: changed) != tree)
+    }
   }
 
   @Test(.timeLimit(.minutes(1)))
   func
     `children that share storage are equal without a walk, and the first difference ends one`()
   {
-    // 111,111 nodes. A walk of the whole tree, which a comparison that skips nothing
-    // makes each time, takes milliseconds in a release build, so these comparisons, as
-    // many as they are, take minutes then; skipping children that share storage and
-    // stopping at the first difference takes milliseconds. The limit fails the test if
-    // either is lost.
+    // Two trees of 111,111 nodes, `original` and `apart`, a tree built separately whose
+    // first leaf is replaced, so no array of children but a leaf's own is shared between
+    // them, and `copy`, which shares everything with `original`. Walking a whole tree
+    // takes milliseconds in a release build and far longer in a debug one; a comparison
+    // that does not skip arrays that share storage walks `original` against `copy`, and
+    // one that does not stop at the first difference, in order, walks `original` against
+    // `apart` to its last leaf. Either makes these comparisons last for minutes, so the
+    // loop ends at a deadline of its own, which fails the count rather than hanging the
+    // run; the time limit holds the whole test as well.
     func tree(_ id: String, depth: Int) -> Node {
       guard depth > 0 else {
         return Node(id: id, kind: .text)
@@ -108,17 +120,19 @@ struct NodeEqualityTests {
     }
     let original = tree("n", depth: 5)
     let copy = original
-    var firstLeafReplaced = original
-    firstLeafReplaced.children[0].children[0].children[0].children[0].children[0] =
+    var apart = tree("n", depth: 5)
+    apart.children[0].children[0].children[0].children[0].children[0] =
       Node(id: "other", kind: .text)
 
+    let rounds = 100_000
+    let deadline = ContinuousClock.now + .seconds(30)
     var comparisons = 0
-    for _ in 0..<100_000 {
-      if original == copy && original != firstLeafReplaced {
-        comparisons += 1
-      }
+    while comparisons < rounds, ContinuousClock.now < deadline {
+      #expect(original == copy)
+      #expect(original != apart)
+      comparisons += 1
     }
 
-    #expect(comparisons == 100_000)
+    #expect(comparisons == rounds, "only \(comparisons) of \(rounds) rounds ran in time")
   }
 }

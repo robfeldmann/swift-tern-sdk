@@ -105,8 +105,8 @@ extension Node {
   /// equal without a look, and the others are compared in order, so the first difference
   /// ends the comparison. The first levels compare by recursion; deeper ones keep their
   /// place on a stack, so a subtree as deep as a body may nest compares within a
-  /// thread's stack as reading and writing it do. A node without children compares
-  /// without allocating.
+  /// thread's stack as reading and writing it do. Comparing allocates only below the
+  /// levels that compare by recursion, where the stack is allocated.
   ///
   /// Every stored property is compared here: a property added to ``Node`` is added to
   /// this comparison too.
@@ -136,7 +136,7 @@ extension Node {
     return true
   }
 
-  /// Whether two arrays of nodes are one array, or both empty: equal without a look.
+  /// Whether two arrays of nodes share one storage: equal without a look.
   private static func areIdentical(_ left: [Self], _ right: [Self]) -> Bool {
     left.span.isIdentical(to: right.span)
   }

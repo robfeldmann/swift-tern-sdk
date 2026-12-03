@@ -27,7 +27,7 @@ A hunk lists the original's lines, after the renames, and the lines the copy has
 
 The fixtures are compared too. The JSON test suite and the elements program's recordings are the originals' bytes; omp's recordings, the examples' recordings and `gallery/` are not held here (`notMovedUnder`, with one reason each); `Fixtures/README.md` describes only the recordings held here, so it is `own`. A `skip` may only name a folder with no `.swift` file on either side.
 
-Two test files have no original and are listed in `added`: `ImportBoundaryTests`, which holds `TernWire` to importing only Foundation and Synchronization, and `NodeEqualityTests`, which holds `Node`'s hand-written equality to every stored property, to subtrees at every depth, to skipping children that share storage and to stopping at the first difference.
+Two test files have no original and are listed in `added`: `ImportBoundaryTests`, which holds `TernWire` to importing only Foundation and Synchronization, and `NodeEqualityTests`, which holds `Node`'s hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order.
 
 ## Comparing
 
