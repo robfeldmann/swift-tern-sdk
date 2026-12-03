@@ -10,3 +10,4 @@
 ## 2026-12-03
 
 - Added the ledger of the ports' tests (`Tests/ledger.tsv`, `mise run ledger`, `docs/guides/ledger.md`): one line for each test of the Rust SDK and of the Python and Go regression files at the pinned commit, all `pending`, and a check, part of `mise run check`, that no port test goes unlisted.
+- Widened the ledger to every test of every port (the Rust SDK's tests and doctests, the Python, Go and TypeScript SDKs' test files) and gave each non-Rust line the slice of the layer its test pins; a `ported` line now needs a Swift test that runs, one Swift test closes one line of a port, and each run prints the `not applicable` lines with their reasons.
