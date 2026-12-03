@@ -32,10 +32,12 @@ struct JSONTestSuiteTests {
     }
   }
 
-  static let cases =
-    (Bundle.module.urls(
-      forResourcesWithExtension: "json", subdirectory: "Fixtures/JSONTestSuite")
-    ?? []).map(\.lastPathComponent).sorted()
+  /// The cases' file names, read from the folder: `Bundle.urls(forResourcesWithExtension:)`
+  /// gives `[NSURL]` on Linux.
+  static let cases: [String] =
+    (Bundle.module.url(forResource: "Fixtures/JSONTestSuite", withExtension: nil)
+    .flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])
+    .filter { $0.hasSuffix(".json") }.sorted()
 
   /// Reads `bytes` on a thread of its own, giving up after two seconds so a reader that
   /// hangs fails the case instead of the run.

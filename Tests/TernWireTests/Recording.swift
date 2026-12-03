@@ -27,9 +27,10 @@ struct Recording {
   /// The names of the fixture recordings, each its list's path in `Fixtures/` without the
   /// extension: the elements program's, one for each page of the reference.
   static var fixtureNames: [String] {
-    (Bundle.module.urls(forResourcesWithExtension: "jsonl", subdirectory: "Fixtures")
-      ?? [])
-      .map { $0.deletingPathExtension().lastPathComponent }
+    (Bundle.module.url(forResource: "Fixtures", withExtension: nil)
+      .flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])
+      .filter { $0.hasSuffix(".jsonl") }
+      .map { String($0.dropLast(".jsonl".count)) }
       .sorted()
   }
 
