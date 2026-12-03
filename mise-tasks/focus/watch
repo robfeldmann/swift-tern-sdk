@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Run a command and fail if the frontmost app changes while it runs (`mise run focus:watch -- <command…>`); not part of the gate"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+if [[ $# -eq 0 ]]; then
+  echo "usage: mise run focus:watch -- <command> [argument…]" >&2
+  exit 64
+fi
+exec swift scripts/frontmost-watch.swift "$@"
