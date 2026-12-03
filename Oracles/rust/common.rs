@@ -8,7 +8,8 @@ use std::process::exit;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+use tern_sdk::reconcile::Doc;
 
 /// Stops the oracle with a message; the harness reports the exit.
 pub fn fail(message: &str) -> ! {
@@ -25,6 +26,21 @@ pub fn lines_argument() -> usize {
     let [_, sdk, lines] = arguments.as_slice() else {
         fail("usage: <oracle> <the Tern SDK's rust folder> <lines>")
     };
+    checked(sdk, lines)
+}
+
+/// The arguments of an oracle that reads another oracle's vector: those of
+/// `lines_argument`, then the path of that vector, as this run wrote it.
+pub fn lines_and_vector_arguments() -> (usize, String) {
+    let arguments: Vec<String> = std::env::args().collect();
+    let [_, sdk, lines, vector] = arguments.as_slice() else {
+        fail("usage: <oracle> <the Tern SDK's rust folder> <lines> <the vector it reads>")
+    };
+    (checked(sdk, lines), vector.clone())
+}
+
+/// The number of lines, once the SDK's folder is the one the program was built against.
+fn checked(sdk: &str, lines: &str) -> usize {
     let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sdk/rust");
     match (Path::new(sdk).canonicalize(), built.canonicalize()) {
         (Ok(given), Ok(built)) if given == built => {}
@@ -123,4 +139,19 @@ pub fn write_lines(lines: &[Value], expected: usize) {
     if let Err(error) = out.flush() {
         fail(&format!("cannot write the vector: {error}"));
     }
+}
+
+/// A view's regions as the vectors of the reconciler write them: `main`, `dock` and
+/// `layer`, each the wire node with the ids the SDK derived, or null.
+pub fn regions(doc: &Doc) -> Value {
+    let mut out = Map::new();
+    for (name, tree) in ["main", "dock", "layer"].into_iter().zip(doc.regions()) {
+        let node = match tree {
+            Some(tree) => serde_json::to_value(tree.wire())
+                .unwrap_or_else(|error| fail(&format!("cannot write a node: {error}"))),
+            None => Value::Null,
+        };
+        out.insert(name.to_owned(), node);
+    }
+    Value::Object(out)
 }
