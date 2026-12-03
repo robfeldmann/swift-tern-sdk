@@ -17,4 +17,4 @@ An oracle is added by writing its program in a folder named for its language, re
 
 The Rust programs are the binaries of one Cargo package, `rust/Cargo.toml`, with its own `Cargo.lock`; `rust/common.rs` holds what they share.
 
-`reconciler-cases.json` holds the hand-built views both `reconciler-cases` programs read.
+`reconciler-cases.json` holds the hand-built views both `reconciler-cases` programs read, each case with its name and its group.

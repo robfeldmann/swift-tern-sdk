@@ -9,16 +9,19 @@
 // number of cases, which `scripts/oracles.py` holds. `rust/reconciler-cases.rs` runs the
 // same cases through the Rust SDK.
 //
-// Each line is {"case", "input": {"first", "second"}, "first", "ops", "second"}: the case's
-// name and its two views as this program parsed them; each view as `{"main", "dock",
-// "layer"}` of wire nodes (or null) with the ids the SDK derived, or `{"refused":
-// message}` when the SDK would not take it; and the operations turning the first into the
-// second at surface `s1`, null when either view was refused. The SDK is only imported,
-// never changed.
+// Each line is {"case", "group", "input": {"first", "second"}, "first", "ops", "second"}:
+// the case's name and group, and its two views as this program parsed them; each view as
+// `{"main", "dock", "layer"}` of wire nodes (or null) with the ids the SDK derived, or
+// `{"refused": message, "refusedBy": the class name of the error}` when the SDK would not
+// take it; and the operations turning the first into the second at surface `s1`, null
+// when either view was refused. The SDK is only imported, never changed.
 //
 // The SDK has no entry point for a whole view in JSON, so each view is built from what it
-// does take: `fromJson` makes a node of a JSON node, a region that is a list becomes a
-// list of nodes, and the object of regions goes to `View.from` as it is.
+// does take: `fromJson` makes a node of each JSON object (a region that is an object, an
+// element of a list, however deep), and the object of regions, or the list, goes to
+// `View.from`. What is not an object (null, a boolean, a string, a number) is left in the
+// list for `View.from` to take or refuse, so `refusedBy` tells `fromJson`'s `TypeError`
+// from the reconciler's `ViewError`.
 
 const sdk = process.argv[2];
 const count = Number(process.argv[3]);
@@ -37,9 +40,16 @@ type Plain = Record<string, unknown>;
 const isObject = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A list with a node made of each object in it, however deep; the rest as it is. */
+function nodes(list: unknown[]): unknown[] {
+  return list.map(item =>
+    isObject(item) ? fromJson(item) : Array.isArray(item) ? nodes(item) : item
+  );
+}
+
 /** What `View.from` takes for a JSON view: nodes made of its node objects, the rest as it is. */
 function load(input: unknown): unknown {
-  if (Array.isArray(input)) return input.map(fromJson);
+  if (Array.isArray(input)) return nodes(input);
   if (!isObject(input)) return input;
   const made = new Map<string, unknown>();
   for (const name of regionNames) {
@@ -47,7 +57,7 @@ function load(input: unknown): unknown {
     const value = input[name];
     made.set(
       name,
-      Array.isArray(value) ? value.map(fromJson) : isObject(value) ? fromJson(value) : value
+      Array.isArray(value) ? nodes(value) : isObject(value) ? fromJson(value) : value
     );
   }
   return Object.fromEntries(
@@ -55,18 +65,19 @@ function load(input: unknown): unknown {
   );
 }
 
-type Built = { view: InstanceType<typeof View> } | { refused: string };
+type Built = { view: InstanceType<typeof View> } | { refused: string; refusedBy: string };
 
 function build(input: unknown): Built {
   try {
     return { view: View.from(load(input)) };
   } catch (error) {
-    return { refused: error instanceof Error ? error.message : String(error) };
+    if (!(error instanceof Error)) throw error;
+    return { refused: error.message, refusedBy: error.constructor.name };
   }
 }
 
 function written(built: Built): Plain {
-  if ('refused' in built) return { refused: built.refused };
+  if ('refused' in built) return { refused: built.refused, refusedBy: built.refusedBy };
   const out: Plain = {};
   regionNames.forEach((name, i) => {
     out[name] = built.view.regions[i]?.wire() ?? null;
@@ -74,7 +85,7 @@ function written(built: Built): Plain {
   return out;
 }
 
-const cases: { case: string; first: unknown; second: unknown }[] = JSON.parse(
+const cases: { case: string; group: string; first: unknown; second: unknown }[] = JSON.parse(
   await Bun.file(`${import.meta.dir}/../reconciler-cases.json`).text()
 );
 if (cases.length !== count) {
@@ -90,6 +101,7 @@ for (const entry of cases) {
   lines.push(
     JSON.stringify({
       case: entry.case,
+      group: entry.group,
       input: { first: entry.first, second: entry.second },
       first: written(first),
       ops,

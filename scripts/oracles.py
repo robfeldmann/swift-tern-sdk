@@ -51,8 +51,8 @@ class Oracle:
 
 ORACLES = [
     Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
-    Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 484),
-    Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 484),
+    Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 517),
+    Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 517),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),
     Oracle(
         "reconciler-rust-pairs.jsonl",
