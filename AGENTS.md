@@ -17,7 +17,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 
 ## Swift
 
-- Swift 6 language mode, for macOS and iOS 26 and later, on a floor of Swift 6.3. Every target builds with the `settings` in `Package.swift`: strict memory safety, warnings as errors, and the language's upcoming defaults. A new target takes the same settings. A Swift 6.3 manifest accepts them all except `.strictMemorySafety()` spelled with a level, which this package does not use.
+- Swift 6 language mode, for macOS and iOS 26 and later, on a floor of Swift 6.3. Every target builds with the `settings` in `Package.swift`: strict memory safety, warnings as errors, and the language's upcoming defaults. A new target takes the same settings. A Swift 6.3 manifest accepts them all.
 - Use what the language now offers for safety before anything older: typed throws (`throws(FramingError)`, never `any Error` in a public signature), `Span` for borrowed bytes, `~Copyable` for a value with one owner, `sending` for a real transfer of ownership. Prove a compiler claim with `swift build`, never `-typecheck`.
 - Below Swift 6.4 a noncopyable type cannot conform to `Equatable`: each such conformance sits behind `#if compiler(>=6.4)`, and no test compares two noncopyable values with `==`.
 - Stateful types are values with synchronous logic whose effects are data: the bytes to write and the inputs to handle are return values. `TernWire` declares no actor, no `Task`, no lock and no `async` function, reads no clock and no environment. Never add `Sendable`, `@unchecked Sendable`, `nonisolated(unsafe)` or a lock to make code compile; that pressure means the design is wrong.
