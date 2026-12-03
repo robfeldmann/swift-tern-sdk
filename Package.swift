@@ -23,8 +23,20 @@ let package = Package(
   products: [
     .library(name: "TernWire", targets: ["TernWire"])
   ],
+  dependencies: [
+    .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.3.3")
+  ],
   targets: [
-    .target(name: "TernWire", swiftSettings: settings)
+    .target(name: "TernWire", swiftSettings: settings),
+    .testTarget(
+      name: "TernWireTests",
+      dependencies: [
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ],
+      resources: [.copy("Fixtures")],
+      swiftSettings: settings
+    ),
   ],
   swiftLanguageModes: [.v6]
 )

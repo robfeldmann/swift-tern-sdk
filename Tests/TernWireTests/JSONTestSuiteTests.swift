@@ -1,0 +1,85 @@
+import Foundation
+import Synchronization
+import TernWire
+import Testing
+
+/// JSONTestSuite's parsing cases (`Fixtures/JSONTestSuite/`, from
+/// <https://github.com/nst/JSONTestSuite> at `1ef36fa`): a `y_` case must be read, an `n_`
+/// case must not, and an `i_` case may go either way; none may crash or hang the reader,
+/// and what is read writes back and reads again equal.
+@Suite(.timeLimit(.minutes(1)))
+struct JSONTestSuiteTests {
+  /// What reading one case gave.
+  enum Outcome: Equatable, Sendable {
+    /// The case was read, and written back it read again equal or not.
+    case read(roundTrips: Bool)
+    /// The case was not read.
+    case rejected
+    /// Reading did not finish within the deadline.
+    case unfinished
+  }
+
+  /// Resumes a continuation once, with whichever outcome comes first.
+  private final class First: Sendable {
+    private let continuation: Mutex<CheckedContinuation<Outcome, Never>?>
+
+    init(_ continuation: CheckedContinuation<Outcome, Never>) {
+      self.continuation = Mutex(continuation)
+    }
+
+    func resume(_ outcome: Outcome) {
+      continuation.withLock { $0.take() }?.resume(returning: outcome)
+    }
+  }
+
+  static let cases =
+    (Bundle.module.urls(
+      forResourcesWithExtension: "json", subdirectory: "Fixtures/JSONTestSuite")
+    ?? []).map(\.lastPathComponent).sorted()
+
+  /// Reads `bytes` on a thread of its own, giving up after two seconds so a reader that
+  /// hangs fails the case instead of the run.
+  private static func read(_ bytes: [UInt8]) async -> Outcome {
+    await withCheckedContinuation { continuation in
+      let first = First(continuation)
+      Thread {
+        guard let value = try? JSONValue(parsing: bytes) else {
+          first.resume(.rejected)
+          return
+        }
+        first.resume(
+          .read(roundTrips: (try? JSONValue(parsing: value.encoded())) == value))
+      }
+      .start()
+      Task {
+        try? await Task.sleep(for: .seconds(2))
+        first.resume(.unfinished)
+      }
+    }
+  }
+
+  @Test
+  func `the suite's cases are all here`() {
+    #expect(Self.cases.count == 318)
+    #expect(Self.cases.count { $0.hasPrefix("y_") } == 95)
+    #expect(Self.cases.count { $0.hasPrefix("n_") } == 188)
+    #expect(Self.cases.count { $0.hasPrefix("i_") } == 35)
+  }
+
+  @Test(arguments: cases)
+  func `each case is read or rejected as the suite says`(name: String) async throws {
+    let url = try #require(
+      Bundle.module.url(
+        forResource: name, withExtension: nil, subdirectory: "Fixtures/JSONTestSuite"))
+    let outcome = await Self.read(Array(try Data(contentsOf: url)))
+
+    switch name.prefix(2) {
+    case "y_":
+      #expect(outcome == .read(roundTrips: true))
+    case "n_":
+      #expect(outcome == .rejected)
+    default:
+      #expect(outcome == .rejected || outcome == .read(roundTrips: true))
+    }
+  }
+}
