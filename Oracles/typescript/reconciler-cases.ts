@@ -1,0 +1,100 @@
+// Writes the hand-built cases of Oracles/reconciler-cases.json through the TypeScript SDK's
+// reconciler, one JSON object per line, for the reconciler's tests:
+//
+//   bun Oracles/typescript/reconciler-cases.ts <the Tern SDK's typescript folder> <cases> \
+//     > Tests/Vectors/reconciler-cases-typescript.jsonl
+//
+// `mise run oracles` runs it against the commit `scripts/config/tern-sdk.json` pins, with
+// the Bun `mise.toml` pins, and compares the output with the committed file. It names the
+// number of cases, which `scripts/oracles.py` holds. `rust/reconciler-cases.rs` runs the
+// same cases through the Rust SDK.
+//
+// Each line is {"case", "input": {"first", "second"}, "first", "ops", "second"}: the case's
+// name and its two views as this program parsed them; each view as `{"main", "dock",
+// "layer"}` of wire nodes (or null) with the ids the SDK derived, or `{"refused":
+// message}` when the SDK would not take it; and the operations turning the first into the
+// second at surface `s1`, null when either view was refused. The SDK is only imported,
+// never changed.
+//
+// The SDK has no entry point for a whole view in JSON, so each view is built from what it
+// does take: `fromJson` makes a node of a JSON node, a region that is a list becomes a
+// list of nodes, and the object of regions goes to `View.from` as it is.
+
+const sdk = process.argv[2];
+const count = Number(process.argv[3]);
+if (!sdk || !Number.isInteger(count) || count < 1) {
+  console.error('usage: bun Oracles/typescript/reconciler-cases.ts <tern-sdk>/typescript <cases>');
+  process.exit(2);
+}
+// The SDK's folder is the argument, so its modules are imported at run time.
+const { fromJson } = await import(`${sdk}/src/nodes.ts`);
+const { View } = await import(`${sdk}/src/reconcile.ts`);
+
+const regionNames = ['main', 'dock', 'layer'] as const;
+
+type Plain = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Plain =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** What `View.from` takes for a JSON view: nodes made of its node objects, the rest as it is. */
+function load(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(fromJson);
+  if (!isObject(input)) return input;
+  const made = new Map<string, unknown>();
+  for (const name of regionNames) {
+    if (!Object.hasOwn(input, name)) continue;
+    const value = input[name];
+    made.set(
+      name,
+      Array.isArray(value) ? value.map(fromJson) : isObject(value) ? fromJson(value) : value
+    );
+  }
+  return Object.fromEntries(
+    Object.entries(input).map(([name, value]) => [name, made.has(name) ? made.get(name) : value])
+  );
+}
+
+type Built = { view: InstanceType<typeof View> } | { refused: string };
+
+function build(input: unknown): Built {
+  try {
+    return { view: View.from(load(input)) };
+  } catch (error) {
+    return { refused: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function written(built: Built): Plain {
+  if ('refused' in built) return { refused: built.refused };
+  const out: Plain = {};
+  regionNames.forEach((name, i) => {
+    out[name] = built.view.regions[i]?.wire() ?? null;
+  });
+  return out;
+}
+
+const cases: { case: string; first: unknown; second: unknown }[] = JSON.parse(
+  await Bun.file(`${import.meta.dir}/../reconciler-cases.json`).text()
+);
+if (cases.length !== count) {
+  console.error(`${cases.length} cases, not the ${count} scripts/oracles.py expects`);
+  process.exit(2);
+}
+
+const lines: string[] = [];
+for (const entry of cases) {
+  const first = build(entry.first);
+  const second = build(entry.second);
+  const ops = 'view' in first && 'view' in second ? first.view.ops(second.view, 's1') : null;
+  lines.push(
+    JSON.stringify({
+      case: entry.case,
+      input: { first: entry.first, second: entry.second },
+      first: written(first),
+      ops,
+      second: written(second),
+    })
+  );
+}
+process.stdout.write(lines.join('\n') + '\n');

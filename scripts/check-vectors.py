@@ -27,21 +27,23 @@ REGIONS = ["main", "dock", "layer"]
 OPERATION_LENGTHS = {"add": 5, "del": 2, "move": 4, "set": 3, "text": 4}
 
 
-def reconciler_pair(pair: object) -> str | None:
-    """{"first": regions, "ops": [op…], "second": regions}, with every region a wire node
-    (an object with an `id` and a kind `k`) or null."""
-    if not isinstance(pair, dict) or list(pair) != ["first", "ops", "second"]:
-        return 'not an object with the keys "first", "ops" and "second", in that order'
-    for name in ("first", "second"):
-        regions = pair[name]
-        if not isinstance(regions, dict) or list(regions) != REGIONS:
-            return f'"{name}" is not an object with the keys {", ".join(REGIONS)}'
-        for region, node in regions.items():
-            if node is not None and not (
-                isinstance(node, dict) and "id" in node and "k" in node
-            ):
-                return f'"{name}"."{region}" is neither null nor a wire node'
-    ops = pair["ops"]
+def regions_problem(name: str, regions: object, refusable: bool) -> str | None:
+    """`regions` is an object with the keys main, dock and layer, each a wire node (an object
+    with an `id` and a kind `k`) or null; or, when a view may be refused, {"refused": message}."""
+    if refusable and isinstance(regions, dict) and list(regions) == ["refused"]:
+        if not isinstance(regions["refused"], str):
+            return f'"{name}"."refused" is not a string'
+        return None
+    if not isinstance(regions, dict) or list(regions) != REGIONS:
+        return f'"{name}" is not an object with the keys {", ".join(REGIONS)}'
+    for region, node in regions.items():
+        if node is not None and not (isinstance(node, dict) and "id" in node and "k" in node):
+            return f'"{name}"."{region}" is neither null nor a wire node'
+    return None
+
+
+def ops_problem(ops: object) -> str | None:
+    """`ops` is a list of frame operations."""
     if not isinstance(ops, list):
         return '"ops" is not an array'
     for op in ops:
@@ -53,6 +55,40 @@ def reconciler_pair(pair: object) -> str | None:
         ):
             return f"{json.dumps(op, ensure_ascii=False)[:80]} is not a frame operation"
     return None
+
+
+def reconciler_pair(pair: object) -> str | None:
+    """{"first": regions, "ops": [op…], "second": regions}, with every region a wire node
+    (an object with an `id` and a kind `k`) or null."""
+    if not isinstance(pair, dict) or list(pair) != ["first", "ops", "second"]:
+        return 'not an object with the keys "first", "ops" and "second", in that order'
+    return (
+        regions_problem("first", pair["first"], False)
+        or regions_problem("second", pair["second"], False)
+        or ops_problem(pair["ops"])
+    )
+
+
+def reconciler_case(line: object) -> str | None:
+    """{"case", "input": {"first", "second"}, "first", "ops", "second"}: the case's name and
+    its two views as the port parsed them; each view as regions, or {"refused": message};
+    and the operations, null exactly when a view was refused."""
+    if not isinstance(line, dict) or list(line) != ["case", "input", "first", "ops", "second"]:
+        return 'not an object with the keys "case", "input", "first", "ops" and "second", in that order'
+    if not isinstance(line["case"], str) or not line["case"]:
+        return '"case" is not a name'
+    given = line["input"]
+    if not isinstance(given, dict) or list(given) != ["first", "second"]:
+        return '"input" is not an object with the keys first and second'
+    problem = regions_problem("first", line["first"], True) or regions_problem(
+        "second", line["second"], True
+    )
+    if problem:
+        return problem
+    refused = "refused" in line["first"] or "refused" in line["second"]
+    if refused:
+        return None if line["ops"] is None else '"ops" is not null though a view was refused'
+    return ops_problem(line["ops"])
 
 
 WIRE_CHUNK_KEYS = [
@@ -152,7 +188,10 @@ def input_item(line: object) -> str | None:
 # Vector file name -> the check of one line's value.
 SHAPES = {
     "input-items.jsonl": input_item,
+    "reconciler-cases-rust.jsonl": reconciler_case,
+    "reconciler-cases-typescript.jsonl": reconciler_case,
     "reconciler-pairs.jsonl": reconciler_pair,
+    "reconciler-rust-pairs.jsonl": reconciler_pair,
     "wire-chunks.jsonl": wire_chunk,
 }
 COUNTS = {oracle.vector: oracle.lines for oracle in ORACLES}

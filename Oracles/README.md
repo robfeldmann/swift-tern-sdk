@@ -9,7 +9,12 @@ An oracle is added by writing its program in a folder named for its language, re
 | Program                          | Vector                                 |
 | -------------------------------- | -------------------------------------- |
 | `rust/input-items.rs`            | `Tests/Vectors/input-items.jsonl`      |
+| `rust/reconciler-cases.rs`       | `Tests/Vectors/reconciler-cases-rust.jsonl` |
+| `rust/reconciler-pairs.rs`       | `Tests/Vectors/reconciler-rust-pairs.jsonl` |
 | `rust/wire-chunks.rs`            | `Tests/Vectors/wire-chunks.jsonl`      |
+| `typescript/reconciler-cases.ts` | `Tests/Vectors/reconciler-cases-typescript.jsonl` |
 | `typescript/reconciler-pairs.ts` | `Tests/Vectors/reconciler-pairs.jsonl` |
 
 The Rust programs are the binaries of one Cargo package, `rust/Cargo.toml`, with its own `Cargo.lock`; `rust/common.rs` holds what they share.
+
+`reconciler-cases.json` holds the hand-built views both `reconciler-cases` programs read.
