@@ -25,3 +25,6 @@ Goal: a Swift package with the wire as `TernWire`, a gate that passes with Swift
 
 - 2026-12-02 The wire's types keep their names (`TSPProtocol` among them): the module is `TernWire`, and the protocol is still TSP.
 - 2026-12-02 The gate runs the tests with Swift 6.3 (the floor) and with Swift 6.4, in separate build folders.
+- 2026-12-03 An event or a reply with a field that does not fit it is kept whole as an unknown one, never an error: a missing field as the TypeScript SDK keeps it, a field of the wrong type as the Rust SDK keeps it. Only a body that is not an object is an error.
+- 2026-12-03 `sf` is required on every event the reference says carries one, except `resize` and `visible`, which omp's wire types, the Rust SDK and the TypeScript SDK read without it.
+- 2026-12-03 A `hello` reply with a field missing is read with the field absent, and written back without it: no default is written in, so a recording encodes again to the bytes it came from. A `cell` that does not fit costs only the `cell`, in a `hello` reply and in a `resize` event.

@@ -96,8 +96,9 @@ public enum Reply: JSONRepresentable {
   }
 
   /// Reads a reply by its `r`. An unknown or absent `r` is ``other(_:)``, and so is a
-  /// `blobs` or `hello` reply whose fields do not fit it (a field of the wrong type, or
-  /// `have` missing), the object kept whole; a body that is not an object is an error.
+  /// `blobs` reply without `have` or a `blobs` or `hello` reply with a field of the wrong
+  /// type, the object kept whole, as the Rust SDK keeps a reply with a field of the wrong
+  /// type; a body that is not an object is an error.
   public init(json: JSONValue) throws(WireError) {
     guard case .object(let fields) = json else {
       throw WireError.malformed(field: "body", expected: "an object")
@@ -122,16 +123,18 @@ public enum Reply: JSONRepresentable {
 ///
 /// Every field may be absent, as from an older terminal or a test's stand-in, and an
 /// absent field stays absent: the reply is written back without it. A program then
-/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false).
+/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false). A `cell`
+/// that is not a size this package reads stays in ``otherFields`` as it arrived and
+/// reads as absent, so it never costs the rest of the reply.
 public struct HelloReply: JSONRepresentable {
   /// The protocol version the terminal picked from the program's list (`v`); nil when
   /// the terminal did not say.
   public var version: Int?
   /// The terminal's name (`term`), such as `tern`; nil when the terminal did not say.
   public var terminal: String?
-  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say,
-  /// and a session then takes every kind to be drawn; an empty list is a list that names
-  /// none.
+  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say; the
+  /// TypeScript SDK's session then takes every kind to be drawn. An empty list is a list
+  /// that names none.
   public var kinds: [Kind]?
   /// The terminal's version (`ver`).
   public var terminalVersion: String?
@@ -213,7 +216,7 @@ public struct HelloReply: JSONRepresentable {
     bodyLimit = try reader.optionalInteger("apc")
     credits = try reader.optionalInteger("credits")
     columns = try reader.optionalInteger("cols")
-    cell = try reader.optionalDecoded("cell", as: CellSize.self)
+    cell = reader.tolerant("cell") { try? CellSize(json: $0) }
     dark = try reader.optionalBool("dark")
     reduceMotion = try reader.optionalBool("reduceMotion")
     hour12 = try reader.optionalBool("hour12")
@@ -292,6 +295,9 @@ public struct CellSize: JSONRepresentable {
 }
 
 /// The `blobs` reply: the ids asked about that the terminal holds, in the order asked.
+///
+/// A reply without `have` is not this reply: ``Reply`` keeps it as an unknown reply,
+/// where the Rust SDK reads it with an empty list.
 public struct BlobsReply: JSONRepresentable {
   /// The ids the terminal holds (`have`).
   public var have: [String]

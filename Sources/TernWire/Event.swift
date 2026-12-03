@@ -8,9 +8,11 @@
 /// An event about one surface carries its id as `sf`.
 ///
 /// An event whose `ev` this package knows but whose fields do not fit it (a field of the
-/// wrong type, or a required one missing, `sf` of an event about a surface included) is
-/// not lost: it is ``other(_:)``, holding the object as it arrived, as an event with an
-/// unknown `ev` is.
+/// wrong type, or a required one missing) is not lost: it is ``other(_:)``, holding the
+/// object as it arrived, as an event with an unknown `ev` is. The TypeScript SDK keeps an
+/// event raw when a field it needs is missing, and the Rust SDK when a field has the
+/// wrong type. `sf` is required on every event about a surface but `resize` and
+/// `visible`.
 public enum Event: JSONRepresentable {
   /// `ack`: the highest frame applied and drawn.
   case ack(AckEvent)
@@ -185,9 +187,14 @@ public struct AckEvent: Equatable, EventPayload, Sendable {
 
 /// The `resize` event: the pane's width in columns, its cell size, and whether it is
 /// visible.
+///
+/// A `cell` that is not a size this package reads stays in ``otherFields`` as it arrived
+/// and reads as absent, so it never costs the rest of the event.
 public struct ResizeEvent: Equatable, EventPayload, Sendable {
-  /// The pane's live surface (`sf`).
-  public var surface: String
+  /// The pane's live surface (`sf`). The reference gives every event about a surface its
+  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event
+  /// without it, so a terminal may leave it out: nil then.
+  public var surface: String?
   /// The pane's width in columns (`cols`).
   public var columns: Int
   /// The pane's cell size in pixels (`cell`).
@@ -199,7 +206,7 @@ public struct ResizeEvent: Equatable, EventPayload, Sendable {
 
   /// The pane of `surface` is `columns` wide.
   public init(
-    surface: String, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,
+    surface: String? = nil, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,
     otherFields: [String: JSONValue] = [:]
   ) {
     self.surface = surface
@@ -210,9 +217,9 @@ public struct ResizeEvent: Equatable, EventPayload, Sendable {
   }
 
   init(_ reader: inout FieldReader) throws(WireError) {
-    surface = try reader.string("sf")
+    surface = try reader.optionalString("sf")
     columns = try reader.integer("cols")
-    cell = try reader.optionalDecoded("cell", as: CellSize.self)
+    cell = reader.tolerant("cell") { try? CellSize(json: $0) }
     visible = try reader.optionalBool("visible")
     otherFields = reader.others
   }
@@ -273,22 +280,26 @@ public struct MotionEvent: Equatable, EventPayload, Sendable {
 
 /// The `visible` event: the pane was hidden (another tab) or shown again.
 public struct VisibleEvent: Equatable, EventPayload, Sendable {
-  /// The pane's live surface (`sf`).
-  public var surface: String
+  /// The pane's live surface (`sf`). The reference gives every event about a surface its
+  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event
+  /// without it, so a terminal may leave it out: nil then.
+  public var surface: String?
   /// Whether the pane is now visible (`visible`).
   public var visible: Bool
   /// The event's fields other than `ev`, `sf` and `visible`, kept as they arrived.
   public var otherFields: [String: JSONValue]
 
   /// The pane of `surface` was hidden or shown.
-  public init(surface: String, visible: Bool, otherFields: [String: JSONValue] = [:]) {
+  public init(
+    surface: String? = nil, visible: Bool, otherFields: [String: JSONValue] = [:]
+  ) {
     self.surface = surface
     self.visible = visible
     self.otherFields = otherFields
   }
 
   init(_ reader: inout FieldReader) throws(WireError) {
-    surface = try reader.string("sf")
+    surface = try reader.optionalString("sf")
     visible = try reader.bool("visible")
     otherFields = reader.others
   }

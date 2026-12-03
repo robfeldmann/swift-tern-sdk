@@ -2,9 +2,10 @@ import CustomDump
 import TernWire
 import Testing
 
-/// A `hello` reply reads as the Rust SDK reads it: with a field missing it is still the
-/// reply, and the field stays absent when it is written back; with a field of the wrong
-/// type it is a reply this package does not read (`.other`), kept whole.
+/// A `hello` reply with a field missing is still the reply, and the field stays absent
+/// when it is written back. A reply with a field of the wrong type is a reply this
+/// package does not read (`.other`), kept whole, as the Rust SDK keeps it; so is a
+/// `blobs` reply without `have`. A `cell` that does not fit costs only the `cell`.
 @Suite(.timeLimit(.minutes(1)))
 struct HelloReplyFitTests {
   /// A reply as Tern 0.4.3 sends it, every field of it present.
@@ -26,7 +27,7 @@ struct HelloReplyFitTests {
     ("apc", [#""big""#, "1.5", "[1]"]),
     ("credits", [#""2""#, "1.5", "true"]),
     ("cols", [#""80""#, "1.5", "[1]"]),
-    ("cell", ["7", #""x""#, #"{"w":"x","h":17}"#, #"{"w":8,"h":[17]}"#]),
+    // `cell` is not here: a `cell` that does not fit costs only the `cell`.
     ("dark", [#""yes""#, "1", "[true]"]),
     ("reduceMotion", [#""no""#, "0", "[false]"]),
     ("hour12", [#""yes""#, "1", "[false]"]),
@@ -109,7 +110,7 @@ struct HelloReplyFitTests {
     #expect(typed.version == 1 && typed.terminal == "tern" && typed.kinds?.count == 6)
     #expect(typed.bodyLimit == 65_536 && typed.cell == CellSize(width: 8, height: 17))
 
-    for (key, _) in Self.wrongTyped {
+    for key in full.keys where key != "r" {
       var fields = full
       fields[key] = nil
       guard case .reply(.hello(let reply)) = try Self.message(fields) else {
@@ -164,5 +165,46 @@ struct HelloReplyFitTests {
     expectNoDifference(
       try Self.message(Self.fields(#"{"r":"blobs","have":["a"]}"#)),
       .reply(.blobs(BlobsReply(have: ["a"]))))
+  }
+
+  @Test
+  func `a blobs reply without have is kept whole, where Rust reads it as empty`() throws {
+    let fields = try Self.fields(#"{"r":"blobs"}"#)
+
+    expectNoDifference(try Self.message(fields), .reply(.other(fields)))
+  }
+
+  @Test
+  func
+    `a hello reply with a null kinds is typed, with no kinds, and writes the null back`()
+    throws
+  {
+    let fields = try Self.fields(#"{"r":"hello","v":1,"term":"tern","kinds":null}"#)
+
+    guard case .reply(.hello(let reply)) = try Self.message(fields) else {
+      Issue.record("a hello reply")
+      return
+    }
+    #expect(reply.kinds == nil)
+    #expect(reply.json == .object(fields))
+  }
+
+  @Test(arguments: [
+    "7", #""x""#, "null", #"{"w":8}"#, #"{"h":17}"#, #"{"w":8.5,"h":17}"#,
+    #"{"w":"x","h":17}"#, #"{"w":8,"h":[17]}"#, "{}", "[]",
+  ])
+  func `a hello reply with a cell that does not fit is typed, with no cell`(
+    _ cell: String
+  ) throws {
+    var fields = try Self.fields(Self.full)
+    fields["cell"] = try JSONValue(parsing: Array(cell.utf8))
+
+    guard case .reply(.hello(let reply)) = try Self.message(fields) else {
+      Issue.record("a hello reply with `cell` \(cell) is typed")
+      return
+    }
+    #expect(reply.cell == nil && reply.terminal == "tern" && reply.bodyLimit == 65_536)
+    #expect(reply.kinds?.count == 6 && reply.credits == 2 && reply.columns == 120)
+    #expect(reply.otherFields["cell"] == fields["cell"])
   }
 }

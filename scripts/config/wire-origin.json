@@ -422,14 +422,16 @@
     "Sources/TSPWire/Event.swift": {
       "hunks": [
         {
-          "reason": "an event about a surface and a known event whose fields do not fit it are kept whole as an event this package does not read (`.other`), as the Rust SDK keeps it, so the doc comment of the type says so",
+          "reason": "an event whose fields do not fit it is kept whole as an event this package does not read (`.other`), the TypeScript SDK keeping an event raw when a field it needs is missing and the Rust SDK when a field has the wrong type, and `sf` is required but for `resize` and `visible`, so the doc comment of the type says so",
           "original": [],
           "copy": [
             "///",
             "/// An event whose `ev` this package knows but whose fields do not fit it (a field of the",
-            "/// wrong type, or a required one missing, `sf` of an event about a surface included) is",
-            "/// not lost: it is ``other(_:)``, holding the object as it arrived, as an event with an",
-            "/// unknown `ev` is."
+            "/// wrong type, or a required one missing) is not lost: it is ``other(_:)``, holding the",
+            "/// object as it arrived, as an event with an unknown `ev` is. The TypeScript SDK keeps an",
+            "/// event raw when a field it needs is missing, and the Rust SDK when a field has the",
+            "/// wrong type. `sf` is required on every event about a surface but `resize` and",
+            "/// `visible`."
           ],
           "after": "/// An event about one surface carries its id as `sf`."
         },
@@ -542,6 +544,89 @@
             "    case \"visible\": .visible(try VisibleEvent(&reader))",
             "    default: nil"
           ]
+        },
+        {
+          "reason": "a `cell` of a `resize` event that does not fit costs only the `cell`, so the doc comment of the type says so",
+          "original": [],
+          "copy": [
+            "///",
+            "/// A `cell` that is not a size this package reads stays in ``otherFields`` as it arrived",
+            "/// and reads as absent, so it never costs the rest of the event."
+          ],
+          "after": "/// visible."
+        },
+        {
+          "reason": "`sf` is optional on `resize`, as omp's wire types, the Rust SDK and the TypeScript SDK read it, so `surface` is optional and its doc comment says when a terminal leaves it out",
+          "original": [
+            "  /// The pane's live surface (`sf`).",
+            "  public var surface: String"
+          ],
+          "copy": [
+            "  /// The pane's live surface (`sf`). The reference gives every event about a surface its",
+            "  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event",
+            "  /// without it, so a terminal may leave it out: nil then.",
+            "  public var surface: String?"
+          ]
+        },
+        {
+          "reason": "`surface` of `resize` is optional, so the initializer takes it with a default of nil",
+          "original": [
+            "    surface: String, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,"
+          ],
+          "copy": [
+            "    surface: String? = nil, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,"
+          ]
+        },
+        {
+          "reason": "`sf` of `resize` is optional: it is read with `optionalString`",
+          "original": [
+            "    surface = try reader.string(\"sf\")"
+          ],
+          "copy": [
+            "    surface = try reader.optionalString(\"sf\")"
+          ]
+        },
+        {
+          "reason": "a `cell` of a `resize` event that does not fit stays in `otherFields` as it arrived and reads as absent (`tolerant`), so it costs only the `cell`",
+          "original": [
+            "    cell = try reader.optionalDecoded(\"cell\", as: CellSize.self)"
+          ],
+          "copy": [
+            "    cell = reader.tolerant(\"cell\") { try? CellSize(json: $0) }"
+          ]
+        },
+        {
+          "reason": "`sf` is optional on `visible`, as omp's wire types, the Rust SDK and the TypeScript SDK read it, so `surface` is optional and its doc comment says when a terminal leaves it out",
+          "original": [
+            "  /// The pane's live surface (`sf`).",
+            "  public var surface: String"
+          ],
+          "copy": [
+            "  /// The pane's live surface (`sf`). The reference gives every event about a surface its",
+            "  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event",
+            "  /// without it, so a terminal may leave it out: nil then.",
+            "  public var surface: String?"
+          ]
+        },
+        {
+          "reason": "`surface` of `visible` is optional, so the initializer takes it with a default of nil",
+          "original": [
+            "  public init(surface: String, visible: Bool, otherFields: [String: JSONValue] = [:]) {"
+          ],
+          "copy": [
+            "  public init(",
+            "    surface: String? = nil, visible: Bool, otherFields: [String: JSONValue] = [:]",
+            "  ) {"
+          ]
+        },
+        {
+          "reason": "`sf` of `visible` is optional: it is read with `optionalString`",
+          "original": [
+            "    surface = try reader.string(\"sf\")"
+          ],
+          "copy": [
+            "    surface = try reader.optionalString(\"sf\")"
+          ]
         }
       ]
     },
@@ -632,18 +717,19 @@
     "Sources/TSPWire/TerminalMessage.swift": {
       "hunks": [
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `blobs` reply without `have`, or a `blobs` or `hello` reply with a field of the wrong type, is kept whole as `.other`, as the Rust SDK keeps a reply with a field of the wrong type, so the doc comment of `Reply(json:)` says so",
           "original": [
             "  /// Reads a reply by its `r`; an unknown or absent `r` is ``other(_:)``."
           ],
           "copy": [
             "  /// Reads a reply by its `r`. An unknown or absent `r` is ``other(_:)``, and so is a",
-            "  /// `blobs` or `hello` reply whose fields do not fit it (a field of the wrong type, or",
-            "  /// `have` missing), the object kept whole; a body that is not an object is an error."
+            "  /// `blobs` reply without `have` or a `blobs` or `hello` reply with a field of the wrong",
+            "  /// type, the object kept whole, as the Rust SDK keeps a reply with a field of the wrong",
+            "  /// type; a body that is not an object is an error."
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "      self = .blobs(try BlobsReply(json: json))"
           ],
@@ -652,7 +738,7 @@
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "      self = .hello(try HelloReply(json: json))"
           ],
@@ -661,7 +747,7 @@
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "// terminal leaves the newer ones out.",
             "// swiftlint:disable discouraged_optional_boolean"
@@ -672,7 +758,7 @@
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply's fields may all be absent and stay absent when it is written back, and a `cell` that does not fit costs only the `cell`, so the doc comment of the type says so",
           "original": [
             "/// Every field after `v`, `term` and `kinds` may be absent, as from an older terminal; a",
             "/// program then assumes what the reference says (`apc` 65,536, `credits` 2, `hour12`",
@@ -681,11 +767,13 @@
           "copy": [
             "/// Every field may be absent, as from an older terminal or a test's stand-in, and an",
             "/// absent field stays absent: the reply is written back without it. A program then",
-            "/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false)."
+            "/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false). A `cell`",
+            "/// that is not a size this package reads stays in ``otherFields`` as it arrived and",
+            "/// reads as absent, so it never costs the rest of the reply."
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "`version`, `terminal` and `kinds` of a `hello` reply are optional, nil when the terminal did not say, and the doc comment of `kinds` says what nil means",
           "original": [
             "  /// The protocol version the terminal picked from the program's list (`v`).",
             "  public var version: Int",
@@ -700,14 +788,14 @@
             "  public var version: Int?",
             "  /// The terminal's name (`term`), such as `tern`; nil when the terminal did not say.",
             "  public var terminal: String?",
-            "  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say,",
-            "  /// and a session then takes every kind to be drawn; an empty list is a list that names",
-            "  /// none.",
+            "  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say; the",
+            "  /// TypeScript SDK's session then takes every kind to be drawn. An empty list is a list",
+            "  /// that names none.",
             "  public var kinds: [Kind]?"
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "    writer.set(\"kinds\", .strings(kinds.map(\\.rawValue)))"
           ],
@@ -718,7 +806,7 @@
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "    version: Int, terminal: String, kinds: [Kind], terminalVersion: String? = nil,"
           ],
@@ -727,7 +815,7 @@
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "    version = try reader.integer(\"v\")",
             "    terminal = try reader.string(\"term\")",
@@ -740,13 +828,32 @@
           ]
         },
         {
-          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "reason": "a `cell` of a `hello` reply that does not fit stays in `otherFields` as it arrived and reads as absent (`tolerant`), so it costs only the `cell`",
+          "original": [
+            "    cell = try reader.optionalDecoded(\"cell\", as: CellSize.self)"
+          ],
+          "copy": [
+            "    cell = reader.tolerant(\"cell\") { try? CellSize(json: $0) }"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
           "original": [
             "// swiftlint:enable discouraged_optional_boolean"
           ],
           "copy": [
             "// swiftlint:enable discouraged_optional_boolean discouraged_optional_collection"
           ]
+        },
+        {
+          "reason": "the doc comment of `BlobsReply` says a reply without `have` is kept as an unknown reply, where the Rust SDK reads it with an empty list",
+          "original": [],
+          "copy": [
+            "///",
+            "/// A reply without `have` is not this reply: ``Reply`` keeps it as an unknown reply,",
+            "/// where the Rust SDK reads it with an empty list."
+          ],
+          "after": "/// The `blobs` reply: the ids asked about that the terminal holds, in the order asked."
         }
       ]
     }

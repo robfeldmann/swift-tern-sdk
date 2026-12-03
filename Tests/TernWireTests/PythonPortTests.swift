@@ -5,11 +5,12 @@ import Testing
 /// the program send them: an `e` message through `TerminalMessage`, a program's stream
 /// through `ProgramStreamDecoder`.
 ///
-/// The Swift wire requires `sf` on an event about a surface, so the tests that read the
-/// payload add `"sf":"s1"` to a port's text and say so; a port's text without it, and an
-/// event with a field that does not fit, are kept whole as an event this package does not
-/// read (`.other`), as the Rust SDK keeps it, where the Python SDK drops the field and
-/// keeps the rest typed.
+/// The Swift wire requires `sf` on an event about a surface but `resize` and `visible`, so
+/// the tests that read the payload add `"sf":"s1"` to a port's text and say so. A port's
+/// text without it, and an event with a field that does not fit, are kept whole as an
+/// event this package does not read (`.other`): the TypeScript SDK keeps an event with a
+/// missing field raw, and the Rust SDK one with a field of the wrong type, where the
+/// Python SDK drops the field and keeps the rest typed.
 @Suite(.timeLimit(.minutes(1)))
 struct PythonPortTests {
   /// The event `text` is, read through `TerminalMessage` as an `e` message.
@@ -251,9 +252,14 @@ struct PythonPortTests {
   }
 
   // MARK: - Python: test_wire.test_events_are_typed_and_tolerate_bad_fields
+  //
+  // Not in `Tests/ledger.tsv` as a ported test: four of the six decodes are typed in
+  // Python and kept whole here. This test holds what the Swift wire does with the same
+  // events.
 
   @Test
-  func `a bad field keeps the event raw as Rust does, where Python keeps it typed`()
+  func
+    `an event with a field of the wrong type is kept whole where Python keeps it typed`()
     throws
   {
     // The Python SDK drops a non-string `mods` element and keeps the action typed; the
@@ -296,18 +302,20 @@ struct PythonPortTests {
     #expect(try JSONValue.object(fields) == (Self.json(#"{"ev":"future","x":1}"#)))
 
     // The Python SDK drops a `cell` of the wrong type and keeps the reply typed; the Swift
-    // wire keeps the whole reply, as the Rust SDK does.
+    // wire does too: the reply stays typed, with no `cell`, and the `cell` is written
+    // back as it arrived.
     guard
       case .object(let ill) = try Self.json(
         #"{"r":"hello","v":1,"term":"x","kinds":[],"cell":{"w":"x"},"reduceMotion":true}"#
-      )
+      ),
+      case .reply(.hello(let illHello)) = try TerminalMessage(
+        verb: "r", body: JSONValue.object(ill).encoded())
     else {
-      Issue.record("a reply is an object")
+      Issue.record("a hello reply with a cell of the wrong type is typed")
       return
     }
-    #expect(
-      try TerminalMessage(verb: "r", body: JSONValue.object(ill).encoded())
-        == .reply(.other(ill)))
+    #expect(illHello.cell == nil && illHello.reduceMotion == true)
+    #expect(illHello.json == .object(ill))
 
     guard
       case .reply(.hello(let hello)) = try TerminalMessage(
@@ -384,11 +392,32 @@ struct PythonPortTests {
 
   @Test
   func `a message body keeps its semicolons and equals signs`() throws {
-    // A chunk's id and `m` are the framing's: the message is not complete yet, and the
-    // parameters it has are the chunk's own.
+    // A chunk's `c` and `m` are the framing's, not parameters: `m=1` says more follows,
+    // so the message waits, and `c` names it, as the failure for a timeout shows.
     var chunked = ProgramStreamDecoder()
     let first = chunked.feed(Array("\u{1B}_tsp;f;c=k7;m=1;{\"a\":\"x=1;\"}\u{1B}\\".utf8))
-    #expect(first.isEmpty && chunked.isJoiningChunks)
+    let waiting = chunked.isJoiningChunks
+    let chunks = chunked.chunksRead
+    #expect(first.isEmpty && waiting && chunks == 1)
+    #expect(
+      chunked.timeOut() == .chunksDropped(verb: "f", chunk: "k7", reason: .timedOut))
+
+    // `m=0` ends it: the joined message keeps the bodies, and neither `c` nor `m`.
+    var joined = ProgramStreamDecoder()
+    let parts = joined.feed(
+      Array(
+        ("\u{1B}_tsp;t;c=k7;m=1;{\"a\":\"x=1;\"}\u{1B}\\"
+          + "\u{1B}_tsp;t;c=k7;m=0;{\"b\":\"y=2;\"}\u{1B}\\").utf8))
+    #expect(
+      parts == [
+        .message(
+          .other(
+            UnknownMessage(
+              verb: "t", parameters: [],
+              body: Array(#"{"a":"x=1;"}{"b":"y=2;"}"#.utf8))))
+      ])
+    let stillJoining = joined.isJoiningChunks
+    #expect(!stillJoining)
 
     var whole = ProgramStreamDecoder()
     let items = whole.feed(Array("\u{1B}_tsp;t;x=1;{\"a\":\"x=1;\"}\u{1B}\\".utf8))
