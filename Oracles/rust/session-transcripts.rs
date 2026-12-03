@@ -3,17 +3,22 @@
 //! are played against it.
 //!
 //! `cargo run --bin session-transcripts -- <the Tern SDK's rust folder> <lines>`, which
-//! `mise run oracles` runs on the pinned SDK. Each line is one script: its steps (a call
-//! the program makes, bytes the terminal sends, or a wait running out) and, after each,
-//! what the session did to the terminal (writes, input modes, restore), the TSP messages
-//! and other bytes those writes hold, what a waiting call returned, and what `next`
+//! `mise run oracles` runs on the pinned SDK. Each line is one script: its name, the port a
+//! Swift test follows there, and its steps (a call the program makes, bytes the terminal
+//! sends, a wait running out, or a write the terminal will refuse) with, after each, what
+//! the session did to the terminal (writes, refused writes, input modes, restore), the TSP
+//! messages and other bytes its writes hold, what a waiting call returned, and what `next`
 //! handed the program.
 //!
 //! The session runs over `Scripted`, a terminal of the oracle's own that holds the
 //! script's input until a step sends it: a call that waits for an answer (`start`,
 //! `blobs`) gets the input steps that follow it once it has written its query, and a
 //! read that finds nothing while a `wait` step follows lets the session's own deadline
-//! pass. Nothing answers on a timer, so every run writes the same file.
+//! pass. Nothing answers on a timer. One timer of the session's can still decide an
+//! outcome: it releases a sequence left unfinished for 30 ms. When a step leaves one
+//! unfinished and 15 ms pass before the session reads the next, the oracle stops with
+//! `RACED` and writes nothing, and the harness runs it again; so every file it writes is
+//! the same.
 
 #[path = "common.rs"]
 mod common;
@@ -22,8 +27,10 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Map, Value, json};
 use tern_sdk::term::Terminal;
 use tern_sdk::ui::{Col, Node, View};
@@ -35,17 +42,28 @@ use common::{bytes, fail, lines_argument, variant, write_lines};
 /// The scripts, shared with the TypeScript oracle.
 const SCRIPTS: &str = include_str!("../session-scripts.json");
 
-/// How long the session waits for `hello`: only scripts whose terminal never answers
-/// reach it.
+/// How long the session waits for `hello` when the script lets that wait run out (a `wait`
+/// step after the input steps that follow `start`).
 const HELLO_TIMEOUT: Duration = Duration::from_millis(20);
+
+/// How long the session waits for `hello` when the script answers it.
+const ANSWERED_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long a `keys` wait gives the session to decide that an escape is a key on its own:
 /// longer than its own wait for the rest of a sequence.
 const KEY_WAIT: Duration = Duration::from_millis(100);
 
+/// How long a sequence a step left unfinished may wait for the session to read on: half
+/// the session's 30 ms flush timer.
+const RACE: Duration = Duration::from_millis(15);
+
+/// The exit status when a step outlived `RACE`; the harness runs the oracle again.
+const RACED: i32 = 3;
+
 /// What the session did to its terminal.
 enum Effect {
     Write(Vec<u8>),
+    Failed(Vec<u8>),
     Modes(bool, bool),
     Restore,
 }
@@ -53,6 +71,8 @@ enum Effect {
 /// The terminal's side, shared between the oracle and the session.
 #[derive(Default)]
 struct Pipes {
+    /// The script, for the message of a lost race.
+    script: String,
     /// The step that what happens now belongs to.
     current: usize,
     /// Input the session can read, each chunk with its step.
@@ -61,8 +81,32 @@ struct Pipes {
     held: VecDeque<(usize, Vec<u8>)>,
     /// The `wait` step a read with nothing to give passes into.
     wait: Option<usize>,
+    /// Whether each step's input leaves a sequence unfinished.
+    unfinished: Vec<bool>,
+    /// The step whose unfinished input the session read last, and when.
+    racing: Option<(usize, Instant)>,
+    /// Prefixes of the writes the terminal refuses, the first in line first.
+    fail: VecDeque<Vec<u8>>,
     /// Everything the session did, each with its step.
     effects: Vec<(usize, Effect)>,
+}
+
+impl Pipes {
+    /// Stops the oracle when the session may have released the sequence a step left
+    /// unfinished before reading the rest.
+    fn guard(&self) {
+        if let Some((step, since)) = self.racing
+            && since.elapsed() >= RACE
+        {
+            eprintln!(
+                "session-transcripts: {} step {step}: the session read nothing for {} ms after \
+                 this step left a sequence unfinished, against its 30 ms flush timer",
+                self.script,
+                since.elapsed().as_millis()
+            );
+            std::process::exit(RACED);
+        }
+    }
 }
 
 /// A terminal that answers only with the script's input.
@@ -72,6 +116,10 @@ impl Terminal for Scripted {
     fn write(&mut self, data: &[u8]) -> io::Result<()> {
         let mut pipes = self.0.borrow_mut();
         let step = pipes.current;
+        if pipes.fail.pop_front_if(|prefix| data.starts_with(prefix)).is_some() {
+            pipes.effects.push((step, Effect::Failed(data.to_vec())));
+            return Err(io::Error::other("scripted write failure"));
+        }
         pipes.effects.push((step, Effect::Write(data.to_vec())));
         if data.windows(8).any(|window| window == b"\x1b_tsp;q;") {
             let held = std::mem::take(&mut pipes.held);
@@ -83,6 +131,8 @@ impl Terminal for Scripted {
     fn read(&mut self, buf: &mut [u8], timeout: Option<Duration>) -> io::Result<Option<usize>> {
         let mut pipes = self.0.borrow_mut();
         if let Some((step, chunk)) = pipes.readable.pop_front() {
+            pipes.guard();
+            pipes.racing = pipes.unfinished[step].then(|| (step, Instant::now()));
             pipes.current = step;
             if chunk.len() > buf.len() {
                 fail("an input step is longer than the session reads at once");
@@ -91,8 +141,11 @@ impl Terminal for Scripted {
             return Ok(Some(chunk.len()));
         }
         if let Some(step) = pipes.wait {
+            // The script lets the session's own deadline pass, flush timer included.
             pipes.current = step;
+            pipes.racing = None;
         }
+        pipes.guard();
         drop(pipes);
         std::thread::sleep(timeout.unwrap_or(Duration::ZERO).min(Duration::from_millis(1)));
         Ok(None)
@@ -124,13 +177,18 @@ fn frame(verb: &str, body: &Value, framing: Option<&str>) -> Vec<u8> {
     .into_bytes()
 }
 
-/// The bytes of an input step's parts: text as it is, `hello` (the scripts' `hello`
-/// with the part's fields replaced or added), `reply` and `event` framed.
+/// The bytes of an input step's parts: text as it is, `{"base64": …}` decoded, `hello`
+/// (the scripts' `hello` with the part's fields replaced or added), `reply` and `event`
+/// framed.
 fn input_bytes(parts: &Value, hello: &Map<String, Value>) -> Vec<u8> {
     let mut out = Vec::new();
     for part in parts.as_array().unwrap_or_else(|| fail("an input is a list of parts")) {
         if let Some(text) = part.as_str() {
             out.extend_from_slice(text.as_bytes());
+            continue;
+        }
+        if let Some(encoded) = part.get("base64").and_then(Value::as_str) {
+            out.extend(STANDARD.decode(encoded).unwrap_or_else(|_| fail("a part is not base64")));
             continue;
         }
         let framing = part.get("frame").and_then(Value::as_str);
@@ -173,9 +231,14 @@ fn node(value: &Value) -> Node<String> {
             Some(("menu", act)) => built.on_menu(act, message),
             Some(("hold", act)) => built.on_hold(act, message),
             Some(("action", act)) => built.on_action(act, message),
+            Some(("item", act)) => built.on_action_with(act, move |action| {
+                format!("{message}:{}", action.item.as_deref().unwrap_or_default())
+            }),
             _ => match trigger.as_str() {
                 "click" => built.on_click(message),
+                "dblclick" => built.on_dblclick(message),
                 "select" => built.on_select(move |item| format!("{message}:{item}")),
+                "activate" => built.on_activate(move |item| format!("{message}:{item}")),
                 "toggle" => built.on_toggle(move |collapsed| format!("{message}:{collapsed}")),
                 "change" => built.on_change(move |change| format!("{message}:{}", change.value)),
                 other => fail(&format!("unknown trigger {other}")),
@@ -302,9 +365,9 @@ fn surface_options(value: &Value) -> SurfaceOptions {
     options
 }
 
-/// The session's options for a `start` step.
-fn session_options(step: &Value) -> Options {
-    let mut options = Options::new().record(None).timeout(HELLO_TIMEOUT);
+/// The session's options for a `start` step, waiting `timeout` for `hello`.
+fn session_options(step: &Value, timeout: Duration) -> Options {
+    let mut options = Options::new().record(None).timeout(timeout);
     if let Some(app) = step.get("app") {
         options = options.app(text(app));
     }
@@ -373,14 +436,21 @@ fn body(verb: &str, data: &[u8]) -> Value {
 }
 
 /// The TSP messages and other bytes in what the session wrote, in order; the pieces of a
-/// chunked message (`c=`, `m=1`) are joined into one message without those parameters.
+/// chunked message (`c=`, `m=1`) are joined into one message with the first piece's
+/// parameters but `c` and `m`. It stops on a sequence it cannot read one way: a later
+/// piece whose chunk id differs or whose other parameters differ from the first's, or
+/// bytes or another message inside a chunk sequence.
 fn decode(written: &[u8]) -> Vec<Value> {
     let mut out = Vec::new();
     let mut other = Vec::new();
-    let mut joining: Option<(String, Vec<(String, String)>, Vec<u8>)> = None;
+    // The chunk id, verb, parameters and body so far of the message being joined.
+    let mut joining: Option<(String, String, Vec<(String, String)>, Vec<u8>)> = None;
     let mut at = 0;
     while at < written.len() {
         if !written[at..].starts_with(b"\x1b_tsp;") {
+            if joining.is_some() {
+                fail("bytes fall inside a chunk sequence");
+            }
             other.push(written[at]);
             at += 1;
             continue;
@@ -403,18 +473,28 @@ fn decode(written: &[u8]) -> Vec<Value> {
             params.push((key, value));
             rest = &rest[length..];
         }
-        let chunked = params.iter().any(|(key, _)| key == "c");
+        let chunk = params.iter().find(|(key, _)| key == "c").map(|(_, value)| value.clone());
         let more = params.iter().any(|(key, value)| key == "m" && value == "1");
         params.retain(|(key, _)| key != "c" && key != "m");
-        let (verb, params, data) = if chunked {
-            let joined = joining.get_or_insert_with(|| (verb, params, Vec::new()));
-            joined.2.extend_from_slice(rest);
-            if more {
-                continue;
+        let (verb, params, data) = match (joining.take(), chunk) {
+            (None, None) => (verb, params, rest.to_vec()),
+            (Some(_), None) => fail("another message falls inside a chunk sequence"),
+            (first, Some(chunk)) => {
+                let (id, first_verb, first_params, mut data) =
+                    first.unwrap_or_else(|| (chunk.clone(), verb.clone(), params.clone(), Vec::new()));
+                if chunk != id || verb != first_verb {
+                    fail("a chunk sequence's pieces differ in chunk id or verb");
+                }
+                if !params.is_empty() && params != first_params {
+                    fail("a later piece's parameters differ from the first piece's");
+                }
+                data.extend_from_slice(rest);
+                if more {
+                    joining = Some((id, first_verb, first_params, data));
+                    continue;
+                }
+                (first_verb, first_params, data)
             }
-            joining.take().unwrap_or_else(|| fail("a chunk ends nothing"))
-        } else {
-            (verb, params, rest.to_vec())
         };
         let params: Vec<Value> = params.into_iter().map(|(key, value)| json!([key, value])).collect();
         let body = body(&verb, &data);
@@ -476,8 +556,11 @@ impl Play {
         let name = step["call"].as_str().unwrap_or_else(|| fail("a call is named"));
         match name {
             "start" => {
+                // The script lets the `hello` wait run out when a `wait` step follows the
+                // input steps after `start`; else its input answers or ends the wait.
+                let timeout = if self.pipes.borrow().wait.is_some() { HELLO_TIMEOUT } else { ANSWERED_TIMEOUT };
                 let terminal = Scripted(Rc::clone(&self.pipes));
-                match Session::with_terminal(terminal, session_options(step)) {
+                match Session::with_terminal(terminal, session_options(step, timeout)) {
                     Ok(session) => {
                         let spoken = session.is_some();
                         self.session = session;
@@ -574,16 +657,91 @@ impl Play {
     }
 }
 
+/// Whether each input step leaves an escape sequence, a string, a paste or a UTF-8
+/// character unfinished, reading the steps' input in order; a `wait` step ends whatever
+/// is unfinished, as the session's flush timer does.
+fn unfinished(steps: &[Value], inputs: &[Option<Vec<u8>>]) -> Vec<bool> {
+    enum State {
+        Ground,
+        Escape,
+        Csi(Vec<u8>),
+        Ss3,
+        Text,
+        TextEscape,
+        Paste(usize),
+        Utf8(u8),
+    }
+    const PASTE_END: &[u8] = b"\x1b[201~";
+    let mut state = State::Ground;
+    let mut out = Vec::with_capacity(steps.len());
+    for (step, input) in steps.iter().zip(inputs) {
+        if step.get("wait").is_some() {
+            state = State::Ground;
+        }
+        for &byte in input.iter().flatten() {
+            state = match state {
+                State::Ground | State::Utf8(0) => match byte {
+                    0x1b => State::Escape,
+                    0xc2..=0xdf => State::Utf8(1),
+                    0xe0..=0xef => State::Utf8(2),
+                    0xf0..=0xf4 => State::Utf8(3),
+                    _ => State::Ground,
+                },
+                State::Utf8(left) if byte & 0xc0 == 0x80 => State::Utf8(left - 1),
+                State::Utf8(_) => State::Ground,
+                State::Escape => match byte {
+                    b'[' => State::Csi(Vec::new()),
+                    b'O' => State::Ss3,
+                    b'_' | b']' | b'P' | b'X' | b'^' => State::Text,
+                    _ => State::Ground,
+                },
+                State::Csi(mut seen) => match byte {
+                    0x40..=0x7e if seen == b"200" && byte == b'~' => State::Paste(0),
+                    0x40..=0x7e => State::Ground,
+                    _ => {
+                        seen.push(byte);
+                        State::Csi(seen)
+                    }
+                },
+                State::Ss3 => State::Ground,
+                State::Text => match byte {
+                    0x07 => State::Ground,
+                    0x1b => State::TextEscape,
+                    _ => State::Text,
+                },
+                State::TextEscape => match byte {
+                    b'\\' => State::Ground,
+                    0x1b => State::TextEscape,
+                    _ => State::Text,
+                },
+                State::Paste(matched) if byte == PASTE_END[matched] => {
+                    if matched + 1 == PASTE_END.len() { State::Ground } else { State::Paste(matched + 1) }
+                }
+                State::Paste(_) => State::Paste(usize::from(byte == 0x1b)),
+            };
+        }
+        out.push(input.is_some() && !matches!(state, State::Ground | State::Utf8(0)));
+    }
+    out
+}
+
 /// Plays one script and returns its line.
 fn play(script: &Value, hello: &Map<String, Value>) -> Value {
     let name = text(&script["script"]);
+    let follow = script["follow"].clone();
     let steps = script["steps"].as_array().unwrap_or_else(|| fail("steps are a list"));
     let inputs: Vec<Option<Vec<u8>>> = steps
         .iter()
         .map(|step| step.get("input").map(|parts| input_bytes(parts, hello)))
         .collect();
+    if let Some(close) = steps.iter().position(|step| step["call"] == "close")
+        && close + 1 != steps.len()
+    {
+        fail(&format!("{name}: `close` is a script's last step"));
+    }
+    let pipes = Pipes { script: name.clone(), unfinished: unfinished(steps, &inputs), ..Pipes::default() };
     let mut play = Play {
-        pipes: Rc::new(RefCell::new(Pipes::default())),
+        pipes: Rc::new(RefCell::new(pipes)),
         session: None,
         surfaces: Vec::new(),
         results: vec![Value::Null; steps.len()],
@@ -595,6 +753,9 @@ fn play(script: &Value, hello: &Map<String, Value>) -> Value {
         play.pipes.borrow_mut().current = at;
         if let Some(data) = &inputs[at] {
             play.pipes.borrow_mut().readable.push_back((at, data.clone()));
+            at += 1;
+        } else if let Some(prefix) = step.get("fail") {
+            play.pipes.borrow_mut().fail.push_back(text(prefix).into_bytes());
             at += 1;
         } else if let Some(wait) = step.get("wait") {
             if wait != "keys" {
@@ -643,11 +804,15 @@ fn play(script: &Value, hello: &Map<String, Value>) -> Value {
             drop(pipes);
         }
         play.drain();
+        play.pipes.borrow().guard();
     }
     if play.session.is_some() {
         fail(&format!("{name}: a script ends by closing its session"));
     }
     let pipes = play.pipes.borrow();
+    if !pipes.fail.is_empty() {
+        fail(&format!("{name}: a write the script fails was never made"));
+    }
     let lines: Vec<Value> = steps
         .iter()
         .enumerate()
@@ -666,6 +831,7 @@ fn play(script: &Value, hello: &Map<String, Value>) -> Value {
                         written.extend_from_slice(data);
                         json!({ "write": bytes(data) })
                     }
+                    Effect::Failed(data) => json!({ "failed": bytes(data) }),
                     Effect::Modes(paste, kitty) => json!({ "modes": [paste, kitty] }),
                     Effect::Restore => json!({ "restore": true }),
                 })
@@ -679,7 +845,7 @@ fn play(script: &Value, hello: &Map<String, Value>) -> Value {
             })
         })
         .collect();
-    json!({ "script": name, "steps": lines })
+    json!({ "script": name, "follow": follow, "steps": lines })
 }
 
 fn main() {

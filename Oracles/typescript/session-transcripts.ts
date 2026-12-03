@@ -9,13 +9,16 @@
 // the Bun `mise.toml` pins, and compares the output with the committed file.
 //
 // The session runs over a terminal of the oracle's own (an input that emits only the
-// script's bytes, an output that keeps every write). After each step the oracle lets the
-// session run until it has nothing left to do (one macrotask turn, which drains every
-// promise the step started), so what it writes and hands the program belongs to that step.
-// Only three things wait on the SDK's own timers, each far longer than the timer: a `hello`
-// wait (`timeout` 20 ms when the script lets it run out), a `keys` wait (100 ms against the
-// session's 30 ms flush), and `close` (its 50 ms drain). Nothing answers on a timer, so
-// every run writes the same file.
+// script's bytes, an output that keeps every write and refuses the ones a `fail` step
+// names by throwing). After each step the oracle lets the session run until it has nothing
+// left to do (one macrotask turn, which drains every promise the step started), so what it
+// writes and hands the program belongs to that step. Three things wait on the SDK's own
+// timers, each far longer than the timer: a `hello` wait (`timeout` 20 ms when the script
+// lets it run out), a `keys` wait (100 ms against the session's 30 ms flush), and `close`
+// (its 50 ms drain). Nothing answers on a timer. The 30 ms flush timer can still decide an
+// outcome when a step leaves a sequence unfinished: when 15 ms pass before the oracle sends
+// the next step, it stops with `RACED` and writes nothing, and the harness runs it again;
+// so every file it writes is the same.
 
 import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
@@ -81,6 +84,10 @@ const HELLO_TIMEOUT = 20;
 const ANSWERED_TIMEOUT = 10_000;
 /** How long a `keys` wait gives the session to decide that an escape is a key on its own. */
 const KEY_WAIT = 100;
+/** How long a sequence a step left unfinished may wait for the next step: half the session's 30 ms flush timer. */
+const RACE = 15;
+/** The exit status when a step outlived `RACE`; the harness runs the oracle again. */
+const RACED = 3;
 
 const encoder = new TextEncoder();
 const strict = new TextDecoder('utf-8', { fatal: true });
@@ -151,25 +158,92 @@ function frame(verb: string, body: Json, framing: string | undefined): string {
 /** The bytes of an input step's parts, as the Rust oracle makes them. */
 function inputBytes(parts: Json, hello: JsonObject): Uint8Array {
   if (!Array.isArray(parts)) fail('an input is a list of parts');
-  let out = '';
+  const out: number[] = [];
   for (const part of parts) {
     if (typeof part === 'string') {
-      out += part;
+      out.push(...encoder.encode(part));
       continue;
     }
     const fields = part as JsonObject;
+    if (typeof fields['base64'] === 'string') {
+      out.push(...Buffer.from(fields['base64'], 'base64'));
+      continue;
+    }
     const framing = typeof fields['frame'] === 'string' ? fields['frame'] : undefined;
     if (fields['hello'] !== undefined) {
-      out += frame('r', { ...hello, ...(fields['hello'] as JsonObject) }, framing);
+      out.push(...encoder.encode(frame('r', { ...hello, ...(fields['hello'] as JsonObject) }, framing)));
     } else if (fields['reply'] !== undefined) {
-      out += frame('r', fields['reply'], framing);
+      out.push(...encoder.encode(frame('r', fields['reply'], framing)));
     } else if (fields['event'] !== undefined) {
-      out += frame('e', fields['event'], framing);
+      out.push(...encoder.encode(frame('e', fields['event'], framing)));
     } else {
       fail(`unknown input part ${JSON.stringify(part)}`);
     }
   }
-  return encoder.encode(out);
+  return Uint8Array.from(out);
+}
+
+/**
+ * Whether each input step leaves an escape sequence, a string, a paste or a UTF-8
+ * character unfinished, reading the steps' input in order; a `wait` step ends whatever is
+ * unfinished, as the session's flush timer does.
+ */
+function unfinished(steps: readonly JsonObject[], inputs: readonly (Uint8Array | undefined)[]): boolean[] {
+  const PASTE_END = [...encoder.encode('\x1b[201~')];
+  type State = 'ground' | 'escape' | 'csi' | 'ss3' | 'text' | 'textEscape' | 'paste' | 'utf8';
+  let state: State = 'ground';
+  let csi: number[] = [];
+  let matched = 0;
+  let left = 0;
+  return steps.map((step, index) => {
+    if (step['wait'] !== undefined) state = 'ground';
+    const data = inputs[index];
+    for (const byte of data ?? []) {
+      if (state === 'utf8' && left === 0) state = 'ground';
+      switch (state) {
+        case 'ground':
+          if (byte === 0x1b) state = 'escape';
+          else if (byte >= 0xc2 && byte <= 0xdf) [state, left] = ['utf8', 1];
+          else if (byte >= 0xe0 && byte <= 0xef) [state, left] = ['utf8', 2];
+          else if (byte >= 0xf0 && byte <= 0xf4) [state, left] = ['utf8', 3];
+          break;
+        case 'utf8':
+          if ((byte & 0xc0) === 0x80) left--;
+          else state = 'ground';
+          break;
+        case 'escape':
+          if (byte === 0x5b) [state, csi] = ['csi', []];
+          else if (byte === 0x4f) state = 'ss3';
+          else if ([0x5f, 0x5d, 0x50, 0x58, 0x5e].includes(byte)) state = 'text';
+          else state = 'ground';
+          break;
+        case 'csi':
+          if (byte >= 0x40 && byte <= 0x7e) {
+            const paste = byte === 0x7e && String.fromCharCode(...csi) === '200';
+            [state, matched] = [paste ? 'paste' : 'ground', 0];
+          } else csi.push(byte);
+          break;
+        case 'ss3':
+          state = 'ground';
+          break;
+        case 'text':
+          if (byte === 0x07) state = 'ground';
+          else if (byte === 0x1b) state = 'textEscape';
+          break;
+        case 'textEscape':
+          if (byte === 0x5c) state = 'ground';
+          else if (byte !== 0x1b) state = 'text';
+          break;
+        case 'paste':
+          if (byte === PASTE_END[matched]) {
+            matched++;
+            if (matched === PASTE_END.length) state = 'ground';
+          } else matched = byte === 0x1b ? 1 : 0;
+          break;
+      }
+    }
+    return data !== undefined && state !== 'ground' && !(state === 'utf8' && left === 0);
+  });
 }
 
 /** Whether `rest` starts with a `key=value;` parameter of the wire. */
@@ -215,15 +289,19 @@ const ST = [0x1b, 0x5c];
 
 /**
  * The TSP messages and other bytes in what the session wrote, in order; the pieces of a
- * chunked message (`c=`, `m=1`) are joined into one message without those parameters.
+ * chunked message (`c=`, `m=1`) are joined into one message with the first piece's
+ * parameters but `c` and `m`. It stops on a sequence it cannot read one way: a later piece
+ * whose chunk id differs or whose other parameters differ from the first's, or bytes or
+ * another message inside a chunk sequence.
  */
 function decode(written: Uint8Array): Json[] {
   const out: Json[] = [];
   let other: number[] = [];
-  let joining: { verb: string; params: [string, string][]; data: number[] } | undefined;
+  let joining: { id: string; verb: string; params: [string, string][]; data: number[] } | undefined;
   let at = 0;
   while (at < written.length) {
     if (!startsWith(written, at, APC_TSP)) {
+      if (joining) fail('bytes fall inside a chunk sequence');
       other.push(written[at]!);
       at++;
       continue;
@@ -247,19 +325,24 @@ function decode(written: Uint8Array): Json[] {
       params.push([found[0], found[1]]);
       rest = rest.subarray(found[2]);
     }
-    const chunked = params.some(([key]) => key === 'c');
+    const chunk = params.find(([key]) => key === 'c')?.[1];
     const more = params.some(([key, value]) => key === 'm' && value === '1');
     params = params.filter(([key]) => key !== 'c' && key !== 'm');
     let data: Uint8Array;
-    if (chunked) {
-      joining ??= { verb, params, data: [] };
+    if (chunk === undefined) {
+      if (joining) fail('another message falls inside a chunk sequence');
+      data = rest;
+    } else {
+      joining ??= { id: chunk, verb, params, data: [] };
+      if (chunk !== joining.id || verb !== joining.verb) fail("a chunk sequence's pieces differ in chunk id or verb");
+      if (params.length > 0 && JSON.stringify(params) !== JSON.stringify(joining.params)) {
+        fail("a later piece's parameters differ from the first piece's");
+      }
       joining.data.push(...rest);
       if (more) continue;
       ({ verb, params } = joining);
       data = Uint8Array.from(joining.data);
       joining = undefined;
-    } else {
-      data = rest;
     }
     out.push({ verb, params, body: body(verb, data) });
   }
@@ -269,7 +352,7 @@ function decode(written: Uint8Array): Json[] {
 }
 
 /** What the session did to its terminal. */
-type Effect = { write: Uint8Array } | { raw: boolean };
+type Effect = { write: Uint8Array } | { failed: Uint8Array } | { raw: boolean };
 
 /** The terminal's side: an input that emits only the script's bytes, an output that keeps writes. */
 class Terminal extends EventEmitter {
@@ -278,6 +361,19 @@ class Terminal extends EventEmitter {
   /** The step that what happens now belongs to. */
   current = 0;
   readonly effects: [number, Effect][] = [];
+  /** Prefixes of the writes the terminal refuses, the first in line first. */
+  readonly fail: Uint8Array[] = [];
+  /** The step whose unfinished input was sent last, and when. */
+  racing: [number, number] | undefined;
+
+  constructor(
+    /** The script, for the message of a lost race. */
+    readonly script: string,
+    /** Whether each step's input leaves a sequence unfinished. */
+    readonly unfinished: readonly boolean[]
+  ) {
+    super();
+  }
 
   setRawMode(mode: boolean): void {
     this.isRaw = mode;
@@ -286,12 +382,34 @@ class Terminal extends EventEmitter {
 
   write(data: Uint8Array | string): boolean {
     const written = typeof data === 'string' ? encoder.encode(data) : Uint8Array.from(data);
+    const prefix = this.fail[0];
+    if (prefix && startsWith(written, 0, [...prefix])) {
+      this.fail.shift();
+      this.effects.push([this.current, { failed: written }]);
+      throw new Error('scripted write failure');
+    }
     this.effects.push([this.current, { write: written }]);
     return true;
   }
 
-  send(data: Uint8Array): void {
+  /** Sends a step's input, once the step before it can no longer have lost its race. */
+  send(data: Uint8Array, step: number): void {
+    this.guard();
+    this.racing = this.unfinished[step] ? [step, performance.now()] : undefined;
     this.emit('data', data);
+  }
+
+  /** Stops the oracle when the session may have flushed the sequence a step left unfinished. */
+  guard(): void {
+    if (!this.racing) return;
+    const [step, since] = this.racing;
+    const waited = performance.now() - since;
+    if (waited < RACE) return;
+    console.error(
+      `session-transcripts: ${this.script} step ${step}: the next step came ${Math.round(waited)} ms after ` +
+        "this step left a sequence unfinished, against the session's 30 ms flush timer"
+    );
+    process.exit(RACED);
   }
 }
 
@@ -334,6 +452,7 @@ function viewNode(value: Json, hand: Hand): unknown {
       if (kind === 'menu') menu[act] = event;
       else if (kind === 'hold') hold[act] = event;
       else if (kind === 'action') action[act] = event;
+      else if (kind === 'item') action[act] = (e: NodeEvent) => hand(`${message}:${text(e['item'] ?? '')}`, e);
       else fail(`unknown trigger ${trigger}`);
       continue;
     }
@@ -341,8 +460,14 @@ function viewNode(value: Json, hand: Hand): unknown {
       case 'click':
         props['onClick'] = event;
         break;
+      case 'dblclick':
+        props['onDblClick'] = event;
+        break;
       case 'select':
         props['onSelect'] = (e: NodeEvent) => hand(`${message}:${text(e['item'])}`, e);
+        break;
+      case 'activate':
+        props['onActivate'] = (e: NodeEvent) => hand(`${message}:${text(e['item'])}`, e);
         break;
       case 'toggle':
         props['onToggle'] = (e: NodeEvent) => hand(`${message}:${String(e['collapsed'])}`, e);
@@ -379,15 +504,18 @@ function error(thrown: unknown): Json {
 
 /** One script played against one session. */
 class Play {
-  readonly terminal = new Terminal();
+  readonly terminal: Terminal;
   session: Session | null = null;
   readonly surfaces: Surface[] = [];
   readonly results: Json[];
   readonly received: Json[][];
   /** Whether the session has ended (`close`, or a `start` that failed). */
   ended = false;
+  /** Whether a `next` is waiting. */
+  listening = false;
 
-  constructor(steps: number) {
+  constructor(terminal: Terminal, steps: number) {
+    this.terminal = terminal;
     this.results = Array.from({ length: steps }, () => null);
     this.received = Array.from({ length: steps }, () => []);
   }
@@ -401,15 +529,25 @@ class Play {
     return this.session ?? fail('a call without a session');
   }
 
-  /** Keeps one `next` waiting, so the program takes every input as the session hands it over. */
+  /**
+   * Keeps one `next` waiting, so the program takes every input as the session hands it
+   * over; a `next` that fails is the current step's result, and the next step listens again.
+   */
   listen(): void {
-    void this.live()
-      .next()
-      .then(input => {
+    if (this.listening || this.ended || !this.session) return;
+    this.listening = true;
+    this.session.next().then(
+      input => {
+        this.listening = false;
         if (input === null) return;
         this.hand(input.type === 'key' ? { key: input.key } : { event: input.event.raw });
         this.listen();
-      });
+      },
+      thrown => {
+        this.listening = false;
+        this.results[this.terminal.current] = error(thrown);
+      }
+    );
   }
 
   surface(step: JsonObject): Surface {
@@ -495,22 +633,39 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
   const name = text(script['script']);
   const steps = script['steps'] as JsonObject[];
   const inputs = steps.map(step => (step['input'] === undefined ? undefined : inputBytes(step['input'], hello)));
-  const state = new Play(steps.length);
-  const terminal = state.terminal;
+  const close = steps.findIndex(step => step['call'] === 'close');
+  if (close >= 0 && close !== steps.length - 1) fail(`${name}: \`close\` is a script's last step`);
+  const terminal = new Terminal(name, unfinished(steps, inputs));
+  const state = new Play(terminal, steps.length);
+  /** Sends an input step; what the session's handling of it throws is the step's result. */
+  const feed = (step: number): void => {
+    terminal.current = step;
+    try {
+      terminal.send(inputs[step]!, step);
+    } catch (thrown) {
+      state.results[step] = error(thrown);
+    }
+  };
   let at = 0;
   while (at < steps.length) {
     const step = steps[at]!;
     terminal.current = at;
+    state.listen();
     const data = inputs[at];
     if (data) {
       if (state.ended) fail(`${name}: input after the session ended`);
-      terminal.send(data);
+      feed(at);
+      at++;
+    } else if (step['fail'] !== undefined) {
+      terminal.fail.push(encoder.encode(text(step['fail'])));
       at++;
     } else if (step['wait'] !== undefined) {
       if (step['wait'] !== 'keys') fail(`${name}: a ${String(step['wait'])} wait must follow the call that waits`);
+      // The script lets the session's own deadline pass, flush timer included.
+      terminal.racing = undefined;
       await sleep(KEY_WAIT);
       at++;
-    } else if (step['call'] === 'start' || step['call'] === 'blobs' || step['call'] === 'close') {
+    } else if (step['call'] === 'start' || step['call'] === 'blobs') {
       // A call that waits for the terminal gets the input steps after it, one at a time,
       // until it returns; when they run out and a `wait` follows, its own timer runs out.
       let result: Json = null;
@@ -532,20 +687,21 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
           features: step['features'] ?? undefined,
           bracketedPaste: step['bracketedPaste'] ?? undefined,
           kittyKeyboard: step['kittyKeyboard'] ?? undefined,
-        }).then(session => {
-          if (session) {
-            state.session = session;
-            state.listen();
-          } else state.ended = true;
-          return session !== null;
-        });
-      } else if (step['call'] === 'blobs') {
-        pending = state.live().blobs(step['ids']);
+        }).then(
+          session => {
+            if (session) {
+              state.session = session;
+              state.listen();
+            } else state.ended = true;
+            return session !== null;
+          },
+          thrown => {
+            state.ended = true;
+            throw thrown;
+          }
+        );
       } else {
-        pending = state.live().close().then(() => {
-          state.ended = true;
-          return null;
-        });
+        pending = state.live().blobs(step['ids']);
       }
       pending = pending.then(
         value => value,
@@ -557,17 +713,24 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
       });
       await settle();
       while (!done && inputs[at + 1]) {
-        at++;
-        terminal.current = at;
-        terminal.send(inputs[at]!);
+        feed(++at);
         await settle();
       }
       if (!done && steps[at + 1]?.['wait'] !== undefined) {
         at++;
         terminal.current = at;
+        terminal.racing = undefined;
       }
       if (!done) await pending;
       state.results[at] = result;
+      at++;
+    } else if (step['call'] === 'close') {
+      // The script's last step: no input follows it.
+      state.results[at] = await state.live().close().then(
+        () => null,
+        thrown => error(thrown)
+      );
+      state.ended = true;
       at++;
     } else {
       if (!state.session) fail(`${name}: a call without a session`);
@@ -575,8 +738,10 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
       at++;
     }
     await settle();
+    terminal.guard();
   }
   if (!state.ended) fail(`${name}: a script ends by closing its session`);
+  if (terminal.fail.length > 0) fail(`${name}: a write the script fails was never made`);
   const lines = steps.map((step, index) => {
     const shown: JsonObject = { ...step };
     const data = inputs[index];
@@ -589,6 +754,7 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
           written.push(...effect.write);
           return { write: bytes(effect.write) };
         }
+        if ('failed' in effect) return { failed: bytes(effect.failed) };
         return { raw: effect.raw };
       });
     return {
@@ -599,7 +765,7 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
       received: state.received[index]!,
     };
   });
-  return { script: name, steps: lines };
+  return { script: name, follow: script['follow']!, steps: lines };
 }
 
 const scripts = JSON.parse(readFileSync(new URL('../session-scripts.json', import.meta.url), 'utf8')) as JsonObject;

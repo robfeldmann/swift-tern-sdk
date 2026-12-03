@@ -31,6 +31,7 @@
   "scripts": [
     {
       "script": "handshake-answered",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -58,6 +59,7 @@
     },
     {
       "script": "handshake-da1-alone",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -76,6 +78,7 @@
     },
     {
       "script": "handshake-unanswered",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -92,6 +95,7 @@
     },
     {
       "script": "handshake-da1-first",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -112,7 +116,42 @@
       ]
     },
     {
+      "script": "handshake-da1-late",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            }
+          ]
+        },
+        {
+          "input": [
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "input": [
+            "z"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "handshake-osc-bel",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -141,6 +180,7 @@
     },
     {
       "script": "handshake-osc-st",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -168,7 +208,8 @@
       ]
     },
     {
-      "script": "handshake-split-reply",
+      "script": "handshake-osc-split",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -180,12 +221,12 @@
         },
         {
           "input": [
-            "\u001b_tsp;r;{\"r\":\"hello\",\"v\":1,\"term\":\"tern\","
+            "\u001b]877;tsp;r;{\"r\":\"hello\",\"v\":1,\"term\":\"ter"
           ]
         },
         {
           "input": [
-            "\"credits\":1}\u001b\\\u001b[?62;22c"
+            "n\",\"ver\":\"1.0\",\"kinds\":[\"col\",\"row\",\"text\",\"button\",\"input\",\"list\",\"form\",\"checkbox\"],\"features\":[\"blobs\"],\"apc\":65536,\"credits\":2,\"cols\":80,\"cell\":{\"w\":8,\"h\":16},\"dark\":true,\"reduceMotion\":false,\"hour12\":false}\u0007\u001b[?62;22c"
           ]
         },
         {
@@ -197,7 +238,70 @@
       ]
     },
     {
+      "script": "handshake-split-reply",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            "\u001b_tsp;r;{\"r\":\"hello\",\"v\":1,\"term\":\"tern\",\"ver\":\""
+          ]
+        },
+        {
+          "input": [
+            "1.0\",\"kinds\":[\"col\",\"row\",\"text\",\"button\",\"input\",\"list\",\"form\",\"checkbox\"],\"features\":[\"blobs\"],\"apc\":65536,\"credits\":2,\"cols\":80,\"cell\":{\"w\":8,\"h\":16},\"dark\":true,\"reduceMotion\":false,\"hour12\":false}\u001b\\\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "caps"
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "handshake-key-before-split-hello",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            "k"
+          ]
+        },
+        {
+          "input": [
+            "\u001b_tsp;r;{\"r\":\"hello\",\"v\":1,\"term\":\"tern\",\"ver\":\""
+          ]
+        },
+        {
+          "input": [
+            "1.0\",\"kinds\":[\"col\",\"row\",\"text\",\"button\",\"input\",\"list\",\"form\",\"checkbox\"],\"features\":[\"blobs\"],\"apc\":65536,\"credits\":2,\"cols\":80,\"cell\":{\"w\":8,\"h\":16},\"dark\":true,\"reduceMotion\":false,\"hour12\":false}\u001b\\\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "handshake-trailing-input",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -232,6 +336,7 @@
     },
     {
       "script": "handshake-modes-off",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -258,6 +363,7 @@
     },
     {
       "script": "handshake-modes-kitty",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -266,6 +372,7 @@
           "features": [
             "blobs"
           ],
+          "bracketedPaste": false,
           "kittyKeyboard": true
         },
         {
@@ -282,7 +389,35 @@
       ]
     },
     {
+      "script": "handshake-modes-paste",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ],
+          "bracketedPaste": true,
+          "kittyKeyboard": false
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "handshake-minimal-hello",
+      "follow": "typescript",
       "steps": [
         {
           "call": "start",
@@ -310,6 +445,7 @@
     },
     {
       "script": "handshake-hello-fields",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -348,6 +484,7 @@
     },
     {
       "script": "capabilities-updated",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -436,6 +573,7 @@
     },
     {
       "script": "surfaces-opened",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -486,9 +624,72 @@
           }
         },
         {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 3,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "b"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "surfaces-id-twice",
+      "follow": "neither",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
           "call": "open",
           "surface": {
-            "id": "s1"
+            "id": "a"
+          }
+        },
+        {
+          "call": "open",
+          "surface": {
+            "id": "a"
           }
         },
         {
@@ -508,7 +709,7 @@
         },
         {
           "call": "render",
-          "surface": 4,
+          "surface": 1,
           "view": {
             "main": [
               {
@@ -522,12 +723,39 @@
           }
         },
         {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "a",
+                "s": 1
+              }
+            }
+          ]
+        },
+        {
           "call": "close"
         }
       ]
     },
     {
       "script": "surface-adopted",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -627,6 +855,7 @@
     },
     {
       "script": "surface-adopted-unknown",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -688,6 +917,7 @@
     },
     {
       "script": "surface-reopened",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -759,6 +989,7 @@
     },
     {
       "script": "credits-withheld",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -899,6 +1130,7 @@
     },
     {
       "script": "credits-one",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -995,7 +1227,309 @@
       ]
     },
     {
+      "script": "credits-three",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 3
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abc"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcd"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcde"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 2
+              }
+            }
+          ]
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcdef"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 4
+              }
+            }
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "credits-four",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 4
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abc"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcd"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcde"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcdef"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 2
+              }
+            }
+          ]
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcdefg"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 5
+              }
+            }
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "render-unchanged",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1079,6 +1613,7 @@
     },
     {
       "script": "acks-unusual",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1149,10 +1684,123 @@
               "event": {
                 "ev": "ack",
                 "sf": "s1",
+                "s": 0
+              }
+            }
+          ]
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abc"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 1
+              }
+            }
+          ]
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abcd"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "acks-ahead",
+      "follow": "typescript",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
                 "s": 9
               }
             }
           ]
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
         },
         {
           "call": "render",
@@ -1185,12 +1833,87 @@
           }
         },
         {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "acks-after-gone",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {
+            "id": "g"
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "gone",
+                "ids": [
+                  "g"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "input": [
             {
               "event": {
                 "ev": "ack",
-                "sf": "s1",
-                "s": 0
+                "sf": "g",
+                "s": 1
               }
             }
           ]
@@ -1204,7 +1927,7 @@
                 "k": "text",
                 "p": {
                   "key": "t",
-                  "text": "abcde"
+                  "text": "abc"
                 }
               }
             ]
@@ -1216,7 +1939,196 @@
       ]
     },
     {
+      "script": "acks-after-close-surface",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "closeSurface",
+          "surface": 0,
+          "keep": true
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 1
+              }
+            }
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "acks-reopened-id",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {
+            "id": "a"
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "closeSurface",
+          "surface": 0,
+          "keep": false
+        },
+        {
+          "call": "open",
+          "surface": {
+            "id": "a"
+          }
+        },
+        {
+          "call": "render",
+          "surface": 1,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "b"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 1,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "bc"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "a",
+                "s": 1
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "a",
+                "s": 2
+              }
+            }
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "listen-off",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1305,6 +2217,7 @@
     },
     {
       "script": "stylesheets",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1388,6 +2301,7 @@
     },
     {
       "script": "operations",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1510,6 +2424,7 @@
     },
     {
       "script": "operations-while-blocked",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1603,7 +2518,127 @@
       ]
     },
     {
+      "script": "focus-blocked-unsent",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              },
+              {
+                "k": "text",
+                "p": {
+                  "key": "m",
+                  "text": "modal"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "focus",
+          "surface": 0,
+          "id": "main.m"
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "abc"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "focus",
+          "surface": 0,
+          "id": "main.t"
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 1
+              }
+            }
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "surface-gone",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1740,6 +2775,7 @@
     },
     {
       "script": "surface-closed",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1819,6 +2855,7 @@
     },
     {
       "script": "blobs",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1877,6 +2914,7 @@
     },
     {
       "script": "blobs-input-while-waiting",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1938,7 +2976,121 @@
       ]
     },
     {
+      "script": "blobs-key-then-reply",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "blobs",
+          "ids": [
+            "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          ]
+        },
+        {
+          "input": [
+            "k"
+          ]
+        },
+        {
+          "input": [
+            {
+              "reply": {
+                "r": "blobs",
+                "have": [
+                  "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "call": "caps"
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "blobs-event-before-reply",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "blobs",
+          "ids": [
+            "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "theme",
+                "dark": false
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "reply": {
+                "r": "blobs",
+                "have": []
+              }
+            }
+          ]
+        },
+        {
+          "call": "caps"
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "chunked",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -1995,6 +3147,7 @@
     },
     {
       "script": "events-routed",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2288,7 +3441,215 @@
       ]
     },
     {
+      "script": "events-routed-gestures",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "g",
+                  "text": "G",
+                  "actions": {
+                    "click": "sort=name",
+                    "dblclick": "open=detail"
+                  }
+                },
+                "on": {
+                  "click": "sorted",
+                  "dblclick": "opened"
+                }
+              },
+              {
+                "k": "list",
+                "p": {
+                  "key": "l"
+                },
+                "on": {
+                  "select": "list",
+                  "activate": "go"
+                },
+                "c": [
+                  {
+                    "k": "text",
+                    "p": {
+                      "key": "a",
+                      "text": "A"
+                    },
+                    "on": {
+                      "select": "item"
+                    }
+                  },
+                  {
+                    "k": "text",
+                    "p": {
+                      "key": "b",
+                      "text": "B"
+                    }
+                  }
+                ]
+              },
+              {
+                "k": "table",
+                "p": {
+                  "key": "jobs"
+                },
+                "on": {
+                  "item:retry": "retry"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "action",
+                "sf": "s1",
+                "id": "main.g",
+                "act": "sort",
+                "value": "name"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "action",
+                "sf": "s1",
+                "id": "main.g",
+                "act": "open",
+                "value": "detail"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "action",
+                "sf": "s1",
+                "id": "main.g",
+                "act": "sort=name"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "action",
+                "sf": "s1",
+                "id": "main.g",
+                "act": "sort",
+                "value": "size"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "action",
+                "sf": "s1",
+                "id": "main.g",
+                "act": "click"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "select",
+                "sf": "s1",
+                "id": "main.l",
+                "item": "main.l.a"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "select",
+                "sf": "s1",
+                "id": "main.l",
+                "item": "main.l.b"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "activate",
+                "sf": "s1",
+                "id": "main.l",
+                "item": "main.l.b"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "action",
+                "sf": "s1",
+                "id": "main.jobs",
+                "act": "retry",
+                "item": "r7"
+              }
+            }
+          ]
+        },
+        {
+          "input": [
+            "q"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "duplicate-keys",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2356,6 +3717,7 @@
     },
     {
       "script": "close-with-surfaces",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2449,6 +3811,7 @@
     },
     {
       "script": "close-without-surfaces",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2474,6 +3837,7 @@
     },
     {
       "script": "keys",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2525,7 +3889,122 @@
       ]
     },
     {
+      "script": "input-split-st",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "input": [
+            "\u001b_tsp;e;{\"ev\":\"theme\",\"dark\":false}\u001b"
+          ]
+        },
+        {
+          "input": [
+            "\\"
+          ]
+        },
+        {
+          "call": "caps"
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "input-split-utf8",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "input": [
+            "ol",
+            {
+              "base64": "ww=="
+            }
+          ]
+        },
+        {
+          "input": [
+            {
+              "base64": "qQ=="
+            },
+            "!"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "input-split-paste-end",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "input": [
+            "\u001b[200~hi\u001b[20"
+          ]
+        },
+        {
+          "input": [
+            "1~z"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
       "script": "clipboard",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2560,6 +4039,7 @@
     },
     {
       "script": "unknown-replies",
+      "follow": "rust",
       "steps": [
         {
           "call": "start",
@@ -2599,6 +4079,194 @@
         },
         {
           "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "write-failed-frame",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {
+            "mode": "flow"
+          }
+        },
+        {
+          "fail": "\u001b_tsp;f;"
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "focus",
+          "surface": 0,
+          "id": "main.t"
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "focus",
+          "surface": 0
+        },
+        {
+          "fail": "\u001b_tsp;f;"
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "ack",
+                "sf": "s1",
+                "s": 1
+              }
+            }
+          ]
+        },
+        {
+          "call": "send",
+          "surface": 0,
+          "ops": []
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "write-failed-close",
+      "follow": "rust",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {
+                "credits": 1
+              }
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {
+            "mode": "flow"
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": [
+              {
+                "k": "text",
+                "p": {
+                  "key": "t",
+                  "text": "ab"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "fail": "\u001b_tsp;f;"
+        },
+        {
+          "fail": "\u001b[<u"
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "write-failed-modes",
+      "follow": "rust",
+      "steps": [
+        {
+          "fail": "\u001b[?2004h"
+        },
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
         }
       ]
     }

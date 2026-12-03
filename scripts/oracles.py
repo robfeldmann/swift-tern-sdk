@@ -30,6 +30,11 @@ ROOT = Path(__file__).resolve().parent.parent
 PIN = ROOT / "scripts" / "config" / "tern-sdk.json"
 VECTORS = ROOT / "Tests" / "Vectors"
 EXCERPT = 160
+# The exit status of an oracle whose session may have flushed an unfinished input step on
+# a timer before reading the rest (the session oracles); its output is thrown away and it
+# runs again, at most `TRIES` times in all.
+RACED = 3
+TRIES = 3
 
 
 @dataclass(frozen=True)
@@ -62,8 +67,8 @@ ORACLES = [
         144,
         reads="reconciler-pairs.jsonl",
     ),
-    Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 37),
-    Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 37),
+    Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 58),
+    Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 58),
     Oracle("wire-chunks.jsonl", "rust", "rust/wire-chunks", "rust", 2290),
 ]
 
@@ -345,8 +350,17 @@ def run(oracle: Oracle, runtime: str, temporary: Path) -> Path:
         # The program build_rust built from this run's copy of Oracles/rust/.
         built = temporary / "target" / "release" / Path(oracle.program).name
         command[:2] = [str(built)]
-    with out.open("wb") as file:
-        done = subprocess.run(command, cwd=work, env=environment, stdout=file)
+    for attempt in range(1, TRIES + 1):
+        with out.open("wb") as file:
+            done = subprocess.run(command, cwd=work, env=environment, stdout=file, stderr=subprocess.PIPE)
+        message = done.stderr.decode("utf-8", errors="replace").strip()
+        if done.returncode != RACED:
+            break
+        if attempt == TRIES:
+            raise Failure(f"{oracle.program} lost its race with the SDK's flush timer {TRIES} times: {message}")
+        print(f"oracles: {oracle.program} runs again: {message}", file=sys.stderr)
+    if message:
+        print(message, file=sys.stderr)
     if done.returncode != 0:
         raise Failure(f"{oracle.program} exited {done.returncode}")
     return out

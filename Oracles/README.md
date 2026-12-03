@@ -21,4 +21,4 @@ The Rust programs are the binaries of one Cargo package, `rust/Cargo.toml`, with
 
 `reconciler-cases.json` holds the hand-built views both `reconciler-cases` programs read, each case with its name and its group.
 
-`session-scripts.json` holds the scripts both session oracles play.
+`session-scripts.json` holds the scripts both session oracles play, each with its name, the port a Swift test follows there (`follow`) and its steps.
