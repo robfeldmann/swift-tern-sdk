@@ -128,18 +128,21 @@ jobs:
     name: WebAssembly
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The version of the SDK scripts/config/swift-sdks.json pins, which is also the
+      # toolchain's.
+      SWIFT_VERSION: "6.4.3"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The toolchain is the version of the SDK scripts/config/swift-sdks.json pins.
       - name: Set up Swift
         uses: ./.github/actions/setup-swift
         with:
-          swift-version: "6.4.3"
+          swift-version: ${{ env.SWIFT_VERSION }}
 
       # No test runs: the build proves that the wire compiles for WASI.
       - name: Build TernWire for WebAssembly
-        run: scripts/build-wasm.sh
+        run: scripts/build-wasm.sh "$SWIFT_VERSION"

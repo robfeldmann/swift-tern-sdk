@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Builds the library for WebAssembly (WASI) with the Swift SDK for WebAssembly that
 # scripts/config/swift-sdks.json pins, the Swift version given or else the newest it
-# lists. It runs no test. The SDK works only with a swift.org toolchain of the same
+# lists (compared as numbers). It runs no test. The SDK works only with a swift.org toolchain of the same
 # version, not Xcode's compiler: CI's `WebAssembly` job runs this script on Linux.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-version="${1:-$(jq -er '.wasm | keys | sort | last' scripts/config/swift-sdks.json)}"
+version="${1:-$(jq -er '.wasm | keys | sort_by(split(".") | map(tonumber)) | last' scripts/config/swift-sdks.json)}"
 bundle_id="$(jq -er --arg version "$version" '.wasm[$version].bundleID' scripts/config/swift-sdks.json)"
 
 scripts/install-swift-sdk.sh wasm "$version"
