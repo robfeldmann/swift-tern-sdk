@@ -48,7 +48,7 @@ mise run vm:windows-snapshot provisioned
 
 `windows-create` copies the bundle into UTM's documents folder (`~/Library/Containers/com.utmapp.UTM/Data/Documents/`) as `swift-tern-sdk-windows-11.utm` with a fresh UUID and MAC address, so the copy and its source can run side by side. UTM finds bundles only when it launches, so `windows-create` stops while UTM.app is open: quit it by hand, then run the task. `windows-delete` leaves the guest's snapshots under `~/.local/share/vms/utm/<guest>/snapshots/` and says so; remove them by hand.
 
-The imported guest trusts the keys its source did. `windows-provision` takes one of them, repeatable, as `--bootstrap-key`, uses it until the guest trusts the package's own key (`~/.config/swift-tern-sdk/vm-key`, generated on first use), and the provisioning script then authorizes that key. A guest with no SSH server yet makes the task stop and print the one command to run in an administrator PowerShell in the guest.
+The imported guest trusts the keys its source did. `windows-provision` takes one of them, repeatable, as `--bootstrap-key`, uses it until the guest trusts the package's own key (`~/.config/swift-tern-sdk/vm-key`, generated on first use), and the provisioning script then authorizes that key. A guest that was just started has no DHCP lease and no SSH server for a while, so the first probe of the key rarely succeeds. The task then waits up to 10 minutes for port 22 to open (probed with `/usr/bin/nc -z`) and asks for the key again for a minute while sshd finishes starting; a guest that trusts a bootstrap key goes on with it and never asks for a password. Only a guest whose port 22 answers and refuses every key makes the task say that it asks for a password. A recorded host key that differs from the guest's stops the task at once (see Troubleshooting). A guest whose port 22 stays closed for the 10 minutes makes the task stop and say whether it got an address and that nothing listened; it may still be booting (run the task again) or have no SSH server, for which the message prints the one command to run in an administrator PowerShell in the guest.
 
 ## Provision
 
@@ -88,16 +88,16 @@ The tasks write `~/.config/swift-tern-sdk/vm-ssh.config` with a `Host <guest>` e
 
 UTM answers Apple Events only from an app macOS lets control it, and a start must not take the focus from the app a person is using, so `vm:windows-start` goes in this order:
 
-1. UTM.app, when it is not running, is launched in the background (`open -g`); nothing activates it.
+1. UTM.app, when it is not running, is launched in the background (`open -g`); nothing activates it. The task waits up to 30 seconds for macOS to list it as running, which takes a fraction of a second, and remembers the process it first sees. A UTM.app that is already running is used as it is.
 2. Before any Apple Event, a small Swift program, `scripts/utm-automation.swift`, asks macOS whether the app that runs the task holds the Automation grant for UTM, **without** letting macOS prompt. With no grant the task stops, quits the UTM.app it launched with SIGTERM (no Apple Event), and names the app to grant and the one command a person runs: `mise run vm:windows-grant`.
 3. With the grant, `utmctl list` is tried for 30 seconds. Only when UTM.app stays silent is it activated once. In a `finally`, focus is handed back to the app that had it (when one did), and UTM.app is hidden, through the same Swift program (`--hide`, which sends no Apple Event). The output says that UTM.app was activated, whether focus was handed back, and whether it is hidden.
 4. The guest is addressed by the UUID in its bundle's `config.plist`, never by a display name another registered guest could share, and started with `utmctl start --hide`. The task returns when the guest's disk is held open.
 
 `--hide` hides UTM.app's main window; `utmctl` has no option for the guest's own display window, so whether one opens is unproven until the guest runs.
 
-Whatever happens, a UTM.app the run launched, a launch that timed out or was interrupted included, is quit when the run ends, unless another guest runs in it, and the output says what was left running when it could not be quit. A UTM.app that was already open is never signalled.
+Whatever happens, the UTM.app the run launched, a launch that was interrupted included, is quit when the run ends, unless a guest runs in it, and the output says what was left running when it could not be quit. It is quit with SIGTERM to the process the run saw, and with no Apple Event, unless the grant is held. Only that process counts: a UTM.app that was already open, or one that has replaced the run's own, is never signalled, and the output says that the one now running is not the one the run launched.
 
-`vm:windows-stop` asks the guest to shut down over SSH, and over UTM when SSH does not answer; `--force` powers it off. `--quit` quits UTM.app afterwards, unless another guest is running.
+`vm:windows-stop` asks the guest to shut down over SSH, and over UTM when SSH does not answer; `--force` powers it off. `--quit` quits UTM.app afterwards, unless another guest is running, and says so only when UTM.app quit. A UTM.app the task did not launch is quit by Apple Event, which needs the grant; without it the task stops and says that UTM.app is open and may not be quit.
 
 ## The Automation grant
 
@@ -116,6 +116,18 @@ The app that runs the tasks may not control UTM yet, or macOS was told no. A per
 ### `utmctl list` does not answer, or fails with `OSStatus -1712`
 
 UTM.app did not answer the Apple Event in time. The task activated it once, which brings its window forward for a moment, and said so. If it still fails, a person opens UTM.app by hand once; an agent does not retry.
+
+### The guest did not open port 22
+
+`windows-provision` waited 10 minutes and the message says whether the guest got an address (a DHCP lease for its MAC address). Without an address, check in UTM's window that Windows has started. With an address and nothing listening, sign in at the console and run `Get-Service sshd`; if it is missing, run the command the message prints. If the guest was only slow, run the task again, which waits again.
+
+### The host key recorded for the guest differs
+
+A task stops with `the host key recorded for <guest> … differs from the one it offers` when ssh refuses with `Host key verification failed`: `~/.config/swift-tern-sdk/vm-known-hosts` holds a key under the guest's name that the machine at its address does not offer. It is not a missing SSH server and not a password, so the task does not wait. The record may be of another machine, or the guest may have been reinstalled. If the guest is the one you meant, forget the record with the command the message prints, `ssh-keygen -R <guest> -f ~/.config/swift-tern-sdk/vm-known-hosts`, and run the task again; the task never forgets a key by itself.
+
+### The task could not stop the guest it started
+
+A task that fails after starting a stopped guest asks it to shut down. A Windows that is still booting can ignore that, and the task then says `is still running` and names the two ways to stop it. `mise run vm:windows-stop` asks again, and works once Windows has finished booting. `mise run vm:windows-stop --force` powers the guest off at once, which can damage the disk of a Windows that is still booting, so it is the last resort; the task never does it by itself.
 
 ### SSH refuses the password after a few weeks
 
