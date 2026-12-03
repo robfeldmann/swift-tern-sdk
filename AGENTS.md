@@ -39,7 +39,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 ## The gate
 
 1. `mise run quality:format` applies every fix (SwiftLint `--fix`, swift-format, rumdl, taplo, `iwe normalize`). Spelling is checked, never rewritten.
-2. `mise run check` runs the tests with Swift 6.3 and then with Swift 6.4, then every check on every file in strict mode.
+2. `mise run check` runs the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
 
 While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
 

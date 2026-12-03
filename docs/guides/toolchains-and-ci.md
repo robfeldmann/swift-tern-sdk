@@ -15,13 +15,17 @@ The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
 | `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4               | `.build/swift-6.4/` |
 | `mise run check`          | both, then every check              | both                |
 
-`mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` sets it to Xcode 27.2 for its own run. The two runs keep separate build folders, so neither rebuilds the other's modules.
+`mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
 
 ## What a Swift 6.3 manifest accepts
 
 `Package.swift` is at tools version 6.3. It takes `.strictMemorySafety()`, `.treatAllWarnings(as: .error)` and the five upcoming features the package enables (`ExistentialAny`, `InferIsolatedConformances`, `InternalImportsByDefault`, `MemberImportVisibility` and `NonisolatedNonsendingByDefault`).
 
 A noncopyable type cannot conform to `Equatable` before Swift 6.4, so `ProgramStreamDecoder`'s conformance sits behind `#if compiler(>=6.4)`.
+
+## What the tests do not cover
+
+No fixture holds a real program's chunked message: the elements recordings are sent with an `apc` that fits every frame in one string, so chunking is tested only by `FramingTests`, with streams the tests build.
 
 ## CI
 
@@ -44,4 +48,3 @@ The workflow has never run on GitHub: the repository has no remote. These parts 
 - That the macOS runner image has Xcode 27.2 as `/Applications/Xcode_27.2.app`, which the `xcode-27` leg is allowed to fail on.
 - The Windows build and test run: the package has not been built on Windows.
 - The Linux (glibc) build and test run, and the Static Linux SDK build with a swift.org 6.3.3 toolchain.
-- The checksum of the WebAssembly SDK for Swift 6.4.3, which was copied from swift.org's page and not downloaded.
