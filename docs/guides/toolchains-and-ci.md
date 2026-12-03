@@ -1,0 +1,47 @@
+---
+type: guide
+description: The Swift versions the package is built and tested with, the gate's two test runs, and what each CI job does
+---
+
+# Toolchains and CI
+
+The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
+
+## On this machine
+
+| Task                      | Toolchain                           | Build folder        |
+| ------------------------- | ----------------------------------- | ------------------- |
+| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor) | `.build/`           |
+| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4               | `.build/swift-6.4/` |
+| `mise run check`          | both, then every check              | both                |
+
+`mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` sets it to Xcode 27.2 for its own run. The two runs keep separate build folders, so neither rebuilds the other's modules.
+
+## What a Swift 6.3 manifest accepts
+
+`Package.swift` is at tools version 6.3. It takes `.strictMemorySafety()`, `.treatAllWarnings(as: .error)` and the five upcoming features the package enables (`ExistentialAny`, `InferIsolatedConformances`, `InternalImportsByDefault`, `MemberImportVisibility` and `NonisolatedNonsendingByDefault`).
+
+A noncopyable type cannot conform to `Equatable` before Swift 6.4, so `ProgramStreamDecoder`'s conformance sits behind `#if compiler(>=6.4)`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on GitHub's runners.
+
+| Job                | What it runs                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `lint`             | `mise run quality:lint` on macOS with Xcode 26.6                                                          |
+| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu with Swift 6.3.3 and 6.4.3, Windows with Swift 6.3.3 |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                          |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                     |
+
+`scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
+
+## What the workflow has not proved
+
+The workflow has never run on GitHub: the repository has no remote. These parts are unproven:
+
+- The setup of Swift 6.4.3 on Ubuntu and of Swift 6.3.3 on Windows by `SwiftyLab/setup-swift`, and that its versions exist.
+- That the macOS runner image has Xcode 27.2 as `/Applications/Xcode_27.2.app`, which the `xcode-27` leg is allowed to fail on.
+- The Windows build and test run: the package has not been built on Windows.
+- The Linux (glibc) build and test run, and the Static Linux SDK build with a swift.org 6.3.3 toolchain.
+- The checksum of the WebAssembly SDK for Swift 6.4.3, which was copied from swift.org's page and not downloaded.

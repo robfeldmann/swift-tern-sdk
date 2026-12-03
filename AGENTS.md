@@ -1,0 +1,55 @@
+# AGENTS.md
+
+A Swift package for the program's half of the Tern Surface Protocol (TSP): the wire, and what a program needs to describe an interface and run a session. Unofficial, and not affiliated with Stencil. Be concise; load only the context a task needs.
+
+- Tools come from `mise install` (`mise.toml`). In a shell where mise is not activated, run tools as `mise exec -- <tool>` and tasks as `mise run <task>`. Swift is the Xcode that `DEVELOPER_DIR` in `mise.toml` selects: Xcode 26.6, which ships Swift 6.3.3 (`.swift-version`), the floor. `mise run test-swift-6.4` runs the tests with Xcode 27.2, which ships Swift 6.4.
+- The protocol's reference is <https://docs.stencil.so/tern/protocol/> and <https://docs.stencil.so/tern/elements/>; every page is also Markdown at the same address ending in `.md`. Where this package and the reference disagree, the reference wins, and a recording of a real program wins over both.
+- `AGENTS.local.md` at the repository root, when it exists, lists this machine's read-only references. It is ignored by Git.
+
+## What lives where
+
+- `Sources/TernWire/`: the wire: messages, nodes, frame operations, events, and the framing that carries them on a pty. It imports nothing.
+- `Tests/TernWireTests/`: Swift Testing suites. `Fixtures/` holds the JSON test suite (`JSONTestSuite/`, with its notice in `THIRD_PARTY_NOTICES.md`) and recordings of the elements program, sample data sent on the Tern TypeScript SDK, as `<name>.jsonl` and `<name>.raw` (the folder's `README.md` says what each is). No recording of a real session is kept here.
+- `docs/`: project memory, an IWE workspace mapped by `docs/index.md`: `guides/` (how a part of the system is used), `plans/` (one plan per piece of work) and `log.md`.
+- `hk.pkl`: the checks and fixes; `mise-tasks/`: every task (`mise tasks` lists them).
+- `scripts/`: `swift-format.sh` and `check-iwe.py`, which the checks run, and `build-static-linux.sh`, `build-wasm.sh` and `install-swift-sdk.sh`, which CI runs and `scripts/config/swift-sdks.json` pins.
+- `.github/`: the workflow and the action that selects a toolchain.
+
+## Swift
+
+- Swift 6 language mode, for macOS and iOS 26 and later, on a floor of Swift 6.3. Every target builds with the `settings` in `Package.swift`: strict memory safety, warnings as errors, and the language's upcoming defaults. A new target takes the same settings. A Swift 6.3 manifest accepts them all except `.strictMemorySafety()` spelled with a level, which this package does not use.
+- Use what the language now offers for safety before anything older: typed throws (`throws(FramingError)`, never `any Error` in a public signature), `Span` for borrowed bytes, `~Copyable` for a value with one owner, `sending` for a real transfer of ownership. Prove a compiler claim with `swift build`, never `-typecheck`.
+- Below Swift 6.4 a noncopyable type cannot conform to `Equatable`: each such conformance sits behind `#if compiler(>=6.4)`, and no test compares two noncopyable values with `==`.
+- Stateful types are values with synchronous logic whose effects are data: the bytes to write and the inputs to handle are return values. `TernWire` declares no actor, no `Task`, no lock and no `async` function, reads no clock and no environment. Never add `Sendable`, `@unchecked Sendable`, `nonisolated(unsafe)` or a lock to make code compile; that pressure means the design is wrong.
+- Read a build's warnings; the flag misses some. `.treatAllWarnings(as: .error)` does not fail a build on an isolation diagnostic the compiler limits to a warning, so search a gate's output for `warning:` and fix each at its cause.
+- Bytes are borrowed: they come in as `Span<UInt8>`, with an array overload for convenience, and never through an unsafe pointer. No code is `unsafe`.
+- The protocol grows: an unknown node kind, prop, frame operation, verb or event is kept or skipped, never an error that stops a session.
+- `TernWire` imports nothing and passes no key path, so it keeps building for Embedded Swift, though nothing is promised there.
+- Public types are `Equatable` where Swift allows, with no force unwrapping. Every public declaration has a documentation comment that says what it is in the protocol's terms.
+- Swift Testing tests use backticked, sentence-style names (``func `a chunked frame joins before it decodes`()``). Prefer direct `#expect` for scalars.
+- Sort protocol conformances alphabetically (`Equatable, Sendable`). Code keeps swift-format's 90-column width; no file header comments.
+
+## Docs process
+
+- Search the docs at the start of a task, from `docs/`: `iwe find --fuzzy <terms> --lexical <terms>`, then `iwe retrieve -k <key>`.
+- Plans live in `docs/plans/<slug>.md` and follow `docs/.iwe/schemas/plan.yaml`. Track a plan's state in its frontmatter (`stage`, `order`, `description`, `completed`), keep its Progress and `Next:` line current, and record Decisions and Discoveries in it as they happen. Add a dated line to `docs/log.md` for each meaningful change.
+- Guides live in `docs/guides/<slug>.md` and follow `docs/.iwe/schemas/guide.yaml` (`type: guide`, an optional `description`).
+- Markdown prose is one paragraph per line; relative `.md` links; no raw HTML. Lists whose order carries no meaning are sorted alphabetically; comparisons are tables. Durable docs describe the system as it is, not its history.
+
+## The gate
+
+1. `mise run quality:format` applies every fix (SwiftLint `--fix`, swift-format, rumdl, taplo, `iwe normalize`). Spelling is checked, never rewritten.
+2. `mise run check` runs the tests with Swift 6.3 and then with Swift 6.4, then every check on every file in strict mode.
+
+While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
+
+## Commits
+
+- Commit only when asked, and only after the gate passes.
+- Subjects use Conventional Commits (`type(scope): description`; types `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`).
+- Never commit secrets or machine-local files (`mise.local.toml`, `AGENTS.local.md`, `.env`), and never a recording of a private session: a fixture holds only what a throwaway program sent with sample data of its own.
+
+## Safety
+
+- The gate never starts a program outside this package and never reads anyone's sessions.
+- Keep credentials, private identities, host names and employer or client details out of files, fixtures and output.
