@@ -101,11 +101,11 @@ def verify(store: Path, commit: str) -> None:
         raise Failure(f"{shown(store)} does not hold the pinned {commit}; remove it")
 
 
-def fetch(repository: str, commit: str, store: Path) -> None:
+def fetch(repository: str, commit: str, store: Path, label: str = "oracles") -> None:
     """Fetch exactly `commit` into a store of its own, and rename it into place once it
     holds the commit, so a failed fetch leaves no store behind and two runs racing on the
     first fetch both end with the one store."""
-    print(f"oracles: fetching {commit} of {repository}", file=sys.stderr)
+    print(f"{label}: fetching {commit} of {repository}", file=sys.stderr)
     store.parent.mkdir(parents=True, exist_ok=True)
     partial = Path(tempfile.mkdtemp(prefix=f"{commit}.partial.", dir=store.parent))
     try:
@@ -124,6 +124,19 @@ def fetch(repository: str, commit: str, store: Path) -> None:
             # Another run finished first; its store is the one to use.
     finally:
         shutil.rmtree(partial, ignore_errors=True)
+
+
+def pinned_store(label: str = "oracles") -> tuple[Path, str]:
+    """The store of the pinned commit under .tools/, verified, or fetched first when the
+    machine has none; returns the store and the commit. `label` is the name of the script
+    that asks, which a fetch reports itself under."""
+    repository, commit = read_pin()
+    store = ROOT / ".tools" / "tern-sdk" / f"{commit}.git"
+    if store.exists():
+        verify(store, commit)
+    else:
+        fetch(repository, commit, store, label)
+    return store, commit
 
 
 def export(store: Path, commit: str, into: Path) -> None:
@@ -337,12 +350,7 @@ def main() -> int:
     )
     arguments = parser.parse_args()
     try:
-        repository, commit = read_pin()
-        store = ROOT / ".tools" / "tern-sdk" / f"{commit}.git"
-        if store.exists():
-            verify(store, commit)
-        else:
-            fetch(repository, commit, store)
+        store, commit = pinned_store()
         runtimes = {name: runtime_path(name) for name in sorted({o.runtime for o in ORACLES})}
         VECTORS.mkdir(parents=True, exist_ok=True)
         failed = False
