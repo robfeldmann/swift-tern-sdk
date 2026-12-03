@@ -95,16 +95,18 @@ public enum Reply: JSONRepresentable {
     }
   }
 
-  /// Reads a reply by its `r`; an unknown or absent `r` is ``other(_:)``.
+  /// Reads a reply by its `r`. An unknown or absent `r` is ``other(_:)``, and so is a
+  /// `blobs` or `hello` reply whose fields do not fit it (a field of the wrong type, or
+  /// `have` missing), the object kept whole; a body that is not an object is an error.
   public init(json: JSONValue) throws(WireError) {
     guard case .object(let fields) = json else {
       throw WireError.malformed(field: "body", expected: "an object")
     }
     switch fields["r"] {
     case "blobs":
-      self = .blobs(try BlobsReply(json: json))
+      self = (try? BlobsReply(json: json)).map(Self.blobs) ?? .other(fields)
     case "hello":
-      self = .hello(try HelloReply(json: json))
+      self = (try? HelloReply(json: json)).map(Self.hello) ?? .other(fields)
     default:
       self = .other(fields)
     }
@@ -112,22 +114,25 @@ public enum Reply: JSONRepresentable {
 }
 
 // An optional Boolean field is absent, `true` or `false` on the wire, and an older
-// terminal leaves the newer ones out.
-// swiftlint:disable discouraged_optional_boolean
+// terminal leaves the newer ones out; `kinds` absent is not `kinds` empty.
+// swiftlint:disable discouraged_optional_boolean discouraged_optional_collection
 
 /// The `hello` reply: the version the terminal picked, what it draws and supports, and
 /// the pane's appearance.
 ///
-/// Every field after `v`, `term` and `kinds` may be absent, as from an older terminal; a
-/// program then assumes what the reference says (`apc` 65,536, `credits` 2, `hour12`
-/// false).
+/// Every field may be absent, as from an older terminal or a test's stand-in, and an
+/// absent field stays absent: the reply is written back without it. A program then
+/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false).
 public struct HelloReply: JSONRepresentable {
-  /// The protocol version the terminal picked from the program's list (`v`).
-  public var version: Int
-  /// The terminal's name (`term`), such as `tern`.
-  public var terminal: String
-  /// Every node kind the terminal draws (`kinds`).
-  public var kinds: [Kind]
+  /// The protocol version the terminal picked from the program's list (`v`); nil when
+  /// the terminal did not say.
+  public var version: Int?
+  /// The terminal's name (`term`), such as `tern`; nil when the terminal did not say.
+  public var terminal: String?
+  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say,
+  /// and a session then takes every kind to be drawn; an empty list is a list that names
+  /// none.
+  public var kinds: [Kind]?
   /// The terminal's version (`ver`).
   public var terminalVersion: String?
   /// Behavior a kind alone does not imply (`features`); absent reads as none.
@@ -155,7 +160,9 @@ public struct HelloReply: JSONRepresentable {
     writer.set("r", "hello")
     writer.set("v", version)
     writer.set("term", terminal)
-    writer.set("kinds", .strings(kinds.map(\.rawValue)))
+    if let kinds {
+      writer.set("kinds", .strings(kinds.map(\.rawValue)))
+    }
     writer.set("ver", terminalVersion)
     writer.set("features", collection: features.map { .string($0.rawValue) })
     writer.set("apc", bodyLimit)
@@ -170,7 +177,7 @@ public struct HelloReply: JSONRepresentable {
 
   /// A `hello` reply.
   public init(
-    version: Int, terminal: String, kinds: [Kind], terminalVersion: String? = nil,
+    version: Int?, terminal: String?, kinds: [Kind]?, terminalVersion: String? = nil,
     features: [TerminalFeature] = [], bodyLimit: Int? = nil, credits: Int? = nil,
     columns: Int? = nil, cell: CellSize? = nil, dark: Bool? = nil,
     reduceMotion: Bool? = nil, hour12: Bool? = nil, otherFields: [String: JSONValue] = [:]
@@ -194,9 +201,9 @@ public struct HelloReply: JSONRepresentable {
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "body")
     _ = reader.optionalValue("r")
-    version = try reader.integer("v")
-    terminal = try reader.string("term")
-    kinds = try reader.array("kinds", "an array of strings") { value in
+    version = try reader.optionalInteger("v")
+    terminal = try reader.optionalString("term")
+    kinds = try reader.optionalArray("kinds", "an array of strings") { value in
       JSONValue.readString(value).map(Kind.init(rawValue:))
     }
     terminalVersion = try reader.optionalString("ver")
@@ -214,7 +221,7 @@ public struct HelloReply: JSONRepresentable {
   }
 }
 
-// swiftlint:enable discouraged_optional_boolean
+// swiftlint:enable discouraged_optional_boolean discouraged_optional_collection
 
 /// A feature a terminal lists in its `hello` reply, or one newer than this package.
 public struct TerminalFeature: Hashable, RawRepresentable, Sendable {

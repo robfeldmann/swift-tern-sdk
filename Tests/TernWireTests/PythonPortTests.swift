@@ -295,14 +295,19 @@ struct PythonPortTests {
     }
     #expect(try JSONValue.object(fields) == (Self.json(#"{"ev":"future","x":1}"#)))
 
-    // The Python SDK drops a `cell` without a height; the Swift wire still refuses the reply.
-    #expect(throws: WireError.self) {
-      try TerminalMessage(
-        verb: "r",
-        body: Array(
-          #"{"r":"hello","v":1,"term":"x","kinds":[],"cell":{"w":"x"},"reduceMotion":true}"#
-            .utf8))
+    // The Python SDK drops a `cell` of the wrong type and keeps the reply typed; the Swift
+    // wire keeps the whole reply, as the Rust SDK does.
+    guard
+      case .object(let ill) = try Self.json(
+        #"{"r":"hello","v":1,"term":"x","kinds":[],"cell":{"w":"x"},"reduceMotion":true}"#
+      )
+    else {
+      Issue.record("a reply is an object")
+      return
     }
+    #expect(
+      try TerminalMessage(verb: "r", body: JSONValue.object(ill).encoded())
+        == .reply(.other(ill)))
 
     guard
       case .reply(.hello(let hello)) = try TerminalMessage(

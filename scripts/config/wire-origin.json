@@ -593,6 +593,162 @@
           "after": "    }"
         }
       ]
+    },
+    "Sources/TSPWire/JSONRepresentable.swift": {
+      "hunks": [
+        {
+          "reason": "a `hello` reply may lack `kinds`, so a reader takes an array that may be absent: `array` is `optionalArray` with the absence refused",
+          "original": [],
+          "copy": [
+            "",
+            "  // An array absent from a message is not an empty one: it is written back absent.",
+            "  // swiftlint:disable discouraged_optional_collection",
+            "  /// Takes an array that may be absent, each element read by `element`; a `null` is",
+            "  /// absent.",
+            "  mutating func optionalArray<T>(",
+            "    _ key: String, _ expected: String, _ element: (JSONValue) throws(WireError) -> T?",
+            "  ) throws(WireError) -> [T]? {",
+            "    guard let value = take(key) else {",
+            "      return nil",
+            "    }",
+            "    return try Self.elements(of: value, key, expected, element)",
+            "  }",
+            "  // swiftlint:enable discouraged_optional_collection"
+          ],
+          "after": "  }"
+        },
+        {
+          "reason": "a `hello` reply may lack `kinds`, so a reader takes an array that may be absent: `array` is `optionalArray` with the absence refused",
+          "original": [
+            "    let value = try required(take(key), key, expected)",
+            "    return try Self.elements(of: value, key, expected, element)"
+          ],
+          "copy": [
+            "    try required(optionalArray(key, expected, element), key, expected)"
+          ]
+        }
+      ]
+    },
+    "Sources/TSPWire/TerminalMessage.swift": {
+      "hunks": [
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "  /// Reads a reply by its `r`; an unknown or absent `r` is ``other(_:)``."
+          ],
+          "copy": [
+            "  /// Reads a reply by its `r`. An unknown or absent `r` is ``other(_:)``, and so is a",
+            "  /// `blobs` or `hello` reply whose fields do not fit it (a field of the wrong type, or",
+            "  /// `have` missing), the object kept whole; a body that is not an object is an error."
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "      self = .blobs(try BlobsReply(json: json))"
+          ],
+          "copy": [
+            "      self = (try? BlobsReply(json: json)).map(Self.blobs) ?? .other(fields)"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "      self = .hello(try HelloReply(json: json))"
+          ],
+          "copy": [
+            "      self = (try? HelloReply(json: json)).map(Self.hello) ?? .other(fields)"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "// terminal leaves the newer ones out.",
+            "// swiftlint:disable discouraged_optional_boolean"
+          ],
+          "copy": [
+            "// terminal leaves the newer ones out; `kinds` absent is not `kinds` empty.",
+            "// swiftlint:disable discouraged_optional_boolean discouraged_optional_collection"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "/// Every field after `v`, `term` and `kinds` may be absent, as from an older terminal; a",
+            "/// program then assumes what the reference says (`apc` 65,536, `credits` 2, `hour12`",
+            "/// false)."
+          ],
+          "copy": [
+            "/// Every field may be absent, as from an older terminal or a test's stand-in, and an",
+            "/// absent field stays absent: the reply is written back without it. A program then",
+            "/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false)."
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "  /// The protocol version the terminal picked from the program's list (`v`).",
+            "  public var version: Int",
+            "  /// The terminal's name (`term`), such as `tern`.",
+            "  public var terminal: String",
+            "  /// Every node kind the terminal draws (`kinds`).",
+            "  public var kinds: [Kind]"
+          ],
+          "copy": [
+            "  /// The protocol version the terminal picked from the program's list (`v`); nil when",
+            "  /// the terminal did not say.",
+            "  public var version: Int?",
+            "  /// The terminal's name (`term`), such as `tern`; nil when the terminal did not say.",
+            "  public var terminal: String?",
+            "  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say,",
+            "  /// and a session then takes every kind to be drawn; an empty list is a list that names",
+            "  /// none.",
+            "  public var kinds: [Kind]?"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "    writer.set(\"kinds\", .strings(kinds.map(\\.rawValue)))"
+          ],
+          "copy": [
+            "    if let kinds {",
+            "      writer.set(\"kinds\", .strings(kinds.map(\\.rawValue)))",
+            "    }"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "    version: Int, terminal: String, kinds: [Kind], terminalVersion: String? = nil,"
+          ],
+          "copy": [
+            "    version: Int?, terminal: String?, kinds: [Kind]?, terminalVersion: String? = nil,"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "    version = try reader.integer(\"v\")",
+            "    terminal = try reader.string(\"term\")",
+            "    kinds = try reader.array(\"kinds\", \"an array of strings\") { value in"
+          ],
+          "copy": [
+            "    version = try reader.optionalInteger(\"v\")",
+            "    terminal = try reader.optionalString(\"term\")",
+            "    kinds = try reader.optionalArray(\"kinds\", \"an array of strings\") { value in"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK reads them",
+          "original": [
+            "// swiftlint:enable discouraged_optional_boolean"
+          ],
+          "copy": [
+            "// swiftlint:enable discouraged_optional_boolean discouraged_optional_collection"
+          ]
+        }
+      ]
     }
   },
   "notMovedUnder": [
@@ -613,6 +769,7 @@
     "Tests/TernWireTests/NodeEqualityTests.swift": "holds Node's hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order, which the original, with a synthesized equality, needs no test for",
     "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing, a rule of this package",
     "Tests/TernWireTests/EventFitTests.swift": "holds every known event to being kept whole as `.other` when a field has the wrong type or a required field is missing, and to reading as its event once the field is put right, which the original, whose events threw, has no test for",
-    "Tests/TernWireTests/PythonPortTests.swift": "ports the Python and Go SDKs' tests of events and framing, each named in `Tests/ledger.tsv`, which the original does not hold"
+    "Tests/TernWireTests/PythonPortTests.swift": "ports the Python and Go SDKs' tests of events and framing, each named in `Tests/ledger.tsv`, which the original does not hold",
+    "Tests/TernWireTests/HelloReplyFitTests.swift": "holds a `hello` reply to being read as Rust reads it, with any field missing or of the wrong type, which the original, whose replies threw, has no test for"
   }
 }
