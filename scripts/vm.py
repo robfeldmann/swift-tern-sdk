@@ -64,7 +64,6 @@ SSH_KEY = CONFIG_DIR / "vm-key"
 # the guest's state) uses files and the process table, never an Apple Event.
 UTM_BUNDLE_ID = "com.utmapp.UTM"
 UTM_APP = Path("/Applications/UTM.app")
-UTM_EXECUTABLE = UTM_APP / "Contents/MacOS/UTM"
 UTMCTL = shutil.which("utmctl") or str(UTM_APP / "Contents/MacOS/utmctl")
 UTM_DOCUMENTS = HOME / "Library/Containers/com.utmapp.UTM/Data/Documents"
 UTM_AUTOMATION = ROOT / "scripts/utm-automation.swift"
@@ -74,8 +73,7 @@ DHCPD_LEASES = Path("/var/db/dhcpd_leases")
 UTM_TIMEOUT = 180  # a guest to reach a state
 UTM_START_TIMEOUT = 180  # `utmctl start`, and the guest's disk opening after it
 UTM_CALL_TIMEOUT = 60  # any other `utmctl` command
-UTM_LAUNCH_TIMEOUT = 300  # UTM.app checking in after `open -g`; a cold launch took about 2.5 min
-UTM_LAUNCH_NOTICE = 30  # a launch that takes longer than this says why the run is slow
+UTM_LAUNCH_TIMEOUT = 30  # UTM.app appearing after `open -g`: its launch to check-in took 0.1 s
 UTM_ANSWER_TIMEOUT = 30  # `utmctl list` answering, in the background and again once activated
 UTM_PROBE_TIMEOUT = 10  # one `utmctl list` try within that
 UTM_QUIT_TIMEOUT = 30
@@ -425,47 +423,9 @@ def find_row(rows: list[UtmRow], uuid_text: str) -> UtmRow | None:
 
 
 def parse_pid(text: str) -> int | None:
-    """The process id in `lsappinfo` output (`pid = 1234 token=[…]`, or `pid = 1234
-    !cgsConnection` while UTM.app has not checked in); `pid = [ NULL ]` has none."""
+    """The process id in `lsappinfo info` output (`pid = 1234 token=[…]`)."""
     match = re.search(r"\bpid\s*=\s*(\d+)", text)
     return int(match[1]) if match else None
-
-
-ABSENT, LAUNCHING, RUNNING = "absent", "launching", "running"
-
-
-class UtmState(NamedTuple):
-    """What macOS says about UTM.app: `absent`; `launching` (a process exists, or
-    LaunchServices lists the bundle id with no name, but UTM.app has not checked in);
-    or `running` (checked in, hidden or visible). `pid` is the process, when there is one."""
-
-    phase: str
-    pid: int | None = None
-    hidden: bool = False
-
-    def seen(self) -> str:
-        """What macOS showed, for a message."""
-        if self.phase == ABSENT:
-            return "no UTM.app process and no LaunchServices record"
-        if self.phase == RUNNING:
-            return f"UTM.app running (process {self.pid})"
-        if self.pid is None:
-            return "a LaunchServices record for UTM.app and no process yet"
-        return f"UTM.app process {self.pid}, which has not checked in with LaunchServices"
-
-
-def parse_utm_record(text: str) -> UtmState:
-    """UTM.app as `lsappinfo info <bundle id>` prints it. One that checked in reads
-    `"UTM" ASN:0x0-0x61c61c: (hidden)` with its bundle path below; a launch that has not
-    reads `[ NULL ]  ASN:0x0-0x61c61c:` with `bundle path=[ NULL ]` and, once its process
-    exists, `pid = 1234 !cgsConnection`. An app LaunchServices does not know prints nothing."""
-    lines = text.splitlines()
-    header = lines[0] if lines else ""
-    if "ASN:" not in header:
-        return UtmState(ABSENT)
-    if "[ NULL ]" in header:
-        return UtmState(LAUNCHING, parse_pid(text))
-    return UtmState(RUNNING, parse_pid(text), "(hidden)" in header)
 
 
 def holders_running(listing: str) -> bool:
@@ -689,60 +649,32 @@ def guests_running() -> list[str]:
     return [name for name in utm_bundles() if guest_running(name)]
 
 
-def utm_executable_at(pid: int) -> bool:
-    """Whether `pid` runs UTM.app's executable: a process named UTM is not enough."""
-    result = run(
-        ["ps", "-ww", "-o", "command=", "-p", str(pid)],
-        check=False,
-        capture=True,
-        timeout=LSOF_TIMEOUT,
-        step="ps of UTM.app",
-    )
-    command = result.stdout.strip()
-    return command == str(UTM_EXECUTABLE) or command.startswith(f"{UTM_EXECUTABLE} ")
-
-
-def utm_state() -> UtmState:
-    """Whether UTM.app is absent, launching or running, from what macOS offers without an
-    Apple Event: LaunchServices' record (`lsappinfo`), whose name stays `[ NULL ]` until
-    UTM.app checks in, and the process table (`pgrep -x UTM`, the user's own processes,
-    each checked against UTM.app's executable path: no pattern matching). A record that
-    has not checked in may name a process that is gone, so its pid is checked too."""
-    record = parse_utm_record(
-        output(["lsappinfo", "info", UTM_BUNDLE_ID], timeout=LSOF_TIMEOUT)
-    )
-    if record.phase == RUNNING:
-        return record
-    if record.pid is not None and utm_executable_at(record.pid):
-        return UtmState(LAUNCHING, record.pid)
-    listed = run(
-        ["pgrep", "-x", "-U", str(os.getuid()), "UTM"],
-        check=False,
-        capture=True,
-        timeout=LSOF_TIMEOUT,
-        step="pgrep of UTM",
-    )
-    for pid in sorted(int(word) for word in listed.stdout.split() if word.isdigit()):
-        if utm_executable_at(pid):
-            return UtmState(LAUNCHING, pid)
-    if record.phase == LAUNCHING and record.pid is None:
-        return record
-    return UtmState(ABSENT)
+def utm_record() -> tuple[int, bool] | None:
+    """`(pid, hidden)` of a running UTM.app, from LaunchServices' full record
+    (`lsappinfo info`, never `-only`, whose answers are not this record): a name in the
+    header, `"UTM" ASN:0x0-0x61c61c: (hidden)`, and a pid. Anything else is not running
+    yet, and the launch wait polls through it."""
+    text = output(["lsappinfo", "info", UTM_BUNDLE_ID], timeout=LSOF_TIMEOUT)
+    header = text.splitlines()[0] if text.strip() else ""
+    pid = parse_pid(text)
+    if not header.startswith('"') or "ASN:" not in header or pid is None:
+        return None
+    return pid, "(hidden)" in header
 
 
 def utm_app() -> str | None:
-    """`None` unless UTM.app is running (checked in), else "hidden" or "visible"."""
-    # The header reads `"UTM" ASN:0x0-0x61c61c: (hidden)` while a launch nothing
-    # activated runs, or one the user hid; an activated UTM has no state.
-    state = utm_state()
-    if state.phase != RUNNING:
+    """`None` when UTM.app is not running, else "hidden" or "visible"."""
+    # A launch nothing activated runs hidden, as does one the user hid; an activated UTM
+    # has no state.
+    record = utm_record()
+    if record is None:
         return None
-    return "hidden" if state.hidden else "visible"
+    return "hidden" if record[1] else "visible"
 
 
 def utm_pid() -> int | None:
-    """The process of a UTM.app that is launching or running."""
-    return utm_state().pid
+    record = utm_record()
+    return record[0] if record else None
 
 
 def frontmost_bundle_id() -> str | None:
@@ -826,7 +758,6 @@ class UtmRun:
     authorized: bool = False  # the Automation grant is held (checked without asking)
     answering: bool = False  # UTM.app answered `utmctl list`
     last_error: str = ""  # what `utmctl list` last printed when it failed
-    launching: bool = False  # this run began to launch UTM.app, which was not running
 
 
 UTM_RUN = UtmRun()
@@ -858,56 +789,24 @@ def automation_check(*, ask: bool = False) -> tuple[int, str]:
     return result.returncode, result.stderr.strip()
 
 
-def utm_await_launch(*, ours: bool) -> UtmState:
-    """Wait until UTM.app has checked in, up to UTM_LAUNCH_TIMEOUT, saying why it is slow
-    once the wait passes UTM_LAUNCH_NOTICE. `ours` is a launch this run just began: it
-    may not show at all for a moment. Another's that vanishes is an error. Nothing here
-    signals anything."""
-    started = time.monotonic()
-    said = False
-    while True:
-        state = utm_state()
-        if state.phase == RUNNING:
-            return state
-        if state.phase == ABSENT and not ours:
-            raise VMError("UTM.app quit while this run waited for it to finish launching")
-        waited = time.monotonic() - started
-        if waited > UTM_LAUNCH_TIMEOUT:
+def utm_launch() -> None:
+    """Launch UTM.app in the background; it is neither activated nor brought forward. The
+    process that first shows as running is the one this run launched: only that one is
+    quit again, never another that replaces it."""
+    run(["open", "-g", str(UTM_APP)], timeout=OPEN_TIMEOUT, step="open -g UTM.app")
+    deadline = time.monotonic() + UTM_LAUNCH_TIMEOUT
+    while (pid := utm_pid()) is None:
+        if time.monotonic() > deadline:
             raise VMError(
                 timeout_message(
                     "the launch of UTM.app",
                     UTM_LAUNCH_TIMEOUT,
-                    f"last seen: {state.seen()}",
+                    "if UTM.app opens anyway, quit it by hand; this run does not",
                 )
             )
-        if waited > UTM_LAUNCH_NOTICE and not said:
-            said = True
-            print(
-                f"vm: UTM.app is still launching after {format_duration(UTM_LAUNCH_NOTICE)}"
-                " (a cold launch can take 3 min); waiting up to "
-                f"{format_duration(UTM_LAUNCH_TIMEOUT)}"
-            )
         time.sleep(0.5)
-
-
-def utm_launch() -> None:
-    """Launch UTM.app in the background and wait for it to check in; it is neither
-    activated nor brought forward."""
-    UTM_RUN.launching = True  # recorded first: `utm_release` quits what a failed launch left
-    run(["open", "-g", str(UTM_APP)], timeout=OPEN_TIMEOUT, step="open -g UTM.app")
-    UTM_RUN.launched_pid = utm_await_launch(ours=True).pid
+    UTM_RUN.launched_pid = pid
     print("vm: launched UTM.app in the background")
-
-
-def utm_launch_or_wait() -> None:
-    """Leave UTM.app running: launch it when it is absent; when one is still launching
-    that this run did not launch, wait for it and never signal it."""
-    state = utm_state()
-    if state.phase == ABSENT:
-        utm_launch()
-    elif state.phase == LAUNCHING:
-        print("vm: UTM.app is launching and this run did not launch it; waiting for it")
-        utm_await_launch(ours=False)
 
 
 def utm_probe(seconds: float) -> list[UtmRow] | None:
@@ -970,18 +869,19 @@ def utm_activate_once() -> list[UtmRow] | None:
 def utm_ensure() -> list[UtmRow]:
     """Make UTM.app answer `utmctl`, with no prompt and no focus change unless it must.
 
-    Launch it in the background when it is not running (one still launching is waited
-    for), check without asking that the app running this task holds the Automation
-    grant (a missing grant stops the run, and quits a UTM.app this run launched), then
-    `utmctl list` with a timeout; UTM.app is activated once, and focus handed back, only
-    when it stays silent. Returns the guests UTM.app lists.
+    Launch it in the background when it is not running, check without asking that the
+    app running this task holds the Automation grant (a missing grant stops the run, and
+    quits a UTM.app this run launched), then `utmctl list` with a timeout; UTM.app is
+    activated once, and focus handed back, only when it stays silent. Returns the guests
+    UTM.app lists.
     """
     if UTM_RUN.answering:
         return parse_utm_list(utmctl("list").stdout)
     if not UTM_APP.is_dir():
         raise VMError("UTM.app is not installed: run `brew install --cask utm`")
     try:
-        utm_launch_or_wait()
+        if utm_app() is None:
+            utm_launch()
         if not UTM_RUN.authorized:
             code, detail = automation_check()
             message = grant_message(code, responsible_app(os.environ), detail)
@@ -1004,13 +904,13 @@ def utm_ensure() -> list[UtmRow]:
     return rows
 
 
-def utm_quit() -> None:
-    """Quit UTM.app. By Apple Event when the grant is held, else, for a UTM.app this run
-    launched, by SIGTERM to its pid: it has no guest this run started. One that was already open
-    is never signalled."""
+def utm_quit() -> bool:
+    """Quit UTM.app, and say whether there was one. By Apple Event when the grant is held,
+    else, for a UTM.app this run launched, by SIGTERM to its pid: it has no guest this run
+    started. One that was already open is never signalled."""
     pid = utm_pid()
     if pid is None:
-        return
+        return False
     ours = pid == UTM_RUN.launched_pid
     if UTM_RUN.authorized or (not ours and automation_check()[0] == GRANT_GRANTED):
         try:
@@ -1033,6 +933,7 @@ def utm_quit() -> None:
         wait_gone(pid)
     if utm_pid() == pid:
         raise VMError(f"UTM.app (process {pid}) did not quit within {UTM_QUIT_TIMEOUT} s")
+    return True
 
 
 def wait_gone(pid: int) -> None:
@@ -1055,40 +956,33 @@ def utm_running_guests() -> list[str]:
 
 
 def utm_release() -> str:
-    """Quit the UTM.app this run launched, unless a guest runs in it. A launch that did
-    not finish (it timed out or was interrupted) counts: UTM.app was not running when it
-    began, so whatever runs now, one that has not checked in included, is this run's.
+    """Quit the UTM.app this run launched, unless a guest runs in it. Only the process this
+    run first saw checked in counts: another UTM.app that replaced it is never signalled.
     Returns what to say about it: nothing when this run launched none."""
     pid = UTM_RUN.launched_pid
-    unfinished = pid is None and UTM_RUN.launching
-    if unfinished:
-        state = utm_state()
-        pid = state.pid
-        UTM_RUN.launched_pid = pid
-    UTM_RUN.launching = False
-    if unfinished and pid is None and state.phase == LAUNCHING:
-        return (
-            "UTM.app, which this run was launching when it ended, has no process yet "
-            "to quit; if it opens, quit it by hand"
-        )
-    if pid is None or utm_pid() != pid:
-        UTM_RUN.launched_pid = None
+    if pid is None:
         return ""
-    origin = (
-        "which this run was launching when it ended" if unfinished else "which this run launched"
-    )
+    current = utm_pid()
+    if current != pid:
+        UTM_RUN.launched_pid = None
+        if current is None:
+            return ""
+        return (
+            f"the UTM.app now running (process {current}) is not the one this run launched "
+            f"(process {pid}); it was left open"
+        )
     running = utm_running_guests()
     if running:
-        return f"UTM.app, {origin}, stays open: {', '.join(running)} is running"
+        return f"UTM.app, which this run launched, stays open: {', '.join(running)} is running"
     try:
         utm_quit()
     except VMError as error:
         return (
-            f"UTM.app (process {pid}), {origin}, is still running with no guest in it: "
-            f"{error}"
+            f"UTM.app (process {pid}), which this run launched, is still running with no "
+            f"guest in it: {error}"
         )
     UTM_RUN.launched_pid = None
-    return f"UTM.app, {origin}, was quit"
+    return "UTM.app, which this run launched, was quit"
 
 
 @contextlib.contextmanager
@@ -1109,15 +1003,14 @@ def utm_quit_when_alone(name: str) -> None:
     busy = [other for other in utm_running_guests() if other != name]
     if busy:
         print(f"vm: UTM.app stays open: {', '.join(busy)} is running")
-    elif utm_state().phase != ABSENT:
-        utm_quit()
+    elif utm_quit():
         print("vm: UTM.app quit")
 
 
 def utm_quit_to_rescan(action: str) -> None:
     """UTM.app reads its documents folder only when it launches, so it must not be running
     to `action`: a person quits it by hand."""
-    if utm_state().phase == ABSENT:
+    if utm_app() is None:
         return
     running = guests_running()
     if running:
@@ -1447,7 +1340,8 @@ def windows_grant() -> int:
     if not UTM_APP.is_dir():
         raise VMError("UTM.app is not installed: run `brew install --cask utm`")
     app = responsible_app(os.environ)
-    utm_launch_or_wait()
+    if utm_app() is None:
+        utm_launch()
     print(f"vm: macOS asks whether {app} may control UTM; answer the prompt on screen")
     code, detail = automation_check(ask=True)
     if code == GRANT_GRANTED:
@@ -1873,8 +1767,7 @@ def windows_status() -> None:
     if not UTM_APP.is_dir():
         print("  UTM.app not found")
         return
-    app = utm_state().phase
-    print(f"  UTM.app {'is not running' if app == ABSENT else f'is {app}'}")
+    print(f"  UTM.app {'is running' if utm_app() else 'is not running'}")
     names = utm_names()
     if not names:
         print("  none")

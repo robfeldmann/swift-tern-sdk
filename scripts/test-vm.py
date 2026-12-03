@@ -118,7 +118,6 @@ class UtmList(unittest.TestCase):
 class Processes(unittest.TestCase):
     def test_the_pid_is_read_from_lsappinfo(self) -> None:
         self.assertEqual(vm.parse_pid("pid = 4242 token=[sess=1 pid=4242 uid:501]"), 4242)
-        self.assertEqual(vm.parse_pid("    pid = 7 !cgsConnection !signalled"), 7)
         self.assertIsNone(vm.parse_pid("pid = [ NULL ]"))
         self.assertIsNone(vm.parse_pid(""))
 
@@ -252,106 +251,92 @@ class Timeouts(unittest.TestCase):
 
 
 PID = 4242
+OWNERS_PID = 5555
+
+# What `lsappinfo info com.utmapp.UTM` printed on this Mac for a running UTM.app: the
+# ASN, the pid's session and the times are replaced, and two timing lines (the check-in and its
+# duration), which the parser never reads, left out.
+REAL_RECORD = """\
+"UTM" ASN:0x0-0x123456: 
+    bundleID="com.utmapp.UTM"
+    bundle path="/Applications/UTM.app"
+    executable path="/Applications/UTM.app/Contents/MacOS/UTM"
+    pid = 4242 token=[sess=100021 pid=4242 uid:501,501,501 g:20,20 pV:12585906] type="Foreground" flavor=2 Version="132" fileType="APPL" Arch=ARM64 sandboxed 
+    coalition: 233308
+    launch time =  2026/01/01 10:00:00 ( 3 seconds ago )
+
+"""
 
 
-def record(name: str, bundle_path: str, process: str) -> str:
-    return (
-        f"{name}\n"
-        '    bundleID="com.utmapp.UTM"\n'
-        f"    bundle path={bundle_path}\n"
-        f"    executable path={bundle_path}\n"
-        f"    {process}\n"
-    )
-
-
-# What `lsappinfo info com.utmapp.UTM` printed on this Mac in each state of a launch.
-NOT_CHECKED_IN = '[ NULL ]  ASN:0x0-0xb2bb2b: '
-NO_PROCESS = record(NOT_CHECKED_IN, "[ NULL ] ", "!cgsConnection !signalled type=[ NULL ]")
-LAUNCHING = record(
-    NOT_CHECKED_IN, "[ NULL ] ", f"pid = {PID} !cgsConnection !signalled type=[ NULL ]"
-)
-RUNNING = record(
-    '"UTM" ASN:0x0-0xb2bb2b: ',
-    '"/Applications/UTM.app"',
-    f'pid = {PID} token=[sess=1 pid={PID} uid:501] type="Foreground"',
-)
-HIDDEN = RUNNING.replace("0xb2bb2b: ", "0xb2bb2b: (hidden)", 1)
+def record_of(pid: int, *, hidden: bool = False) -> str:
+    text = REAL_RECORD.replace("4242", str(pid))
+    return text.replace("0x123456: ", "0x123456: (hidden)", 1) if hidden else text
 
 
 class UtmRecord(unittest.TestCase):
-    def test_a_header_with_no_name_is_a_launch_whatever_else_it_holds(self) -> None:
-        self.assertEqual(vm.parse_utm_record(LAUNCHING), vm.UtmState(vm.LAUNCHING, PID))
-        self.assertEqual(vm.parse_utm_record(NO_PROCESS), vm.UtmState(vm.LAUNCHING, None))
+    def read(self, text: str):
+        with mock.patch.object(vm, "output", lambda *args, **kwargs: text):
+            return vm.utm_record()
 
-    def test_a_named_header_is_a_running_app_hidden_or_visible(self) -> None:
-        self.assertEqual(vm.parse_utm_record(RUNNING), vm.UtmState(vm.RUNNING, PID, False))
-        self.assertEqual(vm.parse_utm_record(HIDDEN), vm.UtmState(vm.RUNNING, PID, True))
+    def test_the_real_record_has_a_pid_and_no_state_when_visible(self) -> None:
+        self.assertEqual(vm.parse_pid(REAL_RECORD), PID)
+        self.assertEqual(self.read(REAL_RECORD), (PID, False))
 
-    def test_no_record_is_no_app(self) -> None:
-        self.assertEqual(vm.parse_utm_record(""), vm.UtmState(vm.ABSENT))
+    def test_a_hidden_header_is_a_hidden_app(self) -> None:
+        self.assertEqual(self.read(record_of(PID, hidden=True)), (PID, True))
+
+    def test_no_record_or_no_name_or_no_pid_is_not_running_yet(self) -> None:
+        self.assertIsNone(self.read(""))
+        self.assertIsNone(self.read("\n"))
+        self.assertIsNone(self.read(REAL_RECORD.replace('"UTM" ', "")))
+        self.assertIsNone(self.read(REAL_RECORD.replace("4242", "[ NULL ]")))
+        self.assertIsNone(self.read("[ NULL ]"))
 
 
 class FakeMac:
-    """A macOS on which UTM.app launches by a timeline of `(seconds after open -g, state)`
-    pairs, states being the keys of `RECORDS`, with a clock that only `sleep` moves. A
-    SIGTERM to the process quits it unless `stuck`. `ours` is whether `open -g` has run;
-    a UTM.app that is launching when the test begins has it already."""
-
-    RECORDS = {
-        "absent": "",
-        "queued": NO_PROCESS,
-        "starting": "",  # a process LaunchServices does not list yet
-        "launching": LAUNCHING,
-        "running": RUNNING,
-    }
-    PROCESS = {"starting", "launching", "running"}
+    """A macOS whose UTM.app is, at each time on a clock only `sleep` moves, the process
+    `timeline` gives as `(from second, pid or None)`. A SIGTERM to a process ends it unless
+    `stuck`; an Apple Event quit ends it too."""
 
     def __init__(
         self,
-        timeline: list[tuple[float, str]],
+        timeline: list[tuple[float, int | None]],
         *,
-        opened: bool,
         stuck: bool = False,
-        command: str | None = None,
         interrupt_at: float | None = None,
     ) -> None:
         self.timeline = timeline
-        self.opened_at: float | None = 0.0 if opened else None
         self.stuck = stuck
-        self.command = str(vm.UTM_EXECUTABLE) if command is None else command
         self.interrupt_at = interrupt_at
         self.now = 0.0
-        self.killed = False
+        self.dead: set[int] = set()
         self.kills: list[tuple[int, int]] = []
         self.opens: list[list[str]] = []
+        self.quits: list[list[str]] = []
         self.stdout = io.StringIO()
 
-    def state(self) -> str:
-        if self.killed or self.opened_at is None:
-            return "absent"
-        current = "absent"
-        for at, name in self.timeline:
-            if self.now - self.opened_at >= at:
-                current = name
-        return current
+    def pid(self) -> int | None:
+        current = None
+        for at, pid in self.timeline:
+            if self.now >= at:
+                current = pid
+        return None if current in self.dead else current
 
     def output(self, args: list[str], *, timeout: float | None = None) -> str:
-        assert args[:2] == ["lsappinfo", "info"], args
-        return self.RECORDS[self.state()]
+        assert args == ["lsappinfo", "info", "com.utmapp.UTM"], args
+        pid = self.pid()
+        return "" if pid is None else record_of(pid)
 
     def run(self, args: list[str], **kwargs):
-        stdout = ""
         if args[:2] == ["open", "-g"]:
             self.opens.append(args)
-            self.opened_at = self.now
-        elif args[0] == "pgrep":
-            stdout = f"{PID}\n" if self.state() in self.PROCESS else ""
-        elif args[0] == "ps":
-            exists = self.state() in self.PROCESS and args[-1] == str(PID)
-            stdout = f"{self.command}\n" if exists else ""
+        elif args[0] == "osascript":
+            self.quits.append(args)
+            if (pid := self.pid()) is not None:
+                self.dead.add(pid)
         else:
             raise AssertionError(f"unexpected command {args}")
-        return subprocess.CompletedProcess(args, 0, stdout, "")
+        return subprocess.CompletedProcess(args, 0, "", "")
 
     def monotonic(self) -> float:
         return self.now
@@ -365,13 +350,20 @@ class FakeMac:
     def kill(self, pid: int, number: int) -> None:
         self.kills.append((pid, number))
         if not self.stuck:
-            self.killed = True
+            self.dead.add(pid)
 
 
 class Launch(unittest.TestCase):
     @contextlib.contextmanager
-    def run_with(self, timeline: list[tuple[float, str]], *, opened: bool = False, **kwargs):
-        mac = FakeMac(timeline, opened=opened, **kwargs)
+    def run_with(
+        self,
+        timeline: list[tuple[float, int | None]],
+        *,
+        grant: int = vm.GRANT_UNANSWERED,
+        guests: list[str] | None = None,
+        **kwargs,
+    ):
+        mac = FakeMac(timeline, **kwargs)
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.object(vm, "output", mac.output))
             stack.enter_context(mock.patch.object(vm, "run", mac.run))
@@ -382,128 +374,145 @@ class Launch(unittest.TestCase):
             )
             stack.enter_context(mock.patch.object(vm.os, "kill", mac.kill))
             stack.enter_context(mock.patch.object(vm, "UTM_RUN", vm.UtmRun()))
-            stack.enter_context(mock.patch.object(vm, "utm_running_guests", lambda: []))
+            stack.enter_context(
+                mock.patch.object(vm, "utm_running_guests", lambda: list(guests or []))
+            )
+            stack.enter_context(
+                mock.patch.object(vm, "automation_check", lambda **_: (grant, ""))
+            )
+            stack.enter_context(mock.patch.object(vm, "responsible_app", lambda _: "Terminal"))
             stack.enter_context(contextlib.redirect_stdout(mac.stdout))
             yield mac
 
-    def test_a_process_launchservices_does_not_list_yet_is_a_launch(self) -> None:
-        with self.run_with([(0, "starting")], opened=True):
-            self.assertEqual(vm.utm_state(), vm.UtmState(vm.LAUNCHING, PID))
-
-    def test_a_process_named_utm_elsewhere_is_not_utm_app(self) -> None:
-        with self.run_with([(0, "starting")], opened=True, command="/tmp/UTM"):
-            self.assertEqual(vm.utm_state(), vm.UtmState(vm.ABSENT))
-
-    def test_a_record_naming_a_process_that_is_gone_is_not_a_launch(self) -> None:
-        with self.run_with([(0, "launching")], opened=True, command="") as mac:
-            self.assertEqual(vm.utm_state(), vm.UtmState(vm.ABSENT))
-            self.assertEqual(mac.kills, [])
-
-    def test_a_launch_that_finishes_after_30_s_passes_and_says_why_it_is_slow(self) -> None:
-        with self.run_with([(0, "queued"), (35, "launching"), (160, "running")]) as mac:
+    def test_a_launch_waits_for_the_record_and_remembers_the_process(self) -> None:
+        with self.run_with([(0, None), (2, PID)]) as mac:
             vm.utm_launch()
+            self.assertEqual(len(mac.opens), 1)
             self.assertEqual(vm.UTM_RUN.launched_pid, PID)
-            self.assertGreaterEqual(mac.now, 160)
-            self.assertLess(mac.now, 162)
-            self.assertEqual(mac.kills, [])
-            lines = mac.stdout.getvalue().splitlines()
-        self.assertEqual(sum("still launching after 30 s" in line for line in lines), 1)
-        self.assertIn("waiting up to 5 min", lines[0])
-        self.assertEqual(lines[-1], "vm: launched UTM.app in the background")
+            self.assertEqual(mac.now, 2.0)
+            self.assertEqual(mac.stdout.getvalue(), "vm: launched UTM.app in the background\n")
 
-    def test_a_quick_launch_prints_no_notice(self) -> None:
-        with self.run_with([(0, "queued"), (3, "launching"), (8, "running")]) as mac:
-            vm.utm_launch()
-            self.assertEqual(
-                mac.stdout.getvalue(), "vm: launched UTM.app in the background\n"
-            )
-
-    def test_a_launch_that_never_finishes_fails_and_quits_the_process(self) -> None:
-        with self.run_with([(0, "queued"), (35, "launching")]) as mac:
+    def test_a_launch_that_never_shows_fails_with_nothing_to_quit(self) -> None:
+        with self.run_with([(0, None)]) as mac:
             with self.assertRaises(vm.VMError) as raised:
                 vm.utm_launch()
             self.assertGreater(mac.now, vm.UTM_LAUNCH_TIMEOUT)
-            self.assertEqual(mac.kills, [])
-            note = vm.utm_release()
-            self.assertEqual(mac.kills, [(PID, signal.SIGTERM)])
-            self.assertEqual(vm.utm_state(), vm.UtmState(vm.ABSENT))
-            self.assertFalse(vm.UTM_RUN.launching)
+            self.assertEqual(vm.utm_release(), "")
+            self.assertEqual((mac.kills, mac.quits), ([], []))
         self.assertEqual(
             str(raised.exception),
-            "the launch of UTM.app timed out after 5 min; last seen: UTM.app process "
-            f"{PID}, which has not checked in with LaunchServices",
-        )
-        self.assertEqual(
-            note, "UTM.app, which this run was launching when it ended, was quit"
+            "the launch of UTM.app timed out after 30 s; "
+            "if UTM.app opens anyway, quit it by hand; this run does not",
         )
 
-    def test_a_launch_interrupted_while_it_is_launching_is_quit(self) -> None:
-        with self.run_with(
-            [(0, "queued"), (35, "launching")], interrupt_at=50
-        ) as mac:
-            with self.assertRaises(KeyboardInterrupt):
-                vm.utm_launch()
+    def test_a_launch_that_succeeded_and_is_still_ours_is_quit_once_by_sigterm(self) -> None:
+        with self.run_with([(0, None), (1, PID)]) as mac:
+            vm.utm_launch()
             note = vm.utm_release()
             self.assertEqual(mac.kills, [(PID, signal.SIGTERM)])
-        self.assertIn("was quit", note)
+            self.assertEqual(mac.quits, [])
+            self.assertEqual(vm.utm_release(), "")  # nothing is left to quit
+            self.assertEqual(mac.kills, [(PID, signal.SIGTERM)])
+        self.assertEqual(note, "UTM.app, which this run launched, was quit")
+
+    def test_a_granted_run_quits_the_launch_by_apple_event_not_by_signal(self) -> None:
+        with self.run_with([(0, None), (1, PID)]) as mac:
+            vm.utm_launch()
+            vm.UTM_RUN.authorized = True
+            self.assertIn("was quit", vm.utm_release())
+            self.assertEqual(len(mac.quits), 1)
+            self.assertEqual(mac.kills, [])
 
     def test_a_launch_that_cannot_be_quit_says_what_is_left_running(self) -> None:
-        with self.run_with([(0, "queued"), (35, "launching")], stuck=True) as mac:
-            with self.assertRaises(vm.VMError):
-                vm.utm_launch()
+        with self.run_with([(0, None), (1, PID)], stuck=True) as mac:
+            vm.utm_launch()
             note = vm.utm_release()
             self.assertEqual(mac.kills, [(PID, signal.SIGTERM)])
         self.assertIn(f"UTM.app (process {PID})", note)
         self.assertIn("is still running with no guest in it", note)
         self.assertIn("did not quit within 30 s", note)
 
-    def test_a_launch_with_no_process_yet_says_it_may_still_open(self) -> None:
-        with self.run_with([(0, "queued")]) as mac:
-            with self.assertRaises(vm.VMError) as raised:
-                vm.utm_launch()
+    def test_a_guest_running_keeps_the_launched_app_open(self) -> None:
+        with self.run_with([(0, None), (1, PID)], guests=["tessera"]) as mac:
+            vm.utm_launch()
             note = vm.utm_release()
-            self.assertEqual(mac.kills, [])
-        self.assertIn("a LaunchServices record for UTM.app and no process yet", str(raised.exception))
-        self.assertIn("has no process yet to quit; if it opens, quit it by hand", note)
+            self.assertEqual((mac.kills, mac.quits), ([], []))
+            self.assertEqual(vm.utm_pid(), PID)
+        self.assertEqual(note, "UTM.app, which this run launched, stays open: tessera is running")
 
-    def test_a_launching_app_this_run_did_not_launch_is_waited_for_not_signalled(self) -> None:
-        with self.run_with([(0, "launching"), (70, "running")], opened=True) as mac:
-            vm.utm_launch_or_wait()
-            self.assertEqual(mac.opens, [])
-            self.assertGreaterEqual(mac.now, 70)
-            self.assertIsNone(vm.UTM_RUN.launched_pid)
+    def test_the_launch_dying_and_the_owners_app_appearing_signals_nothing(self) -> None:
+        # The run's UTM.app dies; later the owner opens their own, which is another process.
+        timeline = [(0, None), (1, PID), (5, None), (8, OWNERS_PID)]
+        with self.run_with(timeline) as mac:
+            vm.utm_launch()
+            vm.UTM_RUN.authorized = True  # even with the grant held: it is not ours to quit
+            mac.now = 10
+            note = vm.utm_release()
+            self.assertEqual((mac.kills, mac.quits), ([], []))
+            self.assertEqual(vm.utm_pid(), OWNERS_PID)
+        self.assertEqual(
+            note,
+            f"the UTM.app now running (process {OWNERS_PID}) is not the one this run "
+            f"launched (process {PID}); it was left open",
+        )
+
+    def test_a_launch_that_died_and_left_nothing_says_nothing(self) -> None:
+        with self.run_with([(0, None), (1, PID), (5, None)]) as mac:
+            vm.utm_launch()
+            mac.now = 6
             self.assertEqual(vm.utm_release(), "")
-            self.assertEqual(mac.kills, [])
-            lines = mac.stdout.getvalue().splitlines()
-        self.assertIn("this run did not launch it", lines[0])
-        self.assertEqual(sum("still launching after 30 s" in line for line in lines), 1)
+            self.assertEqual((mac.kills, mac.quits), ([], []))
 
-    def test_a_foreign_launch_that_never_finishes_fails_and_is_left_alone(self) -> None:
-        with self.run_with([(0, "launching")], opened=True) as mac:
+    def test_an_app_this_run_did_not_launch_is_never_signalled_without_the_grant(self) -> None:
+        with self.run_with([(0, OWNERS_PID)]) as mac:
             with self.assertRaises(vm.VMError) as raised:
-                vm.utm_launch_or_wait()
+                vm.utm_quit()
+            self.assertEqual((mac.kills, mac.quits), ([], []))
             self.assertEqual(vm.utm_release(), "")
-            self.assertEqual(mac.kills, [])
-            self.assertEqual(mac.opens, [])
-        self.assertIn("the launch of UTM.app timed out after 5 min", str(raised.exception))
+            self.assertEqual(vm.utm_pid(), OWNERS_PID)
+        self.assertIn("this run may not quit it", str(raised.exception))
 
-    def test_a_foreign_launch_that_vanishes_is_an_error_not_a_new_launch(self) -> None:
-        with self.run_with([(0, "launching"), (40, "absent")], opened=True) as mac:
+    def test_an_app_this_run_did_not_launch_is_quit_by_apple_event_with_the_grant(self) -> None:
+        with self.run_with([(0, OWNERS_PID)], grant=vm.GRANT_GRANTED) as mac:
+            self.assertTrue(vm.utm_quit())
+            self.assertEqual(len(mac.quits), 1)
+            self.assertEqual(mac.kills, [])
+
+    def test_stopping_with_quit_says_so_only_when_it_quit_something(self) -> None:
+        with self.run_with([(0, None)]) as mac:
+            vm.utm_quit_when_alone("tessera")
+            self.assertFalse(vm.utm_quit())
+            self.assertEqual(mac.stdout.getvalue(), "")
+        with self.run_with([(0, OWNERS_PID)], grant=vm.GRANT_GRANTED) as mac:
+            vm.utm_quit_when_alone("tessera")
+            self.assertEqual(mac.stdout.getvalue(), "vm: UTM.app quit\n")
+        with self.run_with([(0, OWNERS_PID)], guests=["other"]) as mac:
+            vm.utm_quit_when_alone("tessera")
+            self.assertEqual(mac.stdout.getvalue(), "vm: UTM.app stays open: other is running\n")
+            self.assertEqual((mac.kills, mac.quits), ([], []))
+
+    def test_a_launch_interrupted_after_it_showed_is_quit(self) -> None:
+        with self.run_with([(0, None), (1, PID)], interrupt_at=1.5) as mac:
+            vm.utm_launch()
+            with self.assertRaises(KeyboardInterrupt):
+                mac.sleep(1)
+            self.assertIn("was quit", vm.utm_release())
+            self.assertEqual(mac.kills, [(PID, signal.SIGTERM)])
+
+    def test_a_run_that_launched_the_app_and_is_refused_quits_it(self) -> None:
+        with self.run_with([(0, None), (1, PID)]) as mac:
             with self.assertRaises(vm.VMError) as raised:
-                vm.utm_launch_or_wait()
-            self.assertEqual(mac.opens, [])
-        self.assertIn("quit while this run waited", str(raised.exception))
+                vm.utm_ensure()
+            self.assertEqual(mac.kills, [(PID, signal.SIGTERM)])
+        self.assertIn("no Automation grant", str(raised.exception))
+        self.assertTrue(str(raised.exception).endswith("UTM.app, which this run launched, was quit"))
 
     def test_a_running_app_is_neither_launched_nor_waited_for(self) -> None:
-        with self.run_with([(0, "running")], opened=True) as mac:
-            vm.utm_launch_or_wait()
-            self.assertEqual((mac.opens, mac.now, mac.stdout.getvalue()), ([], 0.0, ""))
-
-    def test_an_absent_app_is_launched_in_the_background(self) -> None:
-        with self.run_with([(0, "queued"), (2, "running")]) as mac:
-            vm.utm_launch_or_wait()
-            self.assertEqual(len(mac.opens), 1)
-            self.assertEqual(vm.UTM_RUN.launched_pid, PID)
+        with self.run_with([(0, OWNERS_PID)]) as mac:
+            with self.assertRaises(vm.VMError):  # no grant: stops before `utmctl`
+                vm.utm_ensure()
+            self.assertEqual((mac.opens, mac.now, mac.kills), ([], 0.0, []))
+            self.assertIsNone(vm.UTM_RUN.launched_pid)
 
 
 class FakeGuest:

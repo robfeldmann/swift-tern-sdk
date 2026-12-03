@@ -88,18 +88,16 @@ The tasks write `~/.config/swift-tern-sdk/vm-ssh.config` with a `Host <guest>` e
 
 UTM answers Apple Events only from an app macOS lets control it, and a start must not take the focus from the app a person is using, so `vm:windows-start` goes in this order:
 
-1. UTM.app, when it is not running, is launched in the background (`open -g`); nothing activates it. The task then waits until UTM.app has checked in with macOS, which a cold launch can take about 3 minutes to do: the wait ends at 5 minutes, and once it passes 30 seconds the output says why it is slow. A UTM.app that is still launching when a run starts, one the run did not launch, is waited for the same way and is never signalled.
+1. UTM.app, when it is not running, is launched in the background (`open -g`); nothing activates it. The task waits up to 30 seconds for macOS to list it as running, which takes a fraction of a second, and remembers the process it first sees. A UTM.app that is already running is used as it is.
 2. Before any Apple Event, a small Swift program, `scripts/utm-automation.swift`, asks macOS whether the app that runs the task holds the Automation grant for UTM, **without** letting macOS prompt. With no grant the task stops, quits the UTM.app it launched with SIGTERM (no Apple Event), and names the app to grant and the one command a person runs: `mise run vm:windows-grant`.
 3. With the grant, `utmctl list` is tried for 30 seconds. Only when UTM.app stays silent is it activated once. In a `finally`, focus is handed back to the app that had it (when one did), and UTM.app is hidden, through the same Swift program (`--hide`, which sends no Apple Event). The output says that UTM.app was activated, whether focus was handed back, and whether it is hidden.
 4. The guest is addressed by the UUID in its bundle's `config.plist`, never by a display name another registered guest could share, and started with `utmctl start --hide`. The task returns when the guest's disk is held open.
 
 `--hide` hides UTM.app's main window; `utmctl` has no option for the guest's own display window, so whether one opens is unproven until the guest runs.
 
-Whatever happens, a UTM.app the run launched, a launch that timed out or was interrupted included, is quit when the run ends, unless another guest runs in it, and the output says what was left running when it could not be quit. A launch that has not finished is quit like one that has: with SIGTERM to its process, and no Apple Event. A UTM.app that was already open, or that was already launching, is never signalled.
+Whatever happens, the UTM.app the run launched, a launch that was interrupted included, is quit when the run ends, unless a guest runs in it, and the output says what was left running when it could not be quit. It is quit with SIGTERM to the process the run saw, and with no Apple Event, unless the grant is held. Only that process counts: a UTM.app that was already open, or one that has replaced the run's own, is never signalled, and the output says that the one now running is not the one the run launched.
 
-The script tells three states apart without an Apple Event and without matching process names by pattern. `lsappinfo info com.utmapp.UTM` is LaunchServices' record: a UTM.app that has checked in has a name in its header, one that has not reads `[ NULL ]`, and the record then names the process once there is one. A process that no record names yet is found with `pgrep -x UTM` among the user's own processes, and counts only when `ps` shows it running `/Applications/UTM.app/Contents/MacOS/UTM`. A UTM.app is therefore absent (neither), launching (a process or a nameless record, not yet checked in) or running (checked in, hidden or visible).
-
-`vm:windows-stop` asks the guest to shut down over SSH, and over UTM when SSH does not answer; `--force` powers it off. `--quit` quits UTM.app afterwards, unless another guest is running.
+`vm:windows-stop` asks the guest to shut down over SSH, and over UTM when SSH does not answer; `--force` powers it off. `--quit` quits UTM.app afterwards, unless another guest is running, and says so only when UTM.app quit. A UTM.app the task did not launch is quit by Apple Event, which needs the grant; without it the task stops and says that UTM.app is open and may not be quit.
 
 ## The Automation grant
 
@@ -118,10 +116,6 @@ The app that runs the tasks may not control UTM yet, or macOS was told no. A per
 ### `utmctl list` does not answer, or fails with `OSStatus -1712`
 
 UTM.app did not answer the Apple Event in time. The task activated it once, which brings its window forward for a moment, and said so. If it still fails, a person opens UTM.app by hand once; an agent does not retry.
-
-### The launch of UTM.app timed out
-
-UTM.app did not check in with macOS within 5 minutes, and the message names what the task saw last: a process that has not checked in, or a record with no process. A UTM.app the task launched is quit with SIGTERM, and the output says so or says what stayed running when that failed; one that was already launching is left alone. An agent does not retry the start. A person looks at what is running (`pgrep -x UTM`), quits it, and runs the task again.
 
 ### The guest did not open port 22
 
