@@ -79,4 +79,20 @@ struct WireEncodingPortTests {
     #expect(strings.allSatisfy { $0.count <= 64 + 40 })
     #expect(Stream.decode(bytes, in: .whole) == [.message(message)])
   }
+
+  @Test
+  func `a blob over 16 MiB is refused, and one with no type and no bytes is bare`() throws
+  {
+    var encoder = ProgramMessageEncoder()
+    let oversized = Blob(bytes: [UInt8](repeating: 0, count: TSPProtocol.blobLimit + 1))
+    #expect(throws: ProgramEncodingError.blobTooLarge(size: TSPProtocol.blobLimit + 1)) {
+      _ = try encoder.chunker(for: .blob(oversized))
+    }
+
+    let empty = Blob(bytes: [])
+    #expect(ProgramMessage.blob(empty).parameters.isEmpty)
+    #expect(
+      empty.id == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    #expect(Blob.id(of: empty.bytes) == empty.id)
+  }
 }

@@ -25,11 +25,6 @@ import Testing
 /// - A message whose body is not a JSON object, or whose verb Rust does not know: Rust
 ///   drops it, and this decoder gives a ``TerminalStreamDecoder/Item/failure(_:)`` or a
 ///   ``TerminalMessage/other(_:)`` message, which the comparison passes over.
-/// - A `hello` reply that Rust reads and this package's wire does not yet: Rust's item is
-///   expected as a ``TerminalStreamDecoder/Item/failure(_:)``, so the line still checks
-///   that the message was taken out at its place. This is the 18 lines of `conpty-input`,
-///   `apc-reply-hello-ill-typed` and `osc877-reply-hello-bel`, whose `hello` ``Reply``
-///   refuses; the mapping goes once the wire reads such replies.
 ///
 /// A line is not held only for the size cap, which the SDKs count differently. Rust and
 /// Python drop a message over the cap only when a feed ends inside it with more than the
@@ -176,13 +171,8 @@ struct InputItemsVectorTests {
         item = .bytes(Array(line.input[found]))
       case "event", "reply":
         let raw = fields["raw"] ?? .null
-        let verb = type == "event" ? "e" : "r"
-        do throws(WireError) {
-          item = .message(
-            type == "event" ? .event(try Event(json: raw)) : .reply(try Reply(json: raw)))
-        } catch {
-          item = .failure(.malformedBody(verb: verb, error))
-        }
+        item = .message(
+          type == "event" ? .event(try Event(json: raw)) : .reply(try Reply(json: raw)))
       default:
         throw VectorError.malformed("an item of type \(type)")
       }
