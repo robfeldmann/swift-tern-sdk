@@ -29,32 +29,30 @@ No fixture holds a real program's chunked message: the elements recordings are s
 
 ## CI
 
-`.github/workflows/ci.yml` runs on GitHub's runners.
+`.github/workflows/ci.yml` runs on GitHub's runners, on every push to `main` and every pull request.
 
-| Job                | What it runs                                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6 |
-| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu with Swift 6.3.3 and 6.4.3, Windows with Swift 6.3.3                             |
-| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                                                      |
-| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                                                 |
+| Job                | What it runs                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6     |
+| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3 |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                                                          |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                                                     |
 
 `scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
 
+The jobs that use Swift 6.3.3 on Linux name `ubuntu-24.04`: the build of it that `SwiftyLab/setup-swift` installs is swift.org's for Ubuntu 24.04, and it does not start on Ubuntu 26.04, which has no `libxml2.so.2`. The jobs that use Swift 6.4.3 run on `ubuntu-latest`. Each leg of `test` reports on its own, so one system's failure never cancels another's run.
+
 ## What has been proved
 
-| Platform                | Proved                                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| macOS                   | The tests pass with Swift 6.3.3 and with Swift 6.4.2                                                            |
-| Linux (the Lima guest)  | The tests pass with Swift 6.3.3 and with Swift 6.4.3; the static Linux SDK build and the WebAssembly build pass |
-| Windows (the UTM guest) | The tests pass with Swift 6.3.3 on ARM64                                                                        |
-| iOS                     | Nothing: no job builds for iOS, though the package declares iOS 26                                              |
+| Platform | Locally                                                                                                                                          | In CI                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| macOS    | The tests pass with Swift 6.3.3 and with Swift 6.4.2                                                                                             | The tests pass with Xcode 26.6 (Swift 6.3.3) and with Xcode 27.2 (Swift 6.4.2)                                                 |
+| Linux    | In the Lima guest (aarch64), the tests pass with Swift 6.3.3 and with Swift 6.4.3, and the static Linux SDK build and the WebAssembly build pass | On x86-64, the tests pass with Swift 6.3.3 and with Swift 6.4.3, and the static Linux SDK build and the WebAssembly build pass |
+| Windows  | In the UTM guest (ARM64), the tests pass with Swift 6.3.3                                                                                        | On x86-64, the tests pass with Swift 6.3.3                                                                                     |
+| iOS      | Nothing                                                                                                                                          | Nothing: no job builds for iOS, though the package declares iOS 26                                                             |
 
-## What the workflow has not proved
+## What nothing proves
 
-The workflow has never run on GitHub: the repository has no remote. These parts are unproven:
-
-- The setup of Swift 6.4.3 on Ubuntu and of Swift 6.3.3 on Windows by `SwiftyLab/setup-swift`, and that its versions exist.
-- The `xcode-27` leg: the runner-images repository's README for that image lists Xcode 27.2 as `/Applications/Xcode_27.2.app`, and GitHub calls the image generally available, but no run has used it.
-- The Windows build and test run on a GitHub runner, which is x86-64: the Windows guest, which is ARM64, has passed it, a runner has not.
-- The Linux (glibc) test run, the Static Linux SDK build and the WebAssembly build on a GitHub runner: the Linux guest has passed each, a runner has not.
-- The `oracles` step of the `lint` job: the fetch of the pinned Stencil SDKs on a runner, and Bun from `mise.toml` there.
+- iOS: nothing builds the package for it.
+- The static Linux SDK and WebAssembly builds run no test: they prove that `TernWire` compiles.
+- Swift 6.4 on Windows: the guest and the runner both use the floor's Swift 6.3.3.

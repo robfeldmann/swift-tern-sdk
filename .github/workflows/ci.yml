@@ -1,5 +1,4 @@
-# Nothing in this workflow has run on GitHub yet; docs/guides/toolchains-and-ci.md lists
-# what is unproven.
+# docs/guides/toolchains-and-ci.md says what each job proves and what none does.
 name: CI
 
 on:

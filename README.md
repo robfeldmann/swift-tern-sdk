@@ -38,10 +38,9 @@ Swift 6.3 or later, in Swift 6 language mode. The package declares macOS 26 and 
 
 What has been proved, and what has not ([the toolchains and CI guide](docs/guides/toolchains-and-ci.md) has the detail):
 
-- The tests pass on macOS with Swift 6.3.3 and 6.4.2, on Linux, in a virtual machine, with Swift 6.3.3 and 6.4.3, and on Windows (ARM64), in a virtual machine, with Swift 6.3.3.
-- `TernWire` builds for the static Linux SDK and for WebAssembly, in the same Linux machine.
-- No job builds the package for iOS.
-- CI is written for macOS, Linux, Windows, the static Linux SDK and WebAssembly, and has never run.
+- The tests pass on macOS with Swift 6.3.3 and 6.4.2, on Linux with Swift 6.3.3 and 6.4.3, and on Windows with Swift 6.3.3, in CI on every push and in virtual machines on a Mac.
+- `TernWire` builds for the static Linux SDK and for WebAssembly, in CI, with no test run there.
+- Nothing builds the package for iOS.
 
 ## Development
 
