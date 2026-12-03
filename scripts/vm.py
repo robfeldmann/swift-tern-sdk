@@ -33,7 +33,6 @@ import secrets
 import shlex
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import tarfile
@@ -86,6 +85,7 @@ GRANT_CHECK_TIMEOUT = 180  # the helper without a prompt: `swift` compiles it fi
 GRANT_ASK_TIMEOUT = 300  # the helper with the prompt, which waits for a person's click
 BOOT_TIMEOUT = 600
 SSH_PROBE_TIMEOUT = 30
+PORT_PROBE_TIMEOUT = 3  # seconds `nc -z -G` waits to connect
 SSH_SETTLE_TIMEOUT = 60  # sshd answering a key after its port opened: it may still be starting
 DELIVERY_TIMEOUT = 600
 PROVISION_TIMEOUT = 3600  # one pass: the Visual Studio workload alone takes a long while
@@ -1185,6 +1185,16 @@ def forget_host_key(name: str) -> None:
         Path(f"{KNOWN_HOSTS}.old").unlink(missing_ok=True)
 
 
+def proxy_script(resolve: str, nc: str = "/usr/bin/nc") -> str:
+    """The shell script of a guest's ProxyCommand: `nc` to the address `resolve` prints,
+    port 22. With no address it fails, and never runs `nc`: `nc "" 22` connects to this
+    Mac's own sshd, which ssh would then record as the guest's host key."""
+    return (
+        f'address=$({resolve}) || exit 1; [ -n "$address" ] || exit 1; '
+        f'exec {shlex.quote(nc)} "$address" 22'
+    )
+
+
 def write_ssh_config(extra_keys: list[Path] | None = None) -> None:
     """Write a Host entry for every guest of the package; the key is ours, plus `extra_keys`.
 
@@ -1202,7 +1212,7 @@ def write_ssh_config(extra_keys: list[Path] | None = None) -> None:
             f"{shlex.quote(sys.executable)} {shlex.quote(__file__)} "
             f"windows-ip --name {shlex.quote(name)}"
         )
-        connect = f'exec /usr/bin/nc "$({resolve})" 22'
+        connect = proxy_script(resolve)
         lines += [
             f"\nHost {name}\n",
             f"  User {WINDOWS_USER}\n",
@@ -1246,8 +1256,23 @@ def ssh_probe(name: str) -> tuple[bool, str]:
         return result.returncode == 0, log.read().decode(errors="replace").strip()
 
 
+def reject_wrong_host_key(name: str, detail: str) -> None:
+    """Stop a run whose probe ssh refused for the host key: it is neither a guest that
+    does not answer nor one that wants a password, and waiting does not change it."""
+    if "Host key verification failed" in detail or "HOST IDENTIFICATION HAS CHANGED" in detail:
+        raise VMError(
+            f"the host key recorded for {name} in {KNOWN_HOSTS} differs from the one it "
+            "offers (ssh: Host key verification failed). The record may be of another "
+            "machine. If this is the guest, forget it and run the task again:\n"
+            f"  ssh-keygen -R {name} -f {KNOWN_HOSTS}"
+        )
+
+
 def ssh_answers(name: str) -> bool:
-    return ssh_probe(name)[0]
+    answered, detail = ssh_probe(name)
+    if not answered:
+        reject_wrong_host_key(name, detail)
+    return answered
 
 
 def wait_for_ssh(name: str) -> None:
@@ -1257,6 +1282,7 @@ def wait_for_ssh(name: str) -> None:
         answered, detail = ssh_probe(name)
         if answered:
             return
+        reject_wrong_host_key(name, detail)
         if time.monotonic() > deadline:
             raise VMError(
                 timeout_message(f"waiting for {name}'s SSH server", BOOT_TIMEOUT, detail)
@@ -1265,13 +1291,17 @@ def wait_for_ssh(name: str) -> None:
 
 
 def port_open(host: str, port: int) -> bool:
-    with socket.socket() as probe:
-        probe.settimeout(3)
-        try:
-            probe.connect((host, port))
-        except OSError:
-            return False
-    return True
+    """Whether `host` accepts a connection on `port`. `/usr/bin/nc` asks: macOS lets
+    Apple's own tools reach the local network where a Python socket may get `No route
+    to host`."""
+    result = run(
+        ["/usr/bin/nc", "-z", "-G", str(PORT_PROBE_TIMEOUT), host, str(port)],
+        check=False,
+        capture=True,
+        timeout=PORT_PROBE_TIMEOUT + 7,
+        step=f"the probe of {host} port {port}",
+    )
+    return result.returncode == 0
 
 
 def wait_for_port(name: str, port: int, timeout: int) -> bool:
@@ -1279,10 +1309,11 @@ def wait_for_port(name: str, port: int, timeout: int) -> bool:
     deadline = time.monotonic() + timeout
     while True:
         try:
-            if port_open(windows_ip(name), port):
-                return True
+            address = windows_ip(name)
         except VMError:
-            pass  # no lease yet: the guest is still booting
+            address = None  # no lease yet: the guest is still booting
+        if address is not None and port_open(address, port):
+            return True
         if time.monotonic() > deadline:
             return False
         time.sleep(3)
@@ -1558,8 +1589,8 @@ def silent_port_message(name: str, seconds: float) -> str:
         seen = "got no address (no lease for its MAC address in /var/db/dhcpd_leases)"
     return (
         f"{name} {seen}, and nothing listened on port 22 for {format_duration(seconds)}. "
-        "It may still be booting, which a first boot on this host takes long to do: run "
-        "`mise run vm:windows-provision` again. Or it has no SSH server: in the guest, "
+        "It may still be booting: run `mise run vm:windows-provision` again. Or it has no "
+        "SSH server: in the guest, "
         "open an elevated PowerShell and run\n"
         "  Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; "
         "Set-Service sshd -StartupType Automatic; Start-Service sshd\n"
@@ -1575,12 +1606,14 @@ def first_contact(name: str) -> bool:
     the port opens, since a clone trusts the bootstrap keys, and sshd may still be
     starting when the port opens."""
     answered, detail = ssh_probe(name)
+    reject_wrong_host_key(name, detail)
     if not answered and not keys_refused(detail):
         if not wait_for_port(name, 22, BOOT_TIMEOUT):
             raise VMError(silent_port_message(name, BOOT_TIMEOUT))
         deadline = time.monotonic() + SSH_SETTLE_TIMEOUT
         while True:
             answered, detail = ssh_probe(name)
+            reject_wrong_host_key(name, detail)
             if answered or keys_refused(detail):
                 break
             if time.monotonic() > deadline:

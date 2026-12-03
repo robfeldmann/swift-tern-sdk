@@ -15,8 +15,10 @@ import io
 import json
 import signal
 import subprocess
+import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import vm
@@ -635,6 +637,119 @@ class Provision(unittest.TestCase):
                 vm.first_contact(self.NAME)
         self.assertIn("got no address", str(raised.exception))
         self.assertIn("nothing listened on port 22 for 10 min", str(raised.exception))
+
+
+class WrongHostKey(unittest.TestCase):
+    NAME = "swift-tern-sdk-windows-11"
+    FAILED = "Host key verification failed."
+
+    def refuse(self) -> contextlib.AbstractContextManager:
+        stack = contextlib.ExitStack()
+        probe = mock.Mock(return_value=(False, self.FAILED))
+        stack.enter_context(mock.patch.object(vm, "ssh_probe", probe))
+        stack.enter_context(mock.patch.object(vm, "wait_for_port", side_effect=AssertionError("waited")))
+        stack.enter_context(mock.patch.object(vm.time, "sleep", side_effect=AssertionError("slept")))
+        return stack
+
+    def assert_names_the_record(self, raised: vm.VMError) -> None:
+        message = str(raised)
+        self.assertIn("host key recorded for swift-tern-sdk-windows-11", message)
+        self.assertIn(str(vm.KNOWN_HOSTS), message)
+        self.assertIn(f"ssh-keygen -R {self.NAME} -f {vm.KNOWN_HOSTS}", message)
+        self.assertNotIn("password", message)
+        self.assertNotIn("no SSH server", message)
+
+    def test_first_contact_stops_at_once_and_names_the_command(self) -> None:
+        with self.refuse(), self.assertRaises(vm.VMError) as raised:
+            vm.first_contact(self.NAME)
+        self.assert_names_the_record(raised.exception)
+
+    def test_a_key_that_changes_after_the_port_opened_stops_the_run_too(self) -> None:
+        answers = [(False, FakeGuest.RESET), (False, self.FAILED)]
+        with (
+            mock.patch.object(vm, "ssh_probe", side_effect=answers),
+            mock.patch.object(vm, "wait_for_port", return_value=True),
+            mock.patch.object(vm.time, "sleep", side_effect=AssertionError("slept")),
+            self.assertRaises(vm.VMError) as raised,
+        ):
+            vm.first_contact(self.NAME)
+        self.assert_names_the_record(raised.exception)
+
+    def test_waiting_for_ssh_stops_at_once(self) -> None:
+        with self.refuse(), self.assertRaises(vm.VMError) as raised:
+            vm.wait_for_ssh(self.NAME)
+        self.assert_names_the_record(raised.exception)
+
+    def test_stopping_a_guest_does_not_take_it_for_a_guest_without_ssh(self) -> None:
+        with (
+            self.refuse(),
+            mock.patch.object(vm, "guest_running", return_value=True),
+            mock.patch.object(vm, "write_ssh_config"),
+            mock.patch.object(vm, "utmctl", side_effect=AssertionError("asked UTM")),
+            self.assertRaises(vm.VMError) as raised,
+        ):
+            vm.windows_stop(self.NAME)
+        self.assert_names_the_record(raised.exception)
+
+
+class Proxy(unittest.TestCase):
+    """The ProxyCommand's script, run under /bin/sh with a fake `nc` that leaves a mark."""
+
+    def run_script(self, resolve: str) -> tuple[int, list[str]]:
+        with tempfile.TemporaryDirectory() as scratch:
+            nc = Path(scratch, "nc")
+            nc.write_text(f'#!/bin/sh\necho "$@" >> {scratch}/marks\n')
+            nc.chmod(0o755)
+            result = subprocess.run(["/bin/sh", "-c", vm.proxy_script(resolve, str(nc))])
+            marks = Path(scratch, "marks")
+            return result.returncode, marks.read_text().splitlines() if marks.exists() else []
+
+    def test_nc_connects_to_the_address_and_port_22(self) -> None:
+        status, marks = self.run_script("echo 192.168.64.7")
+        self.assertEqual((status, marks), (0, ["192.168.64.7 22"]))
+
+    def test_a_resolver_that_fails_never_runs_nc(self) -> None:
+        status, marks = self.run_script("exit 1")
+        self.assertNotEqual(status, 0)
+        self.assertEqual(marks, [])
+
+    def test_a_resolver_that_prints_nothing_never_runs_nc(self) -> None:
+        status, marks = self.run_script("true")
+        self.assertNotEqual(status, 0)
+        self.assertEqual(marks, [])
+
+
+class PortProbe(unittest.TestCase):
+    def probe(self, returncode: int):
+        completed = subprocess.CompletedProcess([], returncode, "", "")
+        with mock.patch.object(vm, "run", return_value=completed) as run:
+            return vm.port_open("192.168.64.7", 22), run
+
+    def test_an_open_port_is_asked_of_nc_not_of_a_python_socket(self) -> None:
+        opened, run = self.probe(0)
+        self.assertTrue(opened)
+        args = run.call_args.args[0]
+        self.assertEqual(args, ["/usr/bin/nc", "-z", "-G", "3", "192.168.64.7", "22"])
+        self.assertFalse(run.call_args.kwargs["check"])
+        self.assertIsNotNone(run.call_args.kwargs["timeout"])
+
+    def test_a_refused_connection_is_a_closed_port(self) -> None:
+        self.assertFalse(self.probe(1)[0])
+
+    def test_a_reboot_waits_until_the_port_has_closed_and_then_for_ssh(self) -> None:
+        states = iter([True, True, False])
+        calls = []
+        with (
+            mock.patch.object(vm, "run", return_value=subprocess.CompletedProcess([], 0)),
+            mock.patch.object(vm, "ssh_args", return_value=["ssh"]),
+            mock.patch.object(vm, "windows_ip", return_value="192.168.64.7"),
+            mock.patch.object(vm, "port_open", side_effect=lambda *a: next(states)),
+            mock.patch.object(vm, "wait_for_ssh", side_effect=lambda name: calls.append(name)),
+            mock.patch.object(vm.time, "sleep"),
+        ):
+            vm.windows_reboot("swift-tern-sdk-windows-11")
+        self.assertEqual(calls, ["swift-tern-sdk-windows-11"])
+        self.assertEqual(list(states), [])
 
 
 class FailedStop(unittest.TestCase):
