@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Check that each committed vector file is well formed and is what its oracle wrote.
+"""Check that each committed vector file is well formed.
 
-`mise run oracles` compares a vector with a fresh run of its oracle; this check needs
-neither the SDK nor Bun, so it runs in every gate: a file's lines are parsed, counted and
-compared with the compact JSON an oracle writes, so a vector edited by hand, reformatted
-or cut short fails here. A file in Tests/Vectors/ that is not registered below fails too.
+For each file an oracle writes (the table in oracles.py), it checks that the file ends in
+a newline, has the number of lines the oracle is given, that every line is JSON with the
+shape its oracle writes, and that each line is written the way the oracle writes JSON
+(compact, no escape of non-ASCII), so a file cut short, reformatted or malformed fails.
+It does not run an oracle and cannot tell a vector edited by hand to another well formed
+value: only `mise run oracles` shows that a vector is what its oracle writes. A file in
+Tests/Vectors/ that no oracle writes fails too.
 """
 
 from __future__ import annotations
@@ -12,6 +15,8 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+
+from oracles import ORACLES
 
 VECTORS = Path(__file__).resolve().parent.parent / "Tests" / "Vectors"
 
@@ -48,16 +53,19 @@ def reconciler_pair(pair: object) -> str | None:
     return None
 
 
-# File name -> (the number of lines the oracle writes, the check of one line's value).
-FILES = {
-    "reconciler-pairs.jsonl": (144, reconciler_pair),
+# Vector file name -> the check of one line's value.
+SHAPES = {
+    "reconciler-pairs.jsonl": reconciler_pair,
 }
+COUNTS = {oracle.vector: oracle.lines for oracle in ORACLES}
 
 
 def check(path: Path) -> list[str]:
-    if path.name not in FILES:
-        return [f"{path.name}: no oracle is registered for it (scripts/oracles.py)"]
-    count, shape = FILES[path.name]
+    if path.name not in COUNTS:
+        return [f"{path.name}: no oracle writes it (scripts/oracles.py)"]
+    if path.name not in SHAPES:
+        return [f"{path.name}: no check of its lines is registered (scripts/check-vectors.py)"]
+    count, shape = COUNTS[path.name], SHAPES[path.name]
     data = path.read_bytes()
     if not data.endswith(b"\n"):
         return [f"{path.name}: does not end with a newline"]
@@ -84,7 +92,7 @@ def check(path: Path) -> list[str]:
 def main() -> int:
     files = sorted(VECTORS.glob("*")) if VECTORS.is_dir() else []
     problems = [problem for path in files for problem in check(path)]
-    missing = [name for name in FILES if not (VECTORS / name).is_file()]
+    missing = [name for name in COUNTS if not (VECTORS / name).is_file()]
     problems += [f"{name}: missing" for name in missing]
     for problem in problems:
         print(f"check-vectors: Tests/Vectors/{problem}", file=sys.stderr)
