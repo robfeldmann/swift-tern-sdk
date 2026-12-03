@@ -12,6 +12,8 @@ Tests/Vectors/ that no oracle writes fails too.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import sys
 from pathlib import Path
@@ -53,9 +55,105 @@ def reconciler_pair(pair: object) -> str | None:
     return None
 
 
+WIRE_CHUNK_KEYS = [
+    "case", "via", "verb", "params", "body", "limit", "chunk", "earlier", "pieces", "encoded"
+]
+# Each input item's type -> its keys, in order.
+INPUT_ITEM_KEYS = {
+    "da1": ["type", "at", "by"],
+    "event": ["type", "variant", "raw", "at", "by"],
+    "keys": ["type", "bytes", "at", "by"],
+    "osc5522": ["type", "bytes", "at", "by"],
+    "reply": ["type", "variant", "raw", "at", "by"],
+}
+
+
+def is_whole_bytes(value: object) -> bool:
+    """Bytes written whole: a string (the bytes as UTF-8 text) or {"base64": …} with valid,
+    padded standard base64."""
+    if isinstance(value, str):
+        return True
+    if not (isinstance(value, dict) and list(value) == ["base64"] and isinstance(value["base64"], str)):
+        return False
+    try:
+        base64.b64decode(value["base64"], validate=True)
+    except binascii.Error:
+        return False
+    return True
+
+
+def is_bytes(value: object) -> bool:
+    """Bytes as every Rust vector writes them: whole, or an array of [bytes, repeat] parts
+    with each part's bytes whole and its repeat a positive integer."""
+    if isinstance(value, list):
+        return bool(value) and all(
+            isinstance(part, list)
+            and len(part) == 2
+            and is_whole_bytes(part[0])
+            and type(part[1]) is int
+            and part[1] > 0
+            for part in value
+        )
+    return is_whole_bytes(value)
+
+
+def is_offsets(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(at, int) for at in value)
+
+
+def wire_chunk(line: object) -> str | None:
+    """{"case", "via", "verb", "params", "body", "limit", "chunk", "earlier", "pieces",
+    "encoded"}, with the body, each piece and the encoded message as bytes."""
+    if not isinstance(line, dict) or list(line) != WIRE_CHUNK_KEYS:
+        return f"not an object with the keys {', '.join(WIRE_CHUNK_KEYS)}, in that order"
+    if line["via"] not in ("encode", "encoder"):
+        return '"via" is neither "encode" nor "encoder"'
+    if not (
+        isinstance(line["params"], list)
+        and all(isinstance(p, list) and len(p) == 2 for p in line["params"])
+    ):
+        return '"params" is not an array of [key, value] pairs'
+    if not isinstance(line["limit"], int):
+        return '"limit" is not an integer'
+    if not all(is_bytes(line[name]) for name in ("body", "encoded")):
+        return '"body" or "encoded" is not bytes'
+    if not (isinstance(line["pieces"], list) and all(map(is_bytes, line["pieces"]))):
+        return '"pieces" is not an array of bytes'
+    return None
+
+
+def input_item(line: object) -> str | None:
+    """{"case", "input", "splits", "flushes", "items"}, with the input as bytes and every
+    item an object whose keys its type decides, its bytes as bytes and its variant a string."""
+    if not isinstance(line, dict) or list(line) != ["case", "input", "splits", "flushes", "items"]:
+        return 'not an object with the keys "case", "input", "splits", "flushes" and "items"'
+    if not isinstance(line["case"], str):
+        return '"case" is not a string'
+    if not is_bytes(line["input"]):
+        return '"input" is not bytes'
+    if not (is_offsets(line["splits"]) and is_offsets(line["flushes"])):
+        return '"splits" or "flushes" is not an array of offsets'
+    if not isinstance(line["items"], list):
+        return '"items" is not an array'
+    for item in line["items"]:
+        keys = INPUT_ITEM_KEYS.get(item.get("type")) if isinstance(item, dict) else None
+        if (
+            keys is None
+            or list(item) != keys
+            or item["by"] not in ("feed", "flush")
+            or type(item["at"]) is not int
+            or ("bytes" in item and not is_bytes(item["bytes"]))
+            or ("variant" in item and not isinstance(item["variant"], str))
+        ):
+            return f"{json.dumps(item, ensure_ascii=False)[:80]} is not an input item"
+    return None
+
+
 # Vector file name -> the check of one line's value.
 SHAPES = {
+    "input-items.jsonl": input_item,
     "reconciler-pairs.jsonl": reconciler_pair,
+    "wire-chunks.jsonl": wire_chunk,
 }
 COUNTS = {oracle.vector: oracle.lines for oracle in ORACLES}
 
