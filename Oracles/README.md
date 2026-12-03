@@ -2,7 +2,7 @@
 
 An oracle is a small program that calls Stencil's own SDK on fixed inputs and writes what the SDK returns as a vector file in `Tests/Vectors/`. The Swift tests are held to those files.
 
-A vector file is never edited by hand. `mise run oracles` runs every oracle against the SDK commit `scripts/config/tern-sdk.json` pins and fails, naming the file and its first differing line, when a committed vector differs; `mise run oracles -- --write` writes them again.
+A vector file is never edited by hand. `mise run oracles` runs every oracle on an export of the SDK commit `scripts/config/tern-sdk.json` pins and fails, naming the file and its first differing line, when a committed vector differs; `mise run oracles -- --write` writes them again.
 
 An oracle is added by writing its program in a folder named for its language, registering it in `scripts/oracles.py` and `scripts/check-vectors.py`, and writing its vector. [The guide](../docs/guides/oracles.md) has the steps.
 

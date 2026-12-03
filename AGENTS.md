@@ -10,7 +10,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 
 - `Sources/TernWire/`: the wire: messages, nodes, frame operations, events, and the framing that carries them on a pty. It imports nothing.
 - `Tests/TernWireTests/`: Swift Testing suites. `Fixtures/` holds the JSON test suite (`JSONTestSuite/`, with its notice in `THIRD_PARTY_NOTICES.md`) and recordings of the elements program, sample data sent on the Tern TypeScript SDK, as `<name>.jsonl` and `<name>.raw` (the folder's `README.md` says what each is). No recording of a real session is kept here.
-- `Oracles/`: the oracles, small programs that call Stencil's own SDKs, at the commit `scripts/config/tern-sdk.json` pins, and write the vector files in `Tests/Vectors/` that the tests are held to (`docs/guides/oracles.md`). A vector is never edited by hand to make a test pass: `mise run oracles` compares each with a fresh run, and `mise run oracles -- --write` writes it again, so a change shows as a diff. `.tools/` (ignored) holds the fetched SDKs.
+- `Oracles/`: the oracles, small programs that call Stencil's own SDKs, at the commit `scripts/config/tern-sdk.json` pins, and write the vector files in `Tests/Vectors/` that the tests are held to (`docs/guides/oracles.md`). A vector is never edited by hand to make a test pass: `mise run oracles` compares each with a fresh run, and `mise run oracles -- --write` writes it again, so a change shows as a diff. `.tools/` (ignored) holds the fetched SDKs as an object store; every run exports the pinned commit into a temporary folder and runs the oracles there in a scrubbed environment.
 - `docs/`: project memory, an IWE workspace mapped by `docs/index.md`: `guides/` (how a part of the system is used), `plans/` (one plan per piece of work) and `log.md`.
 - `hk.pkl`: the checks and fixes; `mise-tasks/`: every task (`mise tasks` lists them).
 - `scripts/`: `swift-format.sh`, `check-iwe.py` and `check-vectors.py`, which the checks run; `oracles.py`, which `mise run oracles` runs; and `build-static-linux.sh`, `build-wasm.sh` and `install-swift-sdk.sh`, which CI runs and `scripts/config/swift-sdks.json` pins.
@@ -40,7 +40,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 ## The gate
 
 1. `mise run quality:format` applies every fix (SwiftLint `--fix`, swift-format, rumdl, taplo, `iwe normalize`). Spelling is checked, never rewritten.
-2. `mise run check` runs the oracles against the committed vectors (the first run fetches the pinned SDKs; no later run needs the network), the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
+2. `mise run check` runs the oracles against the committed vectors (the first run fetches the pinned SDKs, and no later run needs the network; CI runs it too), the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
 
 While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
 

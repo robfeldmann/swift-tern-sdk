@@ -31,12 +31,12 @@ No fixture holds a real program's chunked message: the elements recordings are s
 
 `.github/workflows/ci.yml` runs on GitHub's runners.
 
-| Job                | What it runs                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `lint`             | `mise run quality:lint` on macOS with Xcode 26.6                                                          |
-| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu with Swift 6.3.3 and 6.4.3, Windows with Swift 6.3.3 |
-| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                          |
-| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                     |
+| Job                | What it runs                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6 |
+| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu with Swift 6.3.3 and 6.4.3, Windows with Swift 6.3.3                             |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                                                      |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                                                 |
 
 `scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
 
@@ -48,3 +48,4 @@ The workflow has never run on GitHub: the repository has no remote. These parts 
 - That the macOS runner image has Xcode 27.2 as `/Applications/Xcode_27.2.app`, which the `xcode-27` leg is allowed to fail on.
 - The Windows build and test run: the package has not been built on Windows.
 - The Linux (glibc) build and test run, and the Static Linux SDK build with a swift.org 6.3.3 toolchain.
+- The `oracles` step of the `lint` job: the fetch of the pinned Stencil SDKs on a runner, and Bun from `mise.toml` there.
