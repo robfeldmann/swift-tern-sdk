@@ -138,7 +138,7 @@ python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_ena
 python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	pending
 python	python/tests/test_session.py	test_input_before_the_reply_is_kept	6	pending
 python	python/tests/test_session.py	test_keys_and_a_lone_escape_after_the_flush_delay	10	pending
-python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	4	pending
+python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	4	ported	a frame over the negotiated limit is chunked at it
 python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	pending
 python	python/tests/test_session.py	test_no_answer_times_out	6	pending
 python	python/tests/test_session.py	test_probe_follows_the_environment_and_the_tmux_option	6	pending
@@ -173,17 +173,17 @@ python	python/tests/test_ui.py	test_toast_sends_its_action_and_label	9	pending
 python	python/tests/test_ui.py	test_tuples_become_lists_and_kv_pairs	9	pending
 python	python/tests/test_ui.py	test_untyped_node	8	pending
 python	python/tests/test_ui.py	test_work_kinds_and_slots	9	pending
-python	python/tests/test_wire.py	test_absent_fields_are_omitted_and_null_kept_where_it_means_something	4	pending
-python	python/tests/test_wire.py	test_chunk_ids_are_base36_and_drawn_only_when_chunking	4	pending
+python	python/tests/test_wire.py	test_absent_fields_are_omitted_and_null_kept_where_it_means_something	4	ported	absent fields are omitted and null is kept where it means something
+python	python/tests/test_wire.py	test_chunk_ids_are_base36_and_drawn_only_when_chunking	4	ported	an encoder numbers chunked messages in base 36 and short ones not at all
 python	python/tests/test_wire.py	test_doc_events_are_typed	4	pending
 python	python/tests/test_wire.py	test_events_are_typed_and_tolerate_bad_fields	4	pending
-python	python/tests/test_wire.py	test_json_is_compact_utf8_with_escaped_controls	4	pending
+python	python/tests/test_wire.py	test_json_is_compact_utf8_with_escaped_controls	4	ported	JSON is written compact, in UTF-8, with control characters escaped
 python	python/tests/test_wire.py	test_new_kinds_events_keep_their_payloads	4	pending
 python	python/tests/test_wire.py	test_oversized_blob_is_refused	4	pending
 python	python/tests/test_wire.py	test_parser_drops_an_oversized_message_and_recovers	4	pending
 python	python/tests/test_wire.py	test_parser_holds_partial_paste_end	4	pending
 python	python/tests/test_wire.py	test_split_keeps_body_with_semicolons_and_equals	4	pending
-python	python/tests/test_wire.py	test_twelve_ops	4	pending
+python	python/tests/test_wire.py	test_twelve_ops	4	ported	every operation of a frame is an array that its name leads
 rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	13	pending
 rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	13	pending
 rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	pending
@@ -248,12 +248,12 @@ rust	rust/src/ui/mod.rs	text_takes_a_string_or_spans	9	pending
 rust	rust/src/ui/mod.rs	typed_values_and_escape_hatches_serialize	9	pending
 rust	rust/src/ui/mod.rs	work_kinds_serialize_lines_frames_and_questions	9	pending
 rust	rust/src/ui/node.rs	doctest View	9	pending
-rust	rust/src/wire.rs	action_values_keep_their_json_shape	4	pending
-rust	rust/src/wire.rs	change_values_keep_their_json_shape_with_item_and_on	4	pending
-rust	rust/src/wire.rs	doc_events_decode	4	pending
-rust	rust/src/wire.rs	doctest encode	4	pending
-rust	rust/src/wire.rs	selects_take_an_integer_item	4	pending
-rust	rust/src/wire.rs	toggles_carry_open_and_item_without_collapsed	4	pending
+rust	rust/src/wire.rs	action_values_keep_their_json_shape	4	ported	action values keep their JSON shape
+rust	rust/src/wire.rs	change_values_keep_their_json_shape_with_item_and_on	4	ported	change values keep their JSON shape, with item and on
+rust	rust/src/wire.rs	doc_events_decode	4	ported	the events of a doc decode
+rust	rust/src/wire.rs	doctest encode	4	ported	an open is one string with its body as compact JSON
+rust	rust/src/wire.rs	selects_take_an_integer_item	4	ported	a select takes an integer item
+rust	rust/src/wire.rs	toggles_carry_open_and_item_without_collapsed	4	ported	a toggle carries open and item, and no collapsed when it has none
 rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	6	pending
 rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	6	pending
 rust	rust/tests/session.rs	adopting_reuses_main_and_sequence_but_not_live_regions	6	pending
