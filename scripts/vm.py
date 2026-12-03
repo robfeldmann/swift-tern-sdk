@@ -9,7 +9,7 @@ checkout's `.build`. The Windows guest is a UTM bundle in UTM's own container, a
 by the UUID in the bundle's config.plist and reached by SSH with a key and a generated
 config under ~/.config/swift-tern-sdk/; a push delivers the working tree to a checkout of
 its own in the guest. A Windows command holds its guest's lock, bounds every step, and quits
-the UTM.app it launched when it ends. Only `mise run vm:windows-grant`, which the owner
+the UTM.app it launched when it ends. Only `mise run vm:windows-grant`, which a person
 runs, may make macOS show a prompt.
 
 Commands are `<guest kind>-<action>`; `dispatch` routes on the kind, so another guest kind
@@ -81,7 +81,7 @@ UTM_QUIT_TIMEOUT = 30
 OPEN_TIMEOUT = 15
 LSOF_TIMEOUT = 15  # `lsof` and `lsappinfo`, which only read
 GRANT_CHECK_TIMEOUT = 180  # the helper without a prompt: `swift` compiles it first
-GRANT_ASK_TIMEOUT = 300  # the helper with the prompt, which waits for the owner's click
+GRANT_ASK_TIMEOUT = 300  # the helper with the prompt, which waits for a person's click
 BOOT_TIMEOUT = 600
 SSH_PROBE_TIMEOUT = 30
 DELIVERY_TIMEOUT = 600
@@ -451,11 +451,11 @@ def grant_message(code: int, app: str, detail: str = "") -> str | None:
     if code == GRANT_UNANSWERED:
         return (
             f"{app} has no Automation grant for UTM, so this run sends UTM nothing. "
-            f"The owner runs `{GRANT_COMMAND}` once, from {app}; an agent never runs it"
+            f"A person runs `{GRANT_COMMAND}` once, from {app}; an agent never runs it"
         )
     if code == GRANT_REFUSED:
         return (
-            f"macOS refused {app} Automation for UTM and does not ask again. The owner "
+            f"macOS refused {app} Automation for UTM and does not ask again. A person "
             f"switches {app} on under UTM in System Settings, Privacy & Security, "
             f"Automation, or runs `{GRANT_COMMAND}`, which says what else to do; an agent "
             "never runs it"
@@ -469,7 +469,7 @@ def grant_message(code: int, app: str, detail: str = "") -> str | None:
 
 
 def grant_denied_help(app: str) -> str:
-    """What the owner does when macOS has already answered no."""
+    """What a person does when macOS has already answered no."""
     return (
         f"macOS answered no for {app} before, and does not ask again. Open System "
         f"Settings, Privacy & Security, Automation, find {app} and switch UTM on under "
@@ -485,7 +485,7 @@ def explain_utmctl_error(error: str, app: str) -> str:
         error += f"; {grant_message(GRANT_UNANSWERED, app)}"
     elif "-1712" in error:
         error += (
-            "; UTM.app did not answer the Apple Event in time. The owner may have to "
+            "; UTM.app did not answer the Apple Event in time. A person may have to "
             "open UTM.app by hand once; an agent does not retry it"
         )
     return error
@@ -519,7 +519,7 @@ def pick_lease(leases: str, mac: str) -> str | None:
     entries, the one with the latest `lease` expiry (the file is in no order)."""
     wanted = mac_octets(mac)
     address, newest = None, -1
-    # Entries look like `hw_address=1,76:f9:a1:50:3c:f0`, octets without zero padding,
+    # Entries look like `hw_address=1,7a:3:b1:40:2c:e0`, octets without zero padding,
     # and `lease=0x6740a1b2`.
     for block in leases.split("}"):
         fields = dict(
@@ -889,8 +889,8 @@ def utm_ensure() -> list[UtmRow]:
 
 def utm_quit() -> None:
     """Quit UTM.app. By Apple Event when the grant is held, else, for a UTM.app this run
-    launched, by SIGTERM to its pid: it has no guest this run started. One the owner
-    opened is never signalled."""
+    launched, by SIGTERM to its pid: it has no guest this run started. One that was already open
+    is never signalled."""
     pid = utm_pid()
     if pid is None:
         return
@@ -993,7 +993,7 @@ def utm_quit_when_alone(name: str) -> None:
 
 def utm_quit_to_rescan(action: str) -> None:
     """UTM.app reads its documents folder only when it launches, so it must not be running
-    to `action`: the owner quits it by hand."""
+    to `action`: a person quits it by hand."""
     if utm_app() is None:
         return
     running = guests_running()
@@ -1192,7 +1192,7 @@ def windows_start(name: str) -> None:
         if row is None:
             raise VMError(
                 f"UTM.app does not list {name} ({guest}): it loads the bundles in its "
-                "documents folder when it launches, so the owner quits UTM.app and the "
+                "documents folder when it launches, so quit UTM.app by hand and the "
                 "task runs again"
             )
         if row.status != "started":
@@ -1286,7 +1286,7 @@ def windows_delete(name: str) -> None:
 
 
 def windows_grant() -> int:
-    """The owner's step, once: show macOS's Automation prompt for UTM on purpose, so that
+    """A person's step, once: show macOS's Automation prompt for UTM on purpose, so that
     later runs find the grant and ask nothing. UTM.app is launched in the background for
     it (macOS answers only for a running app) and quit afterwards."""
     require("swift")
@@ -1716,7 +1716,7 @@ def parser() -> argparse.ArgumentParser:
     passthrough(commands, "linux-ssh")
     commands.add_parser(
         "windows-grant",
-        help="the owner's step: let the app running this task control UTM (shows a prompt)",
+        help="a person's step, once: let the app running this task control UTM (shows a prompt)",
     )
     for command, help_text in (
         ("windows-create", "add a UTM guest, a copy of a bundle"),

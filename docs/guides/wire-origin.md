@@ -5,7 +5,7 @@ description: Where TernWire and its tests came from in swift-tsp, the difference
 
 # Where the wire came from
 
-`TernWire` and `Tests/TernWireTests/` are copies of the wire of swift-tsp, a Swift package for the same protocol: its `Sources/TSPWire/` and `Tests/TSPWireTests/`. Each type keeps its name (`TSPProtocol` among them); only the module's name changes, from `TSPWire` to `TernWire`.
+`TernWire` and `Tests/TernWireTests/` are copies of the wire of swift-tsp, a Swift package for the same protocol: its `Sources/TSPWire/` and `Tests/TSPWireTests/`. swift-tsp is the author's own package and is not published, so its code is his and is MIT here, and `mise run wire:compare` needs a checkout of it that a reader outside the project does not have. Each type keeps its name (`TSPProtocol` among them); only the module's name changes, from `TSPWire` to `TernWire`.
 
 `scripts/config/wire-origin.json` is the one list of how the copy may differ from its original:
 

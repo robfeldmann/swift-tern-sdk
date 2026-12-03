@@ -28,3 +28,4 @@ __pycache__/
 mise.local.toml
 AGENTS.local.md
 .env
+.env.*

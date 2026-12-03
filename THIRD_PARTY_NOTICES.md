@@ -1,6 +1,6 @@
 # Third-party notices
 
-This package holds test data from the projects below, each under its own license.
+This package holds test data, and short pieces of test code, from the projects below, each under its own license.
 
 ## JSONTestSuite
 
@@ -30,9 +30,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Tern's TypeScript SDK
+## Tern's SDKs
 
-`Tests/TernWireTests/Fixtures/tern-sdk-0.2.0-elements-*` hold what a program on the Tern TypeScript SDK 0.2.0 sent a stand-in terminal: the messages the SDK writes around sample data of our own. The SDK's own words in them (its `hello` query, its frame and node shapes) come under its license.
+`Tests/TernWireTests/Fixtures/tern-sdk-0.2.0-elements-*` hold what a program on Tern's TypeScript SDK 0.2.0 sent a stand-in terminal; `Tests/Vectors/` holds what the TypeScript and Rust SDKs (<https://github.com/stencil-hq/tern-sdk>, commit `ca9fff91fc519af13b47a9cea52846f106f3533d`) returned on this package's inputs; `Oracles/` holds short inputs taken from the SDKs' tests, and `Oracles/typescript/elements-documents.ts` adapts the message scanner of `typescript/test/terminal.ts`; `Tests/ledger.tsv` lists the SDKs' test names and files. The SDKs' own words in these come under their license.
 
 ```text
 MIT License

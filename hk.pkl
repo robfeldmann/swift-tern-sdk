@@ -4,8 +4,8 @@ amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.
 // applies to: the pre-commit hook runs the steps on the staged files, `hk check` on the
 // changed ones, and `hk check --all` on every file, which is how `mise run quality:lint`
 // runs them. The pre-commit hook never rewrites staged content; `hk fix` applies the
-// fixes on demand. Commit subjects are checked by the owner's shared Conventional Commits
-// hook (`git config --local hook.conventional-commit.enabled true`).
+// fixes on demand. Commit subjects are checked by a machine-wide Conventional Commits
+// hook, where one is installed (`git config --local hook.conventional-commit.enabled true`).
 
 local swiftFiles = List("Sources/**/*.swift", "Tests/**/*.swift", "Package.swift")
 

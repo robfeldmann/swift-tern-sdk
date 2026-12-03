@@ -4,6 +4,8 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP), the p
 
 This package is unofficial and unfinished, and it is not affiliated with Stencil, who make Tern and the protocol. Stencil's own SDKs are the reference for what a program's half does; the protocol's reference is <https://docs.stencil.so/tern/protocol/>.
 
+Tern and Stencil are names of Stencil Labs, Inc., used here only to say what this package works with; no logo of theirs appears here, and Stencil has not reviewed or endorsed this package.
+
 ## Modules
 
 Only one module exists today.
@@ -16,9 +18,30 @@ The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol`
 
 Two more modules are planned and do not exist yet: `TernCore`, a reconciler and a program's session as a value, and `TernSDK`, what a program's author imports.
 
+## Installation
+
+No release is tagged yet; the first will be 0.1.0. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
+
+```swift
+.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.1.0")),
+```
+
+and, in a target's dependencies:
+
+```swift
+.product(name: "TernWire", package: "swift-tern-sdk"),
+```
+
 ## Requirements
 
-Swift 6.3 or later, in Swift 6 language mode, on macOS 26 or iOS 26 or later, and on Linux and Windows. The package is built for the static Linux SDK and for WebAssembly, and CI is written to build all of these ([the toolchains and CI guide](docs/guides/toolchains-and-ci.md) says which it has proved).
+Swift 6.3 or later, in Swift 6 language mode. The package declares macOS 26 and iOS 26 as its minimum platforms.
+
+What has been proved, and what has not ([the toolchains and CI guide](docs/guides/toolchains-and-ci.md) has the detail):
+
+- The tests pass on macOS with Swift 6.3.3 and 6.4.2, and on Linux, in a virtual machine, with Swift 6.3.3 and 6.4.3.
+- `TernWire` builds for the static Linux SDK and for WebAssembly, in the same Linux machine.
+- The package has never been built on Windows, and no job builds it for iOS.
+- CI is written for macOS, Linux, Windows, the static Linux SDK and WebAssembly, and has never run.
 
 ## Development
 
@@ -26,4 +49,4 @@ Tools come from [mise](https://mise.jdx.dev): `mise install`, then `mise run qua
 
 ## License
 
-MIT, in `LICENSE`. The test fixtures under `Tests/TernWireTests/Fixtures/` carry their own notices (`THIRD_PARTY_NOTICES.md`).
+MIT, in `LICENSE`. The test data and oracles that come from other projects, under `Tests/TernWireTests/Fixtures/`, `Tests/Vectors/` and `Oracles/`, carry their notices in `THIRD_PARTY_NOTICES.md`.

@@ -19,7 +19,7 @@ OTHER_UUID = "11111111-2222-3333-4444-555555555555"
 LEASES = """{
 \tname=swift-tern-sdk
 \tip_address=192.168.64.5
-\thw_address=1,76:f9:a1:50:3c:f0
+\thw_address=1,7a:3:b1:40:2c:e0
 \tlease=0x6740a1b2
 }
 {
@@ -31,7 +31,7 @@ LEASES = """{
 {
 \tname=swift-tern-sdk
 \tip_address=192.168.64.7
-\thw_address=1,76:f9:a1:50:3c:f0
+\thw_address=1,7a:3:b1:40:2c:e0
 \tlease=0x6740b000
 }
 """
@@ -57,7 +57,7 @@ class GuestAndSnapshotNames(unittest.TestCase):
     def test_anything_else_is_not_a_guest_of_the_package(self) -> None:
         for name in (
             "",
-            "tessera-windows-11",
+            "other-project-windows-11",
             "swift-tern-sdk-",
             "swift-tern-sdk-../x",
             "swift-tern-sdk-a/b",
@@ -121,7 +121,7 @@ class Processes(unittest.TestCase):
 
 class Leases(unittest.TestCase):
     def test_the_latest_lease_of_the_guests_mac_wins(self) -> None:
-        self.assertEqual(vm.pick_lease(LEASES, "76:f9:a1:50:3c:f0"), "192.168.64.7")
+        self.assertEqual(vm.pick_lease(LEASES, "7a:03:b1:40:2c:e0"), "192.168.64.7")
 
     def test_octets_without_zero_padding_match_the_padded_address(self) -> None:
         leases = "{\n\tip_address=10.0.0.2\n\thw_address=1,6:a:b:c:d:e\n\tlease=0x10\n}\n"
@@ -129,12 +129,12 @@ class Leases(unittest.TestCase):
 
     def test_another_mac_or_none_is_no_address(self) -> None:
         self.assertIsNone(vm.pick_lease(LEASES, "00:00:00:00:00:01"))
-        self.assertIsNone(vm.pick_lease("", "76:f9:a1:50:3c:f0"))
+        self.assertIsNone(vm.pick_lease("", "7a:03:b1:40:2c:e0"))
         self.assertIsNone(vm.pick_lease(LEASES, "not a mac"))
 
     def test_an_entry_without_an_address_is_skipped(self) -> None:
-        leases = "{\n\thw_address=1,76:f9:a1:50:3c:f0\n\tlease=0x99\n}\n"
-        self.assertIsNone(vm.pick_lease(leases, "76:f9:a1:50:3c:f0"))
+        leases = "{\n\thw_address=1,7a:3:b1:40:2c:e0\n\tlease=0x99\n}\n"
+        self.assertIsNone(vm.pick_lease(leases, "7a:03:b1:40:2c:e0"))
 
 
 class Grant(unittest.TestCase):
@@ -143,13 +143,13 @@ class Grant(unittest.TestCase):
     def test_a_granted_run_has_nothing_to_say(self) -> None:
         self.assertIsNone(vm.grant_message(vm.GRANT_GRANTED, self.APP))
 
-    def test_an_unanswered_grant_names_the_app_and_the_owners_task(self) -> None:
+    def test_an_unanswered_grant_names_the_app_and_the_command_a_person_runs(self) -> None:
         message = vm.grant_message(vm.GRANT_UNANSWERED, self.APP) or ""
         self.assertIn(self.APP, message)
         self.assertIn("mise run vm:windows-grant", message)
         self.assertIn("an agent never runs it", message)
 
-    def test_a_refused_grant_says_where_the_owner_switches_it_on(self) -> None:
+    def test_a_refused_grant_says_where_a_person_switches_it_on(self) -> None:
         message = vm.grant_message(vm.GRANT_REFUSED, self.APP) or ""
         self.assertIn(self.APP, message)
         self.assertIn("Automation", message)
