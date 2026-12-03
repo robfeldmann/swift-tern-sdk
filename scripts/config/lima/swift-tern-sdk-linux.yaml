@@ -1,7 +1,15 @@
 minimumLimaVersion: 2.0.0
 
-base:
-  - template:ubuntu-24.04
+# Ubuntu 24.04 server, pinned by release and digest: Lima verifies the download against it.
+# Canonical removes a dated release after several months; moving to a newer one changes the
+# location and digest together.
+images:
+  - location: "https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-amd64.img"
+    arch: "x86_64"
+    digest: "sha256:04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"
+  - location: "https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+    digest: "sha256:50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e"
 
 cpus: 4
 memory: 8GiB
@@ -10,49 +18,83 @@ disk: 40GiB
 mounts: []
 
 param:
+  # The scripts under scripts/ act only on instances that carry this.
+  Package: swift-tern-sdk
   ProjectDir: "."
 
+# Lima runs every provision script on every boot, so each one returns early once its marker
+# says the work is done: the system step when the package list is unchanged, the user step
+# when the Swift release in `.swift-version` is installed. A boot after the first needs no
+# network. `scripts/vm.py` writes the same per-release marker for the releases it installs.
 provision:
   - mode: system
     script: |
       #!/usr/bin/env bash
-      set -euxo pipefail
+      set -euo pipefail
       export DEBIAN_FRONTEND=noninteractive
-      apt-get update
+
       # What a swift.org toolchain needs on Ubuntu 24.04, and what swiftly itself needs.
-      apt-get install -y \
-        binutils \
-        build-essential \
-        ca-certificates \
-        curl \
-        git \
-        gnupg2 \
-        libc6-dev \
-        libcurl4-openssl-dev \
-        libedit2 \
-        libgcc-13-dev \
-        libpython3-dev \
-        libsqlite3-0 \
-        libstdc++-13-dev \
-        libxml2-dev \
-        libz3-dev \
-        pkg-config \
-        tzdata \
-        unzip \
+      packages=(
+        binutils
+        build-essential
+        ca-certificates
+        curl
+        git
+        gnupg2
+        libc6-dev
+        libcurl4-openssl-dev
+        libedit2
+        libgcc-13-dev
+        libpython3-dev
+        libsqlite3-0
+        libstdc++-13-dev
+        libxml2-dev
+        libz3-dev
+        pkg-config
+        tzdata
+        unzip
         zlib1g-dev
+      )
+      marker="/var/lib/${PARAM_Package}-packages"
+      stamp="$(printf '%s\n' "${packages[@]}" | sha256sum | cut -d' ' -f1)"
+      if [[ "$(cat "$marker" 2>/dev/null || true)" == "$stamp" ]]; then
+        echo "swift-tern-sdk: system packages are installed, skipping apt"
+        exit 0
+      fi
+
+      set -x
+      apt-get update
+      apt-get install -y "${packages[@]}"
+      echo "$stamp" > "$marker"
 
   - mode: user
     script: |
       #!/usr/bin/env bash
-      set -euxo pipefail
+      set -euo pipefail
 
       project_dir="$PARAM_ProjectDir"
       swift_version="$(tr -d '[:space:]' < "$project_dir/.swift-version")"
+      marker="$HOME/.local/state/swift-tern-sdk/swift-$swift_version"
+      if [[ -e "$marker" ]]; then
+        echo "swift-tern-sdk: Swift $swift_version is installed, skipping swiftly"
+        exit 0
+      fi
+
+      set -x
+      # swiftly 1.2.0, by the sha256 of its archive.
+      swiftly_version=1.2.0
       arch="$(uname -m)"
+      case "$arch" in
+        aarch64) swiftly_sha256=590d855e03807791f1b84aab77471bf7e31f9e3b22151972526077da296ecf96 ;;
+        x86_64) swiftly_sha256=0b26b568811404374c7d7f07276b6aad4145db5d1893a45f307de6a94ca8d9c3 ;;
+        *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
+      esac
 
       if [[ ! -x "$HOME/.local/share/swiftly/bin/swiftly" ]]; then
-        curl -fsSLO "https://download.swift.org/swiftly/linux/swiftly-${arch}.tar.gz"
-        tar -xzf "swiftly-${arch}.tar.gz"
+        archive="swiftly-${swiftly_version}-${arch}.tar.gz"
+        curl -fsSLO "https://download.swift.org/swiftly/linux/$archive"
+        echo "$swiftly_sha256  $archive" | sha256sum -c -
+        tar -xzf "$archive"
         ./swiftly init --skip-install --quiet-shell-followup --assume-yes
       fi
 
@@ -61,3 +103,5 @@ provision:
 
       swiftly install "$swift_version" --use --assume-yes || swiftly use "$swift_version"
       swift --version
+      mkdir -p "$(dirname "$marker")"
+      touch "$marker"
