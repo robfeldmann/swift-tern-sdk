@@ -1,19 +1,21 @@
 // Writes pairs of views and the frame operations the TypeScript SDK's reconciler turns the
 // first into the second, one JSON object per line, for the reconciler's tests:
 //
-//   bun Oracles/typescript/reconciler-pairs.ts <the Tern SDK's typescript folder> \
+//   bun Oracles/typescript/reconciler-pairs.ts <the Tern SDK's typescript folder> <pairs> \
 //     > Tests/Vectors/reconciler-pairs.jsonl
 //
-// `mise run oracles` runs it against the checkout `scripts/config/tern-sdk.json` pins,
-// with the Bun `mise.toml` pins, and compares the output with the committed file.
+// `mise run oracles` runs it against the commit `scripts/config/tern-sdk.json` pins, with
+// the Bun `mise.toml` pins, and compares the output with the committed file. It names the
+// number of pairs, which `scripts/oracles.py` holds.
 //
 // Each line is {"first": regions, "ops": [op…], "second": regions}, where regions maps
 // `main`, `dock` and `layer` to a wire node or null. The SDK is only imported, never
 // changed; the pairs come from a seeded generator, so a run gives the same file.
 
 const sdk = process.argv[2];
-if (!sdk) {
-  console.error('usage: bun Oracles/typescript/reconciler-pairs.ts <tern-sdk>/typescript');
+const pairs = Number(process.argv[3]);
+if (!sdk || !Number.isInteger(pairs) || pairs < 1) {
+  console.error('usage: bun Oracles/typescript/reconciler-pairs.ts <tern-sdk>/typescript <pairs>');
   process.exit(2);
 }
 // The SDK's folder is the argument, so its modules are imported at run time.
@@ -187,7 +189,7 @@ function wire(value: InstanceType<typeof View>): Record<string, unknown> {
 }
 
 const lines: string[] = [];
-for (let pair = 0; pair < 144; pair++) {
+for (let pair = 0; pair < pairs; pair++) {
   const depth = pair < 120 ? between(1, 4) : between(5, 6);
   const regions = randomRegions(depth);
   // Most pairs are a change of one view; every eighth is two unrelated views.

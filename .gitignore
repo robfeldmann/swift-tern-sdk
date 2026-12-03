@@ -18,8 +18,11 @@ Package.resolved
 # Xcode's per-user state
 xcuserdata/
 
-# Checkouts the tasks fetch (scripts/oracles.py)
+# Object stores the tasks fetch (scripts/oracles.py)
 .tools/
+
+# Python's bytecode of the scripts that import each other
+__pycache__/
 
 # Machine-local files
 mise.local.toml
