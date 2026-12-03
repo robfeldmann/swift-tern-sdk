@@ -5,7 +5,12 @@
 /// The props of a `doc` node: a rich Markdown document the user reads and selects, and,
 /// in a terminal that supports it, edits in place and comments on.
 ///
-/// The common props (`role`, `title`, …) are kept in ``otherFields``.
+/// A prop of another type than the reference gives it is not an error: it stays in
+/// ``otherFields`` as it arrived and reads as absent, so one bad prop never costs the
+/// node its others. An element of `comments` that is not a comment (one without an `id`,
+/// `quote` or `note` string) is left out of ``comments``, and a `jump` without integer
+/// `heading` and `n` is absent. The common props (`role`, `title`, …) are kept in
+/// ``otherFields``.
 public struct DocProps: JSONRepresentable {
   /// Markdown source in omp's dialect (`text`).
   public var text: String?
@@ -48,13 +53,17 @@ public struct DocProps: JSONRepresentable {
   /// Reads a `doc`'s props.
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "p")
-    text = try reader.optionalString("text")
-    edit = try reader.optionalBool("edit")
-    comment = try reader.optionalBool("comment")
-    comments = try reader.collection("comments", "an array of comments") { value in
-      try? DocComment(json: value)
-    }
-    jump = try reader.optionalDecoded("jump", as: DocJump.self)
+    text = reader.tolerant("text", JSONValue.readString)
+    edit = reader.tolerant("edit", JSONValue.readBool)
+    comment = reader.tolerant("comment", JSONValue.readBool)
+    comments =
+      reader.tolerant("comments") { value in
+        guard case .array(let elements) = value, !elements.isEmpty else {
+          return nil
+        }
+        return elements.compactMap { try? DocComment(json: $0) }
+      } ?? []
+    jump = reader.tolerant("jump") { try? DocJump(json: $0) }
     otherFields = reader.others
   }
 }
@@ -95,12 +104,13 @@ public struct DocComment: JSONRepresentable {
     self.otherFields = otherFields
   }
 
-  /// Reads a comment.
+  /// Reads a comment; one without an `id`, `quote` or `note` string is an error. An `at`
+  /// that is not an integer stays in ``otherFields`` and reads as absent.
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "comment")
     id = try reader.string("id")
     quote = try reader.string("quote")
-    at = try reader.optionalInteger("at")
+    at = reader.tolerant("at", JSONValue.readInteger)
     note = try reader.string("note")
     otherFields = reader.others
   }
@@ -130,7 +140,7 @@ public struct DocJump: JSONRepresentable {
     self.otherFields = otherFields
   }
 
-  /// Reads a jump.
+  /// Reads a jump; one without an integer `heading` and `n` is an error.
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "jump")
     heading = try reader.integer("heading")

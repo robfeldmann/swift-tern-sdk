@@ -81,6 +81,17 @@ struct FieldReader {
     others.removeValue(forKey: key)
   }
 
+  /// Takes `key`'s value when `read` understands it, else leaves it among the others
+  /// (so it is written back as it arrived) and gives nil: a value of another type is
+  /// the program's, not an error.
+  mutating func tolerant<T>(_ key: String, _ read: (JSONValue) -> T?) -> T? {
+    guard let value = others[key], let result = read(value) else {
+      return nil
+    }
+    others[key] = nil
+    return result
+  }
+
   mutating func optionalString(_ key: String) throws(WireError) -> String? {
     try take(key, "a string", JSONValue.readString)
   }
@@ -184,6 +195,18 @@ struct FieldWriter {
     set(key, value.map(JSONValue.bool))
   }
 
+  /// Sets a number, written as an integer when it is one an `Int` holds.
+  mutating func set(_ key: String, _ value: Double?) {
+    guard let value else {
+      return
+    }
+    if let integer = Int(exactly: value) {
+      fields[key] = .integer(integer)
+    } else {
+      fields[key] = .number(value)
+    }
+  }
+
   mutating func set(_ key: String, _ value: (some JSONRepresentable)?) {
     set(key, value?.json)
   }
@@ -216,6 +239,15 @@ extension JSONValue {
       return nil
     }
     return integer
+  }
+
+  /// A finite number, integer or not, as a `Double`.
+  static func readNumber(_ value: Self) -> Double? {
+    switch value {
+    case .integer(let integer): Double(integer)
+    case .number(let number) where number.isFinite: number
+    default: nil
+    }
   }
 
   // swiftlint:disable:next discouraged_optional_boolean

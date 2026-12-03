@@ -61,10 +61,89 @@ struct DocumentShapesTests {
   }
 
   @Test
-  func `only a doc has doc props, and a malformed comment leaves none`() {
+  func `only a doc has doc props`() {
     #expect(Node(id: "m", kind: .md, props: ["text": "Hi"]).docProps == nil)
-    #expect(
-      Node(id: "d", kind: .doc, props: ["comments": [["id": "c1"]]]).docProps == nil)
+    #expect(Node(id: "d", kind: .doc, props: ["text": "Hi"]).docProps != nil)
+  }
+
+  @Test
+  func `a doc's wrong-typed prop reads as absent and the others still read`() {
+    let props: [String: JSONValue] = [
+      "text": 7, "edit": "yes", "comment": true,
+      "comments": "none", "jump": ["heading": 1, "n": 2],
+    ]
+    let node = Node(id: "d", kind: .doc, props: props)
+
+    expectNoDifference(
+      node.docProps,
+      DocProps(
+        comment: true, jump: DocJump(heading: 1, n: 2),
+        otherFields: ["text": 7, "edit": "yes", "comments": "none"]))
+    #expect(node.docProps?.json == .object(props))
+  }
+
+  @Test
+  func `a doc's jump of another type reads as absent and the others still read`() {
+    let node = Node(
+      id: "d", kind: .doc, props: ["text": "Hi", "jump": "top", "edit": true])
+
+    expectNoDifference(
+      node.docProps, DocProps(text: "Hi", edit: true, otherFields: ["jump": "top"]))
+  }
+
+  @Test
+  func `a doc's jump without an integer heading or n reads as absent`() {
+    let missing = Node(
+      id: "d", kind: .doc, props: ["text": "Hi", "jump": ["heading": 1]])
+    let wrong = Node(
+      id: "d", kind: .doc, props: ["text": "Hi", "jump": ["heading": "1", "n": 2]])
+
+    expectNoDifference(
+      missing.docProps,
+      DocProps(text: "Hi", otherFields: ["jump": ["heading": 1]]))
+    expectNoDifference(
+      wrong.docProps,
+      DocProps(text: "Hi", otherFields: ["jump": ["heading": "1", "n": 2]]))
+  }
+
+  @Test
+  func `a doc's comments leave out an element that is not a comment`() {
+    let node = Node(
+      id: "d", kind: .doc,
+      props: [
+        "text": "Hi",
+        "comments": [
+          ["id": "c1", "quote": "Hi", "note": "One."],
+          ["id": "c2"],
+          ["id": "c3", "quote": "Hi", "note": 3],
+          "c4",
+          ["id": "c5", "quote": "Hi", "note": "Five."],
+        ],
+      ])
+
+    expectNoDifference(
+      node.docProps,
+      DocProps(
+        text: "Hi",
+        comments: [
+          DocComment(id: "c1", quote: "Hi", note: "One."),
+          DocComment(id: "c5", quote: "Hi", note: "Five."),
+        ]))
+  }
+
+  @Test
+  func `a doc's comment with an at of another type reads as having none`() {
+    let node = Node(
+      id: "d", kind: .doc,
+      props: ["comments": [["id": "c1", "quote": "Hi", "at": "8", "note": "One."]]])
+
+    expectNoDifference(
+      node.docProps,
+      DocProps(
+        comments: [
+          DocComment(
+            id: "c1", quote: "Hi", note: "One.", otherFields: ["at": "8"])
+        ]))
   }
 
   @Test

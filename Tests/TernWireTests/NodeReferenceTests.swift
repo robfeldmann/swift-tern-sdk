@@ -3,10 +3,11 @@ import Foundation
 import TernWire
 import Testing
 
-/// In the elements program's recordings, every prop that names a node by id names one the
-/// recording has added by then: a `list`'s `selected` and an `overlay`'s `anchor.node`,
-/// which the program writes by hand, so a renamed screen or key cannot leave them naming
-/// nothing, which a terminal draws as no selection and a hidden overlay.
+/// In the recordings of programs on the Tern SDK (the elements program's and the examples'),
+/// every prop that names a node by id names one the recording has added by then: a
+/// `list`'s `selected` and an `overlay`'s `anchor.node`, which the program writes by hand,
+/// so a renamed screen or key cannot leave them naming nothing, which a terminal draws as
+/// no selection and a hidden overlay.
 @Suite(.timeLimit(.minutes(1)))
 struct NodeReferenceTests {
   /// The node ids a node's props name: a list's selected item, an overlay's anchor node.
