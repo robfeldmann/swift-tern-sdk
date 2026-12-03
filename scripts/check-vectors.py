@@ -149,10 +149,88 @@ def input_item(line: object) -> str | None:
     return None
 
 
+SESSION_STEP_KEYS = ["step", "result", "terminal", "sent", "received"]
+
+
+def is_effect(effect: object) -> bool:
+    """One thing the session did to its terminal: {"write": bytes}, {"modes": [paste,
+    kitty]}, {"restore": true} or {"raw": mode}."""
+    if not (isinstance(effect, dict) and len(effect) == 1):
+        return False
+    [(name, value)] = effect.items()
+    if name == "write":
+        return is_bytes(value)
+    if name == "modes":
+        return isinstance(value, list) and len(value) == 2 and all(type(v) is bool for v in value)
+    if name == "restore":
+        return value is True
+    return name == "raw" and type(value) is bool
+
+
+def is_sent(message: object) -> bool:
+    """A message the session sent, {"verb", "params", "body"} with the params [key, value]
+    pairs of strings, or bytes outside a message, {"raw": bytes}."""
+    if isinstance(message, dict) and list(message) == ["raw"]:
+        return is_bytes(message["raw"])
+    return (
+        isinstance(message, dict)
+        and list(message) == ["verb", "params", "body"]
+        and isinstance(message["verb"], str)
+        and isinstance(message["params"], list)
+        and all(
+            isinstance(p, list) and len(p) == 2 and all(isinstance(s, str) for s in p)
+            for p in message["params"]
+        )
+    )
+
+
+def is_received(item: object) -> bool:
+    """What `next` handed the program: {"key": key}, {"event": event}, {"msg": message,
+    "event": event} or {"clipboard": bytes}."""
+    if not isinstance(item, dict):
+        return False
+    keys = list(item)
+    if keys == ["key"] or keys == ["event"]:
+        return isinstance(item[keys[0]], dict)
+    if keys == ["msg", "event"]:
+        return isinstance(item["msg"], str) and isinstance(item["event"], dict)
+    return keys == ["clipboard"] and is_bytes(item["clipboard"])
+
+
+def session_transcript(line: object) -> str | None:
+    """{"script", "steps"}, with every step {"step", "result", "terminal", "sent",
+    "received"}: the step a call (its name first), {"input": bytes} or {"wait": name}."""
+    if not isinstance(line, dict) or list(line) != ["script", "steps"]:
+        return 'not an object with the keys "script" and "steps", in that order'
+    if not isinstance(line["script"], str):
+        return '"script" is not a string'
+    if not (isinstance(line["steps"], list) and line["steps"]):
+        return '"steps" is not a non-empty array'
+    for at, entry in enumerate(line["steps"]):
+        if not isinstance(entry, dict) or list(entry) != SESSION_STEP_KEYS:
+            return f"step {at} is not an object with the keys {', '.join(SESSION_STEP_KEYS)}, in that order"
+        step = entry["step"]
+        if not (
+            isinstance(step, dict)
+            and (
+                (list(step)[:1] == ["call"] and isinstance(step["call"], str))
+                or (list(step) == ["input"] and is_bytes(step["input"]))
+                or (list(step) == ["wait"] and isinstance(step["wait"], str))
+            )
+        ):
+            return f"step {at}: {json.dumps(step, ensure_ascii=False)[:80]} is not a call, an input or a wait"
+        for name, valid in (("terminal", is_effect), ("sent", is_sent), ("received", is_received)):
+            if not (isinstance(entry[name], list) and all(map(valid, entry[name]))):
+                return f'step {at}: "{name}" is not an array of what it holds'
+    return None
+
+
 # Vector file name -> the check of one line's value.
 SHAPES = {
     "input-items.jsonl": input_item,
     "reconciler-pairs.jsonl": reconciler_pair,
+    "session-transcripts-rust.jsonl": session_transcript,
+    "session-transcripts-typescript.jsonl": session_transcript,
     "wire-chunks.jsonl": wire_chunk,
 }
 COUNTS = {oracle.vector: oracle.lines for oracle in ORACLES}

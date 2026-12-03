@@ -49,6 +49,8 @@ class Oracle:
 ORACLES = [
     Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),
+    Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 37),
+    Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 37),
     Oracle("wire-chunks.jsonl", "rust", "rust/wire-chunks", "rust", 2290),
 ]
 
