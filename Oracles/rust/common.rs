@@ -38,16 +38,62 @@ pub fn lines_argument() -> usize {
 }
 
 /// Bytes as standard base64, padded.
-pub fn base64(bytes: &[u8]) -> String {
+fn base64(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)
 }
 
-/// Bytes as a JSON string when they are UTF-8, else as `{"base64": …}`.
-pub fn text_or_base64(bytes: &[u8]) -> Value {
+/// Bytes written whole: a JSON string when they are UTF-8, else `{"base64": …}`.
+fn whole(bytes: &[u8]) -> Value {
     match std::str::from_utf8(bytes) {
         Ok(text) => Value::String(text.to_owned()),
         Err(_) => json!({ "base64": base64(bytes) }),
     }
+}
+
+/// Bytes shorter than this are written whole, and a run covering fewer is not a run.
+const LONG: usize = 1024;
+/// The longest unit a run repeats.
+const PERIOD: usize = 64;
+
+/// Bytes as every vector writes them: whole (see `whole`), or, when they hold a run of at
+/// least `LONG` bytes repeating a unit of at most `PERIOD` bytes, an array of
+/// `[bytes, repeat]` parts, each part's bytes written whole, that make them in order once
+/// each part's bytes are repeated that many times.
+pub fn bytes(data: &[u8]) -> Value {
+    let mut parts = Vec::new();
+    let (mut literal, mut at) = (0, 0);
+    while data.len() >= LONG && at < data.len() {
+        let Some((period, count)) = run(&data[at..]) else {
+            at += 1;
+            continue;
+        };
+        if literal < at {
+            parts.push(json!([whole(&data[literal..at]), 1]));
+        }
+        parts.push(json!([whole(&data[at..at + period]), count]));
+        at += period * count;
+        literal = at;
+    }
+    if parts.is_empty() {
+        return whole(data);
+    }
+    if literal < data.len() {
+        parts.push(json!([whole(&data[literal..]), 1]));
+    }
+    Value::Array(parts)
+}
+
+/// The run at the start of `data` with the shortest unit that repeats over at least `LONG`
+/// bytes: the unit's length and how many times it repeats.
+fn run(data: &[u8]) -> Option<(usize, usize)> {
+    (1..=PERIOD.min(data.len() / 2)).find_map(|period| {
+        let unit = &data[..period];
+        let count = data
+            .chunks_exact(period)
+            .take_while(|block| *block == unit)
+            .count();
+        (period * count >= LONG).then_some((period, count))
+    })
 }
 
 /// The name of an enum value's variant, as its derived `Debug` writes it.

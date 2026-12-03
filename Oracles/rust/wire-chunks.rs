@@ -15,7 +15,7 @@ use tern_sdk::wire::{
     ScrollBy, Sheet, TextMode, WireNode,
 };
 
-use common::{fail, lines_argument, text_or_base64, write_lines};
+use common::{bytes, fail, lines_argument, write_lines};
 
 /// The chunk id given to `wire::encode`, the spec's own example.
 const CHUNK: &str = "k7";
@@ -37,18 +37,18 @@ fn line(
         Origin::Encoder(earlier) => ("encoder", Value::Null, json!(earlier)),
     };
     let params: Vec<Value> = params.iter().map(|(k, v)| json!([k, v])).collect();
-    let pieces: Vec<Value> = wire::chunks(body, limit).map(text_or_base64).collect();
+    let pieces: Vec<Value> = wire::chunks(body, limit).map(bytes).collect();
     json!({
         "case": case,
         "via": via,
         "verb": verb,
         "params": params,
-        "body": text_or_base64(body),
+        "body": bytes(body),
         "limit": limit,
         "chunk": chunk,
         "earlier": earlier,
         "pieces": pieces,
-        "encoded": text_or_base64(encoded),
+        "encoded": bytes(encoded),
     })
 }
 
@@ -352,6 +352,21 @@ fn main() {
         let message = if fits { &short } else { &long };
         lines.push(through("encoder-sequence", &mut encoder, message, earlier));
         if !fits {
+            earlier += 1;
+        }
+    }
+    // One encoder whose limit changes between messages (a later `hello`'s `apc`): each
+    // message is cut at the limit in use, and the ids go on counting.
+    let length = long
+        .body()
+        .unwrap_or_else(|error| fail(&format!("no body: {error}")))
+        .len();
+    let mut encoder = Encoder::new(16);
+    let mut earlier = 0;
+    for limit in [16, 64, 8, length, length - 1, 0, APC_LIMIT, 1] {
+        encoder.set_limit(limit);
+        lines.push(through("encoder-set-limit", &mut encoder, &long, earlier));
+        if length > limit {
             earlier += 1;
         }
     }

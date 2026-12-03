@@ -10,6 +10,11 @@ publish = false
 # Its own workspace, so cargo never looks for one above the run's folder.
 [workspace]
 
+# Built with `--release`. No stripping: the toolchain's `rust-objcopy` cannot load its
+# LLVM library here, and the programs are thrown away after each run.
+[profile.release]
+strip = false
+
 [dependencies]
 base64 = "0.23.1"
 serde_json = { version = "1.0.154", features = ["preserve_order"] }

@@ -12,7 +12,7 @@ mod common;
 use serde_json::{Value, json};
 use tern_sdk::input::{Item, MAX_MESSAGE, Parser};
 
-use common::{base64, lines_argument, variant, write_lines};
+use common::{bytes, lines_argument, variant, write_lines};
 
 /// One way to feed a stream: the offsets where one feed ends and the next begins, and
 /// the offsets after whose feed `flush` is called.
@@ -64,6 +64,11 @@ const DA1: &[u8] = b"\x1b[?62;52;c";
 
 const ACK: &str = r#"{"ev":"ack","sf":"s1","s":3}"#;
 
+/// The heads of the large messages: an event as APC and as OSC 877, and a clipboard packet.
+const APC_BIG: &[u8] = b"\x1b_tsp;e;{\"ev\":\"big\"";
+const OSC_BIG: &[u8] = b"\x1b]877;tsp;e;{\"ev\":\"big\"";
+const CLIPBOARD_BIG: &[u8] = b"\x1b]5522;type=read;{";
+
 fn join(pieces: &[&[u8]]) -> Vec<u8> {
     pieces.concat()
 }
@@ -93,17 +98,16 @@ fn small(case: &'static str, bytes: Vec<u8>, extra: Vec<Run>) -> Stream {
     }
 }
 
-/// A message whose bytes before its terminator number `held`, a JSON object padded with
-/// spaces, followed by a key.
-fn large(case: &'static str, held: usize) -> Stream {
-    let head = b"\x1b_tsp;e;{\"ev\":\"big\"".to_vec();
+/// A message whose bytes before its terminator number `held`: `head`, then spaces, then
+/// `}`; then `end`, an ACK event and a key, so what follows a dropped message shows.
+fn large(case: &'static str, head: &[u8], end: &[u8], held: usize) -> Stream {
     let spaces = held - head.len() - 1;
-    let tail = b"}\x1b\\z".to_vec();
-    let length = held + 3;
+    let tail = join(&[b"}", end, &apc("e", ACK), b"z"]);
+    let length = held + tail.len() - 1;
     let mebibytes: Vec<usize> = (1..=held / (1 << 20)).map(|n| n << 20).collect();
     Stream {
         case,
-        parts: vec![(head, 1), (b" ".to_vec(), spaces), (tail, 1)],
+        parts: vec![(head.to_vec(), 1), (b" ".to_vec(), spaces), (tail, 1)],
         runs: vec![
             run(&[], &[]),
             run(&[held], &[]),
@@ -401,9 +405,74 @@ fn streams() -> Vec<Stream> {
             ]),
             Vec::new(),
         ),
-        // A message just within and just over the parser's size cap.
-        large("message-at-size-cap", MAX_MESSAGE),
-        large("message-over-size-cap", MAX_MESSAGE + 1),
+        // 8-bit C1 controls are plain bytes: a 0x9c inside a message does not end it, and
+        // 0x9f, 0x9d and 0x9b start nothing.
+        small(
+            "c1-controls-are-keys",
+            join(&[
+                b"\x9ftsp;e;{\"ev\":\"x\",\"t\":\"a\x9cb\"}\x9c",
+                &apc("e", ACK),
+                b"\x9d877;tsp;e;{}\x9c\x9b?62c",
+                &apc("e", r#"{"ev":"x","t":"a\u009cb"}"#),
+            ]),
+            Vec::new(),
+        ),
+        // CSI with intermediate bytes: not a DA1 answer, so keys.
+        small(
+            "csi-intermediates",
+            join(&[b"\x1b[?62 c", b"\x1b[ q", DA1]),
+            Vec::new(),
+        ),
+        // ESC before a C0 byte, DEL, a UTF-8 lead byte and a letter (Alt-Enter,
+        // Alt-Backspace, Alt-é, Alt-x).
+        small(
+            "escape-then-other-bytes",
+            "\x1b\r\x1b\x7f\x1bé\x1bx".as_bytes().to_vec(),
+            Vec::new(),
+        ),
+        // An APC start and a paste start inside a held message are its content.
+        small(
+            "starts-inside-message",
+            join(&[
+                b"\x1b_tsp;e;{\"a\":\"\x1b_tsp;e;{}\x1b[200~\"}\x1b\\",
+                b"\x1b_tsp;e;{\"ev\":\"x\",\"a\":\"\x1b[200~\"}\x1b\\",
+                &apc("e", ACK),
+            ]),
+            Vec::new(),
+        ),
+        small(
+            "paste-start-inside-paste",
+            join(&[b"\x1b[200~a\x1b[200~b\x1b[201~", &apc("e", ACK)]),
+            Vec::new(),
+        ),
+        // A parameter with an empty value is one; a bad key, an empty key or a value with a
+        // space ends the parameters, and the rest is the body.
+        small(
+            "parameter-edge-segments",
+            join(&[
+                format!("\x1b_tsp;e;k=;{ACK}\x1b\\").as_bytes(),
+                format!("\x1b_tsp;e;k.y=1;{ACK}\x1b\\").as_bytes(),
+                format!("\x1b_tsp;e;=x;{ACK}\x1b\\").as_bytes(),
+                format!("\x1b_tsp;e;k=a b;{ACK}\x1b\\").as_bytes(),
+            ]),
+            Vec::new(),
+        ),
+        // The parser does not join chunks: each piece is a message of its own.
+        small(
+            "incoming-chunked-pair",
+            join(&[
+                b"\x1b_tsp;e;c=k7;m=1;{\"ev\":\x1b\\",
+                b"\x1b_tsp;e;c=k7;\"x\"}\x1b\\",
+                &apc("e", ACK),
+            ]),
+            Vec::new(),
+        ),
+        // Messages just within and just over the parser's size cap: APC ended by ST, OSC
+        // 877 ended by BEL, and a clipboard packet.
+        large("message-at-size-cap", APC_BIG, b"\x1b\\", MAX_MESSAGE),
+        large("message-over-size-cap", APC_BIG, b"\x1b\\", MAX_MESSAGE + 1),
+        large("osc877-over-size-cap-bel", OSC_BIG, b"\x07", MAX_MESSAGE + 1),
+        large("clipboard-over-size-cap", CLIPBOARD_BIG, b"\x1b\\", MAX_MESSAGE + 1),
     ]
 }
 
@@ -411,7 +480,7 @@ fn streams() -> Vec<Stream> {
 /// returned it.
 fn item(item: &Item, at: usize, by: &str) -> Value {
     let mut value = match item {
-        Item::Keys(bytes) => json!({"type": "keys", "bytes": base64(bytes)}),
+        Item::Keys(keys) => json!({"type": "keys", "bytes": bytes(keys)}),
         Item::Reply(reply) => {
             json!({"type": "reply", "variant": variant(reply), "raw": reply.raw()})
         }
@@ -419,7 +488,7 @@ fn item(item: &Item, at: usize, by: &str) -> Value {
             json!({"type": "event", "variant": variant(event), "raw": event.raw()})
         }
         Item::Da1 => json!({"type": "da1"}),
-        Item::Osc5522(bytes) => json!({"type": "osc5522", "bytes": base64(bytes)}),
+        Item::Osc5522(packet) => json!({"type": "osc5522", "bytes": bytes(packet)}),
     };
     if let Value::Object(map) = &mut value {
         map.insert("at".into(), json!(at));
@@ -450,23 +519,19 @@ fn main() {
     let expected = lines_argument();
     let mut lines = Vec::new();
     for stream in streams() {
-        let bytes: Vec<u8> = stream
+        let fed: Vec<u8> = stream
             .parts
             .iter()
             .flat_map(|(part, times)| part.repeat(*times))
             .collect();
-        let input: Vec<Value> = stream
-            .parts
-            .iter()
-            .map(|(part, times)| json!([base64(part), times]))
-            .collect();
+        let input = bytes(&fed);
         for run in &stream.runs {
             let ordered = run.splits.windows(2).all(|pair| pair[0] < pair[1])
-                && run.splits.iter().all(|&at| at > 0 && at < bytes.len())
+                && run.splits.iter().all(|&at| at > 0 && at < fed.len())
                 && run
                     .flushes
                     .iter()
-                    .all(|at| *at == bytes.len() || run.splits.contains(at));
+                    .all(|at| *at == fed.len() || run.splits.contains(at));
             if !ordered {
                 common::fail(&format!(
                     "{}: a run's splits or flushes are not offsets",
@@ -478,7 +543,7 @@ fn main() {
                 "input": input,
                 "splits": run.splits,
                 "flushes": run.flushes,
-                "items": feed(&bytes, run),
+                "items": feed(&fed, run),
             }));
         }
     }
