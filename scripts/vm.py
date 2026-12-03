@@ -123,6 +123,25 @@ def linux_start(name: str) -> bool:
     return True
 
 
+def linux_stop(name: str) -> None:
+    """Stop the VM; one that is stopped or does not exist is reported, not an error."""
+    vm = lima_vm(name)
+    if vm is None:
+        print(f"vm: {name} does not exist")
+    elif vm["status"] != "Running":
+        print(f"vm: {name} is already stopped ({vm['status']})")
+    else:
+        run(["limactl", "stop", name])
+
+
+def linux_delete(name: str) -> None:
+    """Delete the VM; one that does not exist is reported, not an error."""
+    if lima_vm(name) is None:
+        print(f"vm: {name} does not exist")
+    else:
+        run(["limactl", "delete", name])
+
+
 # Run for one Swift release: install it when the guest lacks it, print its version, then
 # test into a build folder on the guest's own disk, one per checkout and release, never
 # the mount's `.build`. `swiftly install` of a release it holds only says so, and it exits
@@ -139,7 +158,15 @@ source ~/.local/share/swiftly/env.sh
 
 swiftly install "$swift_version" --assume-yes || true
 cd "$repo_root"
-swiftly run swift --version "+$swift_version"
+# As mise-tasks/test and mise-tasks/test-swift-6.4 do: a run whose compiler is not the
+# release's major and minor passes tests it has not earned.
+want="$(cut -d. -f1,2 <<<"$swift_version")"
+version="$(swiftly run swift --version "+$swift_version" 2>&1)"
+echo "$version"
+if ! grep -Eq "Swift version ${want//./\\.}\." <<<"$version"; then
+  echo "error: this run needs Swift ${want}, but swiftly's \`swift\` is not it" >&2
+  exit 1
+fi
 swiftly run swift test --scratch-path "$scratch" "$@" "+$swift_version"
 """
 
@@ -232,9 +259,9 @@ def dispatch(args: argparse.Namespace) -> int:
         if command == "linux-start":
             linux_start(name)
         elif command == "linux-stop":
-            run(["limactl", "stop", name])
+            linux_stop(name)
         elif command == "linux-delete":
-            run(["limactl", "delete", name])
+            linux_delete(name)
         elif command == "linux-ssh":
             if linux_start(name):
                 print(f"vm: {name} is running; `mise run vm:linux-stop` stops it")

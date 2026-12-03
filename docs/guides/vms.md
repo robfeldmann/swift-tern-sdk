@@ -15,13 +15,13 @@ Requirements: an Apple silicon Mac and `limactl` (`brew install lima`; Lima 2.0 
 | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `mise run vm:linux-check`           | Runs `swift test` in the guest with the floor's Swift (`.swift-version`) and exits with its status  |
 | `mise run vm:linux-check-swift-6.4` | The same with Swift 6.4, which swiftly installs in the guest on first use                           |
-| `mise run vm:linux-delete`          | Deletes the guest and its disk                                                                      |
+| `mise run vm:linux-delete`          | Deletes the guest and its disk; one that does not exist is reported, not an error                   |
 | `mise run vm:linux-ssh`             | Opens a shell in the guest, or runs the command after `--` there; starts the guest if it is stopped |
 | `mise run vm:linux-start`           | Creates the guest on first use, then starts it                                                      |
-| `mise run vm:linux-stop`            | Stops the guest                                                                                     |
+| `mise run vm:linux-stop`            | Stops the guest; one that is already stopped is reported, not an error                              |
 | `mise run vm:status`                | Lists the Lima guests under `LIMA_HOME`                                                             |
 
-Arguments after `--` reach `swift test`: `mise run vm:linux-check -- --filter FramingTests`. A check starts a stopped guest and stops it again when it ends; a guest that was already running stays running.
+Arguments after `--` reach `swift test`: `mise run vm:linux-check -- --filter FramingTests`. A check starts a stopped guest and stops it again when it ends; a guest that was already running stays running. Like `mise run test` and `mise run test-swift-6.4`, each check prints `swift --version` and fails unless it names the major and minor of the release it was asked for, so a run cannot pass on another compiler.
 
 ## Where it lives
 
