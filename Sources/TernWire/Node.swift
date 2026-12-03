@@ -101,29 +101,70 @@ public struct Node: JSONRepresentable {
 }
 
 extension Node {
-  /// Whether two nodes are equal with equal subtrees, compared on a stack rather than by
-  /// recursion, so a subtree as deep as a body may nest compares within a thread's stack
-  /// as reading and writing it do. A node without children compares without allocating.
+  /// Whether two nodes are equal with equal subtrees. Children that share storage are
+  /// equal without a look, and the others are compared in order, so the first difference
+  /// ends the comparison. The first levels compare by recursion; deeper ones keep their
+  /// place on a stack, so a subtree as deep as a body may nest compares within a
+  /// thread's stack as reading and writing it do. Comparing allocates only below the
+  /// levels that compare by recursion, where the stack is allocated.
   ///
   /// Every stored property is compared here: a property added to ``Node`` is added to
   /// this comparison too.
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    var pairs: [(Self, Self)] = []
-    var (left, right) = (lhs, rhs)
-    while true {
-      guard
-        left.id == right.id, left.kind == right.kind, left.props == right.props,
-        left.otherFields == right.otherFields,
-        left.children.count == right.children.count
-      else {
+    lhs.isEqual(to: rhs, recursing: 16)
+  }
+
+  /// Whether two arrays of nodes are equal, node by node and in order, whatever the depth
+  /// of the nodes below them.
+  private static func childrenAreEqual(_ lhs: [Self], _ rhs: [Self]) -> Bool {
+    // A frame holds two arrays of children and the index of the next pair to compare.
+    var frames = [(left: lhs, right: rhs, next: 0)]
+    while let frame = frames.last {
+      guard frame.next < frame.left.count else {
+        frames.removeLast()
+        continue
+      }
+      frames[frames.count - 1].next += 1
+      let (left, right) = (frame.left[frame.next], frame.right[frame.next])
+      guard left.equalBesidesChildren(right) else {
         return false
       }
-      pairs.append(contentsOf: zip(left.children, right.children))
-      guard let next = pairs.popLast() else {
-        return true
+      if !areIdentical(left.children, right.children) {
+        frames.append((left.children, right.children, 0))
       }
-      (left, right) = next
     }
+    return true
+  }
+
+  /// Whether two arrays of nodes share one storage: equal without a look.
+  private static func areIdentical(_ left: [Self], _ right: [Self]) -> Bool {
+    left.span.isIdentical(to: right.span)
+  }
+
+  /// Whether the two nodes are equal, comparing their children by recursion for
+  /// `levels` more levels and on a stack below them.
+  private func isEqual(to other: Self, recursing levels: Int) -> Bool {
+    guard equalBesidesChildren(other) else {
+      return false
+    }
+    guard !Self.areIdentical(children, other.children) else {
+      return true
+    }
+    guard levels > 0 else {
+      return Self.childrenAreEqual(children, other.children)
+    }
+    for index in children.indices
+    where !children[index].isEqual(to: other.children[index], recursing: levels - 1) {
+      return false
+    }
+    return true
+  }
+
+  /// Whether the two nodes agree in every stored property but the children, of which
+  /// only the count is compared.
+  private func equalBesidesChildren(_ other: Self) -> Bool {
+    id == other.id && kind == other.kind && props == other.props
+      && otherFields == other.otherFields && children.count == other.children.count
   }
 }
 
