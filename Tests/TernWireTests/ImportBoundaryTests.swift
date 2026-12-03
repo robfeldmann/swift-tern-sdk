@@ -1,12 +1,12 @@
 import Foundation
 import Testing
 
-/// `TernWire` stays pure: it imports only the modules listed for it here, so no UI
-/// framework and nothing an app needs reaches it, and a program with no screen can use it
-/// alone, on every platform the package builds for.
+/// `TernWire` stays pure: it imports nothing, not even `Foundation`, so no UI framework
+/// and nothing an app needs reaches it, and a program with no screen can use it alone,
+/// on every platform the package builds for.
 struct ImportBoundaryTests {
-  /// The modules `Sources/TernWire` may import.
-  private static let allowedModules: Set<String> = ["Foundation", "Synchronization"]
+  /// The modules `Sources/TernWire` may import: none.
+  private static let allowedModules: Set<String> = []
 
   /// The folder of `TernWire`'s sources, three folders above this file is the package's
   /// root.
@@ -133,7 +133,7 @@ struct ImportBoundaryTests {
     }
   }
 
-  @Test func `TernWire imports only the modules it is allowed`() throws {
+  @Test func `TernWire imports nothing`() throws {
     let files = try #require(
       FileManager.default.enumerator(
         at: Self.sourceFolder, includingPropertiesForKeys: nil),
@@ -148,10 +148,9 @@ struct ImportBoundaryTests {
       }
     }
     #expect(count > 0, "No Swift sources in \(Self.sourceFolder.path)")
-    let allowed = Self.allowedModules.sorted().joined(separator: ", ")
     #expect(
       offenders.isEmpty,
-      "Imports outside \(allowed):\n\(offenders.joined(separator: "\n"))")
+      "TernWire imports nothing, but:\n\(offenders.joined(separator: "\n"))")
   }
 
   @Test func `an import is found whatever its attributes, access and kind`() {
@@ -194,7 +193,7 @@ struct ImportBoundaryTests {
           "CryptoKit",
         ])
     #expect(
-      Self.offenders(in: source, allowed: Self.allowedModules)
+      Self.offenders(in: source, allowed: ["Foundation", "Synchronization"])
         == ["1: SwiftUI", "2: SwiftUI", "3: Cocoa", "4: SwiftUICore", "14: CryptoKit"])
   }
 }
