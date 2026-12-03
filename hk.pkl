@@ -49,12 +49,20 @@ local shellcheck = new Step {
   check = "shellcheck --external-sources {{files}}"
 }
 
-// Every text file but the fixtures: recordings, which hold what a program sent, and
-// JSONTestSuite's cases, which test a reader byte for byte.
+// Every text file but the fixtures and the vectors: recordings, which hold what a program
+// sent, JSONTestSuite's cases, which test a reader byte for byte, and what the oracles
+// wrote.
 local codespell = new Step {
   glob = List("**/*")
-  exclude = List("Tests/**/Fixtures/**")
+  exclude = List("Tests/**/Fixtures/**", "Tests/Vectors/**")
   check = "codespell --config .codespellrc {{files}}"
+}
+
+// The vector files, whichever changed: each is well formed and is compact JSON as an oracle
+// writes it (`mise run oracles` compares them with a fresh run of the oracles).
+local vectors = new Step {
+  glob = List("Tests/Vectors/*", "scripts/check-vectors.py")
+  check = "scripts/check-vectors.py"
 }
 
 // The docs workspace is checked whole, whichever page changed: its schemas, that
@@ -80,6 +88,7 @@ local checkSteps = new Mapping<String, Step | Group> {
   ...fixSteps
   ["shellcheck"] = shellcheck
   ["codespell"] = codespell
+  ["vectors"] = vectors
 }
 
 hooks {

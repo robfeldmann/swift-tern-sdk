@@ -1,4 +1,4 @@
 [codespell]
-skip = .git,.build,./Tests/*/Fixtures
+skip = .git,.build,.tools,./Tests/*/Fixtures,./Tests/Vectors
 # inout is Swift's keyword for a parameter a function changes in place.
 ignore-words-list = inout

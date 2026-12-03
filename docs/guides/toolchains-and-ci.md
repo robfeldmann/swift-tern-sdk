@@ -13,7 +13,7 @@ The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
 | ------------------------- | ----------------------------------- | ------------------- |
 | `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor) | `.build/`           |
 | `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4               | `.build/swift-6.4/` |
-| `mise run check`          | both, then every check              | both                |
+| `mise run check`          | the oracles, both, then every check | both                |
 
 `mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
 
@@ -31,12 +31,12 @@ No fixture holds a real program's chunked message: the elements recordings are s
 
 `.github/workflows/ci.yml` runs on GitHub's runners.
 
-| Job                | What it runs                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `lint`             | `mise run quality:lint` on macOS with Xcode 26.6                                                          |
-| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu with Swift 6.3.3 and 6.4.3, Windows with Swift 6.3.3 |
-| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                          |
-| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                     |
+| Job                | What it runs                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6 |
+| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu with Swift 6.3.3 and 6.4.3, Windows with Swift 6.3.3                             |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                                                      |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                                                 |
 
 `scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
 
@@ -48,3 +48,4 @@ The workflow has never run on GitHub: the repository has no remote. These parts 
 - That the macOS runner image has Xcode 27.2 as `/Applications/Xcode_27.2.app`, which the `xcode-27` leg is allowed to fail on.
 - The Windows build and test run: the package has not been built on Windows.
 - The Linux (glibc) build and test run, and the Static Linux SDK build with a swift.org 6.3.3 toolchain.
+- The `oracles` step of the `lint` job: the fetch of the pinned Stencil SDKs on a runner, and Bun from `mise.toml` there.
