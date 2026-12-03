@@ -436,6 +436,6 @@
   ],
   "added": {
     "Tests/TernWireTests/NodeEqualityTests.swift": "holds Node's hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order, which the original, with a synthesized equality, needs no test for",
-    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing, a rule of this package"
+    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing but CryptoKit, in one file and inside canImport(CryptoKit), a rule of this package"
   }
 }

@@ -14,7 +14,7 @@ Only one module exists today.
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `TernWire` | The wire both halves of the protocol share: messages, nodes, frame operations and events, and the framing that carries them on a pty |
 
-The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol` among them). `TernWire` imports nothing, and has its own JSON reader and writer. Beside the kinds of the protocol's reference, it reads the props of a few roles that [omp](https://github.com/can1357/oh-my-pi), Stencil's coding agent, sends to Tern and the reference does not describe (`omp.tray`, `omp.tape` and their like).
+The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol` among them). `TernWire` imports nothing, except CryptoKit on Apple's platforms, which hashes a blob for its id (elsewhere a Swift implementation of SHA-256 does), and has its own JSON reader and writer. Beside the kinds of the protocol's reference, it reads the props of a few roles that [omp](https://github.com/can1357/oh-my-pi), Stencil's coding agent, sends to Tern and the reference does not describe (`omp.tray`, `omp.tape` and their like).
 
 Two more modules are planned and do not exist yet: `TernCore`, a reconciler and a program's session as a value, and `TernSDK`, what a program's author imports.
 
