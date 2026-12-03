@@ -14,7 +14,11 @@ every case has a name and an input no other case has, and a group of GROUPS; and
 two reconciler-cases vectors give the same cases in the same order, each the same group
 as the file. And it checks Oracles/session-scripts.json, which both session-transcripts
 oracles play: every script has a name no other script has, a `follow` of FOLLOWS and
-steps; and the two session-transcripts vectors give its scripts in its order.
+steps; and the two session-transcripts vectors give its scripts in its order. And it checks
+Oracles/key-inputs.json, which both key-decodings oracles feed their decoder: every case has a
+name, a group of KEY_GROUPS, a `follow` of FOLLOWS and chunks no other case has; and the two
+key-decodings vectors give its cases in its order, each followed by its cuts at every byte
+boundary, with the case's group, follow and chunks (the cut's chunks join to the case's bytes).
 """
 
 from __future__ import annotations
@@ -889,12 +893,165 @@ def plain_text(port: str) -> Callable[[object], str | None]:
     return check_line
 
 
+KEY_INPUTS = ROOT / "Oracles" / "key-inputs.json"
+KEY_VECTORS = {"rust": "key-decodings-rust.jsonl", "typescript": "key-decodings-typescript.jsonl"}
+# The groups of the key cases, which docs/guides/oracles.md says what each holds.
+KEY_GROUPS = [
+    "chunks",
+    "control",
+    "csi-intermediates",
+    "csi-legacy",
+    "csi-legacy-unmapped",
+    "csi-params",
+    "csi-params-plus",
+    "csi-private",
+    "escape",
+    "flush",
+    "kitty-alternates",
+    "kitty-code",
+    "kitty-code-invalid",
+    "kitty-event",
+    "kitty-functional",
+    "kitty-malformed",
+    "kitty-mods",
+    "kitty-named",
+    "kitty-text",
+    "modifiers",
+    "modifiers-event",
+    "modify-other-keys",
+    "multi",
+    "paste",
+    "paste-alt",
+    "paste-unterminated",
+    "printable",
+    "ss3",
+    "ss3-unknown",
+    "string-sequences",
+    "utf8",
+    "utf8-invalid",
+]
+# A split case is fed cut at every byte boundary when its one chunk is 2 to this many bytes
+# and not all printable ASCII.
+KEY_LONGEST_SPLIT = 32
+KEY_FIELDS = ["name", "text", "ctrl", "alt", "shift", "meta"]
+KEY_RUST_FIELDS = KEY_FIELDS + ["is", "typed", "display"]
+KEY_LINE = ["case", "group", "follow", "chunks", "keys", "flush", "pending"]
+
+
+def whole(data: bytes) -> object:
+    """Bytes as an oracle writes them when short: a string if UTF-8, else {"base64": …}."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return {"base64": base64.b64encode(data).decode()}
+
+
+def is_flush(value: object) -> bool:
+    return value == {"flush": True}
+
+
+@functools.cache
+def key_inputs() -> tuple[list[str], list[dict]]:
+    """The chords and the cases of the key inputs file, both empty when it cannot be read
+    (key_problems() says why)."""
+    try:
+        data = json.loads(KEY_INPUTS.read_text(encoding="utf-8"))
+        return data["chords"], [case for case in data["cases"] if isinstance(case, dict)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return [], []
+
+
+def key_lines() -> list[tuple[str, str, str, list]]:
+    """The (case, group, follow, chunks) of every line of a key vector, in order: each case
+    of the inputs file, then, when it is one chunk of 2 to KEY_LONGEST_SPLIT bytes that are
+    not all printable ASCII, the case cut at each byte boundary."""
+    lines = []
+    for case in key_inputs()[1]:
+        name, group, follow, chunks = case["case"], case["group"], case["follow"], case["chunks"]
+        lines.append((name, group, follow, chunks))
+        if len(chunks) == 1 and not is_flush(chunks[0]):
+            data = bytes_of(chunks[0])
+            if 2 <= len(data) <= KEY_LONGEST_SPLIT and not all(0x20 <= byte <= 0x7E for byte in data):
+                for cut in range(1, len(data)):
+                    pieces = [whole(data[:cut]), whole(data[cut:])]
+                    lines.append((f"{name}@{cut}", group, follow, pieces))
+    return lines
+
+
+def chord_is(key: dict, chord: str) -> bool:
+    """Whether the key is the chord, as the Rust SDK's `Key::is` answers: modifiers, then a
+    name, joined by `+`, every modifier matching exactly."""
+    held = {"ctrl": False, "alt": False, "shift": False, "meta": False}
+    name = chord
+    while "+" in name:
+        modifier, rest = name.split("+", 1)
+        if modifier in held:
+            held[modifier] = True
+        elif modifier in ("cmd", "super"):
+            held["meta"] = True
+        else:
+            break
+        name = rest
+    return key["name"] == name and all(key[modifier] == value for modifier, value in held.items())
+
+
+def key_value(key: object, port: str) -> str | None:
+    if not isinstance(key, dict) or list(key) != (KEY_RUST_FIELDS if port == "rust" else KEY_FIELDS):
+        return f"{json.dumps(key, ensure_ascii=False)[:80]} is not a key"
+    if not (is_string(key["name"]) and is_string_or_null(key["text"]) and all(map(is_bool, list(key.values())[2:6]))):
+        return f"{json.dumps(key, ensure_ascii=False)[:80]} is not a key"
+    if port == "rust":
+        chords = key_inputs()[0]
+        typed = None if key["ctrl"] or key["alt"] or key["meta"] or key["name"] == "paste" else key["text"]
+        display = "".join(
+            prefix for held, prefix in zip(list(key.values())[2:6], ["ctrl+", "alt+", "shift+", "meta+"]) if held
+        )
+        if key["is"] != [chord for chord in chords if chord_is(key, chord)]:
+            return f"{key['name']!r}: \"is\" is not the chords the key is"
+        if key["typed"] != typed:
+            return f"{key['name']!r}: \"typed\" is not its text without Control, Alt or Meta"
+        if key["display"] != display + key["name"]:
+            return f"{key['name']!r}: \"display\" is not its modifiers and name"
+    return None
+
+
+def key_decoding(port: str) -> Callable[[object], str | None]:
+    """The check of a line of `port`'s key decodings: {"case", "group", "follow", "chunks",
+    "keys", "flush", "pending"}, a key for each call (a chunk's or the flush's) per chunk and
+    whether the decoder holds bytes after each call, the flush's last."""
+
+    def check_line(line: object) -> str | None:
+        if not isinstance(line, dict) or list(line) != KEY_LINE:
+            return f"is not an object with the keys {', '.join(KEY_LINE)}"
+        if not is_string(line["case"]) or line["group"] not in KEY_GROUPS or line["follow"] not in FOLLOWS:
+            return "has a case that is not a string, a group that is none of the groups or a follow that is none of the follows"
+        chunks, keys = line["chunks"], line["keys"]
+        if not (isinstance(chunks, list) and chunks and all(is_flush(c) or is_whole_bytes(c) for c in chunks)):
+            return '"chunks" is not an array of bytes and flushes'
+        if not (isinstance(keys, list) and len(keys) == len(chunks)):
+            return '"keys" is not an array with an entry for each chunk'
+        pending = line["pending"]
+        if not (isinstance(pending, list) and len(pending) == len(chunks) + 1 and all(map(is_bool, pending))):
+            return '"pending" is not an array of booleans with an entry for each chunk and one for the flush'
+        for given in [*keys, line["flush"]]:
+            if not isinstance(given, list):
+                return "a call's keys are not an array"
+            for key in given:
+                if (problem := key_value(key, port)) is not None:
+                    return problem
+        return None
+
+    return check_line
+
+
 # Vector file name -> the check of one line's value.
 SHAPES = {
     "elements-documents.jsonl": elements_document,
     "input-items.jsonl": input_item,
     "plain-text-rust.jsonl": plain_text("rust"),
     "plain-text-typescript.jsonl": plain_text("typescript"),
+    "key-decodings-rust.jsonl": key_decoding("rust"),
+    "key-decodings-typescript.jsonl": key_decoding("typescript"),
     "reconciler-cases-rust.jsonl": reconciler_case,
     "reconciler-cases-typescript.jsonl": reconciler_case,
     "reconciler-pairs.jsonl": reconciler_pair,
@@ -1079,6 +1236,65 @@ def plain_problems() -> list[str]:
     return problems
 
 
+def key_problems() -> list[str]:
+    """The problems of the key inputs file, and of the vectors' lines against it."""
+    name = KEY_INPUTS.relative_to(ROOT)
+    try:
+        data = json.loads(KEY_INPUTS.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{name}: cannot be read: {error}"]
+    if not (isinstance(data, dict) and list(data) == ["chords", "cases"] and isinstance(data["cases"], list)):
+        return [f"{name}: is not an object with the keys chords and cases"]
+    if not (is_strings(data["chords"]) and len(set(data["chords"])) == len(data["chords"])):
+        return [f"{name}: its chords are not an array of different strings"]
+    problems = []
+    names: dict[str, int] = {}
+    inputs: dict[str, int] = {}
+    for number, case in enumerate(data["cases"], 1):
+        if not (
+            isinstance(case, dict)
+            and list(case) == ["case", "group", "follow", "chunks"]
+            and is_string(case["case"])
+            and isinstance(case["chunks"], list)
+            and case["chunks"]
+        ):
+            problems.append(f"{name}: case {number} is not an object with the keys case, group, follow and chunks")
+            continue
+        label = f"case {number} ({case['case']})"
+        if "@" in case["case"]:
+            problems.append(f"{name}: {label} has an @ in its name, which the cut cases' names use")
+        if case["group"] not in KEY_GROUPS:
+            problems.append(f"{name}: {label} has a group that is not one of the groups")
+        if case["follow"] not in FOLLOWS:
+            problems.append(f"{name}: {label} follows none of {', '.join(FOLLOWS)}")
+        if not all(is_flush(chunk) or is_whole_bytes(chunk) for chunk in case["chunks"]):
+            problems.append(f"{name}: {label} has a chunk that is not a string, {{\"base64\": …}} or a flush")
+        if case["case"] in names:
+            problems.append(f"{name}: {label} has the name of case {names[case['case']]}")
+        names.setdefault(case["case"], number)
+        chunks = compact(case["chunks"])
+        if chunks in inputs:
+            problems.append(f"{name}: {label} has the chunks of case {inputs[chunks]}")
+        inputs.setdefault(chunks, number)
+    if problems:
+        return problems
+    expected = key_lines()
+    for vector in KEY_VECTORS.values():
+        path = VECTORS / vector
+        try:
+            given = [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n")[:-1]]
+            given = [(line["case"], line["group"], line["follow"], line["chunks"]) for line in given]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # the per-file check names what is wrong with the file
+        if given != expected:
+            at = next((i for i, (a, b) in enumerate(zip(given, expected)) if a != b), min(len(given), len(expected)))
+            problems.append(
+                f"Tests/Vectors/{vector}: its cases, groups, follows and chunks are not those of {name} "
+                f"and the cuts of its cases, in order (the first line that differs is {at + 1})"
+            )
+    return problems
+
+
 def main() -> int:
     files = sorted(VECTORS.glob("*")) if VECTORS.is_dir() else []
     problems = [f"Tests/Vectors/{problem}" for path in files for problem in check(path)]
@@ -1087,6 +1303,7 @@ def main() -> int:
     problems += cases_problems()
     problems += scripts_problems()
     problems += plain_problems()
+    problems += key_problems()
     for problem in problems:
         print(f"check-vectors: {problem}", file=sys.stderr)
     return 1 if problems else 0

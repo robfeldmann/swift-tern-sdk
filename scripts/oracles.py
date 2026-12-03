@@ -58,6 +58,8 @@ class Oracle:
 ORACLES = [
     Oracle("elements-documents.jsonl", "bun", "typescript/elements-documents.ts", "typescript", 9),
     Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
+    Oracle("key-decodings-rust.jsonl", "rust", "rust/key-decodings", "rust", 5276),
+    Oracle("key-decodings-typescript.jsonl", "bun", "typescript/key-decodings.ts", "typescript", 5276),
     Oracle(
         "plain-text-rust.jsonl",
         "rust",
