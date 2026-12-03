@@ -5,10 +5,8 @@ public enum ProgramEncodingError: Error, Equatable, Sendable {
 }
 
 extension ProgramMessage {
-  /// Appends `ESC _ tsp;<verb>;<key>=<value>;…<body> ESC \` to `bytes`.
-  static func appendString(
-    verb: String, parameters: [Parameter], body: Span<UInt8>, to bytes: inout [UInt8]
-  ) {
+  /// Appends `ESC _ tsp;<verb>;<key>=<value>;…` to `bytes`: a string up to its body.
+  static func appendHead(verb: String, parameters: [Parameter], to bytes: inout [UInt8]) {
     bytes.append(contentsOf: [0x1B, UInt8(ascii: "_")])
     bytes.append(contentsOf: TSPProtocol.identifier.utf8)
     bytes.append(UInt8(ascii: ";"))
@@ -20,8 +18,17 @@ extension ProgramMessage {
       bytes.append(contentsOf: parameter.value.utf8)
       bytes.append(UInt8(ascii: ";"))
     }
-    bytes.append(copying: body)
+  }
+
+  /// Appends `ESC \` to `bytes`: the end of a string.
+  static func appendTail(to bytes: inout [UInt8]) {
     bytes.append(contentsOf: [0x1B, UInt8(ascii: "\\")])
+  }
+
+  /// How many bytes a string of `verb`, `parameters` and a body of `body` bytes is.
+  static func stringCount(verb: String, parameters: [Parameter], body: Int) -> Int {
+    body + verb.utf8.count + TerminalMessage.framingCount
+      + parameters.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count + 2 }
   }
 
   /// The message as one APC string, `ESC _ tsp;<verb>;<key>=<value>;…<body> ESC \`, the
@@ -29,15 +36,29 @@ extension ProgramMessage {
   ///
   /// It is never chunked and never checks a blob's size. To send a message under the
   /// `hello` reply's `apc` limit, take a ``ProgramMessageChunker`` from a
-  /// ``ProgramMessageEncoder``: a blob's bytes then stay one array, where this holds their
-  /// base64 beside them.
+  /// ``ProgramMessageEncoder``. A blob's base64 is written straight from its bytes into
+  /// the string, with no copy of it beside the string.
+  ///
+  /// An unknown message's body is written as it is, so one that starts with a
+  /// parameter-shaped segment (`key=value;`) is read back with that segment as a
+  /// parameter and the rest as the body. A message read from the wire cannot start that
+  /// way.
   public func encoded() -> [UInt8] {
-    let body = encodedBody()
     var bytes: [UInt8] = []
-    bytes.reserveCapacity(
-      body.count + verb.utf8.count + TerminalMessage.framingCount
-        + parameters.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count + 2 })
-    Self.appendString(verb: verb, parameters: parameters, body: body.span, to: &bytes)
+    if case .blob(let blob) = self {
+      let count = Base64.encodedCount(of: blob.bytes.count)
+      bytes.reserveCapacity(
+        Self.stringCount(verb: verb, parameters: parameters, body: count))
+      Self.appendHead(verb: verb, parameters: parameters, to: &bytes)
+      Base64.append(piece: 0, to: count, of: blob.bytes, into: &bytes)
+    } else {
+      let body = encodedBody()
+      bytes.reserveCapacity(
+        Self.stringCount(verb: verb, parameters: parameters, body: body.count))
+      Self.appendHead(verb: verb, parameters: parameters, to: &bytes)
+      bytes.append(copying: body.span)
+    }
+    Self.appendTail(to: &bytes)
     return bytes
   }
 }
@@ -51,13 +72,20 @@ extension ProgramMessage {
 /// a UTF-8 boundary, and never where the next piece would begin with a parameter-shaped
 /// segment (`key=value;`), which a terminal would read as a parameter. When no cut within
 /// the limit is safe, the piece runs on to the next one that is, as Tern's `tsp_chunks`
-/// does, and is longer than the limit.
+/// does, and is longer than the limit. A body of an unknown message that itself starts
+/// with a parameter-shaped segment is read as that parameter, as in
+/// ``ProgramMessage/encoded()``.
 ///
 /// ``next()`` returns one string and keeps no other: a blob's body is base64 written
-/// piece by piece from its bytes, which the chunker shares with the message rather than
-/// copying, so a 16 MiB blob is never held twice, and the strings a caller writes and drops
-/// are the only others. It has one owner, since a copy would write the same strings
-/// again under the same chunk id.
+/// straight from its bytes into each string, a piece at a time, so no copy of the blob or
+/// of its base64 is made beside the string being written. It has one owner, since a copy
+/// would write the same strings again under the same chunk id.
+///
+/// Write the strings back to back. Once a chunked message has given its first string, no
+/// other string of the protocol may be written, not another message and not a string of
+/// another chunker, until ``isFinished``: any other message between two chunks drops the
+/// sequence, and a terminal reads the rest as a new one, so a blob cut short is read as a
+/// whole blob. A message that fits the limit is one string and may be written at any time.
 public struct ProgramMessageChunker: ~Copyable {
   /// What the body is written from.
   private enum Body: Equatable {
@@ -70,7 +98,7 @@ public struct ProgramMessageChunker: ~Copyable {
     var count: Int {
       switch self {
       case .bytes(let bytes): bytes.count
-      case .blob(let bytes): (bytes.count + 2) / 3 * 4
+      case .blob(let bytes): Base64.encodedCount(of: bytes.count)
       }
     }
   }
@@ -94,16 +122,26 @@ public struct ProgramMessageChunker: ~Copyable {
     isDone
   }
 
+  /// Whether the body is written from a blob's bytes a piece at a time, rather than from
+  /// a copy of its base64 made up front.
+  var writesBlobInPieces: Bool {
+    if case .blob = body {
+      true
+    } else {
+      false
+    }
+  }
+
   /// A chunker for `message` under `limit`, the body size in the `hello` reply's `apc`,
   /// whose strings carry the chunk id `chunk` when the body is over the limit. A limit
   /// below 0 is read as 0.
   ///
-  /// It does not draw the id: a ``ProgramMessageEncoder`` does, only for a message that
-  /// needs one.
+  /// A program takes a chunker from ``ProgramMessageEncoder/chunker(for:)``, which draws
+  /// the id: one that is never reused and never malformed.
   ///
   /// - Throws: ``ProgramEncodingError/blobTooLarge(size:)`` for a blob over
   ///   ``TSPProtocol/blobLimit``.
-  public init(
+  init(
     _ message: ProgramMessage, limit: Int, chunk: String
   ) throws(ProgramEncodingError) {
     let body: Body
@@ -150,16 +188,16 @@ public struct ProgramMessageChunker: ~Copyable {
     written = end
     isDone = end >= bodyCount
     var bytes: [UInt8] = []
+    bytes.reserveCapacity(
+      ProgramMessage.stringCount(verb: verb, parameters: parameters, body: end - start))
+    ProgramMessage.appendHead(verb: verb, parameters: parameters, to: &bytes)
     switch body {
     case .bytes(let body):
-      ProgramMessage.appendString(
-        verb: verb, parameters: parameters, body: body.span.extracting(start..<end),
-        to: &bytes)
+      bytes.append(copying: body.span.extracting(start..<end))
     case .blob(let blob):
-      let text = Self.base64(of: blob, from: start, to: end)
-      ProgramMessage.appendString(
-        verb: verb, parameters: parameters, body: text.span, to: &bytes)
+      Base64.append(piece: start, to: end, of: blob, into: &bytes)
     }
+    ProgramMessage.appendTail(to: &bytes)
     return bytes
   }
   // swiftlint:enable discouraged_optional_collection
@@ -170,15 +208,6 @@ public struct ProgramMessageChunker: ~Copyable {
 #endif
 
 extension ProgramMessageChunker {
-  /// The base64 characters `start..<end` of `blob`'s body, written from the 3-byte groups
-  /// that hold them.
-  private static func base64(of blob: [UInt8], from start: Int, to end: Int) -> [UInt8] {
-    let firstGroup = start / 4
-    let lastGroup = (end + 3) / 4
-    let text = Base64.encode(Array(blob[firstGroup * 3..<min(blob.count, lastGroup * 3)]))
-    return Array(text[(start - firstGroup * 4)..<(end - firstGroup * 4)])
-  }
-
   /// Where the piece of `body` that starts at `start` ends.
   private static func end(of piece: Body, from start: Int, limit: Int) -> Int {
     switch piece {

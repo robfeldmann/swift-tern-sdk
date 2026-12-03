@@ -58,7 +58,7 @@ struct WireEncodingPortTests {
   }
 
   @Test
-  func `a frame over the negotiated limit is chunked at it`() throws {
+  func `an encoder with a limit chunks a frame over it`() throws {
     let text = String(repeating: "x", count: 500)
     let message = ProgramMessage.frame(
       Frame(

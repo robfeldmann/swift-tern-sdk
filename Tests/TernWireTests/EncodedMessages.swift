@@ -1,5 +1,6 @@
 import Foundation
-import TernWire
+
+@testable import TernWire
 
 /// What the encoding tests share: the oracle's vector lines, a message's strings drained
 /// from its chunker, and the pieces of a body a chunker wrote.

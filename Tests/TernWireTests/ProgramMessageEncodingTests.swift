@@ -1,6 +1,7 @@
 import Foundation
-import TernWire
 import Testing
+
+@testable import TernWire
 
 /// A program's messages encoded for the wire: whole, and chunked under the terminal's
 /// `apc` limit.
@@ -375,5 +376,91 @@ struct ProgramMessageEncodingTests {
         Array("\u{1B}_tsp;f;c=1;m=1;abc\u{1B}\\".utf8),
         Array("\u{1B}_tsp;f;c=1;def\u{1B}\\".utf8),
       ])
+  }
+
+  // MARK: Writing the strings
+
+  @Test
+  func `a message between two chunks of a blob drops the blob`() throws {
+    let blob = ProgramMessage.blob(EncodedMessages.blob(count: 100, mime: "image/png"))
+    let between = EncodedMessages.message("z", Array("between".utf8))
+    let strings = try EncodedMessages.strings(blob, limit: 40, chunk: "k7")
+    #expect(strings.count > 2)
+
+    let bytes = EncodedMessages.joined(
+      [strings[0]] + [between.encoded()] + strings.dropFirst())
+    let items = Stream.decode(bytes, in: .whole)
+
+    #expect(
+      items.first
+        == .failure(.chunksDropped(verb: "b", chunk: "k7", reason: .interrupted)))
+    #expect(items.contains(.message(between)))
+    #expect(!items.contains(.message(blob)))
+  }
+
+  @Test
+  func `two chunkers written by turns drop both messages`() throws {
+    let first = ProgramMessage.blob(EncodedMessages.blob(count: 100, mime: "image/png"))
+    let second = ProgramMessage.blob(EncodedMessages.blob(count: 90, mime: "image/jpeg"))
+    var encoder = ProgramMessageEncoder(limit: 40)
+    var one = try encoder.chunker(for: first)
+    var two = try encoder.chunker(for: second)
+    var bytes: [UInt8] = []
+    while !one.isFinished || !two.isFinished {
+      bytes += one.next() ?? []
+      bytes += two.next() ?? []
+    }
+
+    let items = Stream.decode(bytes, in: .whole)
+
+    #expect(
+      items.contains(
+        .failure(.chunksDropped(verb: "b", chunk: "1", reason: .interrupted))))
+    #expect(
+      items.contains(
+        .failure(.chunksDropped(verb: "b", chunk: "2", reason: .interrupted))))
+    #expect(!items.contains(.message(first)))
+    #expect(!items.contains(.message(second)))
+  }
+
+  @Test
+  func `a chunker writes a blob's base64 from its bytes a piece at a time`() throws {
+    let blob = ProgramMessage.blob(EncodedMessages.blob(count: 100, mime: nil))
+    let other = EncodedMessages.message("z", Array("body".utf8))
+
+    #expect(try ProgramMessageChunker(blob, limit: 10, chunk: "1").writesBlobInPieces)
+    #expect(try ProgramMessageChunker(blob, limit: 1_000, chunk: "1").writesBlobInPieces)
+    #expect(try !ProgramMessageChunker(other, limit: 10, chunk: "1").writesBlobInPieces)
+  }
+
+  @Test(arguments: 0...9)
+  func `a piece of a blob's base64 is the same characters as the whole`(count: Int) {
+    let bytes = EncodedMessages.blob(count: count, mime: nil).bytes
+    let whole = Base64.encode(bytes)
+
+    for start in 0...whole.count {
+      for end in start...whole.count {
+        var piece: [UInt8] = []
+        Base64.append(piece: start, to: end, of: bytes, into: &piece)
+
+        #expect(piece == Array(whole[start..<end]), "\(count) bytes, \(start)..<\(end)")
+      }
+    }
+  }
+
+  @Test
+  func `an unknown message whose body starts like a parameter is read back with it`() {
+    let message = ProgramMessage.other(
+      UnknownMessage(verb: "z", body: Array("k=v;x".utf8)))
+
+    #expect(
+      Stream.decode(message.encoded(), in: .whole)
+        == [
+          .message(
+            .other(
+              UnknownMessage(
+                verb: "z", parameters: [Parameter(key: "k", value: "v")],
+                body: Array("x".utf8))))
+        ])
   }
 }

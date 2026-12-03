@@ -138,7 +138,7 @@ python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_ena
 python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	pending
 python	python/tests/test_session.py	test_input_before_the_reply_is_kept	6	pending
 python	python/tests/test_session.py	test_keys_and_a_lone_escape_after_the_flush_delay	10	pending
-python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	4	ported	a frame over the negotiated limit is chunked at it
+python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	6	pending
 python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	pending
 python	python/tests/test_session.py	test_no_answer_times_out	6	pending
 python	python/tests/test_session.py	test_probe_follows_the_environment_and_the_tmux_option	6	pending
