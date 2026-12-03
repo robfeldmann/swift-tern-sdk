@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PIN = ROOT / "scripts" / "config" / "tern-sdk.json"
 VECTORS = ROOT / "Tests" / "Vectors"
+RECORDINGS = ROOT / "Tests" / "TernWireTests" / "Fixtures"
 EXCERPT = 160
 # The exit status of an oracle whose session may have flushed an unfinished input step on
 # a timer before reading the rest (the session oracles); its output is thrown away and it
@@ -55,9 +56,26 @@ class Oracle:
 
 
 ORACLES = [
+    Oracle("elements-documents.jsonl", "bun", "typescript/elements-documents.ts", "typescript", 9),
     Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
     Oracle("key-decodings-rust.jsonl", "rust", "rust/key-decodings", "rust", 5276),
     Oracle("key-decodings-typescript.jsonl", "bun", "typescript/key-decodings.ts", "typescript", 5276),
+    Oracle(
+        "plain-text-rust.jsonl",
+        "rust",
+        "rust/plain-text",
+        "rust",
+        237,
+        reads="elements-documents.jsonl",
+    ),
+    Oracle(
+        "plain-text-typescript.jsonl",
+        "bun",
+        "typescript/plain-text.ts",
+        "typescript",
+        237,
+        reads="elements-documents.jsonl",
+    ),
     Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 517),
     Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 517),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),
@@ -266,8 +284,14 @@ def verify_crates(lock: Path, cache: Path) -> None:
 
 def copy_oracles(temporary: Path) -> None:
     """Copy Oracles/ into the run's folder; of Oracles/rust/ only Cargo.toml, Cargo.lock
-    and the programs, so no untracked file there (a .cargo/ folder, a build) comes along."""
+    and the programs, so no untracked file there (a .cargo/ folder, a build) comes along.
+    The elements recordings' `.raw` files come along into `Oracles/recordings/`, where the
+    one oracle that replays them reads them: the committed fixtures are the only copy."""
     shutil.copytree(ROOT / "Oracles", temporary / "Oracles", ignore=shutil.ignore_patterns("rust"))
+    recordings = temporary / "Oracles" / "recordings"
+    recordings.mkdir()
+    for source in sorted(RECORDINGS.glob("tern-sdk-0.2.0-elements-*.raw")):
+        shutil.copyfile(source, recordings / source.name)
     crate = temporary / "Oracles" / "rust"
     crate.mkdir()
     for source in sorted((ROOT / "Oracles" / "rust").iterdir()):

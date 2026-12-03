@@ -64,6 +64,15 @@ GROUPS = [
     "tree-edits",
 ]
 
+PLAIN_CASES = ROOT / "Oracles" / "plain-cases.json"
+FIXTURES = ROOT / "Tests" / "TernWireTests" / "Fixtures"
+# The elements pages, in the order of elements-documents.jsonl.
+PAGES = ["chrome", "data", "el", "input", "layout", "lists", "motion", "text", "work"]
+# The widths each page is rendered at, and of a case that names none.
+PLAIN_WIDTHS = [40, 80, 120]
+# The groups of the plain cases, which docs/guides/oracles.md says what each holds.
+PLAIN_GROUPS = ["controls", "data", "el", "inline", "layout", "lists", "spec", "text", "widths", "work"]
+
 
 def is_string(value: object) -> bool:
     return isinstance(value, str)
@@ -782,6 +791,108 @@ def session_transcript(port: str) -> Callable[[object], str | None]:
     return check_line
 
 
+def elements_document(line: object) -> str | None:
+    """{"page", "recording", "surface", "mode", "frames", "document"}: one of the nine
+    elements pages, the recording of it that Tests/TernWireTests/Fixtures/ holds, and the
+    surface's document as regions of wire nodes whose `main` is not null."""
+    keys = ["page", "recording", "surface", "mode", "frames", "document"]
+    if not isinstance(line, dict) or list(line) != keys:
+        return f"not an object with the keys {', '.join(keys)}, in that order"
+    if line["page"] not in PAGES:
+        return f'"page" is not one of {", ".join(PAGES)}'
+    recording = f"tern-sdk-0.2.0-elements-{line['page']}"
+    if line["recording"] != recording:
+        return f'"recording" is not {recording}'
+    if not (FIXTURES / f"{recording}.raw").is_file():
+        return f"Tests/TernWireTests/Fixtures/{recording}.raw is missing"
+    if not (is_string(line["surface"]) and line["surface"]):
+        return '"surface" is not a name'
+    if line["mode"] not in ("screen", "inline", "flow"):
+        return '"mode" is not screen, inline or flow'
+    if not (is_count(line["frames"]) and line["frames"] > 0):
+        return '"frames" is not a positive count'
+    if (problem := regions_problem("document", line["document"], False)) is not None:
+        return problem
+    if line["document"]["main"] is None:
+        return '"document"."main" is null'
+    return document_problem(line["document"])
+
+
+def document_problem(document: dict) -> str | None:
+    """What a terminal holds that a wire node of a page cannot: the root of a region has
+    the region's name for its id, ids are unique in the document, no node holds an empty
+    `p`, and no prop is null (a null prop is absent in the document)."""
+    seen: set[str] = set()
+
+    def walk(node: dict) -> str | None:
+        if not (is_string(node.get("id")) and node["id"]):
+            return f"a {node.get('k')} node has no id"
+        if node["id"] in seen:
+            return f'the id "{node["id"]}" is used twice'
+        seen.add(node["id"])
+        props = node.get("p")
+        if props is not None and not props:
+            return f'"{node["id"]}" holds an empty `p`'
+        for key, value in (props or {}).items():
+            if value is None:
+                return f'"{node["id"]}" holds a null prop `{key}`'
+        for child in node.get("c", []):
+            if (problem := walk(child)) is not None:
+                return problem
+        return None
+
+    for region, root in document.items():
+        if root is None:
+            continue
+        if root.get("id") != region:
+            return f'the root of "{region}" has the id "{root.get("id")}", not "{region}"'
+        if (problem := walk(root)) is not None:
+            return f'"document"."{region}": {problem}'
+    return None
+
+
+# Rust's `char::is_whitespace`, the Unicode White_Space property.
+RUST_WHITESPACE = frozenset(
+    [*range(0x09, 0x0E), 0x20, 0x85, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
+)
+
+
+def plain_text(port: str) -> Callable[[object], str | None]:
+    """The check of a line of `port`'s plain text: {"name", "group", "follow", "cols",
+    "text"}, with the text as a string. Each port's rule for its lines, stated once:
+    Rust ends every line it writes with a newline, so its text is empty or ends with
+    one, and no line ends in a character of the Unicode White_Space property; TypeScript
+    joins its lines with newlines, so its text ends with one only when its last line is
+    empty, and no line ends in a space or a tab."""
+
+    def check_line(line: object) -> str | None:
+        keys = ["name", "group", "follow", "cols", "text"]
+        if not isinstance(line, dict) or list(line) != keys:
+            return f"not an object with the keys {', '.join(keys)}, in that order"
+        if not (is_string(line["name"]) and line["name"]):
+            return '"name" is not a name'
+        if line["group"] not in ["pages", *PLAIN_GROUPS]:
+            return '"group" is not one of the groups'
+        if line["follow"] not in FOLLOWS:
+            return f'"follow" is none of {", ".join(FOLLOWS)}'
+        if not is_count(line["cols"]):
+            return '"cols" is not a count'
+        if not is_string(line["text"]):
+            return '"text" is not a string'
+        text = line["text"]
+        if port == "rust":
+            if text and not text.endswith("\n"):
+                return '"text" does not end with the newline the Rust port ends its lines with'
+            written = text[:-1].split("\n") if text else []
+            if any(row and ord(row[-1]) in RUST_WHITESPACE for row in written):
+                return '"text" has a line that ends in white space, which the Rust port drops'
+        elif any(row.endswith((" ", "\t")) for row in text.split("\n")):
+            return '"text" has a line that ends in a space or a tab, which the TypeScript port drops'
+        return None
+
+    return check_line
+
+
 KEY_INPUTS = ROOT / "Oracles" / "key-inputs.json"
 KEY_VECTORS = {"rust": "key-decodings-rust.jsonl", "typescript": "key-decodings-typescript.jsonl"}
 # The groups of the key cases, which docs/guides/oracles.md says what each holds.
@@ -935,7 +1046,10 @@ def key_decoding(port: str) -> Callable[[object], str | None]:
 
 # Vector file name -> the check of one line's value.
 SHAPES = {
+    "elements-documents.jsonl": elements_document,
     "input-items.jsonl": input_item,
+    "plain-text-rust.jsonl": plain_text("rust"),
+    "plain-text-typescript.jsonl": plain_text("typescript"),
     "key-decodings-rust.jsonl": key_decoding("rust"),
     "key-decodings-typescript.jsonl": key_decoding("typescript"),
     "reconciler-cases-rust.jsonl": reconciler_case,
@@ -1060,6 +1174,68 @@ def scripts_problems() -> list[str]:
     return problems
 
 
+PLAIN_VECTORS = ["plain-text-rust.jsonl", "plain-text-typescript.jsonl"]
+
+
+def plain_problems() -> list[str]:
+    """The problems of the plain cases file, and of the vectors' lines against it and the
+    documents: every page at each of PLAIN_WIDTHS, then each case at its widths, in order,
+    each with the name, group, follow and columns the inputs give, in both vectors."""
+    name = PLAIN_CASES.relative_to(ROOT)
+    try:
+        cases = json.loads(PLAIN_CASES.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{name}: cannot be read: {error}"]
+    if not isinstance(cases, list):
+        return [f"{name}: is not an array"]
+    problems = []
+    names: dict[str, int] = {}
+    expected = [(f"page-{page}", "pages", "rust", cols) for page in PAGES for cols in PLAIN_WIDTHS]
+    for number, case in enumerate(cases, 1):
+        if not (
+            isinstance(case, dict)
+            and list(case) in (["case", "group", "follow", "view"], ["case", "group", "follow", "cols", "view"])
+            and is_string(case["case"])
+            and case["case"]
+        ):
+            problems.append(f"{name}: case {number} is not an object with the keys case, group, follow, cols (optional) and view")
+            continue
+        label = f"case {number} ({case['case']})"
+        if case["group"] not in PLAIN_GROUPS:
+            problems.append(f"{name}: {label} has a group that is not one of the groups")
+        if case["follow"] not in FOLLOWS:
+            problems.append(f"{name}: {label} follows none of {', '.join(FOLLOWS)}")
+        if case["case"] in names or case["case"].startswith("page-"):
+            problems.append(f"{name}: {label} has the name of case {names.get(case['case'], 'a page')}")
+        names.setdefault(case["case"], number)
+        widths = case.get("cols", PLAIN_WIDTHS)
+        if not (isinstance(widths, list) and widths and all(is_count(cols) for cols in widths) and len(set(widths)) == len(widths)):
+            problems.append(f"{name}: {label} has columns that are not a list of distinct counts")
+            continue
+        if not (isinstance(case["view"], dict) and set(case["view"]) <= set(REGIONS)):
+            problems.append(f"{name}: {label} has a view that is not an object with some of the keys {', '.join(REGIONS)}")
+        expected += [(case["case"], case["group"], case["follow"], cols) for cols in widths]
+    for vector in PLAIN_VECTORS:
+        path = VECTORS / vector
+        try:
+            given = [
+                (line["name"], line["group"], line["follow"], line["cols"])
+                for line in (json.loads(text) for text in path.read_text(encoding="utf-8").split("\n")[:-1])
+            ]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # the per-file check names what is wrong with the file
+        if given != expected:
+            problems.append(f"Tests/Vectors/{vector}: its names, groups, follows and columns are not those of the pages and {name}, in order")
+    path = VECTORS / "elements-documents.jsonl"
+    try:
+        pages = [json.loads(text)["page"] for text in path.read_text(encoding="utf-8").split("\n")[:-1]]
+    except (OSError, ValueError, KeyError, TypeError):
+        pages = PAGES  # the per-file check names what is wrong with the file
+    if pages != PAGES:
+        problems.append("Tests/Vectors/elements-documents.jsonl: its pages are not the nine elements pages, in order")
+    return problems
+
+
 def key_problems() -> list[str]:
     """The problems of the key inputs file, and of the vectors' lines against it."""
     name = KEY_INPUTS.relative_to(ROOT)
@@ -1126,6 +1302,7 @@ def main() -> int:
     problems += [f"Tests/Vectors/{name}: missing" for name in missing]
     problems += cases_problems()
     problems += scripts_problems()
+    problems += plain_problems()
     problems += key_problems()
     for problem in problems:
         print(f"check-vectors: {problem}", file=sys.stderr)
