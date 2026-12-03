@@ -143,13 +143,13 @@ class Grant(unittest.TestCase):
     def test_a_granted_run_has_nothing_to_say(self) -> None:
         self.assertIsNone(vm.grant_message(vm.GRANT_GRANTED, self.APP))
 
-    def test_an_unanswered_grant_names_the_app_and_the_owners_task(self) -> None:
+    def test_an_unanswered_grant_names_the_app_and_the_command_a_person_runs(self) -> None:
         message = vm.grant_message(vm.GRANT_UNANSWERED, self.APP) or ""
         self.assertIn(self.APP, message)
         self.assertIn("mise run vm:windows-grant", message)
         self.assertIn("an agent never runs it", message)
 
-    def test_a_refused_grant_says_where_the_owner_switches_it_on(self) -> None:
+    def test_a_refused_grant_says_where_a_person_switches_it_on(self) -> None:
         message = vm.grant_message(vm.GRANT_REFUSED, self.APP) or ""
         self.assertIn(self.APP, message)
         self.assertIn("Automation", message)

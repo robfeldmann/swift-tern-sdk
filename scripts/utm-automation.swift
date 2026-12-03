@@ -1,7 +1,7 @@
 // Reports whether the app that runs this process may send Apple Events to UTM.app:
 // `swift scripts/utm-automation.swift [--ask | --hide]`, which `scripts/vm.py` runs before it sends
 // UTM anything. Without `--ask` macOS is never asked: the answer comes from the grant the
-// owner already gave or refused, so nothing appears on screen. With `--ask` macOS shows its
+// person at the Mac already gave or refused, so nothing appears on screen. With `--ask` macOS shows its
 // Automation prompt when the question was never answered; `mise run vm:windows-grant` is
 // the only caller that passes it. The program sets no activation policy and opens no
 // window, and UTM.app must already be running, since macOS answers only for a live target.
@@ -11,7 +11,7 @@
 // no grant and asks nothing; exit status 0 hidden, 12 UTM.app is not running, 13 macOS
 // declined, 64 bad argument.
 //
-// Exit status of the check: 0 granted; 10 refused (the owner denied it, or must switch it on in System
+// Exit status of the check: 0 granted; 10 refused (the person denied it, or must switch it on in System
 // Settings); 11 never answered and not asked; 12 UTM.app is not running; 13 any other
 // OSStatus, printed to standard error; 64 for a bad argument. The numbers start at 10 so
 // that the `swift` driver's own status 1, when it cannot compile this file, is none of them.

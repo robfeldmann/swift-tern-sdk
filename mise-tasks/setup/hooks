@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Install the hk pre-commit hook (the quality steps on staged files) and opt in to the owner's shared Conventional Commits hook"
+#MISE description="Install the hk pre-commit hook (the quality steps on staged files) and opt in to a machine-wide Conventional Commits hook, where one is installed"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 hk install
@@ -20,7 +20,8 @@ fi
 # The single-quoted parts are expanded by the hook at commit time, not here.
 # shellcheck disable=SC2016
 git config --local hook.hk-pre-commit.command 'test "${HK:-1}" = "0" || PATH="'"$hook_mise_dir"':$PATH" '"$lift"'mise x -- hk run pre-commit --from-hook'
-# Commit subjects: the shared commit-msg hook validates Conventional Commits in a
-# repository that opts in.
+# Commit subjects: a commit-msg hook installed machine-wide, where there is one,
+# validates Conventional Commits in a repository that opts in; without one this setting
+# does nothing.
 git config --local hook.conventional-commit.enabled true
 echo "✅ hk hooks installed"

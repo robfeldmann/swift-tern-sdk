@@ -9,7 +9,7 @@ description: The Windows 11 ARM64 guest the package's tests run in on this Mac, 
 
 ## When the guest starts
 
-An agent starts the Windows guest only before a milestone's review, at night. Between milestones CI alone proves Windows. The owner works on this Mac, so a start takes his focus as little as UTM allows, leaves UTM in front or a prompt on screen only when the output says so, and nothing starts UTM by accident: every task that can start or activate UTM runs through `mise run focus:watch -- <command>`, and an agent never retries a start, whatever it printed.
+A coding agent (see `AGENTS.md`) starts the Windows guest only before a milestone's review, and then at night, when nobody is using the Mac. Between milestones CI alone proves Windows. Starting UTM can take the focus from whatever app a person is using, so a start takes it as little as UTM allows, leaves UTM in front or a prompt on screen only when the output says so, and nothing starts UTM by accident: every task that can start or activate UTM runs through `mise run focus:watch -- <command>`, and an agent never retries a start, whatever it printed.
 
 Requirements: an Apple silicon Mac, UTM in `/Applications/UTM.app` and a UTM bundle (`*.utm`) of a Windows 11 ARM64 guest to copy. The guest needs tens of GB of free disk space on an APFS volume; the copy is an APFS clone, so it shares blocks with its source until the two diverge.
 
@@ -24,7 +24,7 @@ Requirements: an Apple silicon Mac, UTM in `/Applications/UTM.app` and a UTM bun
 | `mise run vm:windows-ssh`       | Opens a shell in the guest, or runs the command after `--` there                                                |
 | `mise run vm:windows-start`     | Starts the guest, launching UTM.app in the background when it is not running                                    |
 | `mise run vm:windows-stop`      | Shuts the guest down; `--force` powers it off and `--quit` quits UTM.app afterwards                             |
-| `mise run vm:windows-grant`     | The owner's step, once: lets the app that runs the tasks control UTM; an agent never runs it                    |
+| `mise run vm:windows-grant`     | A person's step, once: lets the app that runs the tasks control UTM; an agent never runs it                     |
 | `mise run vm:windows-ip`        | Prints the guest's IPv4 address                                                                                 |
 | `mise run vm:windows-snapshot`  | Clones the stopped guest's data under a name, or lists the snapshots                                            |
 | `mise run vm:windows-restore`   | Puts the stopped guest back to a snapshot                                                                       |
@@ -33,7 +33,7 @@ Requirements: an Apple silicon Mac, UTM in `/Applications/UTM.app` and a UTM bun
 
 Every task except `vm:windows-grant` takes `--name <guest>`. `vm:windows-ssh` and `vm:windows-check` take everything else to the guest, after any leading `--name <guest>` and, for `vm:windows-check`, `--timeout <minutes>`. Arguments after `--` reach `swift test`: `mise run vm:windows-check -- --filter FramingTests`.
 
-Run through `mise run focus:watch --`: `vm:windows-start`, `vm:windows-stop`, `vm:windows-provision`, `vm:windows-push`, `vm:windows-check` and `vm:windows-ssh`, each of which may launch UTM.app, send it Apple Events or quit it. Never through it, because it is meant to show a prompt: `vm:windows-grant`. Send UTM nothing, and need no watcher: `vm:status`, `vm:windows-ip`, `vm:windows-snapshot`, `vm:windows-restore`, `vm:windows-create` and `vm:windows-delete`; the last two refuse while UTM.app is open that they did not launch, so the owner quits it first.
+Run through `mise run focus:watch --`: `vm:windows-start`, `vm:windows-stop`, `vm:windows-provision`, `vm:windows-push`, `vm:windows-check` and `vm:windows-ssh`, each of which may launch UTM.app, send it Apple Events or quit it. Never through it, because it is meant to show a prompt: `vm:windows-grant`. Send UTM nothing, and need no watcher: `vm:status`, `vm:windows-ip`, `vm:windows-snapshot`, `vm:windows-restore`, `vm:windows-create` and `vm:windows-delete`; the last two refuse while UTM.app is open that they did not launch, so quit it first.
 
 A guest is picked in this order: `--name`, `TERN_SDK_WINDOWS_VM_NAME`, `swift-tern-sdk-windows-11`, or the one `swift-tern-sdk-*` bundle when exactly one exists. A name that does not start with `swift-tern-sdk-` is refused by every task, so no argument or variable can point a task at a guest this package did not make, and `vm:status` lists only guests with that prefix.
 
@@ -86,22 +86,22 @@ The tasks write `~/.config/swift-tern-sdk/vm-ssh.config` with a `Host <guest>` e
 
 ## Start and stop
 
-UTM answers Apple Events only from an app macOS lets control it, and a start must not take the owner's focus, so `vm:windows-start` goes in this order:
+UTM answers Apple Events only from an app macOS lets control it, and a start must not take the focus from the app a person is using, so `vm:windows-start` goes in this order:
 
 1. UTM.app, when it is not running, is launched in the background (`open -g`); nothing activates it.
-2. Before any Apple Event, a small Swift program, `scripts/utm-automation.swift`, asks macOS whether the app that runs the task holds the Automation grant for UTM, **without** letting macOS prompt. With no grant the task stops, quits the UTM.app it launched with SIGTERM (no Apple Event), and names the app to grant and the one command the owner runs: `mise run vm:windows-grant`.
+2. Before any Apple Event, a small Swift program, `scripts/utm-automation.swift`, asks macOS whether the app that runs the task holds the Automation grant for UTM, **without** letting macOS prompt. With no grant the task stops, quits the UTM.app it launched with SIGTERM (no Apple Event), and names the app to grant and the one command a person runs: `mise run vm:windows-grant`.
 3. With the grant, `utmctl list` is tried for 30 seconds. Only when UTM.app stays silent is it activated once. In a `finally`, focus is handed back to the app that had it (when one did), and UTM.app is hidden, through the same Swift program (`--hide`, which sends no Apple Event). The output says that UTM.app was activated, whether focus was handed back, and whether it is hidden.
 4. The guest is addressed by the UUID in its bundle's `config.plist`, never by a display name another registered guest could share, and started with `utmctl start --hide`. The task returns when the guest's disk is held open.
 
 `--hide` hides UTM.app's main window; `utmctl` has no option for the guest's own display window, so whether one opens is unproven until the guest runs.
 
-Whatever happens, a UTM.app the run launched, a launch that timed out or was interrupted included, is quit when the run ends, unless another guest runs in it, and the output says what was left running when it could not be quit. A UTM.app the owner had open is never signalled.
+Whatever happens, a UTM.app the run launched, a launch that timed out or was interrupted included, is quit when the run ends, unless another guest runs in it, and the output says what was left running when it could not be quit. A UTM.app that was already open is never signalled.
 
 `vm:windows-stop` asks the guest to shut down over SSH, and over UTM when SSH does not answer; `--force` powers it off. `--quit` quits UTM.app afterwards, unless another guest is running.
 
-## The owner's grant
+## The Automation grant
 
-macOS decides once whether an app may control UTM, per app: the one whose process tree runs the task, not the terminal tab. The owner runs `mise run vm:windows-grant` once from that app. It launches UTM.app in the background, shows macOS's prompt on purpose, and quits UTM.app again. An agent never runs it, and a task that finds no grant fails instead of asking. If macOS was told no before, the task prints what to do: switch the app on under UTM in System Settings, Privacy and Security, Automation, or run `tccutil reset AppleEvents`, which makes every app ask again, and run the task once more.
+macOS decides once whether an app may control UTM, per app: the one whose process tree runs the task, not the terminal tab. A person runs `mise run vm:windows-grant` once from that app. It launches UTM.app in the background, shows macOS's prompt on purpose, and quits UTM.app again. An agent never runs it, and a task that finds no grant fails instead of asking. If macOS was told no before, the task prints what to do: switch the app on under UTM in System Settings, Privacy and Security, Automation, or run `tccutil reset AppleEvents`, which makes every app ask again, and run the task once more.
 
 ## Snapshots
 
@@ -111,11 +111,11 @@ A snapshot clones the stopped guest's `Data/` folder (disk, firmware variables a
 
 ### The task says an app has no Automation grant for UTM
 
-The app that runs the tasks may not control UTM yet, or macOS was told no. The owner runs `mise run vm:windows-grant` once; the task's message names the app. An agent never runs it and never retries the start.
+The app that runs the tasks may not control UTM yet, or macOS was told no. A person runs `mise run vm:windows-grant` once; the task's message names the app. An agent never runs it and never retries the start.
 
 ### `utmctl list` does not answer, or fails with `OSStatus -1712`
 
-UTM.app did not answer the Apple Event in time. The task activated it once, which brings its window forward for a moment, and said so. If it still fails the owner opens UTM.app by hand once; an agent does not retry.
+UTM.app did not answer the Apple Event in time. The task activated it once, which brings its window forward for a moment, and said so. If it still fails, a person opens UTM.app by hand once; an agent does not retry.
 
 ### SSH refuses the password after a few weeks
 
