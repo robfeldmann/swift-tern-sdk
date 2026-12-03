@@ -90,12 +90,12 @@ UTM answers Apple Events only from an app macOS lets control it, and a start mus
 
 1. UTM.app, when it is not running, is launched in the background (`open -g`); nothing activates it.
 2. Before any Apple Event, a small Swift program, `scripts/utm-automation.swift`, asks macOS whether the app that runs the task holds the Automation grant for UTM, **without** letting macOS prompt. With no grant the task stops, quits the UTM.app it launched with SIGTERM (no Apple Event), and names the app to grant and the one command the owner runs: `mise run vm:windows-grant`.
-3. With the grant, `utmctl list` is tried for 30 seconds. Only when UTM.app stays silent is it activated once, and focus is handed back to the app that had it in a `finally`; the output then says that UTM.app was activated.
+3. With the grant, `utmctl list` is tried for 30 seconds. Only when UTM.app stays silent is it activated once. In a `finally`, focus is handed back to the app that had it (when one did), and UTM.app is hidden, through the same Swift program (`--hide`, which sends no Apple Event). The output says that UTM.app was activated, whether focus was handed back, and whether it is hidden.
 4. The guest is addressed by the UUID in its bundle's `config.plist`, never by a display name another registered guest could share, and started with `utmctl start --hide`. The task returns when the guest's disk is held open.
 
 `--hide` hides UTM.app's main window; `utmctl` has no option for the guest's own display window, so whether one opens is unproven until the guest runs.
 
-Whatever happens, a UTM.app the run launched is quit when the run ends, unless another guest runs in it, and the output says what was left running when it could not be quit. A UTM.app the owner had open is never signalled.
+Whatever happens, a UTM.app the run launched, a launch that timed out or was interrupted included, is quit when the run ends, unless another guest runs in it, and the output says what was left running when it could not be quit. A UTM.app the owner had open is never signalled.
 
 `vm:windows-stop` asks the guest to shut down over SSH, and over UTM when SSH does not answer; `--force` powers it off. `--quit` quits UTM.app afterwards, unless another guest is running.
 

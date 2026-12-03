@@ -747,6 +747,7 @@ class UtmRun:
     authorized: bool = False  # the Automation grant is held (checked without asking)
     answering: bool = False  # UTM.app answered `utmctl list`
     last_error: str = ""  # what `utmctl list` last printed when it failed
+    launching: bool = False  # this run began to launch UTM.app, which was not running
 
 
 UTM_RUN = UtmRun()
@@ -780,6 +781,7 @@ def automation_check(*, ask: bool = False) -> tuple[int, str]:
 
 def utm_launch() -> None:
     """Launch UTM.app in the background; it is neither activated nor brought forward."""
+    UTM_RUN.launching = True  # recorded first: `utm_release` quits what a failed launch left
     run(["open", "-g", str(UTM_APP)], timeout=OPEN_TIMEOUT, step="open -g UTM.app")
     deadline = time.monotonic() + UTM_LAUNCH_TIMEOUT
     while (pid := utm_pid()) is None:
@@ -818,19 +820,33 @@ def utm_probe(seconds: float) -> list[UtmRow] | None:
 
 def utm_activate_once() -> list[UtmRow] | None:
     """Activate UTM.app, the one thing that makes it answer when it stayed silent in the
-    background, then hand focus back to the app that had it."""
+    background, then hand focus back to the app that had it and hide UTM.app."""
     front = frontmost_bundle_id()
+    back = front if front and front != UTM_BUNDLE_ID else None
     print(
-        f"vm: UTM.app did not answer in the background; activating it once "
-        f"(focus returns to {front or 'the previous app'})"
+        "vm: UTM.app did not answer in the background; activating it once "
+        f"(focus returns to {back})"
+        if back
+        else "vm: UTM.app did not answer in the background; activating it once "
+        "(no other app was frontmost, so focus is not handed back)"
     )
     try:
         run(["open", "-a", str(UTM_APP)], timeout=OPEN_TIMEOUT, step="open -a UTM.app")
         return utm_probe(UTM_ANSWER_TIMEOUT)
     finally:
-        if front and front != UTM_BUNDLE_ID:
-            run(["open", "-b", front], check=False, timeout=OPEN_TIMEOUT, step="open -b")
-        print("vm: UTM.app was activated once and focus was handed back")
+        if back:
+            run(["open", "-b", back], check=False, timeout=OPEN_TIMEOUT, step="open -b")
+            print("vm: UTM.app was activated once and focus was handed back")
+        else:
+            print("vm: UTM.app was activated once")
+        hide = run(
+            ["swift", str(UTM_AUTOMATION), "--hide"],
+            check=False,
+            capture=True,
+            timeout=GRANT_CHECK_TIMEOUT,
+            step="hiding UTM.app (scripts/utm-automation.swift)",
+        )
+        print("vm: UTM.app is hidden" if hide.returncode == 0 else "vm: UTM.app could not be hidden")
 
 
 def utm_ensure() -> list[UtmRow]:
@@ -922,27 +938,34 @@ def utm_running_guests() -> list[str]:
 
 
 def utm_release() -> str:
-    """Quit the UTM.app this run launched, unless a guest runs in it. Returns what to say
-    about it: nothing when this run launched none."""
+    """Quit the UTM.app this run launched, unless a guest runs in it. A launch that did
+    not finish (it timed out or was interrupted) counts: UTM.app was not running when it
+    began, so whatever runs now is this run's. Returns what to say about it: nothing when
+    this run launched none."""
     pid = UTM_RUN.launched_pid
+    unfinished = pid is None and UTM_RUN.launching
+    if unfinished:
+        pid = utm_pid()
+        UTM_RUN.launched_pid = pid
+    UTM_RUN.launching = False
     if pid is None or utm_pid() != pid:
         UTM_RUN.launched_pid = None
         return ""
+    origin = (
+        "which this run was launching when it ended" if unfinished else "which this run launched"
+    )
     running = utm_running_guests()
     if running:
-        return (
-            f"UTM.app, which this run launched, stays open: {', '.join(running)} "
-            "is running"
-        )
+        return f"UTM.app, {origin}, stays open: {', '.join(running)} is running"
     try:
         utm_quit()
     except VMError as error:
         return (
-            f"UTM.app (process {pid}), which this run launched, is still running "
-            f"with no guest in it: {error}"
+            f"UTM.app (process {pid}), {origin}, is still running with no guest in it: "
+            f"{error}"
         )
     UTM_RUN.launched_pid = None
-    return "UTM.app, which this run launched, was quit"
+    return f"UTM.app, {origin}, was quit"
 
 
 @contextlib.contextmanager
@@ -970,8 +993,7 @@ def utm_quit_when_alone(name: str) -> None:
 
 def utm_quit_to_rescan(action: str) -> None:
     """UTM.app reads its documents folder only when it launches, so it must not be running
-    to `action`. One this run launched is quit (unless a guest runs in it); one the owner
-    opened is theirs to quit."""
+    to `action`: the owner quits it by hand."""
     if utm_app() is None:
         return
     running = guests_running()
@@ -980,13 +1002,10 @@ def utm_quit_to_rescan(action: str) -> None:
             f"{', '.join(running)} is running; stop it first, UTM.app has to be quit "
             f"to {action}"
         )
-    if utm_pid() != UTM_RUN.launched_pid:
-        raise VMError(
-            f"UTM.app is open and has to be quit to {action}: quit it by hand, then "
-            "run the task again"
-        )
-    utm_quit()
-    print("vm: UTM.app quit")
+    raise VMError(
+        f"UTM.app is open and has to be quit to {action}: quit it by hand, then "
+        "run the task again"
+    )
 
 
 def windows_name(args: argparse.Namespace) -> str:
