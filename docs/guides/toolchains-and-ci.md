@@ -42,12 +42,12 @@ No fixture holds a real program's chunked message: the elements recordings are s
 
 ## What has been proved
 
-| Platform               | Proved                                                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| macOS                  | The tests pass with Swift 6.3.3 and with Swift 6.4.2                                                            |
-| Linux (the Lima guest) | The tests pass with Swift 6.3.3 and with Swift 6.4.3; the static Linux SDK build and the WebAssembly build pass |
-| Windows                | Nothing: the package has never been built on Windows                                                            |
-| iOS                    | Nothing: no job builds for iOS, though the package declares iOS 26                                              |
+| Platform                | Proved                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| macOS                   | The tests pass with Swift 6.3.3 and with Swift 6.4.2                                                            |
+| Linux (the Lima guest)  | The tests pass with Swift 6.3.3 and with Swift 6.4.3; the static Linux SDK build and the WebAssembly build pass |
+| Windows (the UTM guest) | The tests pass with Swift 6.3.3 on ARM64                                                                        |
+| iOS                     | Nothing: no job builds for iOS, though the package declares iOS 26                                              |
 
 ## What the workflow has not proved
 
@@ -55,6 +55,6 @@ The workflow has never run on GitHub: the repository has no remote. These parts 
 
 - The setup of Swift 6.4.3 on Ubuntu and of Swift 6.3.3 on Windows by `SwiftyLab/setup-swift`, and that its versions exist.
 - The `xcode-27` leg: the runner-images repository's README for that image lists Xcode 27.2 as `/Applications/Xcode_27.2.app`, and GitHub calls the image generally available, but no run has used it.
-- The Windows build and test run: the package has not been built on Windows.
+- The Windows build and test run on a GitHub runner, which is x86-64: the Windows guest, which is ARM64, has passed it, a runner has not.
 - The Linux (glibc) test run, the Static Linux SDK build and the WebAssembly build on a GitHub runner: the Linux guest has passed each, a runner has not.
 - The `oracles` step of the `lint` job: the fetch of the pinned Stencil SDKs on a runner, and Bun from `mise.toml` there.
