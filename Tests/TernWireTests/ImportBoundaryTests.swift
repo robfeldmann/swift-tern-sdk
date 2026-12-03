@@ -3,10 +3,34 @@ import Testing
 
 /// `TernWire` stays pure: it imports nothing, not even `Foundation`, so no UI framework
 /// and nothing an app needs reaches it, and a program with no screen can use it alone,
-/// on every platform the package builds for.
+/// on every platform the package builds for. The one exception is CryptoKit, which
+/// hashes a blob for its id on Apple's platforms: one file imports it, inside
+/// `#if canImport(CryptoKit)`.
 struct ImportBoundaryTests {
-  /// The modules `Sources/TernWire` may import: none.
+  /// What one import of a source is: its line, its module, the conditions of the
+  /// `#if` blocks it sits in, outermost first, and the attributes and access level
+  /// written before `import`. A condition is the `#if`'s own text, or `else` and its
+  /// text for a branch that runs when the text does not hold.
+  typealias Import = (
+    line: Int, module: String, conditions: [String], modifiers: [String]
+  )
+
+  /// An import that a single file may make, and only inside one condition.
+  struct Exception {
+    /// The file of `Sources/TernWire` that may import the module.
+    var file: String
+    /// The condition of the `#if` the import sits in.
+    var condition: String
+  }
+
+  /// The modules `Sources/TernWire` may import everywhere: none.
   private static let allowedModules: Set<String> = []
+
+  /// The modules `Sources/TernWire` may import in one file, inside one condition.
+  private static let exceptions: [String: Exception] = [
+    "CryptoKit": Exception(
+      file: "CryptoKitSHA256.swift", condition: "canImport(CryptoKit)")
+  ]
 
   /// The folder of `TernWire`'s sources, three folders above this file is the package's
   /// root.
@@ -28,12 +52,24 @@ struct ImportBoundaryTests {
 
   /// The modules `source` imports, in order, with the line of each: every statement of
   /// every line, split at `;`, outside comments and string literals.
-  private static func imports(in source: String) -> [(line: Int, module: String)] {
-    var imports: [(line: Int, module: String)] = []
+  private static func imports(in source: String) -> [Import] {
+    var imports: [Import] = []
+    var conditions: [String] = []
     for (number, line) in code(of: source).enumerated() {
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+      if trimmed.hasPrefix("#if ") {
+        conditions.append(
+          String(trimmed.dropFirst(4)).trimmingCharacters(in: .whitespaces))
+      } else if trimmed.hasPrefix("#elseif ") || trimmed == "#else" {
+        // A branch after the first holds when the `#if`'s own text does not.
+        let first = conditions.popLast().map { $0.hasPrefix("else ") ? $0 : "else \($0)" }
+        conditions.append(first ?? "else")
+      } else if trimmed.hasPrefix("#endif") {
+        _ = conditions.popLast()
+      }
       for statement in line.split(separator: ";") {
-        if let module = importedModule(statement) {
-          imports.append((number + 1, module))
+        if let parsed = parsedImport(statement) {
+          imports.append((number + 1, parsed.module, conditions, parsed.modifiers))
         }
       }
     }
@@ -52,15 +88,18 @@ struct ImportBoundaryTests {
     var lines: [String] = []
     var line = ""
     var inBlockComment = 0
-    var inMultilineString = false
-    var inString = false
+    // The string literal being read: how many `#`s open it and close it, and whether it
+    // spans lines.
+    var string: (hashes: Int, multiline: Bool)?
     var characters = Array(source)[...]
     while let character = characters.popFirst() {
       let next = characters.first
       if character.isNewline {
         lines.append(line)
         line = ""
-        inString = false
+        if string?.multiline != true {
+          string = nil
+        }
         continue
       }
       if inBlockComment > 0 {
@@ -73,18 +112,21 @@ struct ImportBoundaryTests {
         }
         continue
       }
-      if inMultilineString {
-        if character == "\"", characters.prefix(2) == ["\"", "\""] {
-          inMultilineString = false
-          characters.removeFirst(2)
-        }
-        continue
-      }
-      if inString {
-        if character == "\\" {
-          _ = characters.popFirst()
-        } else if character == "\"" {
-          inString = false
+      if let open = string {
+        let hashes = Array(repeating: Character("#"), count: open.hashes)
+        let quotes = Array(repeating: Character("\""), count: open.multiline ? 3 : 1)
+        if character == "\\", characters.starts(with: hashes) {
+          // An escape: a backslash and as many `#`s as opened the string. The escaped
+          // character is skipped, unless it ends the line.
+          characters.removeFirst(hashes.count)
+          if let escaped = characters.first, !escaped.isNewline {
+            characters.removeFirst()
+          }
+        } else if character == quotes[0],
+          characters.starts(with: quotes.dropFirst() + hashes)
+        {
+          characters.removeFirst(quotes.count - 1 + hashes.count)
+          string = nil
         }
         continue
       }
@@ -97,13 +139,18 @@ struct ImportBoundaryTests {
       case ("/", "*"):
         inBlockComment = 1
         characters.removeFirst()
-      case ("\"", _) where characters.prefix(2) == ["\"", "\""]:
-        inMultilineString = true
-        characters.removeFirst(2)
-      case ("\"", _):
-        inString = true
       default:
-        line.append(character)
+        // A string literal opens with any number of `#`s, then `"` or `"""`.
+        let hashes = character == "#" ? 1 + characters.prefix { $0 == "#" }.count : 0
+        let quote = hashes == 0 ? character : characters.dropFirst(hashes - 1).first
+        guard quote == "\"" else {
+          line.append(character)
+          continue
+        }
+        characters.removeFirst(hashes)
+        let multiline = characters.prefix(2) == ["\"", "\""]
+        characters.removeFirst(multiline ? 2 : 0)
+        string = (hashes, multiline)
       }
     }
     lines.append(line)
@@ -113,8 +160,18 @@ struct ImportBoundaryTests {
   /// The module `statement` imports, or nil for a statement that is not an import. A
   /// `#if` line, which only tests whether a module can be imported, is not one.
   private static func importedModule(_ statement: Substring) -> String? {
+    parsedImport(statement)?.module
+  }
+
+  /// The module `statement` imports and the attributes and access level written before
+  /// `import`, or nil for a statement that is not an import.
+  private static func parsedImport(_ statement: Substring)
+    -> (module: String, modifiers: [String])?
+  {
     var words = statement.split(whereSeparator: \.isWhitespace)[...]
+    var modifiers: [String] = []
     while let first = words.first, first.hasPrefix("@") || accessLevels.contains(first) {
+      modifiers.append(String(first))
       words.removeFirst()
     }
     guard words.popFirst() == "import" else {
@@ -123,17 +180,54 @@ struct ImportBoundaryTests {
     if let kind = words.first, importKinds.contains(kind) {
       words.removeFirst()
     }
-    return words.first?.split(separator: ".").first.map(String.init)
+    return words.first?.split(separator: ".").first.map { (String($0), modifiers) }
   }
 
-  /// The imports of `source` that `allowed` does not list, as `line: module`.
-  private static func offenders(in source: String, allowed: Set<String>) -> [String] {
-    imports(in: source).filter { !allowed.contains($0.module) }.map {
-      "\($0.line): \($0.module)"
+  /// The imports of the file `file` that `allowed` does not list and `exceptions` does
+  /// not allow it, as `line: module`: an exception holds for its file, in a block of its
+  /// condition, where no `#else` or `#elseif` of it came before.
+  private static func offenders(
+    in source: String, file: String, allowed: Set<String>,
+    exceptions: [String: Exception]
+  ) -> [String] {
+    imports(in: source).compactMap { found in
+      if allowed.contains(found.module) {
+        return nil
+      }
+      guard let exception = exceptions[found.module] else {
+        return "\(found.line): \(found.module)"
+      }
+      if exception.file != file {
+        return "\(found.line): \(found.module), which only \(exception.file) may import"
+      }
+      if !found.conditions.contains(exception.condition) {
+        return "\(found.line): \(found.module), outside #if \(exception.condition)"
+      }
+      // Anything but a plain or `internal` import would show the module to a consumer
+      // of `TernWire`, or to the compiler in some other way than the file's own.
+      let shown = found.modifiers.filter { $0 != "internal" }
+      if !shown.isEmpty {
+        return "\(found.line): \(found.module), imported \(shown.joined(separator: " "))"
+      }
+      return nil
     }
   }
 
-  @Test func `TernWire imports nothing`() throws {
+  /// Source text that imports CryptoKit, with `wrapper` around the import.
+  private static func cryptoKitImport(inside open: String, _ close: String = "#endif")
+    -> String
+  {
+    "\(open)\nimport CryptoKit\n\(close)\n"
+  }
+
+  private static func cryptoKitOffenders(_ source: String, file: String) -> [String] {
+    Self.offenders(
+      in: source, file: file, allowed: Self.allowedModules, exceptions: Self.exceptions)
+  }
+
+  @Test func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
+    throws
+  {
     let files = try #require(
       FileManager.default.enumerator(
         at: Self.sourceFolder, includingPropertiesForKeys: nil),
@@ -143,14 +237,17 @@ struct ImportBoundaryTests {
     for case let file as URL in files where file.pathExtension == "swift" {
       count += 1
       let source = try String(contentsOf: file, encoding: .utf8)
-      offenders += Self.offenders(in: source, allowed: Self.allowedModules).map {
-        "\(file.lastPathComponent):\($0)"
-      }
+      offenders +=
+        Self.offenders(
+          in: source, file: file.lastPathComponent, allowed: Self.allowedModules,
+          exceptions: Self.exceptions
+        ).map { "\(file.lastPathComponent):\($0)" }
     }
     #expect(count > 0, "No Swift sources in \(Self.sourceFolder.path)")
     #expect(
       offenders.isEmpty,
-      "TernWire imports nothing, but:\n\(offenders.joined(separator: "\n"))")
+      "TernWire imports nothing but CryptoKit, in one file, where it exists, but:\n\(offenders.joined(separator: "\n"))"
+    )
   }
 
   @Test func `an import is found whatever its attributes, access and kind`() {
@@ -193,7 +290,137 @@ struct ImportBoundaryTests {
           "CryptoKit",
         ])
     #expect(
-      Self.offenders(in: source, allowed: ["Foundation", "Synchronization"])
+      Self.offenders(
+        in: source, file: "A.swift", allowed: ["Foundation", "Synchronization"],
+        exceptions: [:])
         == ["1: SwiftUI", "2: SwiftUI", "3: Cocoa", "4: SwiftUICore", "14: CryptoKit"])
+  }
+
+  @Test func `CryptoKit is imported in its file inside the condition that finds it`() {
+    let file = "CryptoKitSHA256.swift"
+
+    #expect(
+      Self.cryptoKitOffenders(
+        Self.cryptoKitImport(inside: "#if canImport(CryptoKit)"), file: file
+      ).isEmpty)
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if os(macOS)\n#if canImport(CryptoKit)\n  import CryptoKit\n#endif\n#endif\n",
+        file: file
+      ).isEmpty)
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if canImport(CryptoKit)\n  internal import CryptoKit\n#endif\nstruct S {}\n",
+        file: file
+      ).isEmpty)
+  }
+
+  @Test func `CryptoKit is refused in any other file`() {
+    let source = Self.cryptoKitImport(inside: "#if canImport(CryptoKit)")
+
+    #expect(
+      Self.cryptoKitOffenders(source, file: "Node.swift")
+        == ["2: CryptoKit, which only CryptoKitSHA256.swift may import"])
+  }
+
+  @Test func `CryptoKit is refused outside the condition that finds it`() {
+    let file = "CryptoKitSHA256.swift"
+    let outside = "outside #if canImport(CryptoKit)"
+
+    #expect(
+      Self.cryptoKitOffenders("import CryptoKit\n", file: file) == [
+        "1: CryptoKit, \(outside)"
+      ])
+    #expect(
+      Self.cryptoKitOffenders(
+        Self.cryptoKitImport(inside: "#if os(macOS)"), file: file)
+        == ["2: CryptoKit, \(outside)"])
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if canImport(CryptoKit)\n#endif\nimport CryptoKit\n", file: file)
+        == ["3: CryptoKit, \(outside)"])
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if canImport(CryptoKit)\n#else\nimport CryptoKit\n#endif\n", file: file)
+        == ["3: CryptoKit, \(outside)"])
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if os(Linux)\n#elseif canImport(CryptoKit)\nimport CryptoKit\n#endif\n",
+        file: file) == ["3: CryptoKit, \(outside)"])
+  }
+
+  @Test func `every other module is refused in every file, CryptoKit's condition or not`()
+  {
+    let file = "CryptoKitSHA256.swift"
+
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if canImport(CryptoKit)\nimport CryptoKit\nimport Foundation\n#endif\n",
+        file: file) == ["3: Foundation"])
+    #expect(
+      Self.cryptoKitOffenders(
+        "import Foundation\nimport Synchronization\n", file: "A.swift")
+        == ["1: Foundation", "2: Synchronization"])
+  }
+
+  @Test func `CryptoKit is refused when imported with an attribute or an access level`() {
+    let file = "CryptoKitSHA256.swift"
+    let cases: [(written: String, shown: String)] = [
+      ("public import CryptoKit", "public"),
+      ("package import CryptoKit", "package"),
+      ("@_exported import CryptoKit", "@_exported"),
+      ("@_exported public import CryptoKit", "@_exported public"),
+      ("@preconcurrency import CryptoKit", "@preconcurrency"),
+      ("@_spi(Testing) internal import CryptoKit", "@_spi(Testing)"),
+    ]
+    for (written, shown) in cases {
+      #expect(
+        Self.cryptoKitOffenders(
+          "#if canImport(CryptoKit)\n\(written)\n#endif\n", file: file)
+          == ["2: CryptoKit, imported \(shown)"],
+        "\(written)")
+    }
+    #expect(
+      Self.cryptoKitOffenders(
+        "#if canImport(CryptoKit)\ninternal import CryptoKit\n#endif\n", file: file
+      ).isEmpty)
+  }
+
+  @Test func `an import after a raw string with a quote and a backslash is found`() {
+    let source = ##"let s = #"a\"#; import Foundation"## + "\n"
+
+    #expect(Self.importedModules(in: source) == ["Foundation"])
+    #expect(
+      Self.importedModules(in: ###"let s = ##"a\"#"##; import Foundation"###)
+        == ["Foundation"])
+  }
+
+  @Test func `an import after a multi-line raw string with quotes in it is found`() {
+    let source = ##"""
+      let s = #"""
+        text
+        """
+        still text
+        \#"""
+        import Combine
+        """#
+      import Foundation
+      """##
+
+    #expect(Self.importedModules(in: source) == ["Foundation"])
+  }
+
+  @Test func `an import inside a raw string is not found, whatever it escapes`() {
+    let source = ##"""
+      let a = #"quote \#" ; import Combine"#
+      let b = ##"one # and "# ; import AppKit"##
+      let c = #"""
+        \#
+        import UIKit
+        """#
+      import Foundation
+      """##
+
+    #expect(Self.importedModules(in: source) == ["Foundation"])
   }
 }
