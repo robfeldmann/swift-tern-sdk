@@ -27,7 +27,6 @@ local swiftFormat = new Step {
 
 local rumdl = new Step {
   glob = List("**/*.md")
-  exclude = List("Tests/**/Fixtures/**")
   check = "rumdl check {{files}}"
   // rumdl returns 1 when it fixed findings; re-check so unfixable violations are
   // reported rather than passing as a successful fix.
