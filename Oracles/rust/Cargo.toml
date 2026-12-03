@@ -25,6 +25,14 @@ name = "input-items"
 path = "input-items.rs"
 
 [[bin]]
+name = "reconciler-cases"
+path = "reconciler-cases.rs"
+
+[[bin]]
+name = "reconciler-pairs"
+path = "reconciler-pairs.rs"
+
+[[bin]]
 name = "session-transcripts"
 path = "session-transcripts.rs"
 

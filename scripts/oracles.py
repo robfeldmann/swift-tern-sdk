@@ -37,18 +37,31 @@ class Oracle:
     """A program of Oracles/ and the vector file (in Tests/Vectors/) it writes to stdout.
 
     It runs with `runtime` (a tool mise.toml pins), and is given the folder of the exported
-    SDK it calls, then the number of lines its vector has."""
+    SDK it calls, then the number of lines its vector has. When `reads` names a vector, an
+    earlier oracle's, it is given last the path of that vector as this run wrote it, so the
+    oracle works on what the SDK it reads from gave in this very run."""
 
     vector: str
     runtime: str
     program: str
     sdk_folder: str
     lines: int
+    reads: str | None = None
 
 
 ORACLES = [
     Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
+    Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 517),
+    Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 517),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),
+    Oracle(
+        "reconciler-rust-pairs.jsonl",
+        "rust",
+        "rust/reconciler-pairs",
+        "rust",
+        144,
+        reads="reconciler-pairs.jsonl",
+    ),
     Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 37),
     Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 37),
     Oracle("wire-chunks.jsonl", "rust", "rust/wire-chunks", "rust", 2290),
@@ -323,6 +336,11 @@ def run(oracle: Oracle, runtime: str, temporary: Path) -> Path:
         str(temporary / "sdk" / oracle.sdk_folder),
         str(oracle.lines),
     ]
+    if oracle.reads is not None:
+        read = temporary / "out" / oracle.reads
+        if not read.is_file():
+            raise Failure(f"{oracle.vector} reads {oracle.reads}, which no earlier oracle wrote")
+        command.append(str(read))
     if oracle.runtime == "rust":
         # The program build_rust built from this run's copy of Oracles/rust/.
         built = temporary / "target" / "release" / Path(oracle.program).name
