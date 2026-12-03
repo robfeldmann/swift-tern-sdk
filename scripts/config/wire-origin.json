@@ -1,0 +1,256 @@
+{
+  "commit": "b944a58051fee87617121eba848f456d2174ab94",
+  "renames": {
+    "TSPWire": "TernWire"
+  },
+  "folders": [
+    {
+      "original": "Sources/TSPWire",
+      "copy": "Sources/TernWire"
+    },
+    {
+      "original": "Tests/TSPWireTests",
+      "copy": "Tests/TernWireTests"
+    }
+  ],
+  "files": {
+    "Sources/TSPWire/ProgramStreamDecoder.swift": {
+      "hunks": [
+        {
+          "reason": "Swift 6.3 lets no noncopyable type conform to Equatable, so the conformance leaves the declaration",
+          "original": [
+            "public struct ProgramStreamDecoder: Equatable, ~Copyable {"
+          ],
+          "copy": [
+            "public struct ProgramStreamDecoder: ~Copyable {"
+          ]
+        },
+        {
+          "reason": "the conformance is an extension that exists from Swift 6.4",
+          "original": [],
+          "copy": [
+            "",
+            "#if compiler(>=6.4)",
+            "  extension ProgramStreamDecoder: Equatable {}",
+            "#endif"
+          ],
+          "after": "}"
+        }
+      ]
+    },
+    "Tests/TSPWireTests/JSONTestSuiteTests.swift": {
+      "hunks": [
+        {
+          "reason": "Bundle.urls(forResourcesWithExtension:) gives [NSURL] on Linux, so the cases' names are read from the folder",
+          "original": [
+            "  static let cases =",
+            "    (Bundle.module.urls(",
+            "      forResourcesWithExtension: \"json\", subdirectory: \"Fixtures/JSONTestSuite\")",
+            "    ?? []).map(\\.lastPathComponent).sorted()"
+          ],
+          "copy": [
+            "  /// The cases' file names, read from the folder: `Bundle.urls(forResourcesWithExtension:)`",
+            "  /// gives `[NSURL]` on Linux.",
+            "  static let cases: [String] =",
+            "    (Bundle.module.url(forResource: \"Fixtures/JSONTestSuite\", withExtension: nil)",
+            "    .flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])",
+            "    .filter { $0.hasSuffix(\".json\") }.sorted()"
+          ]
+        }
+      ]
+    },
+    "Tests/TSPWireTests/Recording.swift": {
+      "hunks": [
+        {
+          "reason": "the package holds only the elements program's recordings, not omp's sessions or its gallery",
+          "original": [
+            "  /// extension: the sessions of real programs at the top, and the recordings of omp's tool",
+            "  /// gallery in `gallery/` (`gallery/omp-19.4.1-tool-bash`)."
+          ],
+          "copy": [
+            "  /// extension: the elements program's, one for each page of the reference."
+          ]
+        },
+        {
+          "reason": "the folder is listed with FileManager, which is safe on Linux, and has no gallery/ folder",
+          "original": [
+            "    [(folder: \"Fixtures\", prefix: \"\"), (folder: \"Fixtures/gallery\", prefix: \"gallery/\")]",
+            "      .flatMap { folder, prefix in",
+            "        (Bundle.module.urls(forResourcesWithExtension: \"jsonl\", subdirectory: folder)",
+            "          ?? [])",
+            "          .map { prefix + $0.deletingPathExtension().lastPathComponent }",
+            "      }"
+          ],
+          "copy": [
+            "    (Bundle.module.url(forResource: \"Fixtures\", withExtension: nil)",
+            "      .flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])",
+            "      .filter { $0.hasSuffix(\".jsonl\") }",
+            "      .map { String($0.dropLast(\".jsonl\".count)) }"
+          ]
+        },
+        {
+          "reason": "the corpus of omp's recordings that TSP_CORPUS names is not held here",
+          "original": [
+            "  }",
+            "",
+            "  /// The folder of corpus recordings `TSP_CORPUS` names, if it is set.",
+            "  static var corpusFolder: URL? {",
+            "    ProcessInfo.processInfo.environment[\"TSP_CORPUS\"].map { URL(filePath: $0) }",
+            "  }",
+            "",
+            "  /// The names of the corpus recordings, or none when `TSP_CORPUS` is unset.",
+            "  static var corpusNames: [String] {",
+            "    guard let folder = corpusFolder,",
+            "      let files = try? FileManager.default.contentsOfDirectory(atPath: folder.path())",
+            "    else {",
+            "      return []",
+            "    }",
+            "    return files.filter { $0.hasSuffix(\".jsonl\") }.map { String($0.dropLast(6)) }.sorted()"
+          ],
+          "copy": []
+        }
+      ]
+    },
+    "Tests/TSPWireTests/RecordingTests.swift": {
+      "hunks": [
+        {
+          "reason": "the original reads the omp recording omp-19.0.1-first-run.jsonl; this test reads an elements recording",
+          "original": [
+            "  func `omp's hello offers the version this package speaks`() throws {",
+            "    let url = try #require(",
+            "      Bundle.module.url(",
+            "        forResource: \"omp-19.0.1-first-run\", withExtension: \"jsonl\",",
+            "        subdirectory: \"Fixtures\"))"
+          ],
+          "copy": [
+            "  func `a recording's hello offers the version this package speaks`() throws {",
+            "    let url = try Recording.fixture(\"tern-sdk-0.2.0-elements-el\", \"jsonl\")"
+          ]
+        },
+        {
+          "reason": "the original asks for omp's gallery recordings and for the corpus TSP_CORPUS names; this one asks for the nine elements recordings",
+          "original": [
+            "  func `the fixtures, and the corpus TSP_CORPUS names, hold recordings`() {",
+            "    #expect(!Recording.fixtureNames.isEmpty, \"Fixtures/ holds no recording\")"
+          ],
+          "copy": [
+            "  func `the fixtures hold a recording for each page of the reference`() {"
+          ]
+        },
+        {
+          "reason": "the original asks for a gallery/ recording and for the corpus; this one counts the nine elements recordings",
+          "original": [
+            "      Recording.fixtureNames.contains { $0.hasPrefix(\"gallery/\") },",
+            "      \"Fixtures/gallery/ holds no recording\")",
+            "    if Recording.corpusFolder != nil {",
+            "      #expect(",
+            "        !Recording.corpusNames.isEmpty, \"TSP_CORPUS names a folder with no recording\")",
+            "    }"
+          ],
+          "copy": [
+            "      Recording.fixtureNames.count == 9, \"Fixtures/ holds \\(Recording.fixtureNames.count)\"",
+            "    )"
+          ]
+        },
+        {
+          "reason": "the original runs the ack test on omp's gallery, screens and files read as well; this one runs it on every recording held, all the elements program's",
+          "original": [
+            "  /// The gallery's recordings, each entry's in `gallery/` and the whole gallery's, the",
+            "  /// running `bash` recording, the files read, omp's screens and the `task` agents made",
+            "  /// the same way, and the elements program's, which waits for each frame's ack before",
+            "  /// the next. The examples' recordings are left out: `progress` is acknowledged in",
+            "  /// pairs, after its next frames, `table` ends before its ack, and a scenario's",
+            "  /// recording lists the events it sent, not the acks.",
+            "  @Test(",
+            "    arguments: Recording.fixtureNames.filter {",
+            "      $0.hasPrefix(\"gallery/\") || $0.hasSuffix(\"-gallery\")",
+            "        || $0.hasSuffix(\"-bash-running\") || $0.hasSuffix(\"-read-files\")",
+            "        || $0.contains(\"-screen-\")",
+            "        || $0.hasSuffix(\"-task-agents\") || $0.contains(\"-elements-\")",
+            "    })",
+            "  func `a gallery list has each frame's ack right after it`(name: String) throws {"
+          ],
+          "copy": [
+            "  /// The elements program waits for each frame's ack before the next.",
+            "  @Test(arguments: Recording.fixtureNames)",
+            "  func `a list has each frame's ack right after it`(name: String) throws {"
+          ]
+        },
+        {
+          "reason": "the corpus test reads the recordings TSP_CORPUS names, omp's, and stays in swift-tsp",
+          "original": [
+            "",
+            "  @Test(",
+            "    .enabled(if: Recording.corpusFolder != nil, \"TSP_CORPUS names no corpus\"),",
+            "    arguments: Recording.corpusNames)",
+            "  func `every message of a corpus recording comes back equal`(name: String) throws {",
+            "    let folder = try #require(Recording.corpusFolder)",
+            "    let url = folder.appending(path: \"\\(name).jsonl\")",
+            "    Self.expectReplays(ReplayReport(try Recording(contentsOf: url)), name)",
+            "  }"
+          ],
+          "copy": []
+        }
+      ]
+    },
+    "Tests/TSPWireTests/StreamRecordingTests.swift": {
+      "hunks": [
+        {
+          "reason": "two tests stay in swift-tsp: the chunked test reads omp-19.0.1-first-run-chunked.raw, and the corpus test reads the recordings TSP_CORPUS names",
+          "original": [
+            "",
+            "  @Test",
+            "  func `the chunked recording's messages come whole from more strings than messages`()",
+            "    throws",
+            "  {",
+            "    let name = \"omp-19.0.1-first-run-chunked\"",
+            "    let raw = Array(",
+            "      try Data(",
+            "        contentsOf: try #require(",
+            "          Bundle.module.url(",
+            "            forResource: name, withExtension: \"raw\", subdirectory: \"Fixtures\")",
+            "        )))",
+            "    let messages = Stream.decode(raw, in: .whole).count {",
+            "      if case .message = $0 { true } else { false }",
+            "    }",
+            "    #expect(Stream.messageStrings(raw) > messages)",
+            "    #expect(messages > 0)",
+            "  }",
+            "",
+            "  @Test(",
+            "    .enabled(if: Recording.corpusFolder != nil, \"TSP_CORPUS names no corpus\"),",
+            "    arguments: Recording.corpusNames, Pieces.all)",
+            "  func `a corpus recording's raw bytes give the messages its list holds`(",
+            "    name: String, pieces: Pieces",
+            "  ) throws {",
+            "    let folder = try #require(Recording.corpusFolder)",
+            "    let report = try StreamReport(",
+            "      raw: Array(try Data(contentsOf: folder.appending(path: \"\\(name).raw\"))),",
+            "      recording: try Recording(contentsOf: folder.appending(path: \"\\(name).jsonl\")),",
+            "      pieces: pieces)",
+            "    #expect(report.isClean, \"\\(name), \\(pieces.testDescription): \\(report)\")",
+            "  }"
+          ],
+          "copy": []
+        }
+      ]
+    },
+    "Tests/TSPWireTests/Fixtures/README.md": {
+      "own": "the package's own recordings guide: the original describes omp's sessions and the SDK's examples, which are not held here"
+    }
+  },
+  "notMovedUnder": [
+    {
+      "pattern": "Tests/TSPWireTests/Fixtures/gallery/*",
+      "reason": "omp's tool gallery recordings; this package holds only the elements program's"
+    },
+    {
+      "pattern": "Tests/TSPWireTests/Fixtures/omp-*",
+      "reason": "recordings of omp's sessions and screens; this package holds only the elements program's"
+    },
+    {
+      "pattern": "Tests/TSPWireTests/Fixtures/tern-sdk-0.2.0-example-*",
+      "reason": "recordings of the TypeScript SDK's examples; this package holds only the elements program's"
+    }
+  ]
+}

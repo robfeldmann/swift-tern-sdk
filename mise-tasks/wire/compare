@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Compare the wire and its tests with swift-tsp's originals (`mise run wire:compare -- --source <swift-tsp folder> [--rev <commit>]`); not part of the gate"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+scripts/test-compare-wire.py
+scripts/compare-wire.py "$@"

@@ -12,6 +12,7 @@ okf_version: '0.2'
 - [Oracles](guides/oracles.md): the oracles that write the vector files the tests are held to, the pinned Stencil SDKs they call, and how to run, add or check one.
 - [The Linux guest](guides/vms.md): the Lima guest the package's tests run in on this Mac, how it is made, where it lives, how a run uses it, and how to delete it.
 - [The Windows guest](guides/windows-vm.md): the UTM guest the package's tests run in on this Mac, how it is added and provisioned, how a run uses it, and how to snapshot, stop and delete it.
+- [Where the wire came from](guides/wire-origin.md): the swift-tsp commit `TernWire` and its tests were copied from, the differences that are allowed, and how to compare the copy with swift-tsp.
 - [Toolchains and CI](guides/toolchains-and-ci.md): the Swift versions the package is built and tested with, the gate's two test runs, and what each CI job does.
 
 # History

@@ -104,6 +104,12 @@ public struct Node: JSONRepresentable {
 public struct Kind: Hashable, RawRepresentable, Sendable {
   /// `ansi`: pre-rendered ANSI output, carried as it arrived. A text kind.
   public static let ansi = Self(rawValue: "ansi")
+  /// `attachment`: a file a message carries or a composer is about to send (see
+  /// ``AttachmentProps``).
+  public static let attachment = Self(rawValue: "attachment")
+  /// `chart`: a series, a split or dots over time or two axes (the `scatter` kind's
+  /// props are ``ScatterChartProps``).
+  public static let chart = Self(rawValue: "chart")
   /// `code`: a block of source code. A text kind.
   public static let code = Self(rawValue: "code")
   /// `col`: a column, the kind of a surface's root and its regions.
