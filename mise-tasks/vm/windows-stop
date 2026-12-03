@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Shut the UTM Windows guest down; --force powers it off, --quit quits UTM.app afterwards (launching UTM.app in the background if it must; run through focus:watch)"
+#USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
+#USAGE flag "--force" help="Power off instead of asking the guest to shut down"
+#USAGE flag "--quit" help="Quit UTM.app once the guest is stopped"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+exec python3 scripts/vm.py windows-stop "$@"

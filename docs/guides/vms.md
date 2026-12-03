@@ -5,7 +5,7 @@ description: The Linux guest the package's tests run in on this Mac, how Lima ma
 
 # The Linux guest
 
-`mise run vm:linux-check` runs the package's tests on Linux, in a [Lima](https://lima-vm.io/) guest on this Mac. `scripts/vm.py` drives it; the `vm:` tasks in `mise-tasks/vm/` call that script. The guest is a place to prove the package on Linux before CI does, and it is separate from the gate: `mise run check` never starts it.
+`mise run vm:linux-check` runs the package's tests on Linux, in a [Lima](https://lima-vm.io/) guest on this Mac. `scripts/vm.py` drives it; the `vm:` tasks in `mise-tasks/vm/` call that script. The guest is a place to prove the package on Linux before CI does, and it is separate from the gate: `mise run check` never starts it. The Windows guest, which UTM runs and the same script drives, has [its own guide](windows-vm.md).
 
 Requirements: an Apple silicon Mac and `limactl` (`brew install lima`; Lima 2.0 or later).
 
@@ -19,7 +19,7 @@ Requirements: an Apple silicon Mac and `limactl` (`brew install lima`; Lima 2.0 
 | `mise run vm:linux-ssh`             | Opens a shell in the guest, or runs the command after `--` there; starts the guest if it is stopped |
 | `mise run vm:linux-start`           | Creates the guest on first use, then starts it                                                      |
 | `mise run vm:linux-stop`            | Stops the guest; one that is already stopped is reported, not an error                              |
-| `mise run vm:status`                | Lists the Lima guests under `LIMA_HOME`                                                             |
+| `mise run vm:status`                | Lists the Lima guests under `LIMA_HOME`, and the UTM guests of the Windows guide                    |
 
 Arguments after `--` reach `swift test`: `mise run vm:linux-check -- --filter FramingTests`. A check starts a stopped guest and stops it again when it ends, whether the start fails, the tests fail or the run is killed with `SIGINT`, `SIGTERM` or `SIGHUP`; a guest that was already running stays running (`SIGKILL` cannot be caught, so `mise run vm:linux-stop` stops what it leaves). Like `mise run test` and `mise run test-swift-6.4`, each check prints `swift --version` and fails unless it names the major and minor of the release it was asked for, so a run cannot pass on another compiler.
 
@@ -56,4 +56,4 @@ Deleting the guest loses nothing the repository does not hold. What the files pi
 
 ## Watching the frontmost app
 
-Run every `vm:` task through `mise run focus:watch -- <command>` when someone is using the Mac: it runs the command and exits 70 when the frontmost application changed while it ran. `scripts/frontmost-watch.swift` does the watching; it creates no window and activates nothing.
+Run every `vm:linux-*` task through `mise run focus:watch -- <command>` when someone is using the Mac: it runs the command and exits 70 when the frontmost application changed while it ran. `scripts/frontmost-watch.swift` does the watching; it creates no window and activates nothing. The Windows guest's tasks that can start or activate UTM run through it too, and an agent starts that guest only before a milestone's review, at night: [its guide](windows-vm.md) has the list and the rule.

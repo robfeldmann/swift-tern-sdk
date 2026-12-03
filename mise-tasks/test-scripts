@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Test the pure functions of scripts/vm.py (names, `utmctl list`, leases, grant and timeout messages, the pinned downloads); nothing starts UTM"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+scripts/test-vm.py

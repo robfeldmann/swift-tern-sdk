@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests in the UTM Windows guest with the floor's Swift, stopping the guest and quitting the UTM.app it started after (pass `-- --filter <name>` for some of them). Run through focus:watch; an agent runs it only before a milestone's review, at night"
+#USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
+#USAGE flag "--timeout <minutes>" help="Deadline of the test run (default: 30, CI's limit)"
+#USAGE arg "[args]..." help="Extra swift test arguments, for example --filter FramingTests" var=#true
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+exec python3 scripts/vm.py windows-check -- "$@"

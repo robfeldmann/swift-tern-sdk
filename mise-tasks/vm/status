@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Show the Lima VMs under ~/.local/share/vms/lima (LIMA_HOME)"
+#MISE description="Show the Lima VMs under ~/.local/share/vms/lima (LIMA_HOME) and the UTM guests of this package (reads files and processes; sends UTM nothing)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 exec python3 scripts/vm.py status "$@"
