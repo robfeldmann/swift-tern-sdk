@@ -27,7 +27,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 - Read a build's warnings; the flag misses some. `.treatAllWarnings(as: .error)` does not fail a build on an isolation diagnostic the compiler limits to a warning, so search a gate's output for `warning:` and fix each at its cause.
 - Bytes are borrowed: they come in as `Span<UInt8>`, with an array overload for convenience, and never through an unsafe pointer. No code is `unsafe`.
 - The protocol grows: an unknown node kind, prop, frame operation, verb or event is kept or skipped, never an error that stops a session.
-- `TernWire` imports nothing and passes no key path, so it keeps building for Embedded Swift, though nothing is promised there.
+- `TernWire` imports nothing (`ImportBoundaryTests` reads every import of its sources) and passes no key path, so it keeps building for Embedded Swift, though nothing is promised there.
 - Public types are `Equatable` where Swift allows, with no force unwrapping. Every public declaration has a documentation comment that says what it is in the protocol's terms.
 - Swift Testing tests use backticked, sentence-style names (``func `a chunked frame joins before it decodes`()``). Prefer direct `#expect` for scalars.
 - Sort protocol conformances alphabetically (`Equatable, Sendable`). Code keeps swift-format's 90-column width; no file header comments.
