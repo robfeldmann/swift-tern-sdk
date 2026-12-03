@@ -1,0 +1,9 @@
+# The default rules, with the two places that hold generated text a rule mistakes for a
+# secret: the vectors (chunked messages of sample data) and the oracles guide, which
+# quotes one of its cases.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vectors the oracles write and the guide that quotes their cases"
+paths = ['''^Tests/Vectors/''', '''^docs/guides/oracles\.md$''']
