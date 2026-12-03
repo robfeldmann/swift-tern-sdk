@@ -5,8 +5,8 @@ extension JSONValue {
   /// The protocol's reference (`operations.md`, "Security and limits") lets a document
   /// nest nodes 64 levels deep, and a node takes two levels in a frame, so a full-depth
   /// frame nests about 131; the rest is room for props. Reading and writing keep no
-  /// recursion; freeing a value still recurses, and this limit keeps that well within a
-  /// thread's stack.
+  /// recursion, and neither does comparing; freeing a value still recurses, which needs
+  /// about 80 KiB at this depth, well within a thread's stack.
   public static let nestingLimit = 256
 
   /// Reads a body as JSON (RFC 8259): one value, with whitespace around it.

@@ -100,6 +100,26 @@ public struct Node: JSONRepresentable {
   }
 }
 
+extension Node {
+  /// Whether two nodes are equal with equal subtrees, compared on a stack rather than by
+  /// recursion, so a subtree as deep as a body may nest compares within a thread's stack
+  /// as reading and writing it do.
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    var pairs = [(lhs, rhs)]
+    while let (left, right) = pairs.popLast() {
+      guard
+        left.id == right.id, left.kind == right.kind, left.props == right.props,
+        left.otherFields == right.otherFields,
+        left.children.count == right.children.count
+      else {
+        return false
+      }
+      pairs.append(contentsOf: zip(left.children, right.children))
+    }
+    return true
+  }
+}
+
 /// A node's kind (`k`): one of the element vocabulary's, or one newer than this package.
 public struct Kind: Hashable, RawRepresentable, Sendable {
   /// `ansi`: pre-rendered ANSI output, carried as it arrived. A text kind.
