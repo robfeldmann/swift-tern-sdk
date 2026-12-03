@@ -6,3 +6,7 @@
 - Added the Linux guest (`vm:linux-*` tasks on Lima, `docs/guides/vms.md`), `focus:watch`, and a Linux-safe listing of the tests' fixture folders.
 - Added the oracles' harness: the pinned checkout of Stencil's SDKs, `mise run oracles`, the reconciler's pairs as the first vector file, and the check that vectors are well formed.
 - Ran each oracle on an export of the pinned commit, in a scrubbed environment, and added `mise run oracles` to CI's lint job.
+
+## 2026-12-03
+
+- Added the ledger of the ports' tests (`Tests/ledger.tsv`, `mise run ledger`, `docs/guides/ledger.md`): one line for each test of the Rust SDK and of the Python and Go regression files at the pinned commit, all `pending`, and a check, part of `mise run check`, that no port test goes unlisted.

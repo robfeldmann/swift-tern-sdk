@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Check that every test of the ports is a Swift test or a line saying why not (pass `-- --through N` to fail while a slice up to N has a pending test, `-- --sync` to add pending lines)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+scripts/test-ledger.py
+scripts/ledger.py "$@"
