@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Check scripts/compare-wire.py on a made-up swift-tsp repository and copy"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+scripts/test-compare-wire.py
