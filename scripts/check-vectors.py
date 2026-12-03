@@ -824,7 +824,7 @@ KEY_GROUPS = [
 KEY_LONGEST_SPLIT = 32
 KEY_FIELDS = ["name", "text", "ctrl", "alt", "shift", "meta"]
 KEY_RUST_FIELDS = KEY_FIELDS + ["is", "typed", "display"]
-KEY_LINE = ["case", "group", "follow", "chunks", "keys", "flush"]
+KEY_LINE = ["case", "group", "follow", "chunks", "keys", "flush", "pending"]
 
 
 def whole(data: bytes) -> object:
@@ -906,7 +906,8 @@ def key_value(key: object, port: str) -> str | None:
 
 def key_decoding(port: str) -> Callable[[object], str | None]:
     """The check of a line of `port`'s key decodings: {"case", "group", "follow", "chunks",
-    "keys", "flush"}, a key for each call (a chunk's or the flush's) per chunk."""
+    "keys", "flush", "pending"}, a key for each call (a chunk's or the flush's) per chunk and
+    whether the decoder holds bytes after each call, the flush's last."""
 
     def check_line(line: object) -> str | None:
         if not isinstance(line, dict) or list(line) != KEY_LINE:
@@ -918,6 +919,9 @@ def key_decoding(port: str) -> Callable[[object], str | None]:
             return '"chunks" is not an array of bytes and flushes'
         if not (isinstance(keys, list) and len(keys) == len(chunks)):
             return '"keys" is not an array with an entry for each chunk'
+        pending = line["pending"]
+        if not (isinstance(pending, list) and len(pending) == len(chunks) + 1 and all(map(is_bool, pending))):
+            return '"pending" is not an array of booleans with an entry for each chunk and one for the flush'
         for given in [*keys, line["flush"]]:
             if not isinstance(given, list):
                 return "a call's keys are not an array"

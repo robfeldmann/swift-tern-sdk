@@ -4,10 +4,11 @@
 //! `cargo run --bin key-decodings -- <the Tern SDK's rust folder> <lines>`, which
 //! `mise run oracles` runs on the pinned SDK. `typescript/key-decodings.ts` feeds the same
 //! chunks to the TypeScript SDK's `KeyDecoder`. Each line is one case fed to a new decoder,
-//! `{"case", "group", "follow", "chunks", "keys", "flush"}`: the case's name, group and
-//! `follow`; its chunks as the inputs file has them (bytes, or `{"flush": true}` for a call
-//! to `Decoder::flush`); the keys each chunk's call returned, in order; and the keys the
-//! flush after the last chunk returned. A key is `{"name", "text", "ctrl", "alt", "shift",
+//! `{"case", "group", "follow", "chunks", "keys", "flush", "pending"}`: the case's name, group
+//! and `follow`; its chunks as the inputs file has them (bytes, or `{"flush": true}` for a
+//! call to `Decoder::flush`); the keys each chunk's call returned, in order; the keys the
+//! flush after the last chunk returned; and `Decoder::pending` after each chunk's call and
+//! after that last flush. A key is `{"name", "text", "ctrl", "alt", "shift",
 //! "meta", "is", "typed", "display"}`: the public fields of `Key` (`text` null when `None`),
 //! the chords of the inputs file's list that `Key::is` answers true to, what `Key::typed`
 //! returns (null for `None`), and the key as its `Display` writes it.
@@ -85,6 +86,7 @@ fn line(case: &str, group: &Value, follow: &Value, steps: &[Step], chords: &[&st
     let mut decoder = Decoder::new();
     let mut chunks = Vec::new();
     let mut returned = Vec::new();
+    let mut pending = Vec::new();
     for step in steps {
         match step {
             Step::Feed(data) => {
@@ -96,14 +98,18 @@ fn line(case: &str, group: &Value, follow: &Value, steps: &[Step], chords: &[&st
                 returned.push(keys(&decoder.flush(), chords));
             }
         }
+        pending.push(decoder.pending());
     }
+    let flush = keys(&decoder.flush(), chords);
+    pending.push(decoder.pending());
     json!({
         "case": case,
         "group": group,
         "follow": follow,
         "chunks": chunks,
         "keys": returned,
-        "flush": keys(&decoder.flush(), chords),
+        "flush": flush,
+        "pending": pending,
     })
 }
 

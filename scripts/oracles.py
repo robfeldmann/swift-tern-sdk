@@ -56,8 +56,8 @@ class Oracle:
 
 ORACLES = [
     Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
-    Oracle("key-decodings-rust.jsonl", "rust", "rust/key-decodings", "rust", 5248),
-    Oracle("key-decodings-typescript.jsonl", "bun", "typescript/key-decodings.ts", "typescript", 5248),
+    Oracle("key-decodings-rust.jsonl", "rust", "rust/key-decodings", "rust", 5276),
+    Oracle("key-decodings-typescript.jsonl", "bun", "typescript/key-decodings.ts", "typescript", 5276),
     Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 517),
     Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 517),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),

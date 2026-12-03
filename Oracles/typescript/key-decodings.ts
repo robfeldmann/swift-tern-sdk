@@ -10,9 +10,10 @@
 // chunks to the Rust SDK.
 //
 // Each line is one case fed to a new decoder, {"case", "group", "follow", "chunks", "keys",
-// "flush"}: the case's name, group and `follow`; its chunks as the inputs file has them
-// (bytes, or {"flush": true} for a call to `flush`); the keys each chunk's call returned, in
-// order; and the keys the flush after the last chunk returned. A key is {"name", "text",
+// "flush", "pending"}: the case's name, group and `follow`; its chunks as the inputs file
+// has them (bytes, or {"flush": true} for a call to `flush`); the keys each chunk's call
+// returned, in order; the keys the flush after the last chunk returned; and the decoder's
+// `pending` after each chunk's call and after that last flush. A key is {"name", "text",
 // "ctrl", "alt", "shift", "meta"}: the fields of the SDK's `Key`, `text` null when the key has
 // none. The SDK has no chord test, typed text or display, so a key has no "is", "typed" or
 // "display".
@@ -42,6 +43,7 @@ interface Key {
 interface Decoder {
   feed(data: Uint8Array): Key[];
   flush(): Key[];
+  readonly pending: boolean;
 }
 
 // The SDK's folder is the argument, so its module is imported at run time, untyped: the cast
@@ -99,6 +101,7 @@ function line(name: string, group: string, follow: string, steps: Step[]): strin
   const decoder = new KeyDecoder();
   const chunks: Json[] = [];
   const returned: Json[] = [];
+  const pending: boolean[] = [];
   for (const one of steps) {
     if ('feed' in one) {
       chunks.push(bytes(one.feed));
@@ -107,14 +110,18 @@ function line(name: string, group: string, follow: string, steps: Step[]): strin
       chunks.push({ flush: true });
       returned.push(decoder.flush().map(key));
     }
+    pending.push(decoder.pending);
   }
+  const flush = decoder.flush().map(key);
+  pending.push(decoder.pending);
   return JSON.stringify({
     case: name,
     group,
     follow,
     chunks,
     keys: returned,
-    flush: decoder.flush().map(key),
+    flush,
+    pending,
   });
 }
 
