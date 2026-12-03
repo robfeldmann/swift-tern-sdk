@@ -92,6 +92,25 @@ struct Made {
     @Test func `a conditional test`() {}
     #endif
 }
+
+@Suite("off", .disabled("never runs"))
+struct Off {
+    @Test func `a test in a disabled suite`() {}
+    @Suite struct Inner {
+        @Test func `a test in a suite nested in a disabled one`() {}
+    }
+    let text = "}"
+    @Test func `a test after a brace in a string of a disabled suite`() {}
+}
+
+@Suite(.tags(.wire))
+struct On {
+    @Test func `a test in an enabled suite`() {}
+    @Suite(.disabled) struct Nested {
+        @Test func `a test in a disabled suite nested in an enabled one`() {}
+    }
+    @Test func `a test after a disabled suite nested in an enabled one`() {}
+}
 """
 
 LIVE_SWIFT = {
@@ -100,6 +119,8 @@ LIVE_SWIFT = {
     "a test in the else of false",
     "a test in live code",
     "a conditional test",
+    "a test in an enabled suite",
+    "a test after a disabled suite nested in an enabled one",
 }
 
 ROWS = sorted(
@@ -433,6 +454,10 @@ class Rules(Fixture):
             "a test in dead code",
             "a test nested in dead code",
             "a test in the else of true",
+            "a test in a disabled suite",
+            "a test in a suite nested in a disabled one",
+            "a test after a brace in a string of a disabled suite",
+            "a test in a disabled suite nested in an enabled one",
         ):
             with self.subTest(name=name):
                 rows = self.rows(decodes_a_frame=("ported", name))

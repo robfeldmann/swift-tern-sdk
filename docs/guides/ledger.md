@@ -74,7 +74,7 @@ The slice that ports a test writes the Swift test and changes the test's line, i
 2. Change the line's status to `ported` and its note to the Swift test's name, exactly as written between the backticks, with no backticks of the note's own.
 3. Run `mise run ledger`. A name that no file of `Tests/` declares fails, so a renamed or deleted Swift test shows up in the line that names it.
 
-`ported` means a test that runs: a `@Test` with `.disabled` among its arguments, or inside `#if false`, is not a declared test. A `ported` line of a parametrized test (a `parametrize`, a `test_case`, a table of cases) covers every case of it, so the Swift test holds each one.
+`ported` means a test that runs: a `@Test` with `.disabled` among its arguments, inside `#if false`, or inside a type whose `@Suite` arguments hold `.disabled` (at any depth), is not a declared test. A `ported` line of a parametrized test (a `parametrize`, a `test_case`, a table of cases) covers every case of it, so the Swift test holds each one.
 
 One Swift test closes one line of a port: two lines of one port naming one Swift test fail, and a port test that one Swift test only partly covers waits for a second Swift test. One Swift test may close lines of different ports, since the ports repeat each other's tests; every run prints how many Swift tests close how many lines, and how many of them close lines of more than one port.
 

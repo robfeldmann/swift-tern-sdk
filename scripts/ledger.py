@@ -590,13 +590,44 @@ SWIFT_TEST_NAME = re.compile(r"\s*`([^`\n]+)`\s*[(<]")
 SWIFT_DISABLED = re.compile(r"\.disabled\b")
 
 
+def disabled_suites(text: str) -> list[tuple[int, int]]:
+    """The spans of the bodies of the types whose `@Suite` arguments hold `.disabled`; a type
+    nested inside one is inside the span."""
+    spans = []
+    for found in re.finditer(r"@Suite\b", text):
+        i = found.end()
+        disabled = False
+        while i < len(text):
+            while i < len(text) and text[i].isspace():
+                i += 1
+            if text.startswith("(", i):
+                end = end_of_group(text, i)
+                disabled = disabled or SWIFT_DISABLED.search(text, i, end) is not None
+                i = end
+                continue
+            word = SWIFT_WORD.match(text, i)
+            if word is None:
+                break
+            i = word.end()
+            if word.group() in ("actor", "class", "enum", "extension", "struct"):
+                body = text.find("{", i)
+                if body >= 0 and disabled:
+                    spans.append((body, end_of_group(text, body, "{}")))
+                break
+    return spans
+
+
 def declared_tests(source: str) -> set[str]:
     """The names of the functions declared as ``func `name()` `` after `@Test` that run: not
-    one with `.disabled` among its arguments, and none in an `#if false` branch. Other
-    attributes and modifiers may come between."""
+    one with `.disabled` among its arguments, none in an `#if false` branch, and none in a
+    type whose `@Suite` arguments hold `.disabled` (at any depth). Other attributes and
+    modifiers may come between."""
     text = blank_dead_code(mask_comments(source))
+    suites = disabled_suites(text)
     names = set()
     for found in re.finditer(r"@Test\b", text):
+        if any(start < found.start() < end for start, end in suites):
+            continue
         i = found.end()
         disabled = False
         while True:
