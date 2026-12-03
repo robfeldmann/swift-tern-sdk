@@ -35,6 +35,9 @@ jobs:
       - name: Run the checks
         run: mise run quality:lint
 
+      - name: Run the oracles
+        run: mise run oracles
+
   test:
     name: test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
