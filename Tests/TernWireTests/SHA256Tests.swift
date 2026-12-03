@@ -1,15 +1,16 @@
 import Foundation
-import TernWire
 import Testing
+
+@testable import TernWire
 
 /// A blob's id is its SHA-256: the standard's vectors, every message length across the
 /// block and padding boundaries, any split of a message into pieces, the ids a recording
 /// names, and the time a 16 MiB blob takes.
 @Suite(.timeLimit(.minutes(1)))
 struct SHA256Tests {
-  /// The digests `shasum -a 256` gave for `message(0)` through `message(130)`, which cross
-  /// the one-block, two-block and three-block padding boundaries (55, 56, 63, 64, 119, 120
-  /// and 128 bytes).
+  /// The digests `shasum -a 256` gave for `message(0)` through `message(130)`, which
+  /// cross the one-block, two-block and three-block padding boundaries (55, 56, 63, 64,
+  /// 119, 120 and 128 bytes).
   private static let digestsByLength = [
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
@@ -335,5 +336,35 @@ struct SHA256Tests {
     print("SHA-256 of 16 MiB: \(elapsed)")
     #expect(id.utf8.count == 64)
     #expect(elapsed < .seconds(45), "\(elapsed)")
+  }
+
+  @Test
+  func `the last block holds the message's length in bits across all 64`() {
+    let last = { (length: UInt64) in
+      Array(SHA256Hasher.finalBlocks(pending: [UInt8]().span, length: length).suffix(8))
+    }
+
+    #expect(last(0) == [0, 0, 0, 0, 0, 0, 0, 0])
+    #expect(last(1) == [0, 0, 0, 0, 0, 0, 0, 8])
+    // 2^29 bytes are 2^32 bits: the first bit past a 32-bit counter.
+    #expect(last(1 << 29) == [0, 0, 0, 1, 0, 0, 0, 0])
+    // 2^35 + 5 bytes are 2^38 + 40 bits.
+    #expect(last(1 << 35 | 5) == [0, 0, 0, 0x40, 0, 0, 0, 0x28])
+    #expect(last(UInt64.max) == [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF8])
+  }
+
+  @Test
+  func `a message of 56 bytes or more ends in a second block`() {
+    let pending = Self.message(63)
+    let short = SHA256Hasher.finalBlocks(
+      pending: pending.span.extracting(0..<55), length: 55)
+    let long = SHA256Hasher.finalBlocks(
+      pending: pending.span.extracting(0..<56), length: 56)
+
+    #expect(short.count == 64)
+    #expect(long.count == 128)
+    #expect(short[55] == 0x80)
+    #expect(long[56] == 0x80)
+    #expect(long[120...] == [0, 0, 0, 0, 0, 0, 0x01, 0xC0])
   }
 }

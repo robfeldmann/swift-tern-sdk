@@ -1,7 +1,7 @@
 /// The SHA-256 function of FIPS 180-4, written out here so the wire needs no hashing
-/// library and builds wherever Swift does. A blob's id is the lowercase hex SHA-256 of its
-/// bytes (`Blob.id`); a blob that arrives in pieces is hashed with ``update(_:)-(Span<UInt8>)``
-/// and ``finish()``, without joining the pieces.
+/// library and builds wherever Swift does. A blob's id is the lowercase hex SHA-256 of
+/// its bytes (`Blob.id`); a blob that arrives in pieces is hashed with
+/// ``update(_:)-(Span<UInt8>)`` and ``finish()``, without joining the pieces.
 ///
 /// The hasher is a value with one owner, so it is noncopyable: ``finish()`` consumes it,
 /// and a hash cannot go on from a state that was already finished.
@@ -9,7 +9,7 @@ public struct SHA256Hasher: ~Copyable {
   /// A SHA-256 digest: the 32 bytes a hash comes to.
   public struct Digest: Equatable, Hashable, Sendable {
     /// The digest's 32 bytes, most significant first.
-    public var bytes: [UInt8]
+    public let bytes: [UInt8]
 
     /// The digest's 64 lowercase hexadecimal digits, the form a blob's id takes in the
     /// protocol.
@@ -74,6 +74,28 @@ public struct SHA256Hasher: ~Copyable {
   /// The digest of `bytes`; see ``hash(_:)-(Span<UInt8>)``.
   public static func hash(_ bytes: [UInt8]) -> Digest {
     hash(bytes.span)
+  }
+
+  /// The last one or two 64-byte blocks of a message: the `pending` bytes that did not
+  /// fill a block, a `1` bit, zeros, and the message's `length` in bits as 64 bits, most
+  /// significant byte first (FIPS 180-4, section 5.1.1).
+  ///
+  /// - Parameters:
+  ///   - pending: The message's last bytes, fewer than 64.
+  ///   - length: How many bytes the whole message holds, modulo 2⁶⁴.
+  static func finalBlocks(pending: Span<UInt8>, length: UInt64) -> [UInt8] {
+    let size = pending.count < 56 ? 64 : 128
+    var blocks = [UInt8](repeating: 0, count: size)
+    for index in 0..<pending.count {
+      blocks[index] = pending[index]
+    }
+    blocks[pending.count] = 0x80
+    let bits = length &<< 3
+    for index in 0..<8 {
+      blocks[size - 8 + index] = UInt8(
+        truncatingIfNeeded: bits &>> UInt64(56 - 8 * index))
+    }
+    return blocks
   }
 
   private static func rotateRight(_ value: UInt32, _ count: UInt32) -> UInt32 {
@@ -170,25 +192,12 @@ public struct SHA256Hasher: ~Copyable {
 
   /// The digest of every byte taken in, ending the hash.
   public consuming func finish() -> Digest {
-    let bits = length &<< 3
-    pending[pendingCount] = 0x80
-    pendingCount += 1
-    if pendingCount > 56 {
-      while pendingCount < 64 {
-        pending[pendingCount] = 0
-        pendingCount += 1
-      }
-      Self.compress(&state, pending.span, at: 0)
-      pendingCount = 0
+    let blocks = Self.finalBlocks(
+      pending: pending.span.extracting(0..<pendingCount), length: length)
+    let tail = blocks.span
+    for offset in stride(from: 0, to: tail.count, by: 64) {
+      Self.compress(&state, tail, at: offset)
     }
-    while pendingCount < 56 {
-      pending[pendingCount] = 0
-      pendingCount += 1
-    }
-    for index in 0..<8 {
-      pending[56 + index] = UInt8(truncatingIfNeeded: bits &>> UInt64(56 - 8 * index))
-    }
-    Self.compress(&state, pending.span, at: 0)
 
     var bytes: [UInt8] = []
     bytes.reserveCapacity(32)
@@ -210,9 +219,9 @@ extension Blob {
     Self.id(of: bytes)
   }
 
-  /// The id of a blob of `bytes`: the lowercase hex SHA-256 of its bytes, 64 digits. A blob
-  /// is sent without its id, since Tern hashes what arrives; the program names the blob
-  /// by this id in an `image` node and the `blobs` query.
+  /// The id of a blob of `bytes`: the lowercase hex SHA-256 of its bytes, 64 digits. A
+  /// blob is sent without its id, since Tern hashes what arrives; the program names the
+  /// blob by this id in an `image` node and the `blobs` query.
   public static func id(of bytes: Span<UInt8>) -> String {
     SHA256Hasher.hash(bytes).hexadecimal
   }
