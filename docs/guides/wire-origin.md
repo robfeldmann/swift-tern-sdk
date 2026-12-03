@@ -9,19 +9,22 @@ description: Where TernWire and its tests came from in swift-tsp, the difference
 
 `scripts/config/wire-origin.json` is the one list of how the copy may differ from its original:
 
-| Key       | Holds                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `commit`  | the swift-tsp commit the copy was made from                                               |
-| `renames` | the names replaced in an original's text before it is compared (`TSPWire` to `TernWire`)  |
-| `folders` | each original folder, the folder that copies it, and the subfolders left out (`Fixtures`) |
-| `files`   | for a file, its allowed `hunks`, or in `notMoved` the reason it has no copy               |
-| `added`   | a file of the copy that has no original, with its reason                                  |
+| Key             | Holds                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `commit`        | the swift-tsp commit the copy was made from                                                                                                      |
+| `renames`       | the names replaced in a `.swift` original's text before it is compared (`TSPWire` to `TernWire`)                                                 |
+| `folders`       | each original folder, the folder that copies it, and in `skip` the subfolders left out, each with its reason                                     |
+| `files`         | for a file, its allowed `hunks` (`.swift` files only), or in `notMoved` the reason it has no copy, or in `own` why its copy is the package's own |
+| `notMovedUnder` | a glob over originals that have no copy, and the one reason for all of them                                                                      |
+| `added`         | a file of the copy that has no original, with its reason                                                                                         |
 
-A hunk lists the original's lines, after the renames, and the lines the copy has in their place, with the reason. There are three kinds of difference:
+A hunk lists the original's lines, after the renames, and the lines the copy has in their place, with the reason. A hunk that only inserts lines has no original lines and says where it goes: `after` holds the original's line before it (the inserted lines slid up as far as they go), or `atStart` is true for the start of the file; the same lines anywhere else differ. There are three kinds of difference:
 
 - `ProgramStreamDecoder` has no `Equatable` conformance below Swift 6.4, so its conformance is an extension behind `#if compiler(>=6.4)`.
 - `JSONTestSuiteTests` reads the names of its cases from the folder, since `Bundle.urls(forResourcesWithExtension:)` gives `[NSURL]` on Linux.
 - A test that reads a recording of omp, or the corpus of them that `TSP_CORPUS` names, stays in swift-tsp. This package holds only the JSON test suite and recordings of the elements program, so `Recording.swift`, `RecordingTests.swift` and `StreamRecordingTests.swift` differ from their originals where those tests were, and a test of `RecordingTests` reads an elements recording where the original read one of omp's.
+
+The fixtures are compared too. The JSON test suite and the elements program's recordings are the originals' bytes; omp's recordings, the examples' recordings and `gallery/` are not held here (`notMovedUnder`, with one reason each); `Fixtures/README.md` describes only the recordings held here, so it is `own`. A `skip` may only name a folder with no `.swift` file on either side.
 
 ## Comparing
 
@@ -29,17 +32,18 @@ A hunk lists the original's lines, after the renames, and the lines the copy has
 mise run wire:compare -- --source <a swift-tsp work tree or git directory> [--rev <commit>]
 ```
 
-The task reads the original from the commit with `git show`, never from a working tree's files, so a checkout with edits in progress does not matter. `--rev` defaults to the commit the list names; another commit shows what swift-tsp has changed since. It prints one line for each file under `Sources/TernWire/` and `Tests/TernWireTests/` (the fixtures are left out):
+The task reads the original from the commit with `git show`, never from a working tree's files, so a checkout with edits in progress does not matter, and `--source` may be any folder of the repository. `--rev` defaults to the commit the list names; another commit shows what swift-tsp has changed since. It prints one line for each file under `Sources/TernWire/` and `Tests/TernWireTests/`, fixtures included. Only `.swift` files are read as text (UTF-8); every other file is compared as bytes, with no rename. A copy whose line endings were converted is a difference. A symbolic link anywhere in a copy, to a file or to a folder, is a difference too, since SwiftPM builds what it points at. A file named `.DS_Store` is ignored and no other.
 
-| Line          | Meaning                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `same`        | the copy is its original                                                                                                                                                  |
-| `names alone` | only the renames differ                                                                                                                                                   |
-| `allowed`     | the copy differs in hunks the list names, and in no other                                                                                                                 |
-| `differs`     | the copy differs beyond the list, or the list is stale (a hunk no longer applies, a listed file is gone); a unified diff of the renamed original against the copy follows |
-| `not moved`   | an original with no copy, and the reason the list gives                                                                                                                   |
-| `missing`     | an original with no copy that the list does not name                                                                                                                      |
+| Line          | Meaning                                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `same`        | the copy is its original                                                                                                                                                                                                                   |
+| `names alone` | only the renames differ                                                                                                                                                                                                                    |
+| `allowed`     | the copy differs in hunks the list names and in no other, or the list says why it is the package's own (`own: <reason>`) or has no original (`added: <reason>`)                                                                            |
+| `differs`     | the copy differs beyond the list, is a symbolic link, or the list is stale (a hunk or a `notMovedUnder` pattern no longer applies, a listed file is gone); a unified diff of the renamed original against the copy follows a `.swift` file |
+| `not moved`   | an original with no copy, and the reason the list gives                                                                                                                                                                                    |
+| `missing`     | an original with no copy that the list does not name                                                                                                                                                                                       |
+| `skipped`     | a folder the list leaves out, with the number of originals and copies in it; not counted as a file                                                                                                                                         |
 
-The last line counts each. The exit status is 0 when every file is `same`, `names alone`, `allowed` or `not moved`, 1 otherwise, and 2 for a wrong call: a source that is no git repository, a commit it lacks, a list that is malformed.
+The line that starts `wire:compare:` counts each status of the files; with a `--rev` other than the list's, a line after it names both commits. The exit status is 0 when every file is `same`, `names alone`, `allowed` or `not moved`, 1 otherwise, and 2 for a wrong call: a source that is no git repository, a commit it lacks, a list that is malformed or whose `skip` hides a Swift file, a file that cannot be read or is not UTF-8.
 
 When swift-tsp changes the wire, copy the changed files, rename them, run the comparison, and list in the file only a difference that is meant to stay. Set `commit` to the new swift-tsp commit once the comparison passes at it. The comparison is not part of the gate, which needs no other repository; `mise run wire:test`, which the gate runs, checks `scripts/compare-wire.py` on a made-up repository.

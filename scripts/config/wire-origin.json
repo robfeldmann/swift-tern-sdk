@@ -10,10 +10,7 @@
     },
     {
       "original": "Tests/TSPWireTests",
-      "copy": "Tests/TernWireTests",
-      "skip": [
-        "Fixtures"
-      ]
+      "copy": "Tests/TernWireTests"
     }
   ],
   "files": {
@@ -32,11 +29,12 @@
           "reason": "the conformance is an extension that exists from Swift 6.4",
           "original": [],
           "copy": [
+            "",
             "#if compiler(>=6.4)",
             "  extension ProgramStreamDecoder: Equatable {}",
-            "#endif",
-            ""
-          ]
+            "#endif"
+          ],
+          "after": "}"
         }
       ]
     },
@@ -236,6 +234,23 @@
           "copy": []
         }
       ]
+    },
+    "Tests/TSPWireTests/Fixtures/README.md": {
+      "own": "the package's own recordings guide: the original describes omp's sessions and the SDK's examples, which are not held here"
     }
-  }
+  },
+  "notMovedUnder": [
+    {
+      "pattern": "Tests/TSPWireTests/Fixtures/gallery/*",
+      "reason": "omp's tool gallery recordings; this package holds only the elements program's"
+    },
+    {
+      "pattern": "Tests/TSPWireTests/Fixtures/omp-*",
+      "reason": "recordings of omp's sessions and screens; this package holds only the elements program's"
+    },
+    {
+      "pattern": "Tests/TSPWireTests/Fixtures/tern-sdk-0.2.0-example-*",
+      "reason": "recordings of the TypeScript SDK's examples; this package holds only the elements program's"
+    }
+  ]
 }
