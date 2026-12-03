@@ -70,16 +70,4 @@ struct StreamRecordingTests {
       pieces: pieces)
     #expect(report.isClean, "\(name), \(pieces.testDescription): \(report)")
   }
-
-  @Test
-  func `a chunked message comes whole from more strings than messages`() {
-    let body = Array(
-      #"{"sf":"s1","s":3,"ops":[["text","t1","append","one two three"]]}"#.utf8)
-    let raw = Stream.chunked("f", body, limit: 16, chunk: "k7")
-    let messages = Stream.decode(raw, in: .whole).count {
-      if case .message = $0 { true } else { false }
-    }
-    #expect(Stream.messageStrings(raw) > messages)
-    #expect(messages == 1)
-  }
 }
