@@ -25,6 +25,10 @@ name = "input-items"
 path = "input-items.rs"
 
 [[bin]]
+name = "key-decodings"
+path = "key-decodings.rs"
+
+[[bin]]
 name = "reconciler-cases"
 path = "reconciler-cases.rs"
 
