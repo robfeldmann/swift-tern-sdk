@@ -104,9 +104,19 @@ def storage() -> None:
 
 # Linux (Lima)
 
+# The guests are Lima instances in a LIMA_HOME other tools share, so these commands act only
+# on instances this package made: a name with this prefix, created with this parameter.
+LINUX_NAME_PREFIX = "swift-tern-sdk-"
+LINUX_PACKAGE_PARAM = ("Package", "swift-tern-sdk")
+
 
 def linux_name() -> str:
-    return os.environ.get("TERN_SDK_LINUX_VM_NAME") or LINUX_DEFAULT_NAME
+    name = os.environ.get("TERN_SDK_LINUX_VM_NAME") or LINUX_DEFAULT_NAME
+    if not name.startswith(LINUX_NAME_PREFIX):
+        raise VMError(
+            f"{name} is not one of this package's guests: its name must start with {LINUX_NAME_PREFIX}"
+        )
+    return name
 
 
 def floor_swift_version() -> str:
@@ -118,6 +128,15 @@ def lima_vm(name: str) -> dict | None:
     listing = output(["limactl", "list", "--json"])
     entries = [json.loads(line) for line in listing.splitlines() if line.strip()]
     return next((entry for entry in entries if entry["name"] == name), None)
+
+
+def owned_vm(name: str) -> dict | None:
+    """The VM called `name`, or None; refuse one this package did not make."""
+    vm = lima_vm(name)
+    key, value = LINUX_PACKAGE_PARAM
+    if vm is not None and vm.get("param", {}).get(key) != value:
+        raise VMError(f"{name} was not made by this package (no {key}={value}); leaving it alone")
+    return vm
 
 
 def lima_create(name: str) -> None:
@@ -138,7 +157,7 @@ def lima_create(name: str) -> None:
 
 def linux_start(name: str) -> bool:
     """Create or start the VM for this checkout; return whether this call started it."""
-    vm = lima_vm(name)
+    vm = owned_vm(name)
     if vm is None:
         lima_create(name)
         return True
@@ -167,9 +186,17 @@ def linux_start(name: str) -> bool:
     return True
 
 
+def linux_halt(name: str) -> None:
+    """Stop the VM whatever state a failed start left it in."""
+    vm = lima_vm(name)
+    if vm is None or vm["status"] == "Stopped":
+        return
+    run(["limactl", "stop", *([] if vm["status"] == "Running" else ["--force"]), name])
+
+
 def linux_stop(name: str) -> None:
     """Stop the VM; one that is stopped or does not exist is reported, not an error."""
-    vm = lima_vm(name)
+    vm = owned_vm(name)
     if vm is None:
         print(f"vm: {name} does not exist")
     elif vm["status"] != "Running":
@@ -180,7 +207,7 @@ def linux_stop(name: str) -> None:
 
 def linux_delete(name: str) -> None:
     """Delete the VM; one that does not exist is reported, not an error."""
-    if lima_vm(name) is None:
+    if owned_vm(name) is None:
         print(f"vm: {name} does not exist")
     else:
         run(["limactl", "delete", name])
@@ -188,38 +215,57 @@ def linux_delete(name: str) -> None:
 
 # Run for one Swift release: install it when the guest lacks it, print its version, then
 # test into a build folder on the guest's own disk, one per checkout and release, never
-# the mount's `.build`. `swiftly install` of a release it holds only says so, and it exits
-# 1 after the first install of a release it reports as installed, so the status is not
-# read here: a release that is missing fails at `swiftly run`.
+# the mount's `.build`; the folder's name is the checkout's, with a hash of its whole path
+# so two checkouts of one name do not share it. `swiftly install` of a release it holds only
+# says so, and it exits 1 after the first install of a release it reports as installed, so
+# the status is not read here: a release that is missing fails at `swiftly run`. A marker,
+# written once the release's compiler is confirmed, is what spares later runs the install
+# and its network; the guest's provision script writes the same one.
 LINUX_TEST_SCRIPT = r"""
 set -euo pipefail
 repo_root="$1"
 swift_version="$2"
-scratch="$HOME/.cache/swift-tern-sdk/$(basename "$repo_root")/swift-$swift_version"
 shift 2
+checkout="$(basename "$repo_root")-$(printf %s "$repo_root" | sha256sum | cut -c1-8)"
+scratch="$HOME/.cache/swift-tern-sdk/$checkout/swift-$swift_version"
+marker="$HOME/.local/state/swift-tern-sdk/swift-$swift_version"
 
 source ~/.local/share/swiftly/env.sh
 
-swiftly install "$swift_version" --assume-yes || true
+if [[ ! -e "$marker" ]]; then
+  swiftly install "$swift_version" --assume-yes || true
+fi
 cd "$repo_root"
 # As mise-tasks/test and mise-tasks/test-swift-6.4 do: a run whose compiler is not the
 # release's major and minor passes tests it has not earned.
 want="$(cut -d. -f1,2 <<<"$swift_version")"
-version="$(swiftly run swift --version "+$swift_version" 2>&1)"
+if ! version="$(swiftly run swift --version "+$swift_version" 2>&1)"; then
+  echo "$version"
+  echo "error: swiftly cannot run Swift ${swift_version}" >&2
+  exit 1
+fi
 echo "$version"
 if ! grep -Eq "Swift version ${want//./\\.}\." <<<"$version"; then
   echo "error: this run needs Swift ${want}, but swiftly's \`swift\` is not it" >&2
   exit 1
 fi
+mkdir -p "$(dirname "$marker")"
+touch "$marker"
 swiftly run swift test --scratch-path "$scratch" "$@" "+$swift_version"
 """
 
 
 def linux_check(name: str, versions: list[str], args: list[str]) -> int:
-    """Run the tests in the guest once per Swift release; the first failing status wins."""
-    started = linux_start(name)
+    """Run the tests in the guest once per Swift release; the first failing status wins.
+
+    A guest this call found stopped is stopped again whatever happens after, a failed
+    start and a signal (see `main`) included.
+    """
+    vm = owned_vm(name)
+    was_running = vm is not None and vm["status"] == "Running"
     status = 0
     try:
+        linux_start(name)
         for version in versions:
             print(f"vm: swift test with Swift {version} in {name}", flush=True)
             result = run(
@@ -240,8 +286,8 @@ def linux_check(name: str, versions: list[str], args: list[str]) -> int:
             )
             status = status or result.returncode
     finally:
-        if started:
-            run(["limactl", "stop", name])
+        if not was_running:
+            linux_halt(name)
     return status
 
 
@@ -838,23 +884,15 @@ exit $LASTEXITCODE
     return result.returncode
 
 
-def end_as_signalled(number: int, _frame) -> None:
-    raise SystemExit(128 + number)
-
-
 @contextlib.contextmanager
 def guest_session(name: str, *, keep: bool, wait_ssh: bool = True):
     """Start the guest, and wait for SSH unless `wait_ssh` is false. A guest this call
     started is stopped again, with UTM.app when this call launched it, when the block
-    fails (a start included) and after SIGTERM or SIGHUP; when it succeeds only unless
-    `keep` (start, provision, push and ssh leave it running). A guest that was already
-    started is never stopped."""
+    fails (a start included) and after SIGTERM or SIGHUP (`main` turns them into
+    SystemExit); when it succeeds only unless `keep` (start, provision, push and ssh
+    leave it running). A guest that was already started is never stopped."""
     launched = utm_app() is None
     started = utm_state(name) != "started"
-    previous = {
-        number: signal.signal(number, end_as_signalled)
-        for number in (signal.SIGTERM, signal.SIGHUP)
-    }
     try:
         windows_start(name)
         if wait_ssh:
@@ -863,7 +901,7 @@ def guest_session(name: str, *, keep: bool, wait_ssh: bool = True):
     except BaseException:
         if started:
             # A second signal must not cut the cleanup short.
-            for number in previous:
+            for number in (signal.SIGTERM, signal.SIGHUP):
                 signal.signal(number, signal.SIG_IGN)
             try:
                 windows_stop(name, quit_app=launched)
@@ -875,9 +913,6 @@ def guest_session(name: str, *, keep: bool, wait_ssh: bool = True):
             windows_stop(name, quit_app=launched)
         elif started:
             print(f"vm: {name} is running; `mise run vm:windows-stop --quit` stops it")
-    finally:
-        for number, handler in previous.items():
-            signal.signal(number, handler)
 
 
 def windows_check(name: str, args: list[str]) -> int:
@@ -1079,9 +1114,16 @@ def dispatch(args: argparse.Namespace) -> int:
     return 0
 
 
+def exit_on_signal(signum: int, frame: object) -> None:
+    # Raise, so the `finally` blocks that stop a guest this run started still run.
+    raise SystemExit(128 + signum)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     storage()
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(signum, exit_on_signal)
     try:
         return dispatch(args)
     except VMError as error:
