@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Start the UTM Windows guest, launching UTM.app if needed (UTM.app is activated once, which flashes its window)"
+#MISE description="Start the UTM Windows guest: UTM.app is launched in the background and quit again by this run if it launched it. Run through focus:watch; an agent starts it only before a milestone's review, at night, and never retries"
 #USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"

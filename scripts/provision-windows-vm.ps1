@@ -3,8 +3,10 @@ Provision a Windows 11 ARM64 guest for swift-tern-sdk: the toolchain the reposit
 names, OpenSSH Server with the host's key, and the UTM guest tools.
 
 `mise run vm:windows-provision` delivers and runs this script over SSH with the Swift
-release from the checkout (.swift-version). On a guest without SSH yet, run it once by
-hand from an elevated PowerShell:
+release from the checkout (.swift-version) and the pinned downloads of
+scripts/config/windows-vm.json, each checked against its SHA-256 before it runs. On a
+guest without SSH yet, copy the script, the config and the key beside each other in
+C:\Windows\Temp and run it once by hand from an elevated PowerShell:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Temp\provision-windows-vm.ps1 -ExpectedSwiftVersion 6.3.3
 
@@ -24,11 +26,8 @@ param(
     [string]$AuthorizedKey = "",
     [string]$AuthorizedKeyPath = "C:\Windows\Temp\vm-key.pub",
 
-    [string]$GitInstallerUrl = "https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/Git-2.54.0-arm64.exe",
-    [string]$VisualStudioBootstrapperUrl = "https://aka.ms/vs/17/release/vs_community.exe",
-    [string]$UtmGuestToolsUrl = "https://getutm.app/downloads/utm-guest-tools-latest.iso",
-    # Empty derives the swift.org ARM64 installer URL from ExpectedSwiftVersion.
-    [string]$SwiftInstallerUrl = "",
+    # The pinned downloads (scripts/config/windows-vm.json): address and SHA-256 of each.
+    [string]$ConfigPath = "C:\Windows\Temp\windows-vm.json",
 
     # Stop with exit code 100 instead of rebooting, even from a console.
     [switch]$NoAutoReboot
@@ -36,6 +35,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+
+if (-not (Test-Path $ConfigPath)) {
+    throw "No pinned downloads at ${ConfigPath}: copy scripts/config/windows-vm.json there (the host's vm:windows-provision delivers it)."
+}
+$Pins = Get-Content -Raw -Path $ConfigPath | ConvertFrom-Json
 
 $StateDir = "C:\ProgramData\SwiftTernSdk\Provision"
 $LogPath = Join-Path $StateDir "provision-windows-vm.log"
@@ -108,14 +112,31 @@ function Get-InstalledProduct {
         Select-Object -First 1
 }
 
-function Invoke-Download {
+# A download is run only after its SHA-256 matches the pin in the config file (and, when
+# the pin names a signer, after Authenticode says that signer signed it); a file that
+# fails either check is deleted.
+function Invoke-PinnedDownload {
     param(
-        [string]$Uri,
+        $Pin,
         [string]$OutFile
     )
 
-    Write-Log "Downloading $Uri"
-    Invoke-WebRequest -Uri $Uri -OutFile $OutFile -UseBasicParsing
+    Write-Log "Downloading $($Pin.url)"
+    Invoke-WebRequest -Uri $Pin.url -OutFile $OutFile -UseBasicParsing
+    $actual = (Get-FileHash -Algorithm SHA256 -Path $OutFile).Hash.ToLowerInvariant()
+    if ($actual -ne $Pin.sha256) {
+        Remove-Item $OutFile -Force
+        throw "SHA-256 of $($Pin.url) is $actual, not the pinned $($Pin.sha256)"
+    }
+    if ($Pin.signer) {
+        $signature = Get-AuthenticodeSignature -FilePath $OutFile
+        $subject = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { "" }
+        if ($signature.Status -ne "Valid" -or $subject -notmatch "CN=$([regex]::Escape($Pin.signer))(,|$)") {
+            Remove-Item $OutFile -Force
+            throw "$($Pin.url) is not signed by $($Pin.signer): signature $($signature.Status), signer '$subject'"
+        }
+    }
+    Write-Log "Verified $([IO.Path]::GetFileName($OutFile))"
 }
 
 function Invoke-Installer {
@@ -143,7 +164,8 @@ function Invoke-Installer {
 function Register-ResumeTask {
     $argument = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" " +
         "-ExpectedSwiftVersion `"$ExpectedSwiftVersion`" " +
-        "-AuthorizedKeyPath `"$AuthorizedKeyPath`""
+        "-AuthorizedKeyPath `"$AuthorizedKeyPath`" " +
+        "-ConfigPath `"$ConfigPath`""
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $argument
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $principal = New-ScheduledTaskPrincipal `
@@ -174,11 +196,6 @@ function Stop-ForReboot {
     Start-Sleep -Seconds 10
     Restart-Computer -Force
     exit 0
-}
-
-function Get-SwiftInstallerUrl {
-    param([string]$Version)
-    return "https://download.swift.org/swift-$Version-release/windows10-arm64/swift-$Version-RELEASE/swift-$Version-RELEASE-windows10-arm64.exe"
 }
 
 # A successful run must never re-trigger itself at the next logon.
@@ -234,6 +251,9 @@ Invoke-Step "Authorize the host's SSH key" {
         Write-Log "Added the key to $dst"
     }
     icacls $dst /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F" | Out-Null
+    if ($LASTEXITCODE) {
+        throw "icacls on $dst failed with exit code $LASTEXITCODE; sshd would ignore the key file"
+    }
 }
 
 Invoke-Step "Keep the account's password from expiring" {
@@ -265,8 +285,8 @@ Invoke-Step "Install Git" {
     if (Test-Command "git") {
         Write-Log "Git already available: $((& git --version) -join ' ')"
     } else {
-        $installer = Join-Path $env:TEMP ([IO.Path]::GetFileName($GitInstallerUrl))
-        Invoke-Download -Uri $GitInstallerUrl -OutFile $installer
+        $installer = Join-Path $env:TEMP ([IO.Path]::GetFileName($Pins.git.url))
+        Invoke-PinnedDownload -Pin $Pins.git -OutFile $installer
         Invoke-Installer `
             -Name "Git" `
             -Path $installer `
@@ -275,6 +295,7 @@ Invoke-Step "Install Git" {
     }
     if ((git config --global --get core.symlinks) -ne "true") {
         git config --global core.symlinks true
+        if ($LASTEXITCODE) { throw "git config core.symlinks failed with exit code $LASTEXITCODE" }
         Write-Log "Set core.symlinks=true"
     }
 }
@@ -293,7 +314,7 @@ Invoke-Step "Install the Visual Studio 2022 C++ workload and Windows 11 SDK" {
         }
     }
     $installer = Join-Path $env:TEMP "vs_community.exe"
-    Invoke-Download -Uri $VisualStudioBootstrapperUrl -OutFile $installer
+    Invoke-PinnedDownload -Pin $Pins.visualStudio -OutFile $installer
     Invoke-Installer `
         -Name "Visual Studio 2022 Community" `
         -Path $installer `
@@ -325,12 +346,12 @@ Invoke-Step "Install the Swift toolchain" {
         }
         Write-Log "Swift on PATH does not match ${ExpectedSwiftVersion}: $versionOutput"
     }
-    $url = $SwiftInstallerUrl
-    if ([string]::IsNullOrWhiteSpace($url)) {
-        $url = Get-SwiftInstallerUrl -Version $ExpectedSwiftVersion
+    $pin = $Pins.swift.$ExpectedSwiftVersion
+    if (-not $pin) {
+        throw "$ConfigPath pins no Swift installer for $ExpectedSwiftVersion"
     }
     $installer = Join-Path $env:TEMP "swift-$ExpectedSwiftVersion-windows10-arm64.exe"
-    Invoke-Download -Uri $url -OutFile $installer
+    Invoke-PinnedDownload -Pin $pin -OutFile $installer
     Invoke-Installer `
         -Name "Swift toolchain" `
         -Path $installer `
@@ -352,7 +373,7 @@ Invoke-Step "Install the UTM guest tools" {
         return
     }
     $iso = Join-Path $env:TEMP "utm-guest-tools.iso"
-    Invoke-Download -Uri $UtmGuestToolsUrl -OutFile $iso
+    Invoke-PinnedDownload -Pin $Pins.utmGuestTools -OutFile $iso
     $image = Mount-DiskImage -ImagePath $iso -PassThru
     try {
         $letter = ($image | Get-Volume).DriveLetter

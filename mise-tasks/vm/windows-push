@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Deliver the working tree to the UTM Windows guest's checkout (the guest is left running if it was started here)"
+#MISE description="Run through focus:watch. Deliver the working tree to the UTM Windows guest's checkout (the guest is left running if it was started here)"
 #USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Print the UTM Windows guest's IPv4 address"
+#MISE description="Print the UTM Windows guest's IPv4 address (reads the DHCP leases; sends UTM nothing)"
 #USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"

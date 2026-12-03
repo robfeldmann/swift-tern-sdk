@@ -1,0 +1,27 @@
+{
+  "git": {
+    "pinnedBy": "sha256 of a release asset at a versioned address (the release's own digest)",
+    "sha256": "97bf63e5c65152c14b488e191c107aa1ccbeae2435690693241be4b2b5edd0d2",
+    "url": "https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/Git-2.54.0-arm64.exe",
+    "version": "2.54.0.windows.1"
+  },
+  "swift": {
+    "6.3.3": {
+      "pinnedBy": "sha256 of swift.org's installer at its versioned address",
+      "sha256": "09e39c60f0b05d00fbe5f55b2d344752ccbc86e64802a2d896c0d55bc51e243d",
+      "url": "https://download.swift.org/swift-6.3.3-release/windows10-arm64/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE-windows10-arm64.exe"
+    }
+  },
+  "utmGuestTools": {
+    "pinnedBy": "sha256 of a release asset at a versioned address (replacing getutm.app's moving utm-guest-tools-latest.iso, which redirects here)",
+    "sha256": "65b6a69b392ee01dd314c10f3dad9ebbf9c4160be43f5f0dd6bb715944d9095b",
+    "url": "https://github.com/utmapp/qemu/releases/download/v10.0.2-utm/utm-guest-tools-0.1.271.iso",
+    "version": "0.1.271"
+  },
+  "visualStudio": {
+    "pinnedBy": "sha256 of the bootstrapper at the content-addressed address aka.ms/vs/17/release/vs_community.exe redirects to (the address holds the hash), and the bootstrapper's Authenticode signature must be Microsoft's",
+    "sha256": "051dffb68c39b9a4f15b830fdae8d08dd5620369e923262c46f27e07a428a68c",
+    "signer": "Microsoft Corporation",
+    "url": "https://download.visualstudio.microsoft.com/download/pr/95995f57-8355-4ff5-8d90-a7e1669fb3b3/051dffb68c39b9a4f15b830fdae8d08dd5620369e923262c46f27e07a428a68c/vs_Community.exe"
+  }
+}

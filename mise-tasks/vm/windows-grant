@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="The owner's step, once: let the app running this task control UTM, which shows macOS's Automation prompt (an agent never runs it)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+exec python3 scripts/vm.py windows-grant "$@"
