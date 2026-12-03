@@ -160,9 +160,9 @@
 {"name":"code-blocks","group":"text","follow":"rust","cols":40,"text":"a = 1\nb = 2\n\nafter code\n```mermaid\ngraph LR\n```\n\nafter md\nno newline\nafter\ncarriage\rover\nabc\b\bXY\n\nafter ansi"}
 {"name":"code-blocks","group":"text","follow":"rust","cols":80,"text":"a = 1\nb = 2\n\nafter code\n```mermaid\ngraph LR\n```\n\nafter md\nno newline\nafter\ncarriage\rover\nabc\b\bXY\n\nafter ansi"}
 {"name":"code-blocks","group":"text","follow":"rust","cols":120,"text":"a = 1\nb = 2\n\nafter code\n```mermaid\ngraph LR\n```\n\nafter md\nno newline\nafter\ncarriage\rover\nabc\b\bXY\n\nafter ansi"}
-{"name":"unknown-kind-children","group":"work","follow":"rust","cols":40,"text":"acme  api-1  1/1\nafter"}
-{"name":"unknown-kind-children","group":"work","follow":"rust","cols":80,"text":"acme  api-1  1/1\nafter"}
-{"name":"unknown-kind-children","group":"work","follow":"rust","cols":120,"text":"acme  api-1  1/1\nafter"}
+{"name":"unknown-kind-children","group":"work","follow":"neither","cols":40,"text":"acme  api-1  1/1\nafter"}
+{"name":"unknown-kind-children","group":"work","follow":"neither","cols":80,"text":"acme  api-1  1/1\nafter"}
+{"name":"unknown-kind-children","group":"work","follow":"neither","cols":120,"text":"acme  api-1  1/1\nafter"}
 {"name":"tree-json","group":"data","follow":"rust","cols":40,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
 {"name":"tree-json","group":"data","follow":"rust","cols":80,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
 {"name":"tree-json","group":"data","follow":"rust","cols":120,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
