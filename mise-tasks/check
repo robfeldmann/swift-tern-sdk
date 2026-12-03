@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="The gate: the tests with Swift 6.3 and 6.4, then every check on every file"
-#MISE depends=["test", "test-swift-6.4"]
+#MISE description="The gate: the tests with Swift 6.3 and 6.4, the oracles against the committed vectors, then every check on every file"
+#MISE depends=["oracles", "test", "test-swift-6.4"]
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 mise run quality:lint
