@@ -8,6 +8,7 @@ okf_version: '0.2'
 
 # Guides
 
+- [Ledger](guides/ledger.md): the list of every test Stencil's SDKs hold, which Swift test ports it or why none does, how a slice marks a test, and how a new release of the SDKs shows up.
 - [Oracles](guides/oracles.md): the oracles that write the vector files the tests are held to, the pinned Stencil SDKs they call, and how to run, add or check one.
 - [The Linux guest](guides/vms.md): the Lima guest the package's tests run in on this Mac, how it is made, where it lives, how a run uses it, and how to delete it.
 - [The Windows guest](guides/windows-vm.md): the UTM guest the package's tests run in on this Mac, how it is added and provisioned, how a run uses it, and how to snapshot, stop and delete it.

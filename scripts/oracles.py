@@ -14,6 +14,7 @@ the committed files are replaced.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -28,7 +29,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PIN = ROOT / "scripts" / "config" / "tern-sdk.json"
 VECTORS = ROOT / "Tests" / "Vectors"
+RECORDINGS = ROOT / "Tests" / "TernWireTests" / "Fixtures"
 EXCERPT = 160
+# The exit status of an oracle whose session may have flushed an unfinished input step on
+# a timer before reading the rest (the session oracles); its output is thrown away and it
+# runs again, at most `TRIES` times in all.
+RACED = 3
+TRIES = 3
 
 
 @dataclass(frozen=True)
@@ -36,17 +43,53 @@ class Oracle:
     """A program of Oracles/ and the vector file (in Tests/Vectors/) it writes to stdout.
 
     It runs with `runtime` (a tool mise.toml pins), and is given the folder of the exported
-    SDK it calls, then the number of lines its vector has."""
+    SDK it calls, then the number of lines its vector has. When `reads` names a vector, an
+    earlier oracle's, it is given last the path of that vector as this run wrote it, so the
+    oracle works on what the SDK it reads from gave in this very run."""
 
     vector: str
     runtime: str
     program: str
     sdk_folder: str
     lines: int
+    reads: str | None = None
 
 
 ORACLES = [
+    Oracle("elements-documents.jsonl", "bun", "typescript/elements-documents.ts", "typescript", 9),
+    Oracle("input-items.jsonl", "rust", "rust/input-items", "rust", 311),
+    Oracle("key-decodings-rust.jsonl", "rust", "rust/key-decodings", "rust", 5276),
+    Oracle("key-decodings-typescript.jsonl", "bun", "typescript/key-decodings.ts", "typescript", 5276),
+    Oracle(
+        "plain-text-rust.jsonl",
+        "rust",
+        "rust/plain-text",
+        "rust",
+        237,
+        reads="elements-documents.jsonl",
+    ),
+    Oracle(
+        "plain-text-typescript.jsonl",
+        "bun",
+        "typescript/plain-text.ts",
+        "typescript",
+        237,
+        reads="elements-documents.jsonl",
+    ),
+    Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 517),
+    Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 517),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),
+    Oracle(
+        "reconciler-rust-pairs.jsonl",
+        "rust",
+        "rust/reconciler-pairs",
+        "rust",
+        144,
+        reads="reconciler-pairs.jsonl",
+    ),
+    Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 59),
+    Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 59),
+    Oracle("wire-chunks.jsonl", "rust", "rust/wire-chunks", "rust", 2290),
 ]
 
 
@@ -98,11 +141,11 @@ def verify(store: Path, commit: str) -> None:
         raise Failure(f"{shown(store)} does not hold the pinned {commit}; remove it")
 
 
-def fetch(repository: str, commit: str, store: Path) -> None:
+def fetch(repository: str, commit: str, store: Path, label: str = "oracles") -> None:
     """Fetch exactly `commit` into a store of its own, and rename it into place once it
     holds the commit, so a failed fetch leaves no store behind and two runs racing on the
     first fetch both end with the one store."""
-    print(f"oracles: fetching {commit} of {repository}", file=sys.stderr)
+    print(f"{label}: fetching {commit} of {repository}", file=sys.stderr)
     store.parent.mkdir(parents=True, exist_ok=True)
     partial = Path(tempfile.mkdtemp(prefix=f"{commit}.partial.", dir=store.parent))
     try:
@@ -121,6 +164,19 @@ def fetch(repository: str, commit: str, store: Path) -> None:
             # Another run finished first; its store is the one to use.
     finally:
         shutil.rmtree(partial, ignore_errors=True)
+
+
+def pinned_store(label: str = "oracles") -> tuple[Path, str]:
+    """The store of the pinned commit under .tools/, verified, or fetched first when the
+    machine has none; returns the store and the commit. `label` is the name of the script
+    that asks, which a fetch reports itself under."""
+    repository, commit = read_pin()
+    store = ROOT / ".tools" / "tern-sdk" / f"{commit}.git"
+    if store.exists():
+        verify(store, commit)
+    else:
+        fetch(repository, commit, store, label)
+    return store, commit
 
 
 def export(store: Path, commit: str, into: Path) -> None:
@@ -162,6 +218,8 @@ def pinned(tool: str) -> str:
 def runtime_path(runtime: str) -> str:
     """The tool's executable, at the version mise.toml pins: the vectors move with it."""
     want = pinned(runtime)
+    if runtime == "rust":
+        return rust_sysroot(want)
     path = shutil.which(runtime)
     try:
         if path is None:
@@ -174,6 +232,117 @@ def runtime_path(runtime: str) -> str:
     if got != want:
         raise Failure(f"{runtime} is {got}, not the {want} mise.toml pins: use `mise run oracles`")
     return path
+
+
+def rust_sysroot(want: str) -> str:
+    """The folder of the Rust toolchain mise.toml pins. `rustc` on PATH is rustup's proxy,
+    which mise points at the pinned toolchain; the oracles use the toolchain's own `cargo`
+    and `rustc` by path, so no proxy, override file or host toolchain chooses later."""
+    try:
+        sysroot = subprocess.run(
+            ["rustc", "--print", "sysroot"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        got = subprocess.run(
+            [str(Path(sysroot) / "bin" / "rustc"), "--version"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise Failure(f"rust {want} is needed: run this through `mise run oracles` ({error})")
+    if not got.startswith(f"rustc {want} "):
+        raise Failure(f"rustc is {got}, not the {want} mise.toml pins: use `mise run oracles`")
+    return sysroot
+
+
+def rust_environment(sysroot: str, temporary: Path) -> dict[str, str]:
+    """Cargo's environment: the oracles' own, with a Cargo home and a target folder of the
+    run and the pinned rustc named, so no host configuration, flag or toolchain reaches it."""
+    return {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(temporary / "home"),
+        "LANG": "en_US.UTF-8",
+        "TZ": "UTC",
+        "CARGO_HOME": str(temporary / "cargo"),
+        "CARGO_TARGET_DIR": str(temporary / "target"),
+        "RUSTC": str(Path(sysroot) / "bin" / "rustc"),
+    }
+
+
+def verify_crates(lock: Path, cache: Path) -> None:
+    """Every downloaded crate Cargo.lock names has the checksum it records: Cargo checks a
+    crate when it downloads it, not when it unpacks one it already has."""
+    with lock.open("rb") as file:
+        packages = tomllib.load(file).get("package", [])
+    for package in packages:
+        if "checksum" not in package:
+            continue
+        for crate in cache.glob(f"*/{package['name']}-{package['version']}.crate"):
+            if hashlib.sha256(crate.read_bytes()).hexdigest() != package["checksum"]:
+                raise Failure(f"{shown(crate)} is not the crate Cargo.lock names; remove it")
+
+
+def copy_oracles(temporary: Path) -> None:
+    """Copy Oracles/ into the run's folder; of Oracles/rust/ only Cargo.toml, Cargo.lock
+    and the programs, so no untracked file there (a .cargo/ folder, a build) comes along.
+    The elements recordings' `.raw` files come along into `Oracles/recordings/`, where the
+    one oracle that replays them reads them: the committed fixtures are the only copy."""
+    shutil.copytree(ROOT / "Oracles", temporary / "Oracles", ignore=shutil.ignore_patterns("rust"))
+    recordings = temporary / "Oracles" / "recordings"
+    recordings.mkdir()
+    for source in sorted(RECORDINGS.glob("tern-sdk-0.2.0-elements-*.raw")):
+        shutil.copyfile(source, recordings / source.name)
+    crate = temporary / "Oracles" / "rust"
+    crate.mkdir()
+    for source in sorted((ROOT / "Oracles" / "rust").iterdir()):
+        if source.is_file() and (source.name in ("Cargo.toml", "Cargo.lock") or source.suffix == ".rs"):
+            shutil.copyfile(source, crate / source.name)
+
+
+def refuse_cargo_configuration(crate: Path) -> None:
+    """Stop when Cargo would read a configuration file in the run's crate folder or any
+    folder above it, where Cargo looks (`build.rustc-wrapper`, `rustflags`, `[env]` or
+    `[source]` there would change the build), or when Oracles/rust/ holds one, which the
+    run does not copy but whose author meant it to apply."""
+    places = [ROOT / "Oracles" / "rust", *crate.parents, crate.resolve(), *crate.resolve().parents]
+    for place in places:
+        for name in ("config", "config.toml"):
+            found = place / ".cargo" / name
+            if found.exists():
+                raise Failure(f"{found} would configure the oracles' build; remove it")
+
+
+def build_rust(sysroot: str, temporary: Path) -> None:
+    """Build the Rust oracles from the copy of Oracles/rust/ against the exported SDK, in a
+    Cargo home and a target folder of the run. Only the crates Cargo.lock names are kept,
+    downloaded once into .tools/rust/registry/ and shared into the run's Cargo home, so
+    every later run is offline; each run unpacks and builds them anew."""
+    crate = temporary / "Oracles" / "rust"
+    refuse_cargo_configuration(crate)
+    (temporary / "home").mkdir(exist_ok=True)
+    registry = temporary / "cargo" / "registry"
+    registry.mkdir(parents=True)
+    for part in ("cache", "index"):
+        kept = ROOT / ".tools" / "rust" / "registry" / part
+        kept.mkdir(parents=True, exist_ok=True)
+        (registry / part).symlink_to(kept)
+    verify_crates(crate / "Cargo.lock", ROOT / ".tools" / "rust" / "registry" / "cache")
+    cargo = str(Path(sysroot) / "bin" / "cargo")
+    environment = rust_environment(sysroot, temporary)
+
+    def cargo_run(*args: str, quiet: bool = False) -> bool:
+        done = subprocess.run(
+            [cargo, *args, "--locked", "--quiet"],
+            cwd=crate,
+            env=environment,
+            stderr=subprocess.DEVNULL if quiet else None,
+        )
+        return done.returncode == 0
+
+    if not cargo_run("fetch", "--offline", quiet=True) and not cargo_run("fetch"):
+        raise Failure("cargo could not fetch the crates Oracles/rust/Cargo.lock names")
+    if not cargo_run("build", "--offline", "--release", "--bins"):
+        raise Failure("cargo could not build the Rust oracles")
 
 
 def run(oracle: Oracle, runtime: str, temporary: Path) -> Path:
@@ -198,8 +367,26 @@ def run(oracle: Oracle, runtime: str, temporary: Path) -> Path:
         str(temporary / "sdk" / oracle.sdk_folder),
         str(oracle.lines),
     ]
-    with out.open("wb") as file:
-        done = subprocess.run(command, cwd=work, env=environment, stdout=file)
+    if oracle.reads is not None:
+        read = temporary / "out" / oracle.reads
+        if not read.is_file():
+            raise Failure(f"{oracle.vector} reads {oracle.reads}, which no earlier oracle wrote")
+        command.append(str(read))
+    if oracle.runtime == "rust":
+        # The program build_rust built from this run's copy of Oracles/rust/.
+        built = temporary / "target" / "release" / Path(oracle.program).name
+        command[:2] = [str(built)]
+    for attempt in range(1, TRIES + 1):
+        with out.open("wb") as file:
+            done = subprocess.run(command, cwd=work, env=environment, stdout=file, stderr=subprocess.PIPE)
+        message = done.stderr.decode("utf-8", errors="replace").strip()
+        if done.returncode != RACED:
+            break
+        if attempt == TRIES:
+            raise Failure(f"{oracle.program} lost its race with the SDK's flush timer {TRIES} times: {message}")
+        print(f"oracles: {oracle.program} runs again: {message}", file=sys.stderr)
+    if message:
+        print(message, file=sys.stderr)
     if done.returncode != 0:
         raise Failure(f"{oracle.program} exited {done.returncode}")
     return out
@@ -248,19 +435,16 @@ def main() -> int:
     )
     arguments = parser.parse_args()
     try:
-        repository, commit = read_pin()
-        store = ROOT / ".tools" / "tern-sdk" / f"{commit}.git"
-        if store.exists():
-            verify(store, commit)
-        else:
-            fetch(repository, commit, store)
+        store, commit = pinned_store()
         runtimes = {name: runtime_path(name) for name in sorted({o.runtime for o in ORACLES})}
         VECTORS.mkdir(parents=True, exist_ok=True)
         failed = False
         with tempfile.TemporaryDirectory(prefix="oracles.") as name:
             temporary = Path(name)
             export(store, commit, temporary / "sdk")
-            shutil.copytree(ROOT / "Oracles", temporary / "Oracles")
+            copy_oracles(temporary)
+            if "rust" in runtimes:
+                build_rust(runtimes["rust"], temporary)
             for oracle in ORACLES:
                 written = run(oracle, runtimes[oracle.runtime], temporary)
                 committed = VECTORS / oracle.vector
