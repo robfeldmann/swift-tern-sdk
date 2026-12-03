@@ -2,7 +2,7 @@ port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
 go	go/tern/example_test.go	ExampleConnect	6	pending
 go	go/tern/example_test.go	ExampleHandlers	8	pending
-go	go/tern/example_test.go	ExampleParser	4	pending
+go	go/tern/example_test.go	ExampleParser	10	pending
 go	go/tern/example_test.go	ExamplePlain	11	pending
 go	go/tern/example_test.go	ExamplePrint	11	pending
 go	go/tern/example_test.go	ExampleReconciler	5	pending
@@ -10,8 +10,8 @@ go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	pending
 go	go/tern/examples/table/main_test.go	TestDirectoryViewPlainAlignsSizes	13	pending
 go	go/tern/keys_test.go	TestKeyDecoderFlushBoundaries	10	pending
 go	go/tern/keys_test.go	TestKeyDecoderRegressions	10	pending
-go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	pending
-go	go/tern/keys_test.go	TestParserPasteFlushBoundaries	4	pending
+go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	ported	a message over the cap is dropped whole however it is cut
+go	go/tern/keys_test.go	TestParserPasteFlushBoundaries	4	ported	a paste's partial end marker stays held through a flush
 go	go/tern/plain_test.go	TestPlain	11	pending
 go	go/tern/plain_test.go	TestPlainDisplayCellAlignment	11	pending
 go	go/tern/plain_test.go	TestPlainElapsedFloorsTenths	11	pending
@@ -180,8 +180,8 @@ python	python/tests/test_wire.py	test_events_are_typed_and_tolerate_bad_fields	4
 python	python/tests/test_wire.py	test_json_is_compact_utf8_with_escaped_controls	4	ported	JSON is written compact, in UTF-8, with control characters escaped
 python	python/tests/test_wire.py	test_new_kinds_events_keep_their_payloads	4	pending
 python	python/tests/test_wire.py	test_oversized_blob_is_refused	4	pending
-python	python/tests/test_wire.py	test_parser_drops_an_oversized_message_and_recovers	4	pending
-python	python/tests/test_wire.py	test_parser_holds_partial_paste_end	4	pending
+python	python/tests/test_wire.py	test_parser_drops_an_oversized_message_and_recovers	4	ported	what follows a message dropped for its size is read
+python	python/tests/test_wire.py	test_parser_holds_partial_paste_end	4	ported	a paste's partial end marker waits for the rest of it
 python	python/tests/test_wire.py	test_split_keeps_body_with_semicolons_and_equals	4	pending
 python	python/tests/test_wire.py	test_twelve_ops	4	ported	every operation of a frame is an array that its name leads
 rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	13	pending
@@ -189,9 +189,9 @@ rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	1
 rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	pending
 rust	rust/src/helpers.rs	doctest ask	11	pending
 rust	rust/src/helpers.rs	doctest print	11	pending
-rust	rust/src/input.rs	clipboard_packet_inside_paste_stays_keys	4	pending
-rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	pending
-rust	rust/src/input.rs	doctest Parser	4	pending
+rust	rust/src/input.rs	clipboard_packet_inside_paste_stays_keys	4	ported	a clipboard packet inside a paste passes through as the paste's bytes
+rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	not applicable	a clipboard packet passes through unread, as bytes
+rust	rust/src/input.rs	doctest Parser	4	ported	a message between keys comes out between them
 rust	rust/src/keys.rs	doctest Decoder	10	pending
 rust	rust/src/keys.rs	doctest Key::is	10	pending
 rust	rust/src/lib.rs	doctest (module)	13	pending
