@@ -19,6 +19,9 @@ shellcheck = "0.11.0"
 # scripts/oracles.py runs the oracles' TypeScript programs with this Bun, so the vectors
 # do not move with the host's.
 bun = "1.4.5"
+# scripts/oracles.py builds and runs the oracles' Rust programs with this toolchain's own
+# rustc and cargo, so the vectors do not move with the host's Rust.
+rust = "1.100.1"
 hk = "2.11.1"
 "github:iwe-org/iwe" = { version = "0.33.0", version_prefix = "iwe-v" }
 # scripts/check-iwe.py.

@@ -1,0 +1,24 @@
+# The Rust oracles. scripts/oracles.py builds them in each run's temporary folder, where
+# the export of the pinned SDK sits at ../../sdk, with `--locked` against Cargo.lock and,
+# once the crates are kept in .tools/rust/registry, `--offline`.
+[package]
+name = "tern-oracles"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, so cargo never looks for one above the run's folder.
+[workspace]
+
+[dependencies]
+base64 = "0.23.1"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+tern-sdk = { path = "../../sdk/rust" }
+
+[[bin]]
+name = "input-items"
+path = "input-items.rs"
+
+[[bin]]
+name = "wire-chunks"
+path = "wire-chunks.rs"

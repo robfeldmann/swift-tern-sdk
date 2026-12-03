@@ -13,11 +13,13 @@ An oracle is a small program that calls Stencil's own SDK on fixed inputs and wr
 
 Each run exports the pinned commit's tree into a temporary folder, copies `Oracles/` beside it, and runs every oracle there: its working folder and its `HOME` are folders of the run, and its environment is `PATH`, `HOME`, `LANG` and `TZ=UTC` and nothing else. A `BUN_OPTIONS` variable, a `bunfig.toml` at the repository's root or a git configuration therefore cannot change a vector. The temporary folder goes when the run ends.
 
-Bun is pinned in `mise.toml` (`mise.lock` records it), and `scripts/oracles.py` refuses another version when an oracle runs with Bun, so the vectors do not move with the host's Bun. Rust is not pinned yet: the first oracle that needs it pins the toolchain beside that oracle, at the edition the SDK's `rust` folder asks for (2024).
+Bun is pinned in `mise.toml` (`mise.lock` records it), and `scripts/oracles.py` refuses another version when an oracle runs with Bun, so the vectors do not move with the host's Bun. Rust is pinned there too (1.100.1, which builds the SDK's edition 2024): `scripts/oracles.py` asks the `rustc` mise puts on `PATH` for its toolchain folder, refuses one whose `rustc --version` names another version, and runs that toolchain's own `cargo` and `rustc` by path, so no rustup proxy, override file or host toolchain chooses later.
 
-An oracle's installs and builds go in the run's own folder, never in the store. A Rust oracle commits its own `Cargo.lock` and builds with `--locked` and a target folder outside the exported tree, because the SDK's `rust` folder tracks no lock file and its dependencies are caret ranges. Such a build fetches crates, so it needs the network on every run, not only the first.
+An oracle's installs and builds go in the run's own folder, never in the store. The Rust oracles are one Cargo package, `Oracles/rust/`, with its own committed `Cargo.lock`, because the SDK's `rust` folder tracks no lock file and its dependencies are caret ranges. The package depends on the exported SDK's crate (`tern-sdk`) by path, `../../sdk/rust`, which is the export only in the run's copy of `Oracles/`; each program checks at start that the SDK folder it is given is the one it was built against. Every run builds the package with `cargo build --locked --offline` in a Cargo home and a target folder of the run, with an environment of `PATH`, `HOME`, `LANG`, `TZ`, `CARGO_HOME`, `CARGO_TARGET_DIR` and `RUSTC` and nothing else. Cargo looks for configuration from the run's folder upward and in the run's Cargo home, so a `.cargo/config.toml` in the repository or in `~/.cargo`, `RUSTFLAGS`, `RUSTC_WRAPPER` or any other `CARGO_*` variable cannot reach the build. The SDK and the oracles call only the crate's public API (`wire::encode`, `wire::chunks`, `wire::Encoder`, `input::Parser`), so nothing of the SDK is copied or patched.
 
-The TypeScript oracles import the SDK's source only and need none of its packages, so they install nothing. Their only use of the network is the first fetch.
+The crates `Cargo.lock` names are the one thing kept between runs: their downloads and the registry's index live in `.tools/rust/registry/` and are linked into each run's Cargo home. A run first tries `cargo fetch --locked --offline` and fetches with the network only when that fails, so the first run on a machine needs the network and no later one does. Cargo checks a crate's checksum when it downloads it but not when it unpacks one it already has, so `scripts/oracles.py` checks every kept crate against `Cargo.lock` first and stops (exit 2), naming the file, when one differs. Each run unpacks and builds every crate anew, which takes a few seconds.
+
+The TypeScript oracles import the SDK's source only and need none of its packages, so they install nothing. Their only use of the network is the first fetch of the pin.
 
 ## Tasks
 
@@ -27,28 +29,61 @@ The TypeScript oracles import the SDK's source only and need none of its package
 | `mise run oracles`            | Fetches the pin if absent, runs every oracle in a temporary folder, and compares each file with `Tests/Vectors/` |
 | `mise run oracles -- --write` | Replaces the committed vectors with what the oracles write                                                       |
 
-`oracles` exits 0 when every file is identical and no file of `Tests/Vectors/` lacks an oracle. It exits 1 naming the file and its first differing line, a committed file that is missing, or a file no oracle writes (`--write` reports that file too), and 2 when the harness cannot run: a pin that names a commit the repository does not have, a failed fetch, another Bun.
+`oracles` exits 0 when every file is identical and no file of `Tests/Vectors/` lacks an oracle. It exits 1 naming the file and its first differing line, a committed file that is missing, or a file no oracle writes (`--write` reports that file too), and 2 when the harness cannot run: a pin that names a commit the repository does not have, a failed fetch, another Bun or Rust, a kept crate that is not the one `Cargo.lock` names, a build that fails.
 
-The gate runs `oracles`, so a fresh checkout needs the network once, for the first fetch. The alternative is a gate step that runs only when the store already exists and says so when it skips; it would never need the network, and it would also never catch a vector that drifted on a machine that has not fetched.
+The gate runs `oracles`, so a fresh checkout needs the network once, for the first fetch of the pin and of the crates. The alternative is a gate step that runs only when the store already exists and says so when it skips; it would never need the network, and it would also never catch a vector that drifted on a machine that has not fetched.
 
-CI runs `mise run oracles` in the lint job, after the checks, and fetches the pin there on every run. CI has not run on GitHub yet, so that step is unproven ([Toolchains and CI](toolchains-and-ci.md)).
+CI runs `mise run oracles` in the lint job, after the checks, and fetches the pin and the crates there on every run; `mise-action` installs the Rust that `mise.toml` pins with the other tools. CI has not run on GitHub yet, so that step is unproven ([Toolchains and CI](toolchains-and-ci.md)).
 
-`scripts/check-vectors.py` needs neither the SDK nor Bun and runs in every `hk` check, so in the lint job too. It checks only that each file an oracle writes is well formed: it ends in a newline, has the number of lines the oracle is given, and each line is compact JSON of the shape the oracle writes. It cannot tell a vector edited by hand to another well formed value from one an oracle wrote; only `mise run oracles` shows that a vector is what its oracle writes. A file in `Tests/Vectors/` with no oracle fails.
+`scripts/check-vectors.py` needs neither the SDK nor Bun nor Rust and runs in every `hk` check, so in the lint job too. It checks only that each file an oracle writes is well formed: it ends in a newline, has the number of lines the oracle is given, and each line is compact JSON of the shape the oracle writes. It cannot tell a vector edited by hand to another well formed value from one an oracle wrote; only `mise run oracles` shows that a vector is what its oracle writes. A file in `Tests/Vectors/` with no oracle fails.
 
 ## The vectors
 
 | File                                   | Oracle                                   | Lines | Each line                                                                                                                                             |
 | -------------------------------------- | ---------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Tests/Vectors/input-items.jsonl`      | `Oracles/rust/input-items.rs`            | 259   | One byte stream fed to the Rust SDK's `input::Parser` in one way, and every item it returned                                                          |
 | `Tests/Vectors/reconciler-pairs.jsonl` | `Oracles/typescript/reconciler-pairs.ts` | 144   | `{"first": regions, "ops": [op…], "second": regions}`: the frame operations the TypeScript SDK's reconciler turns the first view into the second with |
+| `Tests/Vectors/wire-chunks.jsonl`      | `Oracles/rust/wire-chunks.rs`            | 2282  | One message body at one `apc` limit: the pieces the Rust SDK's `wire::chunks` cuts it into and the bytes its encoder writes                           |
+
+In the Rust oracles' files, bytes are written two ways. In `wire-chunks.jsonl` a field of bytes is a JSON string when the bytes are valid UTF-8 and otherwise an object `{"base64": …}` holding them as padded standard base64. In `input-items.jsonl` every field of bytes is a padded standard base64 string.
+
+### wire-chunks.jsonl
+
+Each line is one body at one limit, its keys in this order:
+
+- `body`: the message body, as bytes.
+- `case`: the name of the input, the same on every line of that input.
+- `chunk`: the chunk id given to `wire::encode` (`"k7"`), or null when an `Encoder` chose it.
+- `earlier`: null for `wire::encode`; for an `Encoder`, how many messages it had chunked before this one, from which it numbers the next chunk id.
+- `encoded`: the bytes the encoder wrote, as bytes: one APC string when the body is within the limit, else one APC string per piece with `c=<chunk>` and `m=1` on every piece but the last.
+- `limit`: the `apc` limit in bytes.
+- `params`: the message's parameters, an array of `[key, value]` pairs, as the encoder takes them.
+- `pieces`: what `wire::chunks(body, limit)` returned, each piece as bytes; an empty body gives no pieces.
+- `verb`: the message's verb (`b`, `f`, `o`, `q`, `s`, `x`).
+- `via`: `"encode"` when the line comes from `wire::encode(verb, params, body, limit, "k7")`, `"encoder"` when it comes from `wire::Encoder::encode(message)` (with the body, verb and parameters that message gives).
+
+The inputs are fixed in the oracle: bodies with `;k=v;`-shaped segments, 2-, 3- and 4-byte UTF-8 scalars, a combining sequence, emoji with joiners, bytes that are not UTF-8 and an empty body, given to `wire::encode`; one message of each kind the wire encodes (`hello` and `blobs` queries, an open, frames with every operation and with none, blobs with and without a MIME type and empty, a sheet and its removal, a close), given to a new `Encoder`; each at every limit from 0 to 64 and at `APC_LIMIT` (65536). The wire takes every limit and cuts at least one byte per piece, so limit 0 cuts as limit 1. The `limit-boundary` lines hold a body one byte under, at and one over each limit, and the `encoder-sequence` lines one `Encoder` at limit 16 numbering 41 messages, every tenth short enough to take no chunk id. The SDK has no chunking test of its own; the input of its one example, the doctest of `wire::encode` (verb `o`, body `{"id":"s1"}`), is the case `sdk-encode-doc-example`, at every limit.
+
+### input-items.jsonl
+
+Each line is one stream fed one way, its keys in this order:
+
+- `case`: the name of the stream, the same on every line of that stream.
+- `flushes`: the offsets after whose feed `Parser::flush` was called, each a split or the stream's length.
+- `input`: the stream, an array of `[base64, repeat]` parts whose bytes, each repeated that many times, make the stream in order.
+- `items`: every item the parser returned, in order. Each has a `type`, then the item's payload, then `at`, the number of the stream's bytes fed when it came out, and `by`, `"feed"` or `"flush"` for the call that returned it. `keys` and `osc5522` carry `bytes`, the item's bytes in base64; `reply` and `event` carry `variant`, the name of the Rust enum's variant (`Hello`, `Blobs`, `Unknown`, `Ack`, `Action`…), and `raw`, the JSON body the parser decoded; `da1` carries nothing more.
+- `splits`: the offsets where one call to `Parser::feed` ends and the next begins; no splits means the stream is fed whole.
+
+Each stream is fed whole, split at every byte and cut in half, each with and without a flush at its end, and in the further splits the oracle names for it; a stream over a mebibyte is fed whole, cut around its terminator and fed a mebibyte at a time instead. The streams hold replies and events as APC and as OSC 877, ended by ST and by BEL, a Windows ConPTY's win32-input-mode keys and focus reports around them, DA1 answers, clipboard packets, a bracketed paste whose text looks like messages, keys between messages, a lone ESC, a cut APC, a cut OSC and a partial CSI each followed by more bytes with and without a flush between, a message just within and just over the parser's size cap (`MAX_MESSAGE`, 32 MiB), and garbage. The streams of the SDK's own input tests, in `src/input.rs` and `tests/session.rs`, are the cases named `sdk-…`. The parser takes DA1 answers and clipboard packets out of the stream as items of their own, and the file records that as it is.
 
 The vectors sit outside every Swift target, so a test reads them from `Tests/Vectors/` by path.
 
 ## Adding an oracle
 
-1. Write the program in `Oracles/<language>/`, calling the SDK of that language from the exported tree (its folder is an argument, then the number of lines) on fixed or seeded inputs, and writing the vector to standard output.
-2. Register it in `ORACLES` in `scripts/oracles.py` with the vector's file name, its runtime, the program, the SDK folder it is given and its line count, and register a check of one line in `SHAPES` in `scripts/check-vectors.py`.
+1. Write the program in `Oracles/<language>/`, calling the SDK of that language from the exported tree (its folder is an argument, then the number of lines) on fixed or seeded inputs, and writing the vector to standard output. A Rust program is a binary of `Oracles/rust/Cargo.toml` (its `[[bin]]` list), shares `Oracles/rust/common.rs` for its arguments and output, and calls only the crate's public API; a new dependency is added to `Cargo.toml`, and `Cargo.lock`, which pins every version, is written again with the pinned `cargo` in a copy of `Oracles/` beside an export of the pin.
+2. Register it in `ORACLES` in `scripts/oracles.py` with the vector's file name, its runtime (`bun` or `rust`), the program (for Rust, the binary's name under `rust/`), the SDK folder it is given and its line count, and register a check of one line in `SHAPES` in `scripts/check-vectors.py`.
 3. Run `mise run oracles -- --write`, read the diff, and commit the program and the vector together.
 
 ## Licence
 
-The pairs are the output of the SDK run on this repository's own seeded inputs, not the SDK's source, and hold no text of it, so no notice of the SDK's MIT licence is committed. Anything that copies SDK source into this repository adds its notice to `THIRD_PARTY_NOTICES.md` first.
+The vectors are the output of the SDKs run on this repository's own inputs, not the SDKs' source. They hold no code of it; the few inputs taken from the SDK's own tests are short protocol messages (a `hello` reply, an `ack` event, a DA1 answer, a clipboard packet), so no notice of the SDK's MIT licence is committed. Anything that copies SDK source into this repository adds its notice to `THIRD_PARTY_NOTICES.md` first.
