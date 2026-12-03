@@ -453,6 +453,9 @@ EFFECTS = {
     "typescript": {"failed": is_bytes, "raw": is_bool, "write": is_bytes},
 }
 
+# The refusal a call or `next` returns when the terminal refused one of its writes.
+WRITE_REFUSALS = {"rust": {"error": "Io"}, "typescript": {"error": "Error: scripted write failure"}}
+
 OPEN_OPTIONS = {
     "adopt": is_bool,
     "chat": is_bool,
@@ -683,9 +686,11 @@ def session_transcript(port: str) -> Callable[[object], str | None]:
     what that call returns, a refusal {"error": name} or, in the TypeScript file, {"missing":
     true} for a call that port does not have; a call that waits for the terminal has null on
     its own step and its result on a later input or wait step, which have null otherwise.
-    `terminal` holds the port's effects; `sent` is the step's writes read as TSP, never
-    an empty or doubled raw entry; `received` the port's keys, events and messages; and
-    `close` is a script's last step."""
+    `terminal` holds the port's effects, each refused write starting with the prefix of the
+    earliest `fail` step not yet used, and every `fail` step used; a write refusal (Rust's
+    `Io`) only on a step with a refused write; `sent` is the step's writes read as TSP,
+    never an empty or doubled raw entry; `received` the port's keys, events and messages;
+    and `close` is a script's last step."""
     effects = EFFECTS[port]
 
     def check_line(line: object) -> str | None:
@@ -701,6 +706,8 @@ def session_transcript(port: str) -> Callable[[object], str | None]:
         if not isinstance(steps, list) or len(steps) != len(script.get("steps", [])):
             return '"steps" are not as many as the script\'s'
         waiting = None
+        # The prefixes of the `fail` steps whose write the terminal has not refused yet.
+        armed: list[bytes] = []
         for at, (entry, given) in enumerate(zip(steps, script["steps"])):
             if not isinstance(entry, dict) or list(entry) != SESSION_STEP_KEYS:
                 return f"step {at} is not an object with the keys {', '.join(SESSION_STEP_KEYS)}, in that order"
@@ -740,6 +747,15 @@ def session_transcript(port: str) -> Callable[[object], str | None]:
                 )
             ):
                 return f'step {at}: "terminal" is not an array of the {port} session\'s effects'
+            for effect in terminal:
+                if "failed" in effect:
+                    if not (armed and bytes_of(effect["failed"]).startswith(armed[0])):
+                        return f"step {at}: a refused write that no fail step before it armed"
+                    armed.pop(0)
+            if result == WRITE_REFUSALS[port] and not any("failed" in effect for effect in terminal):
+                return f"step {at}: a write refusal with no refused write on its step"
+            if kind == "fail":
+                armed.append(bytes_of(step["fail"]))
             sent = entry["sent"]
             if not (isinstance(sent, list) and all(map(is_sent, sent))):
                 return f'step {at}: "sent" is not an array of messages and bytes'
@@ -755,6 +771,8 @@ def session_transcript(port: str) -> Callable[[object], str | None]:
                 return f'step {at}: "received" is not an array of what the {port} session hands the program'
         if waiting is not None:
             return f"{waiting} never returns"
+        if armed:
+            return "a fail step whose write the terminal never refused"
         return None
 
     return check_line

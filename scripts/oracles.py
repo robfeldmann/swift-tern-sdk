@@ -67,8 +67,8 @@ ORACLES = [
         144,
         reads="reconciler-pairs.jsonl",
     ),
-    Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 58),
-    Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 58),
+    Oracle("session-transcripts-rust.jsonl", "rust", "rust/session-transcripts", "rust", 59),
+    Oracle("session-transcripts-typescript.jsonl", "bun", "typescript/session-transcripts.ts", "typescript", 59),
     Oracle("wire-chunks.jsonl", "rust", "rust/wire-chunks", "rust", 2290),
 ]
 

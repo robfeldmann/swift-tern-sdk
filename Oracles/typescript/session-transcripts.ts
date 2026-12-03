@@ -674,7 +674,7 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
       if (step['call'] === 'start') {
         let last = at + 1;
         while (inputs[last]) last++;
-        const lets = steps[last]?.['wait'] !== undefined;
+        const lets = steps[last]?.['wait'] === 'hello';
         pending = connect({
           input: terminal,
           output: terminal,
@@ -716,7 +716,7 @@ async function play(script: JsonObject, hello: JsonObject): Promise<Json> {
         feed(++at);
         await settle();
       }
-      if (!done && steps[at + 1]?.['wait'] !== undefined) {
+      if (!done && steps[at + 1]?.['wait'] === 'hello') {
         at++;
         terminal.current = at;
         terminal.racing = undefined;

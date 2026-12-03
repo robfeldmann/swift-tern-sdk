@@ -42,8 +42,8 @@ use common::{bytes, fail, lines_argument, variant, write_lines};
 /// The scripts, shared with the TypeScript oracle.
 const SCRIPTS: &str = include_str!("../session-scripts.json");
 
-/// How long the session waits for `hello` when the script lets that wait run out (a `wait`
-/// step after the input steps that follow `start`).
+/// How long the session waits for `hello` when the script lets that wait run out (a
+/// `{"wait": "hello"}` step after the input steps that follow `start`).
 const HELLO_TIMEOUT: Duration = Duration::from_millis(20);
 
 /// How long the session waits for `hello` when the script answers it.
@@ -556,8 +556,8 @@ impl Play {
         let name = step["call"].as_str().unwrap_or_else(|| fail("a call is named"));
         match name {
             "start" => {
-                // The script lets the `hello` wait run out when a `wait` step follows the
-                // input steps after `start`; else its input answers or ends the wait.
+                // The script lets the `hello` wait run out when a `hello` wait follows the
+                // input steps after `start`; else its input answers the wait.
                 let timeout = if self.pipes.borrow().wait.is_some() { HELLO_TIMEOUT } else { ANSWERED_TIMEOUT };
                 let terminal = Scripted(Rc::clone(&self.pipes));
                 match Session::with_terminal(terminal, session_options(step, timeout)) {
@@ -784,7 +784,7 @@ fn play(script: &Value, hello: &Map<String, Value>) -> Value {
                     last += 1;
                     pipes.held.push_back((last, data.clone()));
                 }
-                if steps.get(last + 1).is_some_and(|s| s.get("wait").is_some()) {
+                if steps.get(last + 1).is_some_and(|s| s.get("wait").is_some_and(|w| w == "hello")) {
                     pipes.wait = Some(last + 1);
                 }
             }

@@ -2977,7 +2977,7 @@
     },
     {
       "script": "blobs-key-then-reply",
-      "follow": "rust",
+      "follow": "typescript",
       "steps": [
         {
           "call": "start",
@@ -3032,7 +3032,7 @@
     },
     {
       "script": "blobs-event-before-reply",
-      "follow": "rust",
+      "follow": "typescript",
       "steps": [
         {
           "call": "start",
@@ -3499,9 +3499,6 @@
                     "p": {
                       "key": "a",
                       "text": "A"
-                    },
-                    "on": {
-                      "select": "item"
                     }
                   },
                   {
@@ -3595,18 +3592,6 @@
                 "ev": "select",
                 "sf": "s1",
                 "id": "main.l",
-                "item": "main.l.a"
-              }
-            }
-          ]
-        },
-        {
-          "input": [
-            {
-              "event": {
-                "ev": "select",
-                "sf": "s1",
-                "id": "main.l",
                 "item": "main.l.b"
               }
             }
@@ -3640,6 +3625,74 @@
         {
           "input": [
             "q"
+          ]
+        },
+        {
+          "call": "close"
+        }
+      ]
+    },
+    {
+      "script": "events-routed-select-item",
+      "follow": "typescript",
+      "steps": [
+        {
+          "call": "start",
+          "app": "oracle",
+          "version": "1.0",
+          "features": [
+            "blobs"
+          ]
+        },
+        {
+          "input": [
+            {
+              "hello": {}
+            },
+            "\u001b[?62;22c"
+          ]
+        },
+        {
+          "call": "open",
+          "surface": {}
+        },
+        {
+          "call": "render",
+          "surface": 0,
+          "view": {
+            "main": {
+              "k": "list",
+              "p": {
+                "key": "l"
+              },
+              "on": {
+                "select": "list"
+              },
+              "c": [
+                {
+                  "k": "text",
+                  "p": {
+                    "key": "a",
+                    "text": "A"
+                  },
+                  "on": {
+                    "select": "item"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "input": [
+            {
+              "event": {
+                "ev": "select",
+                "sf": "s1",
+                "id": "main",
+                "item": "main.a"
+              }
+            }
           ]
         },
         {
