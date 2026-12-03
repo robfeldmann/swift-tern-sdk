@@ -297,10 +297,15 @@ struct GrowthTests {
     #"{"ev":"select","sf":"s1","id":"l"}"#,
     #"{"ev":"error","sf":"s1"}"#,
   ])
-  func `an event without a field it needs is not read`(body: String) {
-    #expect(throws: WireError.self) {
-      try TerminalMessage(verb: "e", body: Array(body.utf8))
+  func `an event without a field it needs is kept whole`(body: String) throws {
+    let message = try TerminalMessage(verb: "e", body: Array(body.utf8))
+
+    guard case .event(.other(let fields)) = message else {
+      Issue.record("an event without a field it needs is kept as `.other`: \(body)")
+      return
     }
+    #expect(try JSONValue.object(fields) == Self.json(body))
+    #expect(try JSONValue(parsing: message.encodedBody()) == Self.json(body))
   }
 
   @Test(arguments: [

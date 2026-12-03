@@ -418,6 +418,181 @@
           "copy": []
         }
       ]
+    },
+    "Sources/TSPWire/Event.swift": {
+      "hunks": [
+        {
+          "reason": "an event about a surface and a known event whose fields do not fit it are kept whole as an event this package does not read (`.other`), as the Rust SDK keeps it, so the doc comment of the type says so",
+          "original": [],
+          "copy": [
+            "///",
+            "/// An event whose `ev` this package knows but whose fields do not fit it (a field of the",
+            "/// wrong type, or a required one missing, `sf` of an event about a surface included) is",
+            "/// not lost: it is ``other(_:)``, holding the object as it arrived, as an event with an",
+            "/// unknown `ev` is."
+          ],
+          "after": "/// An event about one surface carries its id as `sf`."
+        },
+        {
+          "reason": "the case's doc comment says a known event whose fields do not fit is kept in it too",
+          "original": [
+            "  /// An event this package does not know, kept as it arrived, `ev` included."
+          ],
+          "copy": [
+            "  /// An event this package does not read, kept as it arrived, `ev` included: one whose",
+            "  /// `ev` it does not know, or a known one whose fields do not fit it."
+          ]
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "  /// Reads an event by its `ev`; an unknown or absent `ev` is ``other(_:)``."
+          ],
+          "copy": [
+            "  /// Reads an event from its object by its `ev`. An unknown or absent `ev` is",
+            "  /// ``other(_:)``, and so is a known one whose fields do not fit that event, the object",
+            "  /// kept whole; a body that is not an object is an error."
+          ]
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "    guard case .string(let name)? = reader.others[\"ev\"] else {",
+            "      self = .other(reader.others)"
+          ],
+          "copy": [
+            "    let all = reader.others",
+            "    guard case .string(let name)? = all[\"ev\"] else {",
+            "      self = .other(all)"
+          ]
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "    let all = reader.others"
+          ],
+          "copy": []
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [],
+          "copy": [
+            "    do {",
+            "      self = try Self.typed(name, &reader) ?? .other(all)",
+            "    } catch {",
+            "      self = .other(all)",
+            "    }",
+            "  }",
+            "",
+            "  /// The event named `name` read from its fields, `ev` already taken, or nil for a name",
+            "  /// this package does not know; throws when the fields do not fit that event.",
+            "  private static func typed(_ name: String, _ reader: inout FieldReader)",
+            "    throws(WireError) -> Self?",
+            "  {"
+          ],
+          "after": "    _ = reader.optionalValue(\"ev\")"
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "    case \"ack\": self = .ack(try AckEvent(&reader))",
+            "    case \"action\": self = .action(try ActionEvent(&reader))",
+            "    case \"activate\": self = .activate(try ItemEvent(&reader))",
+            "    case \"change\": self = .change(try ChangeEvent(&reader))",
+            "    case \"checkout\": self = .checkout(try CheckoutEvent(&reader))",
+            "    case \"comment\": self = .comment(try CommentEvent(&reader))",
+            "    case \"edit\": self = .edit(try EditEvent(&reader))",
+            "    case \"editing\": self = .editing(try EditingEvent(&reader))",
+            "    case \"error\": self = .error(try ErrorEvent(&reader))",
+            "    case \"features\": self = .features(try FeaturesEvent(&reader))",
+            "    case \"focus\": self = .focus(try NodeEvent(&reader))",
+            "    case \"gone\": self = .gone(try GoneEvent(&reader))",
+            "    case \"motion\": self = .motion(try MotionEvent(&reader))",
+            "    case \"resize\": self = .resize(try ResizeEvent(&reader))",
+            "    case \"select\": self = .select(try ItemEvent(&reader))",
+            "    case \"send\": self = .send(try SendEvent(&reader))",
+            "    case \"theme\": self = .theme(try ThemeEvent(&reader))",
+            "    case \"toggle\": self = .toggle(try ToggleEvent(&reader))",
+            "    case \"uncomment\": self = .uncomment(try UncommentEvent(&reader))",
+            "    case \"undo\": self = .undo(try NodeEvent(&reader))",
+            "    case \"visible\": self = .visible(try VisibleEvent(&reader))",
+            "    default: self = .other(all)"
+          ],
+          "copy": [
+            "    case \"ack\": .ack(try AckEvent(&reader))",
+            "    case \"action\": .action(try ActionEvent(&reader))",
+            "    case \"activate\": .activate(try ItemEvent(&reader))",
+            "    case \"change\": .change(try ChangeEvent(&reader))",
+            "    case \"checkout\": .checkout(try CheckoutEvent(&reader))",
+            "    case \"comment\": .comment(try CommentEvent(&reader))",
+            "    case \"edit\": .edit(try EditEvent(&reader))",
+            "    case \"editing\": .editing(try EditingEvent(&reader))",
+            "    case \"error\": .error(try ErrorEvent(&reader))",
+            "    case \"features\": .features(try FeaturesEvent(&reader))",
+            "    case \"focus\": .focus(try NodeEvent(&reader))",
+            "    case \"gone\": .gone(try GoneEvent(&reader))",
+            "    case \"motion\": .motion(try MotionEvent(&reader))",
+            "    case \"resize\": .resize(try ResizeEvent(&reader))",
+            "    case \"select\": .select(try ItemEvent(&reader))",
+            "    case \"send\": .send(try SendEvent(&reader))",
+            "    case \"theme\": .theme(try ThemeEvent(&reader))",
+            "    case \"toggle\": .toggle(try ToggleEvent(&reader))",
+            "    case \"uncomment\": .uncomment(try UncommentEvent(&reader))",
+            "    case \"undo\": .undo(try NodeEvent(&reader))",
+            "    case \"visible\": .visible(try VisibleEvent(&reader))",
+            "    default: nil"
+          ]
+        }
+      ]
+    },
+    "Tests/TSPWireTests/DocumentShapesTests.swift": {
+      "hunks": [
+        {
+          "reason": "a comment with neither a quote nor a comment does not fit the `comment` event, so it is kept whole as `.other` where the original expected an error",
+          "original": [
+            "  func `a comment with neither a quote nor a comment is malformed`() {",
+            "    #expect(throws: WireError.self) {",
+            "      try TerminalMessage(",
+            "        verb: \"e\", body: Array(#\"{\"ev\":\"comment\",\"sf\":\"s1\",\"id\":\"doc\",\"note\":\"x\"}\"#.utf8))",
+            "    }"
+          ],
+          "copy": [
+            "  func `a comment with neither a quote nor a comment is kept whole`() throws {",
+            "    expectNoDifference(",
+            "      try Self.event(#\"{\"ev\":\"comment\",\"sf\":\"s1\",\"id\":\"doc\",\"note\":\"x\"}\"#),",
+            "      .other([\"ev\": \"comment\", \"sf\": \"s1\", \"id\": \"doc\", \"note\": \"x\"]))"
+          ]
+        }
+      ]
+    },
+    "Tests/TSPWireTests/GrowthTests.swift": {
+      "hunks": [
+        {
+          "reason": "an event without a field it needs is kept whole as `.other` and writes back to equal JSON where the original expected an error",
+          "original": [
+            "  func `an event without a field it needs is not read`(body: String) {",
+            "    #expect(throws: WireError.self) {",
+            "      try TerminalMessage(verb: \"e\", body: Array(body.utf8))"
+          ],
+          "copy": [
+            "  func `an event without a field it needs is kept whole`(body: String) throws {",
+            "    let message = try TerminalMessage(verb: \"e\", body: Array(body.utf8))",
+            "",
+            "    guard case .event(.other(let fields)) = message else {",
+            "      Issue.record(\"an event without a field it needs is kept as `.other`: \\(body)\")",
+            "      return"
+          ]
+        },
+        {
+          "reason": "an event without a field it needs is kept whole as `.other` and writes back to equal JSON where the original expected an error",
+          "original": [],
+          "copy": [
+            "    #expect(try JSONValue.object(fields) == Self.json(body))",
+            "    #expect(try JSONValue(parsing: message.encodedBody()) == Self.json(body))"
+          ],
+          "after": "    }"
+        }
+      ]
     }
   },
   "notMovedUnder": [
@@ -436,6 +611,8 @@
   ],
   "added": {
     "Tests/TernWireTests/NodeEqualityTests.swift": "holds Node's hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order, which the original, with a synthesized equality, needs no test for",
-    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing, a rule of this package"
+    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing, a rule of this package",
+    "Tests/TernWireTests/EventFitTests.swift": "holds every known event to being kept whole as `.other` when a field has the wrong type or a required field is missing, and to reading as its event once the field is put right, which the original, whose events threw, has no test for",
+    "Tests/TernWireTests/PythonPortTests.swift": "ports the Python and Go SDKs' tests of events and framing, each named in `Tests/ledger.tsv`, which the original does not hold"
   }
 }

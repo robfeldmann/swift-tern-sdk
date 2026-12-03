@@ -6,6 +6,11 @@
 /// `{"ev": name, …}`.
 ///
 /// An event about one surface carries its id as `sf`.
+///
+/// An event whose `ev` this package knows but whose fields do not fit it (a field of the
+/// wrong type, or a required one missing, `sf` of an event about a surface included) is
+/// not lost: it is ``other(_:)``, holding the object as it arrived, as an event with an
+/// unknown `ev` is.
 public enum Event: JSONRepresentable {
   /// `ack`: the highest frame applied and drawn.
   case ack(AckEvent)
@@ -33,7 +38,8 @@ public enum Event: JSONRepresentable {
   case gone(GoneEvent)
   /// `motion`: Reduce Motion was toggled.
   case motion(MotionEvent)
-  /// An event this package does not know, kept as it arrived, `ev` included.
+  /// An event this package does not read, kept as it arrived, `ev` included: one whose
+  /// `ev` it does not know, or a known one whose fields do not fit it.
   case other([String: JSONValue])
   /// `resize`: the pane's live surface was first drawn, or its width or cell size
   /// changed.
@@ -86,38 +92,52 @@ public enum Event: JSONRepresentable {
     return writer.json
   }
 
-  /// Reads an event by its `ev`; an unknown or absent `ev` is ``other(_:)``.
+  /// Reads an event from its object by its `ev`. An unknown or absent `ev` is
+  /// ``other(_:)``, and so is a known one whose fields do not fit that event, the object
+  /// kept whole; a body that is not an object is an error.
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "body")
-    guard case .string(let name)? = reader.others["ev"] else {
-      self = .other(reader.others)
+    let all = reader.others
+    guard case .string(let name)? = all["ev"] else {
+      self = .other(all)
       return
     }
-    let all = reader.others
     _ = reader.optionalValue("ev")
+    do {
+      self = try Self.typed(name, &reader) ?? .other(all)
+    } catch {
+      self = .other(all)
+    }
+  }
+
+  /// The event named `name` read from its fields, `ev` already taken, or nil for a name
+  /// this package does not know; throws when the fields do not fit that event.
+  private static func typed(_ name: String, _ reader: inout FieldReader)
+    throws(WireError) -> Self?
+  {
     switch name {
-    case "ack": self = .ack(try AckEvent(&reader))
-    case "action": self = .action(try ActionEvent(&reader))
-    case "activate": self = .activate(try ItemEvent(&reader))
-    case "change": self = .change(try ChangeEvent(&reader))
-    case "checkout": self = .checkout(try CheckoutEvent(&reader))
-    case "comment": self = .comment(try CommentEvent(&reader))
-    case "edit": self = .edit(try EditEvent(&reader))
-    case "editing": self = .editing(try EditingEvent(&reader))
-    case "error": self = .error(try ErrorEvent(&reader))
-    case "features": self = .features(try FeaturesEvent(&reader))
-    case "focus": self = .focus(try NodeEvent(&reader))
-    case "gone": self = .gone(try GoneEvent(&reader))
-    case "motion": self = .motion(try MotionEvent(&reader))
-    case "resize": self = .resize(try ResizeEvent(&reader))
-    case "select": self = .select(try ItemEvent(&reader))
-    case "send": self = .send(try SendEvent(&reader))
-    case "theme": self = .theme(try ThemeEvent(&reader))
-    case "toggle": self = .toggle(try ToggleEvent(&reader))
-    case "uncomment": self = .uncomment(try UncommentEvent(&reader))
-    case "undo": self = .undo(try NodeEvent(&reader))
-    case "visible": self = .visible(try VisibleEvent(&reader))
-    default: self = .other(all)
+    case "ack": .ack(try AckEvent(&reader))
+    case "action": .action(try ActionEvent(&reader))
+    case "activate": .activate(try ItemEvent(&reader))
+    case "change": .change(try ChangeEvent(&reader))
+    case "checkout": .checkout(try CheckoutEvent(&reader))
+    case "comment": .comment(try CommentEvent(&reader))
+    case "edit": .edit(try EditEvent(&reader))
+    case "editing": .editing(try EditingEvent(&reader))
+    case "error": .error(try ErrorEvent(&reader))
+    case "features": .features(try FeaturesEvent(&reader))
+    case "focus": .focus(try NodeEvent(&reader))
+    case "gone": .gone(try GoneEvent(&reader))
+    case "motion": .motion(try MotionEvent(&reader))
+    case "resize": .resize(try ResizeEvent(&reader))
+    case "select": .select(try ItemEvent(&reader))
+    case "send": .send(try SendEvent(&reader))
+    case "theme": .theme(try ThemeEvent(&reader))
+    case "toggle": .toggle(try ToggleEvent(&reader))
+    case "uncomment": .uncomment(try UncommentEvent(&reader))
+    case "undo": .undo(try NodeEvent(&reader))
+    case "visible": .visible(try VisibleEvent(&reader))
+    default: nil
     }
   }
 }

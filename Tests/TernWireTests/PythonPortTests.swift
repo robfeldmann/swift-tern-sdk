@@ -5,16 +5,13 @@ import Testing
 /// the program send them: an `e` message through `TerminalMessage`, a program's stream
 /// through `ProgramStreamDecoder`.
 ///
-/// The Swift wire reads stricter than the ports in two ways these tests pin. It requires
-/// `sf` on an event about a surface, so a port's text without it is rejected; the tests
-/// that read the payload add `"sf":"s1"` to the port's text and say so. And it rejects a
-/// bad field rather than dropping it, so the tolerated fields come out as errors.
+/// The Swift wire requires `sf` on an event about a surface, so the tests that read the
+/// payload add `"sf":"s1"` to a port's text and say so; a port's text without it, and an
+/// event with a field that does not fit, are kept whole as an event this package does not
+/// read (`.other`), as the Rust SDK keeps it, where the Python SDK drops the field and
+/// keeps the rest typed.
 @Suite(.timeLimit(.minutes(1)))
 struct PythonPortTests {
-  /// The `sf` every event about a surface carries, which the port texts leave out.
-  private static let missingSurface = WireError.malformed(
-    field: "sf", expected: "a string")
-
   /// The event `text` is, read through `TerminalMessage` as an `e` message.
   private static func event(_ text: String) throws -> Event {
     guard case .event(let event) = try TerminalMessage(verb: "e", body: Array(text.utf8))
@@ -32,6 +29,21 @@ struct PythonPortTests {
 
   private static func surfacedEvent(_ text: String) throws -> Event {
     try event(surfaced(text))
+  }
+
+  /// Reads `text` as an `e` message and checks that its event is `.other` holding the
+  /// object as it arrived.
+  private static func expectKept(
+    _ text: String, sourceLocation: SourceLocation = #_sourceLocation
+  ) throws {
+    guard case .other(let fields) = try event(text) else {
+      Issue.record(
+        "an event whose fields do not fit is kept as `.other`: \(text)",
+        sourceLocation: sourceLocation)
+      return
+    }
+    #expect(
+      try JSONValue.object(fields) == json(text), sourceLocation: sourceLocation)
   }
 
   private static func json(_ text: String) throws -> JSONValue {
@@ -107,7 +119,7 @@ struct PythonPortTests {
       #"{"ev":"comment","id":"d","quote":"A","at":2,"note":"why?"}"#,
       #"{"ev":"select","id":"st","item":3}"#,
     ] {
-      #expect(throws: Self.missingSurface) { try Self.event(text) }
+      try Self.expectKept(text)
     }
 
     let bar = try #require(
@@ -208,7 +220,7 @@ struct PythonPortTests {
   func `an action event carries the row item it names`() throws {
     let text = #"{"ev":"action","id":"main.t","act":"approve","item":"r1"}"#
 
-    #expect(throws: Self.missingSurface) { try Self.event(text) }
+    try Self.expectKept(text)
 
     let action = try #require(try Self.action(text))
     #expect(action.act == "approve" && action.item == "r1")
@@ -241,39 +253,36 @@ struct PythonPortTests {
   // MARK: - Python: test_wire.test_events_are_typed_and_tolerate_bad_fields
 
   @Test
-  func `events are typed, and a bad field is rejected rather than dropped`() throws {
-    // The Python SDK drops a non-string `mods` element; the Swift wire rejects the event.
-    #expect(
-      throws: WireError.malformed(field: "mods", expected: "an array of strings")
-    ) {
-      try Self.event(
-        #"{"ev":"action","sf":"s1","id":"go","act":"sort","value":"name","mods":["shift",3]}"#
-      )
-    }
+  func `a bad field keeps the event raw as Rust does, where Python keeps it typed`()
+    throws
+  {
+    // The Python SDK drops a non-string `mods` element and keeps the action typed; the
+    // Swift wire keeps the whole event, as the Rust SDK does.
+    try Self.expectKept(
+      #"{"ev":"action","sf":"s1","id":"go","act":"sort","value":"name","mods":["shift",3]}"#
+    )
 
     let sorted = try #require(
       try Self.action(
         #"{"ev":"action","id":"go","act":"sort","value":"name","mods":["shift"]}"#))
     #expect(try sorted.value == (Self.json("\"name\"")) && sorted.modifiers == ["shift"])
 
-    // The Python SDK drops a `cursor` that is not a number; the Swift wire rejects it.
-    #expect(throws: WireError.malformed(field: "cursor", expected: "an integer")) {
-      try Self.event(
-        #"{"ev":"edit","sf":"s1","id":"ed","from":1,"to":3,"text":"x","cursor":"?","len":9}"#
-      )
-    }
+    // The Python SDK drops a `cursor` that is not a number; the Swift wire keeps the event.
+    try Self.expectKept(
+      #"{"ev":"edit","sf":"s1","id":"ed","from":1,"to":3,"text":"x","cursor":"?","len":9}"#
+    )
 
-    // The Python SDK reads `to` 3.0 as 3; the Swift wire takes only an integer.
-    #expect(throws: WireError.malformed(field: "to", expected: "an integer")) {
-      try Self.event(
-        #"{"ev":"edit","sf":"s1","id":"ed","from":1,"to":3.0,"text":"x","cursor":2,"len":9}"#
-      )
-    }
+    // The Python SDK reads `to` 3.0 as 3; the Swift wire takes only an integer, so it
+    // keeps the event.
+    try Self.expectKept(
+      #"{"ev":"edit","sf":"s1","id":"ed","from":1,"to":3.0,"text":"x","cursor":2,"len":9}"#
+    )
 
-    // The Python SDK drops a boolean `s`; the Swift wire rejects it.
-    #expect(throws: WireError.malformed(field: "s", expected: "an integer")) {
-      try Self.event(#"{"ev":"ack","sf":"s1","s":true}"#)
-    }
+    // The Python SDK drops a boolean `s`; the Swift wire keeps the event.
+    try Self.expectKept(#"{"ev":"ack","sf":"s1","s":true}"#)
+
+    // The Python SDK reads an event about a surface with no `sf`; the Swift wire keeps it.
+    try Self.expectKept(#"{"ev":"action","id":"go","act":"sort"}"#)
 
     let change = try #require(
       try Self.change(#"{"ev":"change","id":"p","item":"row","value":[1]}"#))
@@ -286,7 +295,7 @@ struct PythonPortTests {
     }
     #expect(try JSONValue.object(fields) == (Self.json(#"{"ev":"future","x":1}"#)))
 
-    // The Python SDK drops a `cell` without a height; the Swift wire rejects the reply.
+    // The Python SDK drops a `cell` without a height; the Swift wire still refuses the reply.
     #expect(throws: WireError.self) {
       try TerminalMessage(
         verb: "r",

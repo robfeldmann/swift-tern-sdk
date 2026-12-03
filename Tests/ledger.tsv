@@ -176,7 +176,7 @@ python	python/tests/test_ui.py	test_work_kinds_and_slots	9	pending
 python	python/tests/test_wire.py	test_absent_fields_are_omitted_and_null_kept_where_it_means_something	4	pending
 python	python/tests/test_wire.py	test_chunk_ids_are_base36_and_drawn_only_when_chunking	4	pending
 python	python/tests/test_wire.py	test_doc_events_are_typed	4	ported	doc events are typed and carry their text, comments and flags
-python	python/tests/test_wire.py	test_events_are_typed_and_tolerate_bad_fields	4	ported	events are typed, and a bad field is rejected rather than dropped
+python	python/tests/test_wire.py	test_events_are_typed_and_tolerate_bad_fields	4	ported	a bad field keeps the event raw as Rust does, where Python keeps it typed
 python	python/tests/test_wire.py	test_json_is_compact_utf8_with_escaped_controls	4	pending
 python	python/tests/test_wire.py	test_new_kinds_events_keep_their_payloads	4	ported	events of the new kinds keep their payloads as typed fields
 python	python/tests/test_wire.py	test_oversized_blob_is_refused	4	pending
