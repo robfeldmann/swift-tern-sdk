@@ -519,7 +519,7 @@ def pick_lease(leases: str, mac: str) -> str | None:
     entries, the one with the latest `lease` expiry (the file is in no order)."""
     wanted = mac_octets(mac)
     address, newest = None, -1
-    # Entries look like `hw_address=1,76:f9:a1:50:3c:f0`, octets without zero padding,
+    # Entries look like `hw_address=1,7a:3:b1:40:2c:e0`, octets without zero padding,
     # and `lease=0x6740a1b2`.
     for block in leases.split("}"):
         fields = dict(
