@@ -12,18 +12,40 @@ import Testing
 /// - A DA1 answer: Rust takes it out as a `da1` item that carries nothing; this decoder
 ///   gives a ``TerminalStreamDecoder/Item/deviceAttributes(_:)`` item at the same place,
 ///   whose bytes are passed through and are checked to be an answer, `ESC [ ? … c`.
-/// - A clipboard packet: Rust takes it out as an `osc5522` item and holds `ESC ] 5…` until
-///   it knows; this decoder passes the packet through at once, so the item is read as its
-///   bytes, terminator included. On a stream that holds `ESC ] 5`, the bytes items are
-///   compared joined, and the other items each with its feed.
+/// - A clipboard packet: Rust takes it out as an `osc5522` item; this decoder passes it
+///   through unread, so the item is read as its bytes, terminator included.
+/// - `ESC ] 5` outside a bracketed paste: Rust holds it as the possible start of a
+///   clipboard packet, where this decoder passes it through at once, so the two cut the
+///   other bytes into items at different places. On those lines alone the bytes items
+///   are compared joined, and every other item with its feed: the 22 lines of
+///   `clipboard-packets`, `sdk-input-clipboard-split` and `undecided-cut-osc` below the
+///   cap, and the `clipboard-over-size-cap` lines. Inside a paste neither holds it, so the
+///   lines of `paste-that-looks-like-messages` and `sdk-input-clipboard-in-paste` are
+///   compared item by item.
 /// - A message whose body is not a JSON object, or whose verb Rust does not know: Rust
 ///   drops it, and this decoder gives a ``TerminalStreamDecoder/Item/failure(_:)`` or a
 ///   ``TerminalMessage/other(_:)`` message, which the comparison passes over.
+/// - A `hello` reply that Rust reads and this package's wire does not yet: Rust's item is
+///   expected as a ``TerminalStreamDecoder/Item/failure(_:)``, so the line still checks
+///   that the message was taken out at its place. This is the 18 lines of `conpty-input`,
+///   `apc-reply-hello-ill-typed` and `osc877-reply-hello-bel`, whose `hello` ``Reply``
+///   refuses; the mapping goes once the wire reads such replies.
 ///
-/// A line is not held only for the size cap: Rust drops a message over 32 MiB only when a
-/// feed ends while it is unfinished and reads it when it arrives whole, where this decoder
-/// drops it however it arrives, and passes a clipboard packet of any size through. Such a
-/// line is one where Rust read the big message and this decoder drops it, or the reverse.
+/// A line is not held only for the size cap, which the SDKs count differently. Rust and
+/// Python drop a message over the cap only when a feed ends inside it with more than the
+/// cap held; Go drops a complete one too, and counts its terminator. This decoder drops a
+/// message whenever its bytes before the terminator, counted from its `ESC`, pass
+/// ``TerminalStreamDecoder/messageLimit``, however the input is cut, and caps no clipboard
+/// packet. The 9 lines not held:
+///
+/// - `message-at-size-cap` split at 33,554,433: the message is not over the cap, but Rust
+///   drops it, counting the `ESC` of a terminator that has not finished arriving.
+/// - `message-over-size-cap` fed whole, and in 32 pieces of 1 MiB with the last cut at the
+///   cap: Rust never ends a feed with more than the cap held, so it reads the message.
+/// - `osc877-over-size-cap-bel` fed whole, split at 33,554,434 (the BEL in the first
+///   feed), and in 32 pieces of 1 MiB: Rust reads the message, for the same reason.
+/// - `clipboard-over-size-cap` split at 33,554,433, at 33,554,434, and at 33,554,433 with a
+///   flush there: Rust drops the packet, which this decoder passes through.
 @Suite(.timeLimit(.minutes(5)))
 struct InputItemsVectorTests {
   /// One item with when it came out: how many bytes were fed, and whether `flush` gave it.
@@ -232,18 +254,30 @@ struct InputItemsVectorTests {
   }
 
   private static func matches(_ mine: [Timed], _ rust: [Timed], _ line: Line) -> Bool {
-    if holdsClipboardPrefix(line.input) {
+    if joinsBytes(line.input) {
       return others(mine) == others(rust) && joinedBytes(mine) == joinedBytes(rust)
     }
     return mine == rust
   }
 
-  /// Whether Rust holds `ESC ] 5` somewhere in the stream, as the start of a clipboard
-  /// packet, where this decoder passes it through at once.
-  private static func holdsClipboardPrefix(_ input: [UInt8]) -> Bool {
-    // Foundation's search, as a stream may be 32 MiB.
-    let found = Data(input).range(of: Data("\u{1B}]5".utf8))
-    return found != nil
+  /// Whether `input` holds `ESC ] 5` outside a bracketed paste, which Rust holds as the
+  /// possible start of a clipboard packet and this decoder passes through at once. Inside
+  /// a paste neither holds it. Foundation searches, as a stream may be 32 MiB.
+  private static func joinsBytes(_ input: [UInt8]) -> Bool {
+    let data = Data(input)
+    let introducer = Data("\u{1B}]5".utf8)
+    var from = 0
+    while let found = data.range(of: introducer, in: from..<data.count) {
+      let before = 0..<found.lowerBound
+      let start = data.range(
+        of: Data("\u{1B}[200~".utf8), options: .backwards, in: before)
+      let end = data.range(of: Data("\u{1B}[201~".utf8), options: .backwards, in: before)
+      guard let start, start.lowerBound > end?.lowerBound ?? -1 else {
+        return true
+      }
+      from = found.upperBound
+    }
+    return false
   }
 
   private static func others(_ timed: [Timed]) -> [Timed] {
@@ -288,6 +322,10 @@ struct InputItemsVectorTests {
     }
     #expect(lines.count == 291)
     #expect(held == 291)
+    let joined = Set(lines.filter { Self.joinsBytes($0.input) }.map(\.name))
+    #expect(
+      joined == ["clipboard-packets", "sdk-input-clipboard-split", "undecided-cut-osc"])
+    #expect(lines.count { Self.joinsBytes($0.input) } == 22)
   }
 
   /// The four size-cap streams of 32 MiB, each fed five ways, run apart to run at once.

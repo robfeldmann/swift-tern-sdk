@@ -2,7 +2,7 @@ port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
 go	go/tern/example_test.go	ExampleConnect	6	pending
 go	go/tern/example_test.go	ExampleHandlers	8	pending
-go	go/tern/example_test.go	ExampleParser	4	ported	keys before and after an event pass through for the key decoder
+go	go/tern/example_test.go	ExampleParser	10	pending
 go	go/tern/example_test.go	ExamplePlain	11	pending
 go	go/tern/example_test.go	ExamplePrint	11	pending
 go	go/tern/example_test.go	ExampleReconciler	5	pending
@@ -190,7 +190,7 @@ rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	
 rust	rust/src/helpers.rs	doctest ask	11	pending
 rust	rust/src/helpers.rs	doctest print	11	pending
 rust	rust/src/input.rs	clipboard_packet_inside_paste_stays_keys	4	ported	a clipboard packet inside a paste passes through as the paste's bytes
-rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	ported	a clipboard packet split across feeds passes through whole and in order
+rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	not applicable	a clipboard packet passes through unread, as bytes
 rust	rust/src/input.rs	doctest Parser	4	ported	a message between keys comes out between them
 rust	rust/src/keys.rs	doctest Decoder	10	pending
 rust	rust/src/keys.rs	doctest Key::is	10	pending

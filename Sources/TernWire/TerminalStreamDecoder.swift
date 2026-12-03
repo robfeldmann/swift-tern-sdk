@@ -16,8 +16,10 @@
 /// that the terminal answered its DA1 query, and whatever reads the other bytes can be
 /// handed the answer too. The bytes of a bracketed paste, from `ESC [ 200 ~` to
 /// `ESC [ 201 ~`, pass through unread, so pasted text never reads as a message or an
-/// answer. Together the bytes items, the DA1 answers and the messages taken out are the
-/// input.
+/// answer. The input is, in order, the bytes items, the DA1 answers, the messages taken
+/// out and what ``flush()`` and ``finish()`` return, together with the messages dropped
+/// without an item: those over the cap, those with no verb, and one unfinished at
+/// ``finish()``.
 ///
 /// A message whose bytes before its terminator, from its `ESC`, number more than
 /// ``messageLimit`` is dropped silently, up to its terminator, however it is cut into

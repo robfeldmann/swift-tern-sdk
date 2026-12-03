@@ -232,6 +232,23 @@ struct TerminalStreamDecoderTests {
     }
   }
 
+  @Test
+  func `a raw U+009C in a body is the message's, in APC and in OSC 877`() throws {
+    // U+009C is ST as a C1 code point; written as UTF-8 (`C2 9C`) it ends nothing.
+    let body = "{\"ev\":\"ack\",\"sf\":\"s1\",\"s\":3,\"t\":\"a\u{9C}b\"}"
+    #expect(Array(body.utf8).contains(0x9C))
+    let expected = [try Self.event(body)]
+    let inputs = [
+      Self.apc("e", body), Array("\u{1B}]877;tsp;e;\(body)\u{07}".utf8),
+      Array("\u{1B}]877;tsp;e;\(body)\u{1B}\\".utf8),
+    ]
+    for input in inputs {
+      for cut in 0...input.count {
+        expectNoDifference(Self.decode(input, cuts: [cut]).items, expected, "cut \(cut)")
+      }
+    }
+  }
+
   // MARK: - Clipboard packets and pastes
 
   @Test
@@ -298,6 +315,17 @@ struct TerminalStreamDecoderTests {
     #expect(second.first == .bytes(Array("\u{1B}[201~".utf8)))
   }
 
+  @Test
+  func `an ESC after a partial end marker may begin the paste's end`() throws {
+    let pasted = Array("\u{1B}[200~ab\u{1B}[20\u{1B}[201~".utf8)
+    let input = pasted + Self.apc("e", Self.ack)
+    for cut in 0...input.count {
+      expectNoDifference(
+        Self.joined(Self.decode(input, cuts: [cut]).items),
+        [.bytes(pasted), try Self.event(Self.ack)], "cut at \(cut)")
+    }
+  }
+
   // MARK: - The size cap
 
   @Test
@@ -322,6 +350,24 @@ struct TerminalStreamDecoderTests {
 
     #expect(
       items == [.bytes(Array("ok".utf8)), .deviceAttributes(Array("\u{1B}[?1c".utf8))])
+  }
+
+  /// An `ESC` that ends nothing, before the terminator of a message dropped for its size,
+  /// leaves the next byte to be read: here a second `ESC` that begins ST, or a BEL.
+  @Test(arguments: ["\u{1B}\u{1B}\\", "\u{1B}\u{07}"])
+  func `a dropped message ended after a stray ESC lets the next message be read`(
+    end: String
+  ) throws {
+    let head = Array("\u{1B}_tsp;e;".utf8)
+    let input =
+      head
+      + [UInt8](repeating: UInt8(ascii: "x"), count: TerminalStreamDecoder.messageLimit)
+      + Array(end.utf8) + Self.apc("e", Self.ack)
+    let strayEscape = head.count + TerminalStreamDecoder.messageLimit
+    for cuts in [[], [strayEscape + 1], [strayEscape + 1, strayEscape + 2]] {
+      #expect(
+        Self.decode(input, cuts: cuts).items == [try Self.event(Self.ack)], "\(cuts)")
+    }
   }
 
   @Test
