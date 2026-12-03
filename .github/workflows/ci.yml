@@ -45,8 +45,8 @@ jobs:
     continue-on-error: ${{ matrix.required == false }}
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 20 }}
     strategy:
-      # Cancel sibling OS jobs on first failure to save hosted minutes.
-      fail-fast: true
+      # Each system reports on its own: one that fails says nothing about the others.
+      fail-fast: false
       matrix:
         include:
           # The floor: Xcode 26.6 on macOS, the swift.org release .swift-version names on
