@@ -12,15 +12,20 @@ Tests/Vectors/ that no oracle writes fails too.
 It also checks Oracles/reconciler-cases.json, which both reconciler-cases oracles read:
 every case has a name and an input no other case has, and a group of GROUPS; and the
 two reconciler-cases vectors give the same cases in the same order, each the same group
-as the file.
+as the file. And it checks Oracles/session-scripts.json, which both session-transcripts
+oracles play: every script has a name no other script has, a `follow` of FOLLOWS and
+steps; and the two session-transcripts vectors give its scripts in its order.
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import json
+import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from oracles import ORACLES
@@ -28,6 +33,7 @@ from oracles import ORACLES
 ROOT = Path(__file__).resolve().parent.parent
 VECTORS = ROOT / "Tests" / "Vectors"
 CASES = ROOT / "Oracles" / "reconciler-cases.json"
+SCRIPTS = ROOT / "Oracles" / "session-scripts.json"
 
 REGIONS = ["main", "dock", "layer"]
 # The groups of the reconciler cases, which docs/guides/oracles.md says what each holds.
@@ -67,6 +73,10 @@ def is_object(value: object) -> bool:
     return isinstance(value, dict)
 
 
+def is_count(value: object) -> bool:
+    return type(value) is int and value >= 0
+
+
 # Each frame operation: its verb, then the check of each of its other items. A `set` carries
 # the props object as the SDK wrote it (a prop removed is null), and a `text` its mode.
 OPERATIONS = {
@@ -75,6 +85,17 @@ OPERATIONS = {
     "move": [is_string, is_string, is_string_or_null],
     "set": [is_string, is_object],
     "text": [is_string, lambda mode: mode in ("append", "replace"), is_string],
+}
+
+# A session's frames carry, beside the reconciler's operations, the ones its calls send.
+SESSION_OPERATIONS = OPERATIONS | {
+    "focus": [is_string_or_null],
+    "resume": [],
+    "reveal": [is_string, lambda at: at in ("start", "end", "nearest")],
+    "scroll": [is_string, lambda by: by in ("line-up", "line-down", "page-up", "page-down", "start", "end")],
+    "settle": [is_string],
+    "splice": [is_string, is_count, is_count, is_string],
+    "suspend": [],
 }
 
 
@@ -118,12 +139,13 @@ def regions_problem(name: str, regions: object, refusable: bool) -> str | None:
     return None
 
 
-def ops_problem(ops: object) -> str | None:
-    """`ops` is a list of frame operations, each with the items its verb takes."""
+def ops_problem(ops: object, operations: dict = OPERATIONS) -> str | None:
+    """`ops` is a list of frame operations, each with the items its verb takes in
+    `operations`."""
     if not isinstance(ops, list):
         return '"ops" is not an array'
     for op in ops:
-        checks = OPERATIONS.get(op[0]) if isinstance(op, list) and op and isinstance(op[0], str) else None
+        checks = operations.get(op[0]) if isinstance(op, list) and op and isinstance(op[0], str) else None
         if checks is None or len(op) != len(checks) + 1 or not all(
             check(item) for check, item in zip(checks, op[1:])
         ):
@@ -288,6 +310,474 @@ def input_item(line: object) -> str | None:
     return None
 
 
+SESSION_STEP_KEYS = ["step", "result", "terminal", "sent", "received"]
+SESSION_VECTORS = {"rust": "session-transcripts-rust.jsonl", "typescript": "session-transcripts-typescript.jsonl"}
+FOLLOWS = ["rust", "typescript", "neither"]
+
+
+@functools.cache
+def session_scripts() -> tuple[dict, dict]:
+    """The scripts file's `hello` and its scripts by name, both empty when the file cannot
+    be read (scripts_problems() says why)."""
+    try:
+        data = json.loads(SCRIPTS.read_text(encoding="utf-8"))
+        return data["hello"], {script["script"]: script for script in data["scripts"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, {}
+
+
+def bytes_of(value: object) -> bytes:
+    """The bytes a field holds, for a field is_bytes() holds of."""
+    if isinstance(value, str):
+        return value.encode()
+    if isinstance(value, dict):
+        return base64.b64decode(value["base64"])
+    return b"".join(bytes_of(part) * repeat for part, repeat in value)
+
+
+# A message the terminal sends, by the framing an input part names: its start and its end.
+FRAMINGS = {
+    "apc": (b"\x1b_tsp;", b"\x1b\\"),
+    "osc-bel": (b"\x1b]877;tsp;", b"\x07"),
+    "osc-st": (b"\x1b]877;tsp;", b"\x1b\\"),
+}
+
+
+def script_input(parts: object, hello: dict) -> bytes | None:
+    """The bytes of a script's input step: text as it is, {"base64": …} decoded, and
+    {"hello": fields}, {"reply": body} or {"event": body}, with an optional "frame", the
+    message framed (a `hello` is the scripts file's with the fields replaced or added);
+    None for a part that is none of these."""
+    if not isinstance(parts, list):
+        return None
+    out = b""
+    for part in parts:
+        if isinstance(part, str):
+            out += part.encode()
+            continue
+        if isinstance(part, dict) and list(part) == ["base64"] and is_whole_bytes(part):
+            out += bytes_of(part)
+            continue
+        kinds = [key for key in ("hello", "reply", "event") if isinstance(part, dict) and key in part]
+        if len(kinds) != 1 or set(part) - {kinds[0], "frame"} or part.get("frame", "apc") not in FRAMINGS:
+            return None
+        [kind] = kinds
+        if kind == "hello" and not isinstance(part["hello"], dict):
+            return None
+        body = {**hello, **part["hello"]} if kind == "hello" else part[kind]
+        start, end = FRAMINGS[part.get("frame", "apc")]
+        text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        out += start + (b"e;" if kind == "event" else b"r;") + text.encode() + end
+    return out
+
+
+def is_bool(value: object) -> bool:
+    return type(value) is bool
+
+
+def is_strings(value: object) -> bool:
+    return isinstance(value, list) and all(map(is_string, value))
+
+
+def is_number(value: object) -> bool:
+    return type(value) in (int, float)
+
+
+# Each call of a script: the arguments it must have and those it may have.
+CALL_ARGUMENTS = {
+    "blob": ({"data"}, {"mime"}),
+    "blobs": ({"ids"}, set()),
+    "caps": (set(), set()),
+    "close": (set(), set()),
+    "closeSurface": ({"surface", "keep"}, set()),
+    "focus": ({"surface"}, {"id"}),
+    "open": ({"surface"}, set()),
+    "raw": ({"bytes"}, set()),
+    "render": ({"surface", "view"}, set()),
+    "resume": ({"surface"}, set()),
+    "reveal": ({"surface", "id", "at"}, set()),
+    "scroll": ({"surface", "id", "by"}, set()),
+    "send": ({"surface", "ops"}, set()),
+    "settle": ({"surface", "id"}, set()),
+    "start": ({"app"}, {"version", "features", "bracketedPaste", "kittyKeyboard"}),
+    "stylesheet": ({"surface", "name"}, {"css"}),
+    "suspend": ({"surface"}, set()),
+}
+
+CAPS = {
+    "term": is_string,
+    "version": is_string,
+    "kinds": is_strings,
+    "features": is_strings,
+    "apc": is_count,
+    "credits": is_count,
+    "cols": is_count,
+    "cell": lambda cell: cell is None
+    or (isinstance(cell, dict) and list(cell) == ["w", "h"] and all(map(is_number, cell.values()))),
+    "dark": is_bool,
+    "reduceMotion": is_bool,
+    "hour12": is_bool,
+}
+
+# What a call returns on its own step when it does not fail; a call not named returns nothing.
+CALL_RESULTS = {
+    "blob": lambda id: is_string(id) and re.fullmatch("[0-9a-f]{64}", id) is not None,
+    "caps": lambda caps: isinstance(caps, dict)
+    and list(caps) == list(CAPS)
+    and all(valid(caps[key]) for key, valid in CAPS.items()),
+    "open": is_string,
+}
+
+# The calls that wait for the terminal, and what they return on the step where they end.
+WAITING_CALLS = {
+    "blobs": is_strings,
+    "start": is_bool,
+}
+
+# The calls the TypeScript `Session` does not have.
+TYPESCRIPT_MISSING = {"raw"}
+
+
+def is_refusal(result: object) -> bool:
+    return isinstance(result, dict) and list(result) == ["error"] and is_string(result["error"]) and result["error"] != ""
+
+
+# The terminal effects of each port's session.
+EFFECTS = {
+    "rust": {
+        "failed": is_bytes,
+        "modes": lambda modes: isinstance(modes, list) and len(modes) == 2 and all(map(is_bool, modes)),
+        "restore": lambda value: value is True,
+        "write": is_bytes,
+    },
+    "typescript": {"failed": is_bytes, "raw": is_bool, "write": is_bytes},
+}
+
+# The refusal a call or `next` returns when the terminal refused one of its writes.
+WRITE_REFUSALS = {"rust": {"error": "Io"}, "typescript": {"error": "Error: scripted write failure"}}
+
+OPEN_OPTIONS = {
+    "adopt": is_bool,
+    "chat": is_bool,
+    "closable": is_bool,
+    "font": lambda font: font in ("mono", "sans"),
+    "listen": is_bool,
+    "role": is_string,
+    "title": is_string,
+}
+
+
+def query_body(body: dict) -> bool:
+    keys = list(body)
+    if body.get("q") == "blobs":
+        return keys == ["q", "ids"] and is_strings(body["ids"])
+    return (
+        body.get("q") == "hello"
+        and keys[:3] == ["q", "v", "app"]
+        and keys[3:] in ([], ["ver"], ["features"], ["ver", "features"])
+        and isinstance(body["v"], list)
+        and all(is_count(v) for v in body["v"])
+        and is_string(body["app"])
+        and is_string(body.get("ver", ""))
+        and is_strings(body.get("features", []))
+    )
+
+
+# The body of each verb a session sends, the parameters it may carry beside `c` and `m`.
+MESSAGES = {
+    "b": (["mime"], lambda text: is_whole_bytes({"base64": text})),
+    "f": (
+        [],
+        lambda body: isinstance(body, dict)
+        and list(body) == ["sf", "s", "ops"]
+        and is_string(body["sf"])
+        and is_count(body["s"])
+        and ops_problem(body["ops"], SESSION_OPERATIONS) is None,
+    ),
+    "o": (
+        [],
+        lambda body: isinstance(body, dict)
+        and list(body)[:2] == ["id", "mode"]
+        and is_string(body["id"])
+        and body["mode"] in ("inline", "screen", "flow")
+        and all(key in OPEN_OPTIONS and OPEN_OPTIONS[key](body[key]) for key in list(body)[2:]),
+    ),
+    "q": ([], lambda body: isinstance(body, dict) and query_body(body)),
+    "s": (
+        [],
+        lambda body: isinstance(body, dict)
+        and list(body) in (["sf", "name"], ["sf", "name", "css"])
+        and all(map(is_string, body.values())),
+    ),
+    "x": (
+        [],
+        lambda body: isinstance(body, dict)
+        and list(body) == ["id", "keep"]
+        and is_string(body["id"])
+        and is_bool(body["keep"]),
+    ),
+}
+
+
+def is_sent(message: object) -> bool:
+    """A message the session sent, {"verb", "params", "body"}: a verb of MESSAGES with
+    its parameters as [key, value] pairs of strings and its body; or bytes outside a
+    message, {"raw": bytes}, never empty."""
+    if isinstance(message, dict) and list(message) == ["raw"]:
+        return is_bytes(message["raw"]) and bytes_of(message["raw"]) != b""
+    if not (isinstance(message, dict) and list(message) == ["verb", "params", "body"]):
+        return False
+    params, body = MESSAGES.get(message["verb"], (None, None))
+    return (
+        body is not None
+        and isinstance(message["params"], list)
+        and all(
+            isinstance(p, list) and len(p) == 2 and p[0] in params and is_string(p[1])
+            for p in message["params"]
+        )
+        and body(message["body"])
+    )
+
+
+PARAMETER = re.compile(rb"([A-Za-z0-9_-]+)=([\x21-\x3a\x3c-\x7e]*);")
+
+
+def decode_sent(written: bytes) -> list | str:
+    """What a session's writes send, read as TSP the way a Swift test reads them: each APC
+    string `ESC _ tsp;<verb>;<key>=<value>;…;<body> ESC \\` a message; the pieces of a
+    chunked message (`c=<chunk>`, all but the last `m=1`) one message with the first piece's
+    parameters but `c` and `m`; the bytes between messages one {"raw": bytes} each. A
+    problem instead when a later piece's chunk id, verb or other parameters differ from the
+    first's, when bytes or another message fall inside a chunk sequence, or when a body
+    does not read."""
+    out: list = []
+    other = b""
+    joining: tuple[str, str, list, bytes] | None = None
+    at = 0
+    while at < len(written):
+        if not written.startswith(b"\x1b_tsp;", at):
+            if joining is not None:
+                return "bytes fall inside a chunk sequence"
+            other += written[at : at + 1]
+            at += 1
+            continue
+        if other:
+            out.append({"raw": other})
+            other = b""
+        end = written.find(b"\x1b\\", at + 6)
+        if end < 0:
+            return "an APC string is not ended"
+        verb_bytes, separator, rest = written[at + 6 : end].partition(b";")
+        at = end + 2
+        if not separator:
+            return "a message has no verb"
+        verb = verb_bytes.decode("utf-8", "replace")
+        params = []
+        while match := PARAMETER.match(rest):
+            params.append([match[1].decode(), match[2].decode()])
+            rest = rest[match.end() :]
+        chunk = next((value for key, value in params if key == "c"), None)
+        more = ["m", "1"] in params
+        params = [p for p in params if p[0] not in ("c", "m")]
+        if chunk is None:
+            if joining is not None:
+                return "another message falls inside a chunk sequence"
+            data = rest
+        else:
+            if joining is None:
+                joining = (chunk, verb, params, b"")
+            if (chunk, verb) != joining[:2]:
+                return "a chunk sequence's pieces differ in chunk id or verb"
+            if params and params != joining[2]:
+                return "a later piece's parameters differ from the first piece's"
+            joining = (chunk, verb, joining[2], joining[3] + rest)
+            if more:
+                continue
+            _, verb, params, data = joining
+            joining = None
+        try:
+            text = data.decode("utf-8")
+            body = text if verb == "b" else json.loads(text)
+        except ValueError:
+            return f"a {verb} body does not read"
+        out.append({"verb": verb, "params": params, "body": body})
+    if joining is not None:
+        return "a chunked message is not ended"
+    if other:
+        out.append({"raw": other})
+    return out
+
+
+def same_sent(sent: list, decoded: list) -> bool:
+    """Whether `sent` is `decoded`, raw entries compared as bytes."""
+    return len(sent) == len(decoded) and all(
+        bytes_of(entry["raw"]) == expected["raw"] if "raw" in entry else entry == expected
+        for entry, expected in zip(sent, decoded)
+    )
+
+
+KEY_FLAGS = ["ctrl", "alt", "shift", "meta"]
+
+
+def is_key(key: object, port: str) -> bool:
+    """A key: its `name` first, then its `text` and its modifiers, which the TypeScript
+    file writes all four of and the Rust file only when true."""
+    if not (isinstance(key, dict) and list(key)[:1] == ["name"] and is_string(key["name"]) and key["name"]):
+        return False
+    if set(key) - {"name", "text", *KEY_FLAGS} or not is_string(key.get("text", "")):
+        return False
+    flags = [flag for flag in key if flag in KEY_FLAGS]
+    if port == "typescript":
+        return sorted(flags) == sorted(KEY_FLAGS) and all(is_bool(key[flag]) for flag in flags)
+    return all(key[flag] is True for flag in flags)
+
+
+def is_event(event: object) -> bool:
+    return isinstance(event, dict) and list(event)[:1] == ["ev"] and is_string(event["ev"])
+
+
+def is_received(item: object, port: str) -> bool:
+    """What `next` handed the program: {"key": key}, {"event": event}, {"msg": message,
+    "event": event} or, from the Rust session only, {"clipboard": bytes}."""
+    if not isinstance(item, dict):
+        return False
+    keys = list(item)
+    if keys == ["key"]:
+        return is_key(item["key"], port)
+    if keys == ["event"]:
+        return is_event(item["event"])
+    if keys == ["msg", "event"]:
+        return is_string(item["msg"]) and is_event(item["event"])
+    return port == "rust" and keys == ["clipboard"] and is_bytes(item["clipboard"])
+
+
+def same_step(step: object, given: object, hello: dict) -> bool:
+    """Whether a line's step is the scripts file's: the same object, but an input's parts
+    are the bytes they make."""
+    if isinstance(given, dict) and list(given) == ["input"]:
+        expected = script_input(given["input"], hello)
+        return (
+            expected is not None
+            and isinstance(step, dict)
+            and list(step) == ["input"]
+            and is_bytes(step["input"])
+            and bytes_of(step["input"]) == expected
+        )
+    return json.dumps(step) == json.dumps(given)
+
+
+def step_kind(step: object) -> str | None:
+    """`call`, `input`, `wait` or `fail`: what a script's step is, None for none of these."""
+    if not isinstance(step, dict) or not step:
+        return None
+    kind = next(iter(step))
+    if kind == "call" and is_string(step["call"]) and step["call"] in CALL_ARGUMENTS:
+        required, optional = CALL_ARGUMENTS[step["call"]]
+        return kind if required <= set(step) - {"call"} <= required | optional else None
+    if kind == "wait":
+        return kind if list(step) == ["wait"] and step["wait"] in ("hello", "keys") else None
+    return kind if list(step) == [kind] and kind in ("input", "fail") else None
+
+
+def session_transcript(port: str) -> Callable[[object], str | None]:
+    """The check of a line of `port`'s session transcripts: {"script", "follow", "steps"},
+    the script and its `follow` as the scripts file has them, and every step {"step",
+    "result", "terminal", "sent", "received"}, the step the script's. A call's result is
+    what that call returns, a refusal {"error": name} or, in the TypeScript file, {"missing":
+    true} for a call that port does not have; a call that waits for the terminal has null on
+    its own step and its result on a later input or wait step, which have null otherwise.
+    `terminal` holds the port's effects, each refused write starting with the prefix of the
+    earliest `fail` step not yet used, and every `fail` step used; a write refusal (Rust's
+    `Io`) only on a step with a refused write; `sent` is the step's writes read as TSP,
+    never an empty or doubled raw entry; `received` the port's keys, events and messages;
+    and `close` is a script's last step."""
+    effects = EFFECTS[port]
+
+    def check_line(line: object) -> str | None:
+        if not isinstance(line, dict) or list(line) != ["script", "follow", "steps"]:
+            return 'not an object with the keys "script", "follow" and "steps", in that order'
+        hello, scripts = session_scripts()
+        script = scripts.get(line["script"]) if is_string(line["script"]) else None
+        if script is None:
+            return f'"script" is not a script of {SCRIPTS.name}'
+        if line["follow"] != script.get("follow"):
+            return f'"follow" is not the script\'s'
+        steps = line["steps"]
+        if not isinstance(steps, list) or len(steps) != len(script.get("steps", [])):
+            return '"steps" are not as many as the script\'s'
+        waiting = None
+        # The prefixes of the `fail` steps whose write the terminal has not refused yet.
+        armed: list[bytes] = []
+        for at, (entry, given) in enumerate(zip(steps, script["steps"])):
+            if not isinstance(entry, dict) or list(entry) != SESSION_STEP_KEYS:
+                return f"step {at} is not an object with the keys {', '.join(SESSION_STEP_KEYS)}, in that order"
+            step, result = entry["step"], entry["result"]
+            kind = step_kind(step)
+            if kind is None:
+                return f"step {at}: {json.dumps(step, ensure_ascii=False)[:80]} is not a call, an input, a wait or a fail"
+            if not same_step(step, given, hello):
+                return f"step {at}: not the script's step"
+            if kind == "call":
+                name = step["call"]
+                if waiting is not None:
+                    return f"step {at}: {name} is called while {waiting} waits"
+                if name == "close" and at != len(steps) - 1:
+                    return f"step {at}: close is not the script's last step"
+                if name in WAITING_CALLS and result is None:
+                    waiting = name
+                elif port == "typescript" and name in TYPESCRIPT_MISSING:
+                    if result != {"missing": True}:
+                        return f'step {at}: {name}\'s result is not {{"missing": true}}'
+                elif not (is_refusal(result) or CALL_RESULTS.get(name, lambda r: r is None)(result)):
+                    return f"step {at}: {json.dumps(result, ensure_ascii=False)[:80]} is not what {name} returns"
+            elif result is not None:
+                # A refusal with no call waiting is the program's `next` failing.
+                if not (is_refusal(result) or (waiting is not None and WAITING_CALLS[waiting](result))):
+                    return f"step {at}: {json.dumps(result, ensure_ascii=False)[:80]} is a result no call returns here"
+                waiting = None
+            terminal = entry["terminal"]
+            if not (
+                isinstance(terminal, list)
+                and all(
+                    isinstance(effect, dict)
+                    and len(effect) == 1
+                    and next(iter(effect)) in effects
+                    and effects[next(iter(effect))](next(iter(effect.values())))
+                    for effect in terminal
+                )
+            ):
+                return f'step {at}: "terminal" is not an array of the {port} session\'s effects'
+            for effect in terminal:
+                if "failed" in effect:
+                    if not (armed and bytes_of(effect["failed"]).startswith(armed[0])):
+                        return f"step {at}: a refused write that no fail step before it armed"
+                    armed.pop(0)
+            if result == WRITE_REFUSALS[port] and not any("failed" in effect for effect in terminal):
+                return f"step {at}: a write refusal with no refused write on its step"
+            if kind == "fail":
+                armed.append(bytes_of(step["fail"]))
+            sent = entry["sent"]
+            if not (isinstance(sent, list) and all(map(is_sent, sent))):
+                return f'step {at}: "sent" is not an array of messages and bytes'
+            if any("raw" in a and "raw" in b for a, b in zip(sent, sent[1:])):
+                return f'step {at}: "sent" has two raw entries in a row'
+            decoded = decode_sent(b"".join(bytes_of(e["write"]) for e in terminal if "write" in e))
+            if isinstance(decoded, str):
+                return f"step {at}: its writes do not read as TSP: {decoded}"
+            if not same_sent(sent, decoded):
+                return f'step {at}: "sent" is not its writes read as TSP'
+            received = entry["received"]
+            if not (isinstance(received, list) and all(is_received(item, port) for item in received)):
+                return f'step {at}: "received" is not an array of what the {port} session hands the program'
+        if waiting is not None:
+            return f"{waiting} never returns"
+        if armed:
+            return "a fail step whose write the terminal never refused"
+        return None
+
+    return check_line
+
+
 # Vector file name -> the check of one line's value.
 SHAPES = {
     "input-items.jsonl": input_item,
@@ -295,6 +785,8 @@ SHAPES = {
     "reconciler-cases-typescript.jsonl": reconciler_case,
     "reconciler-pairs.jsonl": reconciler_pair,
     "reconciler-rust-pairs.jsonl": reconciler_pair,
+    "session-transcripts-rust.jsonl": session_transcript("rust"),
+    "session-transcripts-typescript.jsonl": session_transcript("typescript"),
     "wire-chunks.jsonl": wire_chunk,
 }
 COUNTS = {oracle.vector: oracle.lines for oracle in ORACLES}
@@ -371,12 +863,53 @@ def cases_problems() -> list[str]:
     return problems
 
 
+def scripts_problems() -> list[str]:
+    """The problems of the scripts file, and of the vectors' scripts against it."""
+    name = SCRIPTS.relative_to(ROOT)
+    try:
+        data = json.loads(SCRIPTS.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{name}: cannot be read: {error}"]
+    if not (isinstance(data, dict) and list(data) == ["hello", "scripts"] and isinstance(data["scripts"], list)):
+        return [f"{name}: is not an object with the keys hello and scripts"]
+    if not isinstance(data["hello"], dict):
+        return [f"{name}: its hello is not an object"]
+    problems = []
+    names: dict[str, int] = {}
+    for number, script in enumerate(data["scripts"], 1):
+        if not (
+            isinstance(script, dict)
+            and list(script) == ["script", "follow", "steps"]
+            and is_string(script["script"])
+            and isinstance(script["steps"], list)
+            and script["steps"]
+        ):
+            problems.append(f"{name}: script {number} is not an object with the keys script, follow and steps")
+            continue
+        if script["follow"] not in FOLLOWS:
+            problems.append(f"{name}: script {number} ({script['script']}) follows none of {', '.join(FOLLOWS)}")
+        if script["script"] in names:
+            problems.append(f"{name}: script {number} has the name of script {names[script['script']]} ({script['script']})")
+        names.setdefault(script["script"], number)
+    expected = [script.get("script") for script in data["scripts"] if isinstance(script, dict)]
+    for vector in SESSION_VECTORS.values():
+        path = VECTORS / vector
+        try:
+            given = [json.loads(line)["script"] for line in path.read_text(encoding="utf-8").split("\n")[:-1]]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # the per-file check names what is wrong with the file
+        if given != expected:
+            problems.append(f"Tests/Vectors/{vector}: its scripts are not those of {name}, in order")
+    return problems
+
+
 def main() -> int:
     files = sorted(VECTORS.glob("*")) if VECTORS.is_dir() else []
     problems = [f"Tests/Vectors/{problem}" for path in files for problem in check(path)]
     missing = [name for name in COUNTS if not (VECTORS / name).is_file()]
     problems += [f"Tests/Vectors/{name}: missing" for name in missing]
     problems += cases_problems()
+    problems += scripts_problems()
     for problem in problems:
         print(f"check-vectors: {problem}", file=sys.stderr)
     return 1 if problems else 0

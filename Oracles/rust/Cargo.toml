@@ -33,5 +33,9 @@ name = "reconciler-pairs"
 path = "reconciler-pairs.rs"
 
 [[bin]]
+name = "session-transcripts"
+path = "session-transcripts.rs"
+
+[[bin]]
 name = "wire-chunks"
 path = "wire-chunks.rs"
