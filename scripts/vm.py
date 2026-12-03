@@ -33,7 +33,6 @@ import secrets
 import shlex
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import tarfile
@@ -74,7 +73,7 @@ DHCPD_LEASES = Path("/var/db/dhcpd_leases")
 UTM_TIMEOUT = 180  # a guest to reach a state
 UTM_START_TIMEOUT = 180  # `utmctl start`, and the guest's disk opening after it
 UTM_CALL_TIMEOUT = 60  # any other `utmctl` command
-UTM_LAUNCH_TIMEOUT = 30  # UTM.app appearing after `open -g`
+UTM_LAUNCH_TIMEOUT = 30  # UTM.app appearing after `open -g`: its launch to check-in took 0.1 s
 UTM_ANSWER_TIMEOUT = 30  # `utmctl list` answering, in the background and again once activated
 UTM_PROBE_TIMEOUT = 10  # one `utmctl list` try within that
 UTM_QUIT_TIMEOUT = 30
@@ -84,6 +83,8 @@ GRANT_CHECK_TIMEOUT = 180  # the helper without a prompt: `swift` compiles it fi
 GRANT_ASK_TIMEOUT = 300  # the helper with the prompt, which waits for a person's click
 BOOT_TIMEOUT = 600
 SSH_PROBE_TIMEOUT = 30
+PORT_PROBE_TIMEOUT = 3  # seconds `nc -z -G` waits to connect
+SSH_SETTLE_TIMEOUT = 60  # sshd answering a key after its port opened: it may still be starting
 DELIVERY_TIMEOUT = 600
 PROVISION_TIMEOUT = 3600  # one pass: the Visual Studio workload alone takes a long while
 LOCK_TIMEOUT = 2400  # another command of this guest, a test run at most
@@ -422,8 +423,8 @@ def find_row(rows: list[UtmRow], uuid_text: str) -> UtmRow | None:
 
 
 def parse_pid(text: str) -> int | None:
-    """The process id in `lsappinfo info -only pid` output (`"pid"=1234`)."""
-    match = re.search(r'"pid"\s*=\s*(\d+)', text)
+    """The process id in `lsappinfo info` output (`pid = 1234 token=[…]`)."""
+    match = re.search(r"\bpid\s*=\s*(\d+)", text)
     return int(match[1]) if match else None
 
 
@@ -648,22 +649,32 @@ def guests_running() -> list[str]:
     return [name for name in utm_bundles() if guest_running(name)]
 
 
+def utm_record() -> tuple[int, bool] | None:
+    """`(pid, hidden)` of a running UTM.app, from LaunchServices' full record
+    (`lsappinfo info`, never `-only`, whose answers are not this record): a name in the
+    header, `"UTM" ASN:0x0-0x61c61c: (hidden)`, and a pid. Anything else is not running
+    yet, and the launch wait polls through it."""
+    text = output(["lsappinfo", "info", UTM_BUNDLE_ID], timeout=LSOF_TIMEOUT)
+    header = text.splitlines()[0] if text.strip() else ""
+    pid = parse_pid(text)
+    if not header.startswith('"') or "ASN:" not in header or pid is None:
+        return None
+    return pid, "(hidden)" in header
+
+
 def utm_app() -> str | None:
     """`None` when UTM.app is not running, else "hidden" or "visible"."""
-    # The first line reads `"UTM" ASN:0x0-0x61c61c: (hidden)` while a launch nothing
-    # activated runs, or one the user hid; an activated UTM has no state.
-    header = output(["lsappinfo", "info", UTM_BUNDLE_ID], timeout=LSOF_TIMEOUT).splitlines()[:1]
-    if not header or "ASN:" not in header[0] or "[ NULL ]" in header[0]:
+    # A launch nothing activated runs hidden, as does one the user hid; an activated UTM
+    # has no state.
+    record = utm_record()
+    if record is None:
         return None
-    return "hidden" if "(hidden)" in header[0] else "visible"
+    return "hidden" if record[1] else "visible"
 
 
 def utm_pid() -> int | None:
-    if utm_app() is None:
-        return None
-    return parse_pid(
-        output(["lsappinfo", "info", "-only", "pid", UTM_BUNDLE_ID], timeout=LSOF_TIMEOUT)
-    )
+    record = utm_record()
+    return record[0] if record else None
 
 
 def frontmost_bundle_id() -> str | None:
@@ -747,7 +758,6 @@ class UtmRun:
     authorized: bool = False  # the Automation grant is held (checked without asking)
     answering: bool = False  # UTM.app answered `utmctl list`
     last_error: str = ""  # what `utmctl list` last printed when it failed
-    launching: bool = False  # this run began to launch UTM.app, which was not running
 
 
 UTM_RUN = UtmRun()
@@ -780,13 +790,20 @@ def automation_check(*, ask: bool = False) -> tuple[int, str]:
 
 
 def utm_launch() -> None:
-    """Launch UTM.app in the background; it is neither activated nor brought forward."""
-    UTM_RUN.launching = True  # recorded first: `utm_release` quits what a failed launch left
+    """Launch UTM.app in the background; it is neither activated nor brought forward. The
+    process that first shows as running is the one this run launched: only that one is
+    quit again, never another that replaces it."""
     run(["open", "-g", str(UTM_APP)], timeout=OPEN_TIMEOUT, step="open -g UTM.app")
     deadline = time.monotonic() + UTM_LAUNCH_TIMEOUT
     while (pid := utm_pid()) is None:
         if time.monotonic() > deadline:
-            raise VMError(timeout_message("the launch of UTM.app", UTM_LAUNCH_TIMEOUT))
+            raise VMError(
+                timeout_message(
+                    "the launch of UTM.app",
+                    UTM_LAUNCH_TIMEOUT,
+                    "if UTM.app opens anyway, quit it by hand; this run does not",
+                )
+            )
         time.sleep(0.5)
     UTM_RUN.launched_pid = pid
     print("vm: launched UTM.app in the background")
@@ -862,9 +879,9 @@ def utm_ensure() -> list[UtmRow]:
         return parse_utm_list(utmctl("list").stdout)
     if not UTM_APP.is_dir():
         raise VMError("UTM.app is not installed: run `brew install --cask utm`")
-    if utm_app() is None:
-        utm_launch()
     try:
+        if utm_app() is None:
+            utm_launch()
         if not UTM_RUN.authorized:
             code, detail = automation_check()
             message = grant_message(code, responsible_app(os.environ), detail)
@@ -887,13 +904,13 @@ def utm_ensure() -> list[UtmRow]:
     return rows
 
 
-def utm_quit() -> None:
-    """Quit UTM.app. By Apple Event when the grant is held, else, for a UTM.app this run
-    launched, by SIGTERM to its pid: it has no guest this run started. One that was already open
-    is never signalled."""
+def utm_quit() -> bool:
+    """Quit UTM.app, and say whether there was one. By Apple Event when the grant is held,
+    else, for a UTM.app this run launched, by SIGTERM to its pid: it has no guest this run
+    started. One that was already open is never signalled."""
     pid = utm_pid()
     if pid is None:
-        return
+        return False
     ours = pid == UTM_RUN.launched_pid
     if UTM_RUN.authorized or (not ours and automation_check()[0] == GRANT_GRANTED):
         try:
@@ -916,6 +933,7 @@ def utm_quit() -> None:
         wait_gone(pid)
     if utm_pid() == pid:
         raise VMError(f"UTM.app (process {pid}) did not quit within {UTM_QUIT_TIMEOUT} s")
+    return True
 
 
 def wait_gone(pid: int) -> None:
@@ -938,34 +956,33 @@ def utm_running_guests() -> list[str]:
 
 
 def utm_release() -> str:
-    """Quit the UTM.app this run launched, unless a guest runs in it. A launch that did
-    not finish (it timed out or was interrupted) counts: UTM.app was not running when it
-    began, so whatever runs now is this run's. Returns what to say about it: nothing when
-    this run launched none."""
+    """Quit the UTM.app this run launched, unless a guest runs in it. Only the process this
+    run first saw checked in counts: another UTM.app that replaced it is never signalled.
+    Returns what to say about it: nothing when this run launched none."""
     pid = UTM_RUN.launched_pid
-    unfinished = pid is None and UTM_RUN.launching
-    if unfinished:
-        pid = utm_pid()
-        UTM_RUN.launched_pid = pid
-    UTM_RUN.launching = False
-    if pid is None or utm_pid() != pid:
-        UTM_RUN.launched_pid = None
+    if pid is None:
         return ""
-    origin = (
-        "which this run was launching when it ended" if unfinished else "which this run launched"
-    )
+    current = utm_pid()
+    if current != pid:
+        UTM_RUN.launched_pid = None
+        if current is None:
+            return ""
+        return (
+            f"the UTM.app now running (process {current}) is not the one this run launched "
+            f"(process {pid}); it was left open"
+        )
     running = utm_running_guests()
     if running:
-        return f"UTM.app, {origin}, stays open: {', '.join(running)} is running"
+        return f"UTM.app, which this run launched, stays open: {', '.join(running)} is running"
     try:
         utm_quit()
     except VMError as error:
         return (
-            f"UTM.app (process {pid}), {origin}, is still running with no guest in it: "
-            f"{error}"
+            f"UTM.app (process {pid}), which this run launched, is still running with no "
+            f"guest in it: {error}"
         )
     UTM_RUN.launched_pid = None
-    return f"UTM.app, {origin}, was quit"
+    return "UTM.app, which this run launched, was quit"
 
 
 @contextlib.contextmanager
@@ -986,8 +1003,7 @@ def utm_quit_when_alone(name: str) -> None:
     busy = [other for other in utm_running_guests() if other != name]
     if busy:
         print(f"vm: UTM.app stays open: {', '.join(busy)} is running")
-    elif utm_app() is not None:
-        utm_quit()
+    elif utm_quit():
         print("vm: UTM.app quit")
 
 
@@ -1062,6 +1078,16 @@ def forget_host_key(name: str) -> None:
         Path(f"{KNOWN_HOSTS}.old").unlink(missing_ok=True)
 
 
+def proxy_script(resolve: str, nc: str = "/usr/bin/nc") -> str:
+    """The shell script of a guest's ProxyCommand: `nc` to the address `resolve` prints,
+    port 22. With no address it fails, and never runs `nc`: `nc "" 22` connects to this
+    Mac's own sshd, which ssh would then record as the guest's host key."""
+    return (
+        f'address=$({resolve}) || exit 1; [ -n "$address" ] || exit 1; '
+        f'exec {shlex.quote(nc)} "$address" 22'
+    )
+
+
 def write_ssh_config(extra_keys: list[Path] | None = None) -> None:
     """Write a Host entry for every guest of the package; the key is ours, plus `extra_keys`.
 
@@ -1079,7 +1105,7 @@ def write_ssh_config(extra_keys: list[Path] | None = None) -> None:
             f"{shlex.quote(sys.executable)} {shlex.quote(__file__)} "
             f"windows-ip --name {shlex.quote(name)}"
         )
-        connect = f'exec /usr/bin/nc "$({resolve})" 22'
+        connect = proxy_script(resolve)
         lines += [
             f"\nHost {name}\n",
             f"  User {WINDOWS_USER}\n",
@@ -1123,8 +1149,23 @@ def ssh_probe(name: str) -> tuple[bool, str]:
         return result.returncode == 0, log.read().decode(errors="replace").strip()
 
 
+def reject_wrong_host_key(name: str, detail: str) -> None:
+    """Stop a run whose probe ssh refused for the host key: it is neither a guest that
+    does not answer nor one that wants a password, and waiting does not change it."""
+    if "Host key verification failed" in detail or "HOST IDENTIFICATION HAS CHANGED" in detail:
+        raise VMError(
+            f"the host key recorded for {name} in {KNOWN_HOSTS} differs from the one it "
+            "offers (ssh: Host key verification failed). The record may be of another "
+            "machine. If this is the guest, forget it and run the task again:\n"
+            f"  ssh-keygen -R {name} -f {KNOWN_HOSTS}"
+        )
+
+
 def ssh_answers(name: str) -> bool:
-    return ssh_probe(name)[0]
+    answered, detail = ssh_probe(name)
+    if not answered:
+        reject_wrong_host_key(name, detail)
+    return answered
 
 
 def wait_for_ssh(name: str) -> None:
@@ -1134,6 +1175,7 @@ def wait_for_ssh(name: str) -> None:
         answered, detail = ssh_probe(name)
         if answered:
             return
+        reject_wrong_host_key(name, detail)
         if time.monotonic() > deadline:
             raise VMError(
                 timeout_message(f"waiting for {name}'s SSH server", BOOT_TIMEOUT, detail)
@@ -1142,13 +1184,17 @@ def wait_for_ssh(name: str) -> None:
 
 
 def port_open(host: str, port: int) -> bool:
-    with socket.socket() as probe:
-        probe.settimeout(3)
-        try:
-            probe.connect((host, port))
-        except OSError:
-            return False
-    return True
+    """Whether `host` accepts a connection on `port`. `/usr/bin/nc` asks: macOS lets
+    Apple's own tools reach the local network where a Python socket may get `No route
+    to host`."""
+    result = run(
+        ["/usr/bin/nc", "-z", "-G", str(PORT_PROBE_TIMEOUT), host, str(port)],
+        check=False,
+        capture=True,
+        timeout=PORT_PROBE_TIMEOUT + 7,
+        step=f"the probe of {host} port {port}",
+    )
+    return result.returncode == 0
 
 
 def wait_for_port(name: str, port: int, timeout: int) -> bool:
@@ -1156,10 +1202,11 @@ def wait_for_port(name: str, port: int, timeout: int) -> bool:
     deadline = time.monotonic() + timeout
     while True:
         try:
-            if port_open(windows_ip(name), port):
-                return True
+            address = windows_ip(name)
         except VMError:
-            pass  # no lease yet: the guest is still booting
+            address = None  # no lease yet: the guest is still booting
+        if address is not None and port_open(address, port):
+            return True
         if time.monotonic() > deadline:
             return False
         time.sleep(3)
@@ -1422,6 +1469,55 @@ def load_pins() -> dict:
     return json.loads(WINDOWS_CONFIG.read_text(encoding="utf-8"))
 
 
+def keys_refused(detail: str) -> bool:
+    """Whether what `ssh` printed says sshd answered and took none of our keys."""
+    return "Permission denied" in detail
+
+
+def silent_port_message(name: str, seconds: float) -> str:
+    """What a guest whose port 22 never opened says: what was seen, and the causes that
+    fit it, none of them asserted."""
+    try:
+        seen = f"got the address {windows_ip(name)}"
+    except VMError:
+        seen = "got no address (no lease for its MAC address in /var/db/dhcpd_leases)"
+    return (
+        f"{name} {seen}, and nothing listened on port 22 for {format_duration(seconds)}. "
+        "It may still be booting: run `mise run vm:windows-provision` again. Or it has no "
+        "SSH server: in the guest, "
+        "open an elevated PowerShell and run\n"
+        "  Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; "
+        "Set-Service sshd -StartupType Automatic; Start-Service sshd\n"
+        f"then rerun `mise run vm:windows-provision`; it asks for {WINDOWS_USER}'s "
+        "password once and installs its key."
+    )
+
+
+def first_contact(name: str) -> bool:
+    """Reach a guest that may still be booting: true when sshd accepts one of the keys of
+    the SSH config, false when it answers and refuses them all (the password path). A
+    guest whose port 22 stays closed for BOOT_TIMEOUT fails. The key is asked again once
+    the port opens, since a clone trusts the bootstrap keys, and sshd may still be
+    starting when the port opens."""
+    answered, detail = ssh_probe(name)
+    reject_wrong_host_key(name, detail)
+    if not answered and not keys_refused(detail):
+        if not wait_for_port(name, 22, BOOT_TIMEOUT):
+            raise VMError(silent_port_message(name, BOOT_TIMEOUT))
+        deadline = time.monotonic() + SSH_SETTLE_TIMEOUT
+        while True:
+            answered, detail = ssh_probe(name)
+            reject_wrong_host_key(name, detail)
+            if answered or keys_refused(detail):
+                break
+            if time.monotonic() > deadline:
+                raise VMError(
+                    timeout_message(f"the first SSH login to {name}", SSH_SETTLE_TIMEOUT, detail)
+                )
+            time.sleep(3)
+    return answered
+
+
 def windows_provision(name: str, bootstrap_keys: list[Path]) -> None:
     """Converge the guest on the Swift release `.swift-version` names; reboots as needed."""
     swift_version = floor_swift_version()
@@ -1431,16 +1527,7 @@ def windows_provision(name: str, bootstrap_keys: list[Path]) -> None:
     # A guest imported from a bundle trusts the keys its source did, not ours yet: they
     # let the first run in, and the provisioning script authorizes our own key.
     write_ssh_config(bootstrap_keys)
-    if not ssh_answers(name):
-        if not wait_for_port(name, 22, UTM_TIMEOUT):
-            raise VMError(
-                f"{name} has no SSH server yet. In the guest, open an elevated PowerShell "
-                "and run\n"
-                "  Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; "
-                "Set-Service sshd -StartupType Automatic; Start-Service sshd\n"
-                f"then rerun `mise run vm:windows-provision`; it asks for {WINDOWS_USER}'s "
-                "password once and installs its key."
-            )
+    if not first_contact(name):
         print(f"vm: {name} asks for a password until its key is installed")
     script = f"{WINDOWS_TEMP}/{WINDOWS_PROVISION_SCRIPT.name}"
     key = f"{WINDOWS_TEMP}/{SSH_KEY.name}.pub"
@@ -1608,6 +1695,18 @@ def guest_session(name: str, *, keep: bool, wait_ssh: bool = True) -> Iterator[N
                     if succeeded:
                         raise
                     print(f"vm: could not stop {name}: {error}", file=sys.stderr)
+                    try:
+                        running = guest_running(name)
+                    except VMError:
+                        running = True  # not known to have stopped
+                    if running:
+                        print(
+                            f"vm: {name} is still running: `mise run vm:windows-stop` asks it "
+                            "to shut down again, once it has finished booting; "
+                            "`mise run vm:windows-stop --force` powers it off, which can "
+                            "damage the disk of a Windows that is still booting",
+                            file=sys.stderr,
+                        )
         elif started:
             print(f"vm: {name} is running; `mise run vm:windows-stop --quit` stops it")
 
