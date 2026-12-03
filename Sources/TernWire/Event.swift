@@ -6,6 +6,13 @@
 /// `{"ev": name, …}`.
 ///
 /// An event about one surface carries its id as `sf`.
+///
+/// An event whose `ev` this package knows but whose fields do not fit it (a field of the
+/// wrong type, or a required one missing) is not lost: it is ``other(_:)``, holding the
+/// object as it arrived, as an event with an unknown `ev` is. The TypeScript SDK keeps an
+/// event raw when a field it needs is missing, and the Rust SDK when a field has the
+/// wrong type. `sf` is required on every event about a surface but `resize` and
+/// `visible`.
 public enum Event: JSONRepresentable {
   /// `ack`: the highest frame applied and drawn.
   case ack(AckEvent)
@@ -33,7 +40,8 @@ public enum Event: JSONRepresentable {
   case gone(GoneEvent)
   /// `motion`: Reduce Motion was toggled.
   case motion(MotionEvent)
-  /// An event this package does not know, kept as it arrived, `ev` included.
+  /// An event this package does not read, kept as it arrived, `ev` included: one whose
+  /// `ev` it does not know, or a known one whose fields do not fit it.
   case other([String: JSONValue])
   /// `resize`: the pane's live surface was first drawn, or its width or cell size
   /// changed.
@@ -86,38 +94,52 @@ public enum Event: JSONRepresentable {
     return writer.json
   }
 
-  /// Reads an event by its `ev`; an unknown or absent `ev` is ``other(_:)``.
+  /// Reads an event from its object by its `ev`. An unknown or absent `ev` is
+  /// ``other(_:)``, and so is a known one whose fields do not fit that event, the object
+  /// kept whole; a body that is not an object is an error.
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "body")
-    guard case .string(let name)? = reader.others["ev"] else {
-      self = .other(reader.others)
+    let all = reader.others
+    guard case .string(let name)? = all["ev"] else {
+      self = .other(all)
       return
     }
-    let all = reader.others
     _ = reader.optionalValue("ev")
+    do {
+      self = try Self.typed(name, &reader) ?? .other(all)
+    } catch {
+      self = .other(all)
+    }
+  }
+
+  /// The event named `name` read from its fields, `ev` already taken, or nil for a name
+  /// this package does not know; throws when the fields do not fit that event.
+  private static func typed(_ name: String, _ reader: inout FieldReader)
+    throws(WireError) -> Self?
+  {
     switch name {
-    case "ack": self = .ack(try AckEvent(&reader))
-    case "action": self = .action(try ActionEvent(&reader))
-    case "activate": self = .activate(try ItemEvent(&reader))
-    case "change": self = .change(try ChangeEvent(&reader))
-    case "checkout": self = .checkout(try CheckoutEvent(&reader))
-    case "comment": self = .comment(try CommentEvent(&reader))
-    case "edit": self = .edit(try EditEvent(&reader))
-    case "editing": self = .editing(try EditingEvent(&reader))
-    case "error": self = .error(try ErrorEvent(&reader))
-    case "features": self = .features(try FeaturesEvent(&reader))
-    case "focus": self = .focus(try NodeEvent(&reader))
-    case "gone": self = .gone(try GoneEvent(&reader))
-    case "motion": self = .motion(try MotionEvent(&reader))
-    case "resize": self = .resize(try ResizeEvent(&reader))
-    case "select": self = .select(try ItemEvent(&reader))
-    case "send": self = .send(try SendEvent(&reader))
-    case "theme": self = .theme(try ThemeEvent(&reader))
-    case "toggle": self = .toggle(try ToggleEvent(&reader))
-    case "uncomment": self = .uncomment(try UncommentEvent(&reader))
-    case "undo": self = .undo(try NodeEvent(&reader))
-    case "visible": self = .visible(try VisibleEvent(&reader))
-    default: self = .other(all)
+    case "ack": .ack(try AckEvent(&reader))
+    case "action": .action(try ActionEvent(&reader))
+    case "activate": .activate(try ItemEvent(&reader))
+    case "change": .change(try ChangeEvent(&reader))
+    case "checkout": .checkout(try CheckoutEvent(&reader))
+    case "comment": .comment(try CommentEvent(&reader))
+    case "edit": .edit(try EditEvent(&reader))
+    case "editing": .editing(try EditingEvent(&reader))
+    case "error": .error(try ErrorEvent(&reader))
+    case "features": .features(try FeaturesEvent(&reader))
+    case "focus": .focus(try NodeEvent(&reader))
+    case "gone": .gone(try GoneEvent(&reader))
+    case "motion": .motion(try MotionEvent(&reader))
+    case "resize": .resize(try ResizeEvent(&reader))
+    case "select": .select(try ItemEvent(&reader))
+    case "send": .send(try SendEvent(&reader))
+    case "theme": .theme(try ThemeEvent(&reader))
+    case "toggle": .toggle(try ToggleEvent(&reader))
+    case "uncomment": .uncomment(try UncommentEvent(&reader))
+    case "undo": .undo(try NodeEvent(&reader))
+    case "visible": .visible(try VisibleEvent(&reader))
+    default: nil
     }
   }
 }
@@ -165,9 +187,14 @@ public struct AckEvent: Equatable, EventPayload, Sendable {
 
 /// The `resize` event: the pane's width in columns, its cell size, and whether it is
 /// visible.
+///
+/// A `cell` that is not a size this package reads stays in ``otherFields`` as it arrived
+/// and reads as absent, so it never costs the rest of the event.
 public struct ResizeEvent: Equatable, EventPayload, Sendable {
-  /// The pane's live surface (`sf`).
-  public var surface: String
+  /// The pane's live surface (`sf`). The reference gives every event about a surface its
+  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event
+  /// without it, so a terminal may leave it out: nil then.
+  public var surface: String?
   /// The pane's width in columns (`cols`).
   public var columns: Int
   /// The pane's cell size in pixels (`cell`).
@@ -179,7 +206,7 @@ public struct ResizeEvent: Equatable, EventPayload, Sendable {
 
   /// The pane of `surface` is `columns` wide.
   public init(
-    surface: String, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,
+    surface: String? = nil, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,
     otherFields: [String: JSONValue] = [:]
   ) {
     self.surface = surface
@@ -190,9 +217,9 @@ public struct ResizeEvent: Equatable, EventPayload, Sendable {
   }
 
   init(_ reader: inout FieldReader) throws(WireError) {
-    surface = try reader.string("sf")
+    surface = try reader.optionalString("sf")
     columns = try reader.integer("cols")
-    cell = try reader.optionalDecoded("cell", as: CellSize.self)
+    cell = reader.tolerant("cell") { try? CellSize(json: $0) }
     visible = try reader.optionalBool("visible")
     otherFields = reader.others
   }
@@ -253,22 +280,26 @@ public struct MotionEvent: Equatable, EventPayload, Sendable {
 
 /// The `visible` event: the pane was hidden (another tab) or shown again.
 public struct VisibleEvent: Equatable, EventPayload, Sendable {
-  /// The pane's live surface (`sf`).
-  public var surface: String
+  /// The pane's live surface (`sf`). The reference gives every event about a surface its
+  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event
+  /// without it, so a terminal may leave it out: nil then.
+  public var surface: String?
   /// Whether the pane is now visible (`visible`).
   public var visible: Bool
   /// The event's fields other than `ev`, `sf` and `visible`, kept as they arrived.
   public var otherFields: [String: JSONValue]
 
   /// The pane of `surface` was hidden or shown.
-  public init(surface: String, visible: Bool, otherFields: [String: JSONValue] = [:]) {
+  public init(
+    surface: String? = nil, visible: Bool, otherFields: [String: JSONValue] = [:]
+  ) {
     self.surface = surface
     self.visible = visible
     self.otherFields = otherFields
   }
 
   init(_ reader: inout FieldReader) throws(WireError) {
-    surface = try reader.string("sf")
+    surface = try reader.optionalString("sf")
     visible = try reader.bool("visible")
     otherFields = reader.others
   }

@@ -130,6 +130,31 @@
             "#endif"
           ],
           "after": "}"
+        },
+        {
+          "reason": "the terminal's stream decoder reads its messages' heads with the same type, so it is no longer private",
+          "original": [
+            "  /// A message's verb and parameters, and where its body starts.",
+            "  private struct Head {"
+          ],
+          "copy": [
+            "  /// A message's verb and parameters, and where its body starts; the terminal's stream",
+            "  /// reads its messages' heads the same way.",
+            "  struct Head {"
+          ]
+        },
+        {
+          "reason": "a head is also read after OSC 877's introducer, which the terminal's stream decoder passes it",
+          "original": [
+            "    /// Reads the head of `bytes`, a message after `ESC _ tsp;`; `nil` when it has no",
+            "    /// verb, or one that is not UTF-8. A message with no `;` after its verb has an empty",
+            "    /// body."
+          ],
+          "copy": [
+            "    /// Reads the head of `bytes`, a message after `ESC _ tsp;` (or `ESC ] 877;tsp;`);",
+            "    /// `nil` when it has no verb, or one that is not UTF-8. A message with no `;` after",
+            "    /// its verb has an empty body."
+          ]
         }
       ]
     },
@@ -418,6 +443,444 @@
           "copy": []
         }
       ]
+    },
+    "Sources/TSPWire/Event.swift": {
+      "hunks": [
+        {
+          "reason": "an event whose fields do not fit it is kept whole as an event this package does not read (`.other`), the TypeScript SDK keeping an event raw when a field it needs is missing and the Rust SDK when a field has the wrong type, and `sf` is required but for `resize` and `visible`, so the doc comment of the type says so",
+          "original": [],
+          "copy": [
+            "///",
+            "/// An event whose `ev` this package knows but whose fields do not fit it (a field of the",
+            "/// wrong type, or a required one missing) is not lost: it is ``other(_:)``, holding the",
+            "/// object as it arrived, as an event with an unknown `ev` is. The TypeScript SDK keeps an",
+            "/// event raw when a field it needs is missing, and the Rust SDK when a field has the",
+            "/// wrong type. `sf` is required on every event about a surface but `resize` and",
+            "/// `visible`."
+          ],
+          "after": "/// An event about one surface carries its id as `sf`."
+        },
+        {
+          "reason": "the case's doc comment says a known event whose fields do not fit is kept in it too",
+          "original": [
+            "  /// An event this package does not know, kept as it arrived, `ev` included."
+          ],
+          "copy": [
+            "  /// An event this package does not read, kept as it arrived, `ev` included: one whose",
+            "  /// `ev` it does not know, or a known one whose fields do not fit it."
+          ]
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "  /// Reads an event by its `ev`; an unknown or absent `ev` is ``other(_:)``."
+          ],
+          "copy": [
+            "  /// Reads an event from its object by its `ev`. An unknown or absent `ev` is",
+            "  /// ``other(_:)``, and so is a known one whose fields do not fit that event, the object",
+            "  /// kept whole; a body that is not an object is an error."
+          ]
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "    guard case .string(let name)? = reader.others[\"ev\"] else {",
+            "      self = .other(reader.others)"
+          ],
+          "copy": [
+            "    let all = reader.others",
+            "    guard case .string(let name)? = all[\"ev\"] else {",
+            "      self = .other(all)"
+          ]
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "    let all = reader.others"
+          ],
+          "copy": []
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [],
+          "copy": [
+            "    do {",
+            "      self = try Self.typed(name, &reader) ?? .other(all)",
+            "    } catch {",
+            "      self = .other(all)",
+            "    }",
+            "  }",
+            "",
+            "  /// The event named `name` read from its fields, `ev` already taken, or nil for a name",
+            "  /// this package does not know; throws when the fields do not fit that event.",
+            "  private static func typed(_ name: String, _ reader: inout FieldReader)",
+            "    throws(WireError) -> Self?",
+            "  {"
+          ],
+          "after": "    _ = reader.optionalValue(\"ev\")"
+        },
+        {
+          "reason": "Event.init(json:) keeps a known event whose fields do not fit it, as `.other` holding the object as it arrived, where the original threw the typed decoder's error; the typed decoders are unchanged and `typed` holds the switch over `ev`",
+          "original": [
+            "    case \"ack\": self = .ack(try AckEvent(&reader))",
+            "    case \"action\": self = .action(try ActionEvent(&reader))",
+            "    case \"activate\": self = .activate(try ItemEvent(&reader))",
+            "    case \"change\": self = .change(try ChangeEvent(&reader))",
+            "    case \"checkout\": self = .checkout(try CheckoutEvent(&reader))",
+            "    case \"comment\": self = .comment(try CommentEvent(&reader))",
+            "    case \"edit\": self = .edit(try EditEvent(&reader))",
+            "    case \"editing\": self = .editing(try EditingEvent(&reader))",
+            "    case \"error\": self = .error(try ErrorEvent(&reader))",
+            "    case \"features\": self = .features(try FeaturesEvent(&reader))",
+            "    case \"focus\": self = .focus(try NodeEvent(&reader))",
+            "    case \"gone\": self = .gone(try GoneEvent(&reader))",
+            "    case \"motion\": self = .motion(try MotionEvent(&reader))",
+            "    case \"resize\": self = .resize(try ResizeEvent(&reader))",
+            "    case \"select\": self = .select(try ItemEvent(&reader))",
+            "    case \"send\": self = .send(try SendEvent(&reader))",
+            "    case \"theme\": self = .theme(try ThemeEvent(&reader))",
+            "    case \"toggle\": self = .toggle(try ToggleEvent(&reader))",
+            "    case \"uncomment\": self = .uncomment(try UncommentEvent(&reader))",
+            "    case \"undo\": self = .undo(try NodeEvent(&reader))",
+            "    case \"visible\": self = .visible(try VisibleEvent(&reader))",
+            "    default: self = .other(all)"
+          ],
+          "copy": [
+            "    case \"ack\": .ack(try AckEvent(&reader))",
+            "    case \"action\": .action(try ActionEvent(&reader))",
+            "    case \"activate\": .activate(try ItemEvent(&reader))",
+            "    case \"change\": .change(try ChangeEvent(&reader))",
+            "    case \"checkout\": .checkout(try CheckoutEvent(&reader))",
+            "    case \"comment\": .comment(try CommentEvent(&reader))",
+            "    case \"edit\": .edit(try EditEvent(&reader))",
+            "    case \"editing\": .editing(try EditingEvent(&reader))",
+            "    case \"error\": .error(try ErrorEvent(&reader))",
+            "    case \"features\": .features(try FeaturesEvent(&reader))",
+            "    case \"focus\": .focus(try NodeEvent(&reader))",
+            "    case \"gone\": .gone(try GoneEvent(&reader))",
+            "    case \"motion\": .motion(try MotionEvent(&reader))",
+            "    case \"resize\": .resize(try ResizeEvent(&reader))",
+            "    case \"select\": .select(try ItemEvent(&reader))",
+            "    case \"send\": .send(try SendEvent(&reader))",
+            "    case \"theme\": .theme(try ThemeEvent(&reader))",
+            "    case \"toggle\": .toggle(try ToggleEvent(&reader))",
+            "    case \"uncomment\": .uncomment(try UncommentEvent(&reader))",
+            "    case \"undo\": .undo(try NodeEvent(&reader))",
+            "    case \"visible\": .visible(try VisibleEvent(&reader))",
+            "    default: nil"
+          ]
+        },
+        {
+          "reason": "a `cell` of a `resize` event that does not fit costs only the `cell`, so the doc comment of the type says so",
+          "original": [],
+          "copy": [
+            "///",
+            "/// A `cell` that is not a size this package reads stays in ``otherFields`` as it arrived",
+            "/// and reads as absent, so it never costs the rest of the event."
+          ],
+          "after": "/// visible."
+        },
+        {
+          "reason": "`sf` is optional on `resize`, as omp's wire types, the Rust SDK and the TypeScript SDK read it, so `surface` is optional and its doc comment says when a terminal leaves it out",
+          "original": [
+            "  /// The pane's live surface (`sf`).",
+            "  public var surface: String"
+          ],
+          "copy": [
+            "  /// The pane's live surface (`sf`). The reference gives every event about a surface its",
+            "  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event",
+            "  /// without it, so a terminal may leave it out: nil then.",
+            "  public var surface: String?"
+          ]
+        },
+        {
+          "reason": "`surface` of `resize` is optional, so the initializer takes it with a default of nil",
+          "original": [
+            "    surface: String, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,"
+          ],
+          "copy": [
+            "    surface: String? = nil, columns: Int, cell: CellSize? = nil, visible: Bool? = nil,"
+          ]
+        },
+        {
+          "reason": "`sf` of `resize` is optional: it is read with `optionalString`",
+          "original": [
+            "    surface = try reader.string(\"sf\")"
+          ],
+          "copy": [
+            "    surface = try reader.optionalString(\"sf\")"
+          ]
+        },
+        {
+          "reason": "a `cell` of a `resize` event that does not fit stays in `otherFields` as it arrived and reads as absent (`tolerant`), so it costs only the `cell`",
+          "original": [
+            "    cell = try reader.optionalDecoded(\"cell\", as: CellSize.self)"
+          ],
+          "copy": [
+            "    cell = reader.tolerant(\"cell\") { try? CellSize(json: $0) }"
+          ]
+        },
+        {
+          "reason": "`sf` is optional on `visible`, as omp's wire types, the Rust SDK and the TypeScript SDK read it, so `surface` is optional and its doc comment says when a terminal leaves it out",
+          "original": [
+            "  /// The pane's live surface (`sf`).",
+            "  public var surface: String"
+          ],
+          "copy": [
+            "  /// The pane's live surface (`sf`). The reference gives every event about a surface its",
+            "  /// id, but omp's wire types, the Rust SDK and the TypeScript SDK read this event",
+            "  /// without it, so a terminal may leave it out: nil then.",
+            "  public var surface: String?"
+          ]
+        },
+        {
+          "reason": "`surface` of `visible` is optional, so the initializer takes it with a default of nil",
+          "original": [
+            "  public init(surface: String, visible: Bool, otherFields: [String: JSONValue] = [:]) {"
+          ],
+          "copy": [
+            "  public init(",
+            "    surface: String? = nil, visible: Bool, otherFields: [String: JSONValue] = [:]",
+            "  ) {"
+          ]
+        },
+        {
+          "reason": "`sf` of `visible` is optional: it is read with `optionalString`",
+          "original": [
+            "    surface = try reader.string(\"sf\")"
+          ],
+          "copy": [
+            "    surface = try reader.optionalString(\"sf\")"
+          ]
+        }
+      ]
+    },
+    "Tests/TSPWireTests/DocumentShapesTests.swift": {
+      "hunks": [
+        {
+          "reason": "a comment with neither a quote nor a comment does not fit the `comment` event, so it is kept whole as `.other` where the original expected an error",
+          "original": [
+            "  func `a comment with neither a quote nor a comment is malformed`() {",
+            "    #expect(throws: WireError.self) {",
+            "      try TerminalMessage(",
+            "        verb: \"e\", body: Array(#\"{\"ev\":\"comment\",\"sf\":\"s1\",\"id\":\"doc\",\"note\":\"x\"}\"#.utf8))",
+            "    }"
+          ],
+          "copy": [
+            "  func `a comment with neither a quote nor a comment is kept whole`() throws {",
+            "    expectNoDifference(",
+            "      try Self.event(#\"{\"ev\":\"comment\",\"sf\":\"s1\",\"id\":\"doc\",\"note\":\"x\"}\"#),",
+            "      .other([\"ev\": \"comment\", \"sf\": \"s1\", \"id\": \"doc\", \"note\": \"x\"]))"
+          ]
+        }
+      ]
+    },
+    "Tests/TSPWireTests/GrowthTests.swift": {
+      "hunks": [
+        {
+          "reason": "an event without a field it needs is kept whole as `.other` and writes back to equal JSON where the original expected an error",
+          "original": [
+            "  func `an event without a field it needs is not read`(body: String) {",
+            "    #expect(throws: WireError.self) {",
+            "      try TerminalMessage(verb: \"e\", body: Array(body.utf8))"
+          ],
+          "copy": [
+            "  func `an event without a field it needs is kept whole`(body: String) throws {",
+            "    let message = try TerminalMessage(verb: \"e\", body: Array(body.utf8))",
+            "",
+            "    guard case .event(.other(let fields)) = message else {",
+            "      Issue.record(\"an event without a field it needs is kept as `.other`: \\(body)\")",
+            "      return"
+          ]
+        },
+        {
+          "reason": "an event without a field it needs is kept whole as `.other` and writes back to equal JSON where the original expected an error",
+          "original": [],
+          "copy": [
+            "    #expect(try JSONValue.object(fields) == Self.json(body))",
+            "    #expect(try JSONValue(parsing: message.encodedBody()) == Self.json(body))"
+          ],
+          "after": "    }"
+        }
+      ]
+    },
+    "Sources/TSPWire/JSONRepresentable.swift": {
+      "hunks": [
+        {
+          "reason": "a `hello` reply may lack `kinds`, so a reader takes an array that may be absent: `array` is `optionalArray` with the absence refused",
+          "original": [],
+          "copy": [
+            "",
+            "  // An array absent from a message is not an empty one: it is written back absent.",
+            "  // swiftlint:disable discouraged_optional_collection",
+            "  /// Takes an array that may be absent, each element read by `element`; a `null` is",
+            "  /// absent.",
+            "  mutating func optionalArray<T>(",
+            "    _ key: String, _ expected: String, _ element: (JSONValue) throws(WireError) -> T?",
+            "  ) throws(WireError) -> [T]? {",
+            "    guard let value = take(key) else {",
+            "      return nil",
+            "    }",
+            "    return try Self.elements(of: value, key, expected, element)",
+            "  }",
+            "  // swiftlint:enable discouraged_optional_collection"
+          ],
+          "after": "  }"
+        },
+        {
+          "reason": "a `hello` reply may lack `kinds`, so a reader takes an array that may be absent: `array` is `optionalArray` with the absence refused",
+          "original": [
+            "    let value = try required(take(key), key, expected)",
+            "    return try Self.elements(of: value, key, expected, element)"
+          ],
+          "copy": [
+            "    try required(optionalArray(key, expected, element), key, expected)"
+          ]
+        }
+      ]
+    },
+    "Sources/TSPWire/TerminalMessage.swift": {
+      "hunks": [
+        {
+          "reason": "a `blobs` reply without `have`, or a `blobs` or `hello` reply with a field of the wrong type, is kept whole as `.other`, as the Rust SDK keeps a reply with a field of the wrong type, so the doc comment of `Reply(json:)` says so",
+          "original": [
+            "  /// Reads a reply by its `r`; an unknown or absent `r` is ``other(_:)``."
+          ],
+          "copy": [
+            "  /// Reads a reply by its `r`. An unknown or absent `r` is ``other(_:)``, and so is a",
+            "  /// `blobs` reply without `have` or a `blobs` or `hello` reply with a field of the wrong",
+            "  /// type, the object kept whole, as the Rust SDK keeps a reply with a field of the wrong",
+            "  /// type; a body that is not an object is an error."
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "      self = .blobs(try BlobsReply(json: json))"
+          ],
+          "copy": [
+            "      self = (try? BlobsReply(json: json)).map(Self.blobs) ?? .other(fields)"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "      self = .hello(try HelloReply(json: json))"
+          ],
+          "copy": [
+            "      self = (try? HelloReply(json: json)).map(Self.hello) ?? .other(fields)"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "// terminal leaves the newer ones out.",
+            "// swiftlint:disable discouraged_optional_boolean"
+          ],
+          "copy": [
+            "// terminal leaves the newer ones out; `kinds` absent is not `kinds` empty.",
+            "// swiftlint:disable discouraged_optional_boolean discouraged_optional_collection"
+          ]
+        },
+        {
+          "reason": "a `hello` reply's fields may all be absent and stay absent when it is written back, and a `cell` that does not fit costs only the `cell`, so the doc comment of the type says so",
+          "original": [
+            "/// Every field after `v`, `term` and `kinds` may be absent, as from an older terminal; a",
+            "/// program then assumes what the reference says (`apc` 65,536, `credits` 2, `hour12`",
+            "/// false)."
+          ],
+          "copy": [
+            "/// Every field may be absent, as from an older terminal or a test's stand-in, and an",
+            "/// absent field stays absent: the reply is written back without it. A program then",
+            "/// assumes what the reference says (`apc` 65,536, `credits` 2, `hour12` false). A `cell`",
+            "/// that is not a size this package reads stays in ``otherFields`` as it arrived and",
+            "/// reads as absent, so it never costs the rest of the reply."
+          ]
+        },
+        {
+          "reason": "`version`, `terminal` and `kinds` of a `hello` reply are optional, nil when the terminal did not say, and the doc comment of `kinds` says what nil means",
+          "original": [
+            "  /// The protocol version the terminal picked from the program's list (`v`).",
+            "  public var version: Int",
+            "  /// The terminal's name (`term`), such as `tern`.",
+            "  public var terminal: String",
+            "  /// Every node kind the terminal draws (`kinds`).",
+            "  public var kinds: [Kind]"
+          ],
+          "copy": [
+            "  /// The protocol version the terminal picked from the program's list (`v`); nil when",
+            "  /// the terminal did not say.",
+            "  public var version: Int?",
+            "  /// The terminal's name (`term`), such as `tern`; nil when the terminal did not say.",
+            "  public var terminal: String?",
+            "  /// Every node kind the terminal draws (`kinds`). Nil means the terminal did not say; the",
+            "  /// TypeScript SDK's session then takes every kind to be drawn. An empty list is a list",
+            "  /// that names none.",
+            "  public var kinds: [Kind]?"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "    writer.set(\"kinds\", .strings(kinds.map(\\.rawValue)))"
+          ],
+          "copy": [
+            "    if let kinds {",
+            "      writer.set(\"kinds\", .strings(kinds.map(\\.rawValue)))",
+            "    }"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "    version: Int, terminal: String, kinds: [Kind], terminalVersion: String? = nil,"
+          ],
+          "copy": [
+            "    version: Int?, terminal: String?, kinds: [Kind]?, terminalVersion: String? = nil,"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "    version = try reader.integer(\"v\")",
+            "    terminal = try reader.string(\"term\")",
+            "    kinds = try reader.array(\"kinds\", \"an array of strings\") { value in"
+          ],
+          "copy": [
+            "    version = try reader.optionalInteger(\"v\")",
+            "    terminal = try reader.optionalString(\"term\")",
+            "    kinds = try reader.optionalArray(\"kinds\", \"an array of strings\") { value in"
+          ]
+        },
+        {
+          "reason": "a `cell` of a `hello` reply that does not fit stays in `otherFields` as it arrived and reads as absent (`tolerant`), so it costs only the `cell`",
+          "original": [
+            "    cell = try reader.optionalDecoded(\"cell\", as: CellSize.self)"
+          ],
+          "copy": [
+            "    cell = reader.tolerant(\"cell\") { try? CellSize(json: $0) }"
+          ]
+        },
+        {
+          "reason": "a `hello` reply with a field missing is the reply, with the field absent, and one with a field of the wrong type, like a `blobs` reply, is kept whole as a reply this package does not read (`.other`), as the Rust SDK keeps a reply with a field of the wrong type; a missing field is read as absent and written back absent, where the Rust SDK fills in a default",
+          "original": [
+            "// swiftlint:enable discouraged_optional_boolean"
+          ],
+          "copy": [
+            "// swiftlint:enable discouraged_optional_boolean discouraged_optional_collection"
+          ]
+        },
+        {
+          "reason": "the doc comment of `BlobsReply` says a reply without `have` is kept as an unknown reply, where the Rust SDK reads it with an empty list",
+          "original": [],
+          "copy": [
+            "///",
+            "/// A reply without `have` is not this reply: ``Reply`` keeps it as an unknown reply,",
+            "/// where the Rust SDK reads it with an empty list."
+          ],
+          "after": "/// The `blobs` reply: the ids asked about that the terminal holds, in the order asked."
+        }
+      ]
     }
   },
   "notMovedUnder": [
@@ -436,6 +899,24 @@
   ],
   "added": {
     "Tests/TernWireTests/NodeEqualityTests.swift": "holds Node's hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order, which the original, with a synthesized equality, needs no test for",
-    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing but CryptoKit, in one file and inside canImport(CryptoKit), a rule of this package"
+    "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing but CryptoKit, in one file and inside canImport(CryptoKit), a rule of this package",
+    "Tests/TernWireTests/EventFitTests.swift": "holds every known event to being kept whole as `.other` when a field has the wrong type or a required field is missing, and to reading as its event once the field is put right, which the original, whose events threw, has no test for",
+    "Tests/TernWireTests/PythonPortTests.swift": "ports the Python and Go SDKs' tests of events and framing, each named in `Tests/ledger.tsv`, which the original does not hold",
+    "Tests/TernWireTests/HelloReplyFitTests.swift": "holds a `hello` reply to being read with any field missing and kept whole with a field of the wrong type, which the original, whose replies threw, has no test for",
+    "Sources/TernWire/Base64Pieces.swift": "writes any piece of a blob's base64 straight from its bytes, for the encoder: the program's half of the wire, which the original, the terminal's half, does not have",
+    "Sources/TernWire/CryptoKitSHA256.swift": "hashes a blob's id with CryptoKit where it exists; the original takes the id from CryptoKit in its terminal target, outside the wire",
+    "Sources/TernWire/ProgramMessageChunker.swift": "a program's message as the strings it writes under the terminal's `apc` limit: the program's half of the wire, which the original, the terminal's half, does not have",
+    "Sources/TernWire/ProgramMessageEncoder.swift": "numbers the chunked messages a program writes: the program's half of the wire, which the original, the terminal's half, does not have",
+    "Sources/TernWire/SHA256Hasher.swift": "the SHA-256 that a blob's id is, one API over CryptoKit and the Swift implementation; the original takes the id from CryptoKit in its terminal target, outside the wire",
+    "Sources/TernWire/SwiftSHA256.swift": "SHA-256 in Swift, for the platforms with no CryptoKit, which the original does not build for",
+    "Sources/TernWire/TerminalStreamDecoder.swift": "splits what a terminal writes into its messages and the bytes between: the program's half of the wire, which the original, the terminal's half, does not have",
+    "Tests/TernWireTests/EncodedMessages.swift": "what the encoding tests share: the oracle's vector lines and a chunker's strings, for tests the original does not hold",
+    "Tests/TernWireTests/EventDecodingPortTests.swift": "ports the Rust SDK's tests of the events a terminal sends, each named in `Tests/ledger.tsv`, which the original does not hold",
+    "Tests/TernWireTests/InputItemsVectorTests.swift": "holds the terminal's stream decoder to the Rust input parser's items for every vector and split, a decoder the original does not have",
+    "Tests/TernWireTests/ProgramMessageEncodingTests.swift": "holds a program's messages encoded whole and chunked to the Rust wire's chunks at every limit, an encoder the original does not have",
+    "Tests/TernWireTests/SHA256BackendTests.swift": "holds the Swift SHA-256 and CryptoKit's to the standard's digests and to each other, a hasher the original does not have",
+    "Tests/TernWireTests/SHA256Tests.swift": "holds a blob's id to the standard's vectors, every length across the block boundaries and the ids a recording names, a hasher the original does not have",
+    "Tests/TernWireTests/TerminalStreamDecoderTests.swift": "holds the terminal's stream decoder to the reference's transport page, a decoder the original does not have",
+    "Tests/TernWireTests/WireEncodingPortTests.swift": "ports the Python SDK's tests of writing a message, each named in `Tests/ledger.tsv`, which the original does not hold"
   }
 }

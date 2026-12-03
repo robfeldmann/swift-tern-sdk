@@ -132,12 +132,25 @@ struct FieldReader {
     try required(optionalDecoded(key, as: type), key, "an object")
   }
 
+  // An array absent from a message is not an empty one: it is written back absent.
+  // swiftlint:disable discouraged_optional_collection
+  /// Takes an array that may be absent, each element read by `element`; a `null` is
+  /// absent.
+  mutating func optionalArray<T>(
+    _ key: String, _ expected: String, _ element: (JSONValue) throws(WireError) -> T?
+  ) throws(WireError) -> [T]? {
+    guard let value = take(key) else {
+      return nil
+    }
+    return try Self.elements(of: value, key, expected, element)
+  }
+  // swiftlint:enable discouraged_optional_collection
+
   /// Takes a required array, each element read by `element`.
   mutating func array<T>(
     _ key: String, _ expected: String, _ element: (JSONValue) throws(WireError) -> T?
   ) throws(WireError) -> [T] {
-    let value = try required(take(key), key, expected)
-    return try Self.elements(of: value, key, expected, element)
+    try required(optionalArray(key, expected, element), key, expected)
   }
 
   /// Takes an array that may be absent or empty, each element read by `element`.

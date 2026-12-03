@@ -183,11 +183,10 @@ struct DocumentShapesTests {
   }
 
   @Test
-  func `a comment with neither a quote nor a comment is malformed`() {
-    #expect(throws: WireError.self) {
-      try TerminalMessage(
-        verb: "e", body: Array(#"{"ev":"comment","sf":"s1","id":"doc","note":"x"}"#.utf8))
-    }
+  func `a comment with neither a quote nor a comment is kept whole`() throws {
+    expectNoDifference(
+      try Self.event(#"{"ev":"comment","sf":"s1","id":"doc","note":"x"}"#),
+      .other(["ev": "comment", "sf": "s1", "id": "doc", "note": "x"]))
   }
 
   @Test

@@ -45,7 +45,7 @@ go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	6	pending
 go	go/tern/session_test.go	TestConnectOptOuts	6	pending
 go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	6	pending
 go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	pending
-go	go/tern/session_test.go	TestEventsCarryNewKindsPayloads	4	pending
+go	go/tern/session_test.go	TestEventsCarryNewKindsPayloads	4	ported	the events of the new kinds carry their payloads
 go	go/tern/session_test.go	TestHandlersRouteEvents	8	pending
 go	go/tern/session_test.go	TestHelloHour12	6	pending
 go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	pending
@@ -78,7 +78,7 @@ go	go/tern/ui/ui_test.go	TestToastSendsActionAndLabel	9	pending
 go	go/tern/ui/ui_test.go	TestUntypedPropsOverride	8	pending
 go	go/tern/ui/ui_test.go	TestWorkKinds	9	pending
 go	go/tern/ui/ui_test.go	TestZeroPropsStayAbsent	9	pending
-python	python/tests/test_design_kinds.py	test_action_events_carry_the_row_item	4	pending
+python	python/tests/test_design_kinds.py	test_action_events_carry_the_row_item	4	ported	an action event carries the row item it names
 python	python/tests/test_design_kinds.py	test_doc_falls_back_to_its_source_without_comments	11	pending
 python	python/tests/test_design_kinds.py	test_kinds_keep_terns_order_with_stats_and_button	9	pending
 python	python/tests/test_design_kinds.py	test_open_sends_font_only_when_given	6	pending
@@ -175,14 +175,14 @@ python	python/tests/test_ui.py	test_untyped_node	8	pending
 python	python/tests/test_ui.py	test_work_kinds_and_slots	9	pending
 python	python/tests/test_wire.py	test_absent_fields_are_omitted_and_null_kept_where_it_means_something	4	ported	absent fields are omitted and null is kept where it means something
 python	python/tests/test_wire.py	test_chunk_ids_are_base36_and_drawn_only_when_chunking	4	ported	an encoder numbers chunked messages in base 36 and short ones not at all
-python	python/tests/test_wire.py	test_doc_events_are_typed	4	pending
-python	python/tests/test_wire.py	test_events_are_typed_and_tolerate_bad_fields	4	pending
+python	python/tests/test_wire.py	test_doc_events_are_typed	4	ported	doc events are typed and carry their text, comments and flags
+python	python/tests/test_wire.py	test_events_are_typed_and_tolerate_bad_fields	4	not applicable	a field of the wrong type keeps the whole event raw, as Rust does
 python	python/tests/test_wire.py	test_json_is_compact_utf8_with_escaped_controls	4	ported	JSON is written compact, in UTF-8, with control characters escaped
-python	python/tests/test_wire.py	test_new_kinds_events_keep_their_payloads	4	pending
+python	python/tests/test_wire.py	test_new_kinds_events_keep_their_payloads	4	ported	events of the new kinds keep their payloads as typed fields
 python	python/tests/test_wire.py	test_oversized_blob_is_refused	4	pending
 python	python/tests/test_wire.py	test_parser_drops_an_oversized_message_and_recovers	4	ported	what follows a message dropped for its size is read
 python	python/tests/test_wire.py	test_parser_holds_partial_paste_end	4	ported	a paste's partial end marker waits for the rest of it
-python	python/tests/test_wire.py	test_split_keeps_body_with_semicolons_and_equals	4	pending
+python	python/tests/test_wire.py	test_split_keeps_body_with_semicolons_and_equals	4	ported	a message body keeps its semicolons and equals signs
 python	python/tests/test_wire.py	test_twelve_ops	4	ported	every operation of a frame is an array that its name leads
 rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	13	pending
 rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	13	pending
