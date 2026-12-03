@@ -5,7 +5,7 @@ description: Where TernWire and its tests came from in swift-tsp, the difference
 
 # Where the wire came from
 
-`TernWire` and `Tests/TernWireTests/` are copies of the wire of swift-tsp, a Swift package for the same protocol: its `Sources/TSPWire/` and `Tests/TSPWireTests/`. swift-tsp is the author's own package and is not published, so its code is his and is MIT here, and `mise run wire:compare` needs a checkout of it that a reader outside the project does not have. Each type keeps its name (`TSPProtocol` among them); only the module's name changes, from `TSPWire` to `TernWire`.
+`TernWire` and `Tests/TernWireTests/` began as copies of the wire of swift-tsp, a Swift package for the same protocol: its `Sources/TSPWire/` and `Tests/TSPWireTests/`, as they were at the commit the list below names. swift-tsp has held no wire since; it depends on this package's. swift-tsp is the author's own package and is not published, so its code is his and is MIT here, and `mise run wire:compare` needs a checkout of it that a reader outside the project does not have. Each type keeps its name (`TSPProtocol` among them); only the module's name changed, from `TSPWire` to `TernWire`.
 
 `scripts/config/wire-origin.json` is the one list of how the copy may differ from its original:
 
@@ -27,7 +27,7 @@ A hunk lists the original's lines, after the renames, and the lines the copy has
 
 The fixtures are compared too. The JSON test suite and the elements program's recordings are the originals' bytes; omp's recordings, the examples' recordings and `gallery/` are not held here (`notMovedUnder`, with one reason each); `Fixtures/README.md` describes only the recordings held here, so it is `own`. A `skip` may only name a folder with no `.swift` file on either side.
 
-Two test files have no original and are listed in `added`: `ImportBoundaryTests`, which holds `TernWire` to importing only Foundation and Synchronization, and `NodeEqualityTests`, which holds `Node`'s hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order.
+Two test files have no original and are listed in `added`: `ImportBoundaryTests`, which holds `TernWire` to importing nothing, and `NodeEqualityTests`, which holds `Node`'s hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order.
 
 ## Comparing
 
@@ -49,4 +49,4 @@ The task reads the original from the commit with `git show`, never from a workin
 
 The line that starts `wire:compare:` counts each status of the files; with a `--rev` other than the list's, a line after it names both commits. The exit status is 0 when every file is `same`, `names alone`, `allowed` or `not moved`, 1 otherwise, and 2 for a wrong call: a source that is no git repository, a commit it lacks, a list that is malformed or whose `skip` hides a Swift file, a file that cannot be read or is not UTF-8.
 
-When swift-tsp changes the wire, copy the changed files, rename them, run the comparison, and list in the file only a difference that is meant to stay. Set `commit` to the new swift-tsp commit once the comparison passes at it. The comparison is not part of the gate, which needs no other repository; `mise run wire:test`, which the gate runs, checks `scripts/compare-wire.py` on a made-up repository.
+The wire is changed here, never in swift-tsp: a file added here is listed in `added`, and a change to a file that was copied is listed as a hunk, each with its reason, so the comparison keeps saying how the wire has grown from what was copied. The comparison is not part of the gate, which needs no other repository; `mise run wire:test`, which the gate runs, checks `scripts/compare-wire.py` on a made-up repository.

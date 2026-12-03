@@ -14,16 +14,16 @@ Only one module exists today.
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `TernWire` | The wire both halves of the protocol share: messages, nodes, frame operations and events, and the framing that carries them on a pty |
 
-The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol` among them). `TernWire` imports nothing, and has its own JSON reader and writer.
+The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol` among them). `TernWire` imports nothing, and has its own JSON reader and writer. Beside the kinds of the protocol's reference, it reads the props of a few roles that [omp](https://github.com/can1357/oh-my-pi), Stencil's coding agent, sends to Tern and the reference does not describe (`omp.tray`, `omp.tape` and their like).
 
 Two more modules are planned and do not exist yet: `TernCore`, a reconciler and a program's session as a value, and `TernSDK`, what a program's author imports.
 
 ## Installation
 
-No release is tagged yet; the first will be 0.1.0. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
+The newest release is 0.1.1. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
 
 ```swift
-.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.1.0")),
+.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.1.1")),
 ```
 
 and, in a target's dependencies:
@@ -41,6 +41,7 @@ What has been proved, and what has not ([the toolchains and CI guide](docs/guide
 - The tests pass on macOS with Swift 6.3.3 and 6.4.2, on Linux with Swift 6.3.3 and 6.4.3, and on Windows with Swift 6.3.3, in CI on every push and in virtual machines on a Mac.
 - `TernWire` builds for the static Linux SDK and for WebAssembly, in CI, with no test run there.
 - Nothing builds the package for iOS.
+- `ProgramStreamDecoder`, which cannot be copied, is `Equatable` only with Swift 6.4 or later, since Swift 6.3 has no such conformance for a noncopyable type.
 
 ## Development
 
