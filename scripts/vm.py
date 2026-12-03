@@ -86,6 +86,7 @@ GRANT_CHECK_TIMEOUT = 180  # the helper without a prompt: `swift` compiles it fi
 GRANT_ASK_TIMEOUT = 300  # the helper with the prompt, which waits for a person's click
 BOOT_TIMEOUT = 600
 SSH_PROBE_TIMEOUT = 30
+SSH_SETTLE_TIMEOUT = 60  # sshd answering a key after its port opened: it may still be starting
 DELIVERY_TIMEOUT = 600
 PROVISION_TIMEOUT = 3600  # one pass: the Visual Studio workload alone takes a long while
 LOCK_TIMEOUT = 2400  # another command of this guest, a test run at most
@@ -1543,6 +1544,53 @@ def load_pins() -> dict:
     return json.loads(WINDOWS_CONFIG.read_text(encoding="utf-8"))
 
 
+def keys_refused(detail: str) -> bool:
+    """Whether what `ssh` printed says sshd answered and took none of our keys."""
+    return "Permission denied" in detail
+
+
+def silent_port_message(name: str, seconds: float) -> str:
+    """What a guest whose port 22 never opened says: what was seen, and the causes that
+    fit it, none of them asserted."""
+    try:
+        seen = f"got the address {windows_ip(name)}"
+    except VMError:
+        seen = "got no address (no lease for its MAC address in /var/db/dhcpd_leases)"
+    return (
+        f"{name} {seen}, and nothing listened on port 22 for {format_duration(seconds)}. "
+        "It may still be booting, which a first boot on this host takes long to do: run "
+        "`mise run vm:windows-provision` again. Or it has no SSH server: in the guest, "
+        "open an elevated PowerShell and run\n"
+        "  Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; "
+        "Set-Service sshd -StartupType Automatic; Start-Service sshd\n"
+        f"then rerun `mise run vm:windows-provision`; it asks for {WINDOWS_USER}'s "
+        "password once and installs its key."
+    )
+
+
+def first_contact(name: str) -> bool:
+    """Reach a guest that may still be booting: true when sshd accepts one of the keys of
+    the SSH config, false when it answers and refuses them all (the password path). A
+    guest whose port 22 stays closed for BOOT_TIMEOUT fails. The key is asked again once
+    the port opens, since a clone trusts the bootstrap keys, and sshd may still be
+    starting when the port opens."""
+    answered, detail = ssh_probe(name)
+    if not answered and not keys_refused(detail):
+        if not wait_for_port(name, 22, BOOT_TIMEOUT):
+            raise VMError(silent_port_message(name, BOOT_TIMEOUT))
+        deadline = time.monotonic() + SSH_SETTLE_TIMEOUT
+        while True:
+            answered, detail = ssh_probe(name)
+            if answered or keys_refused(detail):
+                break
+            if time.monotonic() > deadline:
+                raise VMError(
+                    timeout_message(f"the first SSH login to {name}", SSH_SETTLE_TIMEOUT, detail)
+                )
+            time.sleep(3)
+    return answered
+
+
 def windows_provision(name: str, bootstrap_keys: list[Path]) -> None:
     """Converge the guest on the Swift release `.swift-version` names; reboots as needed."""
     swift_version = floor_swift_version()
@@ -1552,16 +1600,7 @@ def windows_provision(name: str, bootstrap_keys: list[Path]) -> None:
     # A guest imported from a bundle trusts the keys its source did, not ours yet: they
     # let the first run in, and the provisioning script authorizes our own key.
     write_ssh_config(bootstrap_keys)
-    if not ssh_answers(name):
-        if not wait_for_port(name, 22, UTM_TIMEOUT):
-            raise VMError(
-                f"{name} has no SSH server yet. In the guest, open an elevated PowerShell "
-                "and run\n"
-                "  Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; "
-                "Set-Service sshd -StartupType Automatic; Start-Service sshd\n"
-                f"then rerun `mise run vm:windows-provision`; it asks for {WINDOWS_USER}'s "
-                "password once and installs its key."
-            )
+    if not first_contact(name):
         print(f"vm: {name} asks for a password until its key is installed")
     script = f"{WINDOWS_TEMP}/{WINDOWS_PROVISION_SCRIPT.name}"
     key = f"{WINDOWS_TEMP}/{SSH_KEY.name}.pub"
@@ -1729,6 +1768,18 @@ def guest_session(name: str, *, keep: bool, wait_ssh: bool = True) -> Iterator[N
                     if succeeded:
                         raise
                     print(f"vm: could not stop {name}: {error}", file=sys.stderr)
+                    try:
+                        running = guest_running(name)
+                    except VMError:
+                        running = True  # not known to have stopped
+                    if running:
+                        print(
+                            f"vm: {name} is still running: `mise run vm:windows-stop` asks it "
+                            "to shut down again, once it has finished booting; "
+                            "`mise run vm:windows-stop --force` powers it off, which can "
+                            "damage the disk of a Windows that is still booting",
+                            file=sys.stderr,
+                        )
         elif started:
             print(f"vm: {name} is running; `mise run vm:windows-stop --quit` stops it")
 

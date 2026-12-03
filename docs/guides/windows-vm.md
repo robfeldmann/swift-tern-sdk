@@ -48,7 +48,7 @@ mise run vm:windows-snapshot provisioned
 
 `windows-create` copies the bundle into UTM's documents folder (`~/Library/Containers/com.utmapp.UTM/Data/Documents/`) as `swift-tern-sdk-windows-11.utm` with a fresh UUID and MAC address, so the copy and its source can run side by side. UTM finds bundles only when it launches, so `windows-create` stops while UTM.app is open: quit it by hand, then run the task. `windows-delete` leaves the guest's snapshots under `~/.local/share/vms/utm/<guest>/snapshots/` and says so; remove them by hand.
 
-The imported guest trusts the keys its source did. `windows-provision` takes one of them, repeatable, as `--bootstrap-key`, uses it until the guest trusts the package's own key (`~/.config/swift-tern-sdk/vm-key`, generated on first use), and the provisioning script then authorizes that key. A guest with no SSH server yet makes the task stop and print the one command to run in an administrator PowerShell in the guest.
+The imported guest trusts the keys its source did. `windows-provision` takes one of them, repeatable, as `--bootstrap-key`, uses it until the guest trusts the package's own key (`~/.config/swift-tern-sdk/vm-key`, generated on first use), and the provisioning script then authorizes that key. The first boot of a guest with a new network card is slow, so the task waits up to 10 minutes for port 22 to open, then asks for the key again for a minute while sshd finishes starting; a guest that trusts a bootstrap key goes on with it and never asks for a password. Only a guest whose port 22 answers and refuses every key makes the task say that it asks for a password. One whose port 22 stays closed for the 10 minutes makes the task stop and say whether the guest got an address, and that nothing listened; it may still be booting (run the task again), or have no SSH server, for which the message prints the one command to run in an administrator PowerShell in the guest.
 
 ## Provision
 
@@ -122,6 +122,14 @@ UTM.app did not answer the Apple Event in time. The task activated it once, whic
 ### The launch of UTM.app timed out
 
 UTM.app did not check in with macOS within 5 minutes, and the message names what the task saw last: a process that has not checked in, or a record with no process. A UTM.app the task launched is quit with SIGTERM, and the output says so or says what stayed running when that failed; one that was already launching is left alone. An agent does not retry the start. A person looks at what is running (`pgrep -x UTM`), quits it, and runs the task again.
+
+### The guest did not open port 22
+
+`windows-provision` waited 10 minutes and the message says whether the guest got an address. A guest on its first boot with a new network card can take longer than that: run the task again, which waits again. Without an address, check in UTM's window that Windows has started. With an address and nothing listening, sign in at the console and run `Get-Service sshd`; if it is missing, run the command the message prints.
+
+### The task could not stop the guest it started
+
+A task that fails after starting a stopped guest asks it to shut down. A Windows that is still booting can ignore that, and the task then says `is still running` and names the two ways to stop it. `mise run vm:windows-stop` asks again, and works once Windows has finished booting. `mise run vm:windows-stop --force` powers the guest off at once, which can damage the disk of a Windows that is still booting, so it is the last resort; the task never does it by itself.
 
 ### SSH refuses the password after a few weeks
 

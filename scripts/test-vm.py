@@ -504,6 +504,175 @@ class Launch(unittest.TestCase):
             self.assertEqual(vm.UTM_RUN.launched_pid, PID)
 
 
+class FakeGuest:
+    """A guest that is booting, with a clock only `sleep` moves: its DHCP lease appears at
+    `lease_at` and port 22 opens at `port_at` (never when `None`); sshd then resets every
+    connection until `keys_at` and takes the keys from then on (never when `None`, and it
+    refuses them all)."""
+
+    DENIED = "swift@host: Permission denied (publickey,password,keyboard-interactive)."
+    RESET = "kex_exchange_identification: read: Connection reset by peer"
+    CLOSED = "nc: connectx to 192.168.64.7 port 22 (tcp) failed: Connection refused"
+
+    def __init__(
+        self,
+        *,
+        lease_at: float | None = 60,
+        port_at: float | None = None,
+        keys_at: float | None = None,
+    ) -> None:
+        self.lease_at = lease_at
+        self.port_at = port_at
+        self.keys_at = keys_at
+        self.now = 0.0
+        self.stdout = io.StringIO()
+
+    def port_opened(self) -> bool:
+        return self.port_at is not None and self.now >= self.port_at
+
+    def ssh_probe(self, name: str) -> tuple[bool, str]:
+        if not self.port_opened():
+            return False, self.CLOSED
+        if self.keys_at is None:
+            return False, self.DENIED
+        if self.now >= self.keys_at:
+            return True, ""
+        return False, self.RESET
+
+    def windows_ip(self, name: str) -> str:
+        if self.lease_at is None or self.now < self.lease_at:
+            raise vm.VMError(f"no address for {name}")
+        return "192.168.64.7"
+
+    def port_open(self, host: str, port: int) -> bool:
+        return port == 22 and self.port_opened()
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class Provision(unittest.TestCase):
+    NAME = "swift-tern-sdk-windows-11"
+
+    @contextlib.contextmanager
+    def booting(self, **timeline):
+        guest = FakeGuest(**timeline)
+        with contextlib.ExitStack() as stack:
+            for target, value in {
+                "ssh_probe": guest.ssh_probe,
+                "windows_ip": guest.windows_ip,
+                "port_open": guest.port_open,
+                "time": types.SimpleNamespace(
+                    monotonic=guest.monotonic, sleep=guest.sleep
+                ),
+                "floor_swift_version": lambda: "6.3.3",
+                "load_pins": lambda: {},
+                "pin_problems": lambda pins, version: [],
+                "write_ssh_config": lambda keys=None: None,
+                "run": lambda args, **kwargs: subprocess.CompletedProcess(args, 0),
+                "windows_run": lambda *args, **kwargs: types.SimpleNamespace(returncode=0),
+            }.items():
+                stack.enter_context(mock.patch.object(vm, target, value))
+            stack.enter_context(contextlib.redirect_stdout(guest.stdout))
+            yield guest
+
+    def test_a_port_that_opens_after_180_s_and_takes_the_key_goes_on_with_it(self) -> None:
+        with self.booting(port_at=200, keys_at=200) as guest:
+            vm.windows_provision(self.NAME, [])
+            self.assertGreaterEqual(guest.now, 200)
+            output = guest.stdout.getvalue()
+        self.assertNotIn("password", output)
+        self.assertIn("provisioning swift-tern-sdk-windows-11 (pass 1)", output)
+
+    def test_sshd_that_is_still_starting_when_the_port_opens_is_given_time(self) -> None:
+        with self.booting(port_at=100, keys_at=130) as guest:
+            vm.windows_provision(self.NAME, [])
+            output = guest.stdout.getvalue()
+        self.assertNotIn("password", output)
+        self.assertIn("(pass 1)", output)
+
+    def test_a_port_that_opens_and_refuses_every_key_takes_the_password_path(self) -> None:
+        with self.booting(port_at=100) as guest:
+            vm.windows_provision(self.NAME, [])
+            output = guest.stdout.getvalue()
+        self.assertIn("asks for a password until its key is installed", output)
+        self.assertIn("(pass 1)", output)
+
+    def test_a_guest_that_takes_the_key_at_once_waits_for_nothing(self) -> None:
+        with self.booting(port_at=0, keys_at=0) as guest:
+            self.assertTrue(vm.first_contact(self.NAME))
+            self.assertEqual(guest.now, 0)
+
+    def test_a_sshd_that_never_settles_fails_naming_what_it_said(self) -> None:
+        with self.booting(port_at=100, keys_at=10**9) as guest:
+            with self.assertRaises(vm.VMError) as raised:
+                vm.first_contact(self.NAME)
+        self.assertIn(
+            "the first SSH login to swift-tern-sdk-windows-11 timed out after 60 s; "
+            + FakeGuest.RESET,
+            str(raised.exception),
+        )
+
+    def test_a_port_that_never_opens_says_what_was_seen_and_asserts_no_cause(self) -> None:
+        with self.booting(lease_at=60) as guest:
+            with self.assertRaises(vm.VMError) as raised:
+                vm.windows_provision(self.NAME, [])
+            self.assertGreater(guest.now, vm.BOOT_TIMEOUT)
+        message = str(raised.exception)
+        self.assertIn("got the address 192.168.64.7", message)
+        self.assertIn("nothing listened on port 22 for 10 min", message)
+        self.assertIn("may still be booting", message)
+        self.assertIn("run `mise run vm:windows-provision` again", message)
+        self.assertIn("Add-WindowsCapability", message)
+        self.assertNotIn("has no SSH server yet", message)
+
+    def test_a_guest_with_no_lease_says_it_got_no_address(self) -> None:
+        with self.booting(lease_at=None):
+            with self.assertRaises(vm.VMError) as raised:
+                vm.first_contact(self.NAME)
+        self.assertIn("got no address", str(raised.exception))
+        self.assertIn("nothing listened on port 22 for 10 min", str(raised.exception))
+
+
+class FailedStop(unittest.TestCase):
+    NAME = "swift-tern-sdk-windows-11"
+
+    def fail(self, running) -> tuple[str, mock.Mock]:
+        stderr = io.StringIO()
+        stop = mock.Mock(side_effect=vm.VMError("waiting for the guest to stop timed out after 3 min"))
+        with (
+            mock.patch.object(vm, "guest_running", side_effect=running),
+            mock.patch.object(vm, "windows_start"),
+            mock.patch.object(vm, "windows_stop", stop),
+            contextlib.redirect_stderr(stderr),
+            self.assertRaises(vm.VMError),
+            vm.guest_session(self.NAME, keep=False, wait_ssh=False),
+        ):
+            raise vm.VMError("the run failed")
+        return stderr.getvalue(), stop
+
+    def test_a_guest_that_could_not_be_stopped_says_how_to_stop_it(self) -> None:
+        text, stop = self.fail([False, True])
+        stop.assert_called_once_with(self.NAME)  # asked to shut down, never forced
+        self.assertIn(f"could not stop {self.NAME}: waiting for the guest to stop", text)
+        self.assertIn(f"{self.NAME} is still running", text)
+        self.assertIn("`mise run vm:windows-stop` asks it to shut down again", text)
+        self.assertIn("`mise run vm:windows-stop --force` powers it off", text)
+        self.assertIn("damage the disk of a Windows that is still booting", text)
+
+    def test_a_guest_that_stopped_after_all_says_nothing_more(self) -> None:
+        text, _ = self.fail([False, False])
+        self.assertIn("could not stop", text)
+        self.assertNotIn("still running", text)
+
+    def test_a_guest_whose_state_is_unknown_is_called_still_running(self) -> None:
+        text, _ = self.fail([False, vm.VMError("lsof failed")])
+        self.assertIn("is still running", text)
+
+
 class Options(unittest.TestCase):
     def test_leading_pairs_are_taken_in_any_order(self) -> None:
         remote = ["--timeout", "10", "--name", "swift-tern-sdk-x", "--filter", "Framing"]
