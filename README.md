@@ -18,7 +18,7 @@ Two more modules are planned and do not exist yet: `TernCore`, a reconciler and 
 
 ## Requirements
 
-Swift 6.3 or later, in Swift 6 language mode, on macOS 26 or iOS 26 or later, and on Linux and Windows. The package is built for the static Linux SDK and for WebAssembly, and CI is written to build all of these (`docs/guides/toolchains.md` says which it has proved).
+Swift 6.3 or later, in Swift 6 language mode, on macOS 26 or iOS 26 or later, and on Linux and Windows. The package is built for the static Linux SDK and for WebAssembly, and CI is written to build all of these ([the toolchains and CI guide](docs/guides/toolchains-and-ci.md) says which it has proved).
 
 ## Development
 
