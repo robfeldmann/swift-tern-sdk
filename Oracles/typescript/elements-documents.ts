@@ -21,8 +21,9 @@
 // Each line is {"page", "recording", "surface", "mode", "frames", "document"}: the page's
 // name, the recording's, the id and the mode of the surface its `o` message opened, the
 // number of frames replayed, and the document after the last frame, `{"main", "dock",
-// "layer"}` of wire nodes (`id`, `k`, then `p` and `c` when not empty) or null. The close
-// message that ends every recording is not applied.
+// "layer"} of wire nodes (`id`, `k`, then `p` and `c` when not empty) or null: the document
+// a terminal holds, so a prop a node was sent as null is absent. The close message that
+// ends every recording is not applied.
 
 const sdk = process.argv[2];
 const count = Number(process.argv[3]);
@@ -80,7 +81,9 @@ function toNode(page: string, wire: Json): Node {
   if (typeof wire !== 'object' || wire === null || Array.isArray(wire)) fail(page, 'a node is not an object');
   const { id, k, p, c } = wire as { [key: string]: Json };
   if (typeof id !== 'string' || typeof k !== 'string') fail(page, 'a node has no id or kind');
-  const props = (p ?? {}) as Props;
+  // A null prop is dropped, as if absent (`protocol/documents.md`), as `set` does.
+  const props: Props = {};
+  for (const [key, value] of Object.entries((p ?? {}) as Props)) if (value !== null) props[key] = value;
   const children = ((c ?? []) as Json[]).map(child => toNode(page, child));
   return { id, k, p: props, c: children };
 }

@@ -811,14 +811,55 @@ def elements_document(line: object) -> str | None:
         return problem
     if line["document"]["main"] is None:
         return '"document"."main" is null'
+    return document_problem(line["document"])
+
+
+def document_problem(document: dict) -> str | None:
+    """What a terminal holds that a wire node of a page cannot: the root of a region has
+    the region's name for its id, ids are unique in the document, no node holds an empty
+    `p`, and no prop is null (a null prop is absent in the document)."""
+    seen: set[str] = set()
+
+    def walk(node: dict) -> str | None:
+        if not (is_string(node.get("id")) and node["id"]):
+            return f"a {node.get('k')} node has no id"
+        if node["id"] in seen:
+            return f'the id "{node["id"]}" is used twice'
+        seen.add(node["id"])
+        props = node.get("p")
+        if props is not None and not props:
+            return f'"{node["id"]}" holds an empty `p`'
+        for key, value in (props or {}).items():
+            if value is None:
+                return f'"{node["id"]}" holds a null prop `{key}`'
+        for child in node.get("c", []):
+            if (problem := walk(child)) is not None:
+                return problem
+        return None
+
+    for region, root in document.items():
+        if root is None:
+            continue
+        if root.get("id") != region:
+            return f'the root of "{region}" has the id "{root.get("id")}", not "{region}"'
+        if (problem := walk(root)) is not None:
+            return f'"document"."{region}": {problem}'
     return None
+
+
+# Rust's `char::is_whitespace`, the Unicode White_Space property.
+RUST_WHITESPACE = frozenset(
+    [*range(0x09, 0x0E), 0x20, 0x85, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
+)
 
 
 def plain_text(port: str) -> Callable[[object], str | None]:
     """The check of a line of `port`'s plain text: {"name", "group", "follow", "cols",
-    "text"}, with the text as a string. The Rust port ends every line it writes with a
-    newline, so its text is empty or ends with one; the TypeScript port's has none to
-    end with."""
+    "text"}, with the text as a string. Each port's rule for its lines, stated once:
+    Rust ends every line it writes with a newline, so its text is empty or ends with
+    one, and no line ends in a character of the Unicode White_Space property; TypeScript
+    joins its lines with newlines, so its text ends with one only when its last line is
+    empty, and no line ends in a space or a tab."""
 
     def check_line(line: object) -> str | None:
         keys = ["name", "group", "follow", "cols", "text"]
@@ -834,8 +875,15 @@ def plain_text(port: str) -> Callable[[object], str | None]:
             return '"cols" is not a count'
         if not is_string(line["text"]):
             return '"text" is not a string'
-        if port == "rust" and line["text"] and not line["text"].endswith("\n"):
-            return '"text" does not end with the newline the Rust port ends its lines with'
+        text = line["text"]
+        if port == "rust":
+            if text and not text.endswith("\n"):
+                return '"text" does not end with the newline the Rust port ends its lines with'
+            written = text[:-1].split("\n") if text else []
+            if any(row and ord(row[-1]) in RUST_WHITESPACE for row in written):
+                return '"text" has a line that ends in white space, which the Rust port drops'
+        elif any(row.endswith((" ", "\t")) for row in text.split("\n")):
+            return '"text" has a line that ends in a space or a tab, which the TypeScript port drops'
         return None
 
     return check_line

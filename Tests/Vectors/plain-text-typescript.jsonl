@@ -31,9 +31,9 @@
 {"name":"spec-stats","group":"spec","follow":"rust","cols":40,"text":"Requests: 1.2k (+3%)  ·  Errors: 0  ·  p95: 182 ms (slow)"}
 {"name":"spec-stats","group":"spec","follow":"rust","cols":80,"text":"Requests: 1.2k (+3%)  ·  Errors: 0  ·  p95: 182 ms (slow)"}
 {"name":"spec-stats","group":"spec","follow":"rust","cols":120,"text":"Requests: 1.2k (+3%)  ·  Errors: 0  ·  p95: 182 ms (slow)"}
-{"name":"spec-table-cells","group":"spec","follow":"typescript","cols":40,"text":"Name    Action     Trend  State\napi     [Restart]  ▁█▅    live\nworker  [Promote]  █▁█    down"}
-{"name":"spec-table-cells","group":"spec","follow":"typescript","cols":80,"text":"Name    Action     Trend  State\napi     [Restart]  ▁█▅    live\nworker  [Promote]  █▁█    down"}
-{"name":"spec-table-cells","group":"spec","follow":"typescript","cols":120,"text":"Name    Action     Trend  State\napi     [Restart]  ▁█▅    live\nworker  [Promote]  █▁█    down"}
+{"name":"spec-table-cells","group":"spec","follow":"rust","cols":40,"text":"Name    Action     Trend  State\napi     [Restart]  ▁█▅    live\nworker  [Promote]  █▁█    down"}
+{"name":"spec-table-cells","group":"spec","follow":"rust","cols":80,"text":"Name    Action     Trend  State\napi     [Restart]  ▁█▅    live\nworker  [Promote]  █▁█    down"}
+{"name":"spec-table-cells","group":"spec","follow":"rust","cols":120,"text":"Name    Action     Trend  State\napi     [Restart]  ▁█▅    live\nworker  [Promote]  █▁█    down"}
 {"name":"spec-json","group":"spec","follow":"rust","cols":40,"text":"{\n  \"name\": \"tsp\",\n  \"tags\": [\n    \"a\",\n    \"b\"\n  ],\n  \"nested\": {\n    \"on\": true,\n    \"n\": null\n  }\n}"}
 {"name":"spec-json","group":"spec","follow":"rust","cols":80,"text":"{\n  \"name\": \"tsp\",\n  \"tags\": [\n    \"a\",\n    \"b\"\n  ],\n  \"nested\": {\n    \"on\": true,\n    \"n\": null\n  }\n}"}
 {"name":"spec-json","group":"spec","follow":"rust","cols":120,"text":"{\n  \"name\": \"tsp\",\n  \"tags\": [\n    \"a\",\n    \"b\"\n  ],\n  \"nested\": {\n    \"on\": true,\n    \"n\": null\n  }\n}"}
@@ -130,6 +130,39 @@
 {"name":"table","group":"data","follow":"rust","cols":40,"text":"Name      N  Bar\nalpha     1  [##------] 25%  ▁█▅\nbeta     22  [--------]      ▃▆   new\ngamma  [Go]                       [Run]\n                             txt  5\n\nx  y\nA\nNothing here\nA\n1\nNo rows prop\nA\n"}
 {"name":"table","group":"data","follow":"rust","cols":80,"text":"Name      N  Bar\nalpha     1  [##------] 25%  ▁█▅\nbeta     22  [--------]      ▃▆   new\ngamma  [Go]                       [Run]\n                             txt  5\n\nx  y\nA\nNothing here\nA\n1\nNo rows prop\nA\n"}
 {"name":"table","group":"data","follow":"rust","cols":120,"text":"Name      N  Bar\nalpha     1  [##------] 25%  ▁█▅\nbeta     22  [--------]      ▃▆   new\ngamma  [Go]                       [Run]\n                             txt  5\n\nx  y\nA\nNothing here\nA\n1\nNo rows prop\nA\n"}
+{"name":"table-dot-cell","group":"data","follow":"rust","cols":40,"text":"Name      State\n● api     up\n● legacy  off\n●         down"}
+{"name":"table-dot-cell","group":"data","follow":"rust","cols":80,"text":"Name      State\n● api     up\n● legacy  off\n●         down"}
+{"name":"table-dot-cell","group":"data","follow":"rust","cols":120,"text":"Name      State\n● api     up\n● legacy  off\n●         down"}
+{"name":"image-children","group":"data","follow":"rust","cols":40,"text":"[Meadow]\nafter"}
+{"name":"image-children","group":"data","follow":"rust","cols":80,"text":"[Meadow]\nafter"}
+{"name":"image-children","group":"data","follow":"rust","cols":120,"text":"[Meadow]\nafter"}
+{"name":"table-meter-parts","group":"data","follow":"rust","cols":40,"text":"Name        Usage\nonly parts  [######--] 70%\nvalue       [######--] 80%\nempty       [--------]"}
+{"name":"table-meter-parts","group":"data","follow":"rust","cols":80,"text":"Name        Usage\nonly parts  [######--] 70%\nvalue       [######--] 80%\nempty       [--------]"}
+{"name":"table-meter-parts","group":"data","follow":"rust","cols":120,"text":"Name        Usage\nonly parts  [######--] 70%\nvalue       [######--] 80%\nempty       [--------]"}
+{"name":"chart-labels","group":"data","follow":"rust","cols":40,"text":"Mon Tue 5\n1 2.5\n\nwith a summary"}
+{"name":"chart-labels","group":"data","follow":"rust","cols":80,"text":"Mon Tue 5\n1 2.5\n\nwith a summary"}
+{"name":"chart-labels","group":"data","follow":"rust","cols":120,"text":"Mon Tue 5\n1 2.5\n\nwith a summary"}
+{"name":"icon-aria","group":"data","follow":"rust","cols":40,"text":"after\n\nnext"}
+{"name":"icon-aria","group":"data","follow":"rust","cols":80,"text":"after\n\nnext"}
+{"name":"icon-aria","group":"data","follow":"rust","cols":120,"text":"after\n\nnext"}
+{"name":"button-title","group":"inline","follow":"rust","cols":40,"text":"[Other choices] [Save] []\n[Previous] [Today] [Next]"}
+{"name":"button-title","group":"inline","follow":"rust","cols":80,"text":"[Other choices] [Save] []\n[Previous] [Today] [Next]"}
+{"name":"button-title","group":"inline","follow":"rust","cols":120,"text":"[Other choices] [Save] []\n[Previous] [Today] [Next]"}
+{"name":"card-status-row","group":"layout","follow":"rust","cols":40,"text":"untoned (running) Body done one (done) Body no status Body tone (error) Body\nalone (pending)\n  Body"}
+{"name":"card-status-row","group":"layout","follow":"rust","cols":80,"text":"untoned (running) Body done one (done) Body no status Body tone (error) Body\nalone (pending)\n  Body"}
+{"name":"card-status-row","group":"layout","follow":"rust","cols":120,"text":"untoned (running) Body done one (done) Body no status Body tone (error) Body\nalone (pending)\n  Body"}
+{"name":"elapsed-formats","group":"inline","follow":"rust","cols":40,"text":"0:30\n1:02:05\n1h 02m\n1h 02m\n13s"}
+{"name":"elapsed-formats","group":"inline","follow":"rust","cols":80,"text":"0:30\n1:02:05\n1h 02m\n1h 02m\n13s"}
+{"name":"elapsed-formats","group":"inline","follow":"rust","cols":120,"text":"0:30\n1:02:05\n1h 02m\n1h 02m\n13s"}
+{"name":"picker-subtitle","group":"lists","follow":"rust","cols":40,"text":"Jobs acme-api\n  - build\n  - deploy\nOnly title\n  - x"}
+{"name":"picker-subtitle","group":"lists","follow":"rust","cols":80,"text":"Jobs acme-api\n  - build\n  - deploy\nOnly title\n  - x"}
+{"name":"picker-subtitle","group":"lists","follow":"rust","cols":120,"text":"Jobs acme-api\n  - build\n  - deploy\nOnly title\n  - x"}
+{"name":"code-blocks","group":"text","follow":"rust","cols":40,"text":"a = 1\nb = 2\n\nafter code\n```mermaid\ngraph LR\n```\n\nafter md\nno newline\nafter\ncarriage\rover\nabc\b\bXY\n\nafter ansi"}
+{"name":"code-blocks","group":"text","follow":"rust","cols":80,"text":"a = 1\nb = 2\n\nafter code\n```mermaid\ngraph LR\n```\n\nafter md\nno newline\nafter\ncarriage\rover\nabc\b\bXY\n\nafter ansi"}
+{"name":"code-blocks","group":"text","follow":"rust","cols":120,"text":"a = 1\nb = 2\n\nafter code\n```mermaid\ngraph LR\n```\n\nafter md\nno newline\nafter\ncarriage\rover\nabc\b\bXY\n\nafter ansi"}
+{"name":"unknown-kind-children","group":"work","follow":"rust","cols":40,"text":"acme  api-1  1/1\nafter"}
+{"name":"unknown-kind-children","group":"work","follow":"rust","cols":80,"text":"acme  api-1  1/1\nafter"}
+{"name":"unknown-kind-children","group":"work","follow":"rust","cols":120,"text":"acme  api-1  1/1\nafter"}
 {"name":"tree-json","group":"data","follow":"rust","cols":40,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
 {"name":"tree-json","group":"data","follow":"rust","cols":80,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
 {"name":"tree-json","group":"data","follow":"rust","cols":120,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
