@@ -1,0 +1,6 @@
+# Recordings are bytes a program wrote: never converted, never diffed as text.
+*.raw binary
+*.jsonl -text
+# JSONTestSuite's parsing cases test a JSON reader byte for byte, invalid UTF-8,
+# UTF-16, missing final newlines and stray whitespace included.
+Tests/**/Fixtures/JSONTestSuite/** binary

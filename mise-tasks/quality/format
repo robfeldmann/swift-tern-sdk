@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Apply every fix in one order: SwiftLint corrections, swift-format, rumdl, taplo"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+hk fix --all
+echo "✅ Formatting completed"

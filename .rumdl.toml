@@ -1,0 +1,4 @@
+[global]
+# Prose is one paragraph per line; line length is not a gate. Frontmatter and task
+# checkboxes are workspace syntax.
+disable = ["MD003", "MD013", "MD025", "MD049", "MD052", "MD076"]

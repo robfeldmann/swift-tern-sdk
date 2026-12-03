@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# IWE app state (indexes, history, snapshots); docs/.iwe/config.toml stays tracked
+docs/.iwe/app/
+
+# SwiftLint cache
+.swiftlint.yml.cache
+
+# swift-format cache
+.swift-format-cache/
+
+# Swift Package Manager; a library leaves its dependencies' versions to its dependents
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode's per-user state
+xcuserdata/
+
+# Machine-local files
+mise.local.toml
+AGENTS.local.md
+.env

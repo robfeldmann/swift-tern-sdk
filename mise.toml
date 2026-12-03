@@ -1,0 +1,33 @@
+# Repository tools, tasks, and environment. `mise install` provides every tool below at
+# the versions mise.lock records; `mise run <task>` (or an activated shell) runs the tasks
+# in mise-tasks/ (`mise tasks` lists them). Versions move with `mise upgrade`.
+min_version = "2026.10.0"
+
+[settings]
+lockfile = true
+lockfile_platforms = ["macos-arm64", "linux-x64", "linux-arm64"]
+pipx.uvx = true
+
+[tools]
+# Swift itself and swift-format come from the Xcode that DEVELOPER_DIR selects below
+# (scripts/swift-format.sh) on macOS, and from the toolchain .swift-version names elsewhere.
+swiftlint = "0.65.1"
+rumdl = "0.3.2"
+"pipx:codespell" = "2.4.3"
+shellcheck = "0.11.0"
+"aqua:tamasfe/taplo" = "0.10.0"
+hk = "2.11.1"
+"github:iwe-org/iwe" = { version = "0.33.0", version_prefix = "iwe-v" }
+# scripts/check-iwe.py.
+python = "3.15.1"
+# mise installs the pipx tools (codespell) with uv, which a fresh machine does not have.
+uv = "0.13.5"
+
+[env]
+# Swift 6.3 (.swift-version) is the one Xcode 26.6 ships, the floor every task builds with:
+# its xcodes install name, then GitHub's runner-image name, then whatever is selected.
+# `mise run test:swift-6.4` runs the tests with Xcode 27.x instead.
+DEVELOPER_DIR = "{% if os() == 'macos' %}{% if '/Applications/Xcode-26.6.0.app' is dir %}/Applications/Xcode-26.6.0.app/Contents/Developer{% elif '/Applications/Xcode_26.6.app' is dir %}/Applications/Xcode_26.6.app/Contents/Developer{% else %}{{ exec(command='xcode-select -p') }}{% endif %}{% endif %}"
+
+[task_config]
+includes = ["mise-tasks"]

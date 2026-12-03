@@ -1,0 +1,100 @@
+amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.pkl"
+
+// Repository checks. Each file-level check is one step, declared once with the files it
+// applies to: the pre-commit hook runs the steps on the staged files, `hk check` on the
+// changed ones, and `hk check --all` on every file, which is how `mise run quality:lint`
+// runs them. The pre-commit hook never rewrites staged content; `hk fix` applies the
+// fixes on demand. Commit subjects are checked by the owner's shared Conventional Commits
+// hook (`git config --local hook.conventional-commit.enabled true`).
+
+local swiftFiles = List("Sources/**/*.swift", "Tests/**/*.swift", "Package.swift")
+
+// SwiftLint's corrections come first: swift-format then settles the layout they leave.
+local swiftlint = new Step {
+  glob = swiftFiles
+  check = "swiftlint lint --strict --config .swiftlint.yml {{files}}"
+  fix = "swiftlint lint --fix --quiet --config .swiftlint.yml {{files}}"
+}
+
+// The selected Xcode's swift-format (scripts/swift-format.sh); `--strict` makes every
+// finding fail.
+local swiftFormat = new Step {
+  glob = swiftFiles
+  depends = "swiftlint"
+  check = "scripts/swift-format.sh lint --strict --configuration .swift-format {{files}}"
+  fix = "scripts/swift-format.sh format --configuration .swift-format --in-place {{files}}"
+}
+
+local rumdl = new Step {
+  glob = List("**/*.md")
+  exclude = List("Tests/**/Fixtures/**")
+  check = "rumdl check {{files}}"
+  // rumdl returns 1 when it fixed findings; re-check so unfixable violations are
+  // reported rather than passing as a successful fix.
+  fix = """
+    status=0
+    rumdl check --fix {{files}} || status=$?
+    if [ "$status" -gt 1 ]; then exit "$status"; fi
+    rumdl check {{files}}
+    """
+}
+
+local taplo = new Step {
+  glob = List("**/*.toml")
+  check = "taplo fmt --check {{files}}"
+  fix = "taplo fmt {{files}}"
+}
+
+local shellcheck = new Step {
+  glob = List("scripts/**/*.sh", "mise-tasks/**/*")
+  check = "shellcheck --external-sources {{files}}"
+}
+
+// Every text file but the fixtures: recordings, which hold what a program sent, and
+// JSONTestSuite's cases, which test a reader byte for byte.
+local codespell = new Step {
+  glob = List("**/*")
+  exclude = List("Tests/**/Fixtures/**")
+  check = "codespell --config .codespellrc {{files}}"
+}
+
+// The docs workspace is checked whole, whichever page changed: its schemas, that
+// `iwe normalize` would change nothing, and its local links. It normalizes after rumdl has
+// fixed the pages, so no two fixes write one file.
+local iwe = new Step {
+  glob = List("docs/**/*.md", "docs/**/*.yaml")
+  depends = "rumdl"
+  check_first = false
+  check = "scripts/check-iwe.py"
+  fix = "scripts/check-iwe.py --fix"
+}
+
+local fixSteps = new Mapping<String, Step | Group> {
+  ["swiftlint"] = swiftlint
+  ["swift-format"] = swiftFormat
+  ["rumdl"] = rumdl
+  ["taplo"] = taplo
+  ["iwe"] = iwe
+}
+
+local checkSteps = new Mapping<String, Step | Group> {
+  ...fixSteps
+  ["shellcheck"] = shellcheck
+  ["codespell"] = codespell
+}
+
+hooks {
+  ["check"] {
+    steps = checkSteps
+  }
+  ["fix"] {
+    fix = true
+    steps = fixSteps
+  }
+  ["pre-commit"] {
+    // Never rewrite a commit's staged content. Run `hk fix` first.
+    fix = false
+    stash = "git"
+    steps = checkSteps
+  }
+}

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests with Swift 6.4 from Xcode 27.x, in a build folder of its own (pass `-- --filter <name>` for some of them)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  # The Xcode's xcodes install name, then GitHub's runner-image name.
+  for candidate in /Applications/Xcode-27.2.0.app /Applications/Xcode_27.2.app; do
+    if [[ -d "$candidate" ]]; then
+      export DEVELOPER_DIR="$candidate/Contents/Developer"
+      break
+    fi
+  done
+  if [[ "$DEVELOPER_DIR" != *"Xcode"*27* ]]; then
+    echo "error: Xcode 27.2 is not in /Applications; install it to run the Swift 6.4 tests" >&2
+    exit 1
+  fi
+fi
+swift --version
+swift test --scratch-path .build/swift-6.4 "$@"

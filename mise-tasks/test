@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests with Swift 6.3, the floor (pass `-- --filter <name>` for some of them)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+swift test "$@"
