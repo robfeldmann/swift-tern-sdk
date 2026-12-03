@@ -328,15 +328,16 @@ public struct ProgramStreamDecoder: ~Copyable {
 #endif
 
 extension ProgramStreamDecoder {
-  /// A message's verb and parameters, and where its body starts.
-  private struct Head {
+  /// A message's verb and parameters, and where its body starts; the terminal's stream
+  /// reads its messages' heads the same way.
+  struct Head {
     var verb: String
     var parameters: [Parameter] = []
     var bodyStart: Int
 
-    /// Reads the head of `bytes`, a message after `ESC _ tsp;`; `nil` when it has no
-    /// verb, or one that is not UTF-8. A message with no `;` after its verb has an empty
-    /// body.
+    /// Reads the head of `bytes`, a message after `ESC _ tsp;` (or `ESC ] 877;tsp;`);
+    /// `nil` when it has no verb, or one that is not UTF-8. A message with no `;` after
+    /// its verb has an empty body.
     init?(_ bytes: Span<UInt8>) {
       var end = 0
       while end < bytes.count, bytes[end] != UInt8(ascii: ";") {
