@@ -1,6 +1,6 @@
 port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
-go	go/tern/example_test.go	ExampleConnect	6	pending
+go	go/tern/example_test.go	ExampleConnect	10	pending
 go	go/tern/example_test.go	ExampleHandlers	8	pending
 go	go/tern/example_test.go	ExampleParser	10	pending
 go	go/tern/example_test.go	ExamplePlain	11	pending
@@ -21,40 +21,40 @@ go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	pending
 go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	pending
 go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	pending
 go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	pending
-go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	6	pending
-go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	pending
+go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	6	ported	a refused ack frame is sent again, with the same sequence, by the next call
+go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
-go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	pending
-go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	6	pending
-go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	6	pending
-go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	6	pending
-go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	6	pending
-go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	6	pending
-go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	6	pending
-go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	6	pending
+go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a query that timed out hands its late reply to the next query
+go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	pending
+go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	pending
+go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	6	ported	close attempts x even when its final frame is refused
+go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	6	ported	refused frames keep their view and focus, and the sequence is not spent
+go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	6	ported	a DA1 answer before the reply ends the handshake, and a reply first goes on
+go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	6	ported	a lone escape comes back as bytes when the wait for the rest runs out
+go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	pending
 go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	pending
 go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	pending
 go	go/tern/session_test.go	TestAsk	11	pending
-go	go/tern/session_test.go	TestBlobs	6	pending
-go	go/tern/session_test.go	TestCloseSequence	6	pending
-go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	6	pending
-go	go/tern/session_test.go	TestConnectHandshake	6	pending
-go	go/tern/session_test.go	TestConnectInTmux	6	pending
-go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	6	pending
-go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	6	pending
-go	go/tern/session_test.go	TestConnectOptOuts	6	pending
-go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	6	pending
-go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	pending
+go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
+go	go/tern/session_test.go	TestCloseSequence	6	ported	close sends the pending frame, then each surface's close in the order they opened
+go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	6	ported	a DA1 answer before the reply means no TSP
+go	go/tern/session_test.go	TestConnectHandshake	6	ported	the hello query carries the program's features and the reply sets the capabilities
+go	go/tern/session_test.go	TestConnectInTmux	10	pending
+go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	10	pending
+go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	10	pending
+go	go/tern/session_test.go	TestConnectOptOuts	10	pending
+go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	6	ported	silence ends the handshake when the wait runs out
+go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	ported	four renders under two credits go out as two frames and one coalesced
 go	go/tern/session_test.go	TestEventsCarryNewKindsPayloads	4	ported	the events of the new kinds carry their payloads
 go	go/tern/session_test.go	TestHandlersRouteEvents	8	pending
-go	go/tern/session_test.go	TestHelloHour12	6	pending
-go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	pending
+go	go/tern/session_test.go	TestHelloHour12	6	ported	hour12 follows the hello and defaults to the 24-hour clock
+go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	ported	a surface that does not listen sends every render at once and closes kept
 go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	pending
 go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	pending
 go	go/tern/session_test.go	TestPrint	11	pending
 go	go/tern/session_test.go	TestPrintFallback	11	pending
-go	go/tern/session_test.go	TestProbe	6	pending
-go	go/tern/session_test.go	TestResizeAndGone	6	pending
+go	go/tern/session_test.go	TestProbe	10	pending
+go	go/tern/session_test.go	TestResizeAndGone	6	ported	a resize updates the capabilities and a gone closes the surface
 go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	pending
 go	go/tern/ui/ui_test.go	TestAgentStates	9	pending
 go	go/tern/ui/ui_test.go	TestCodeWashAndFolds	9	pending
