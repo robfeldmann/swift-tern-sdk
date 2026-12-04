@@ -5,23 +5,23 @@ description: The Linux guest the package's tests run in on this Mac, how Lima ma
 
 # The Linux guest
 
-`mise run vm:linux-check` runs the package's tests on Linux, in a [Lima](https://lima-vm.io/) guest on this Mac. `scripts/vm.py` drives it; the `vm:` tasks in `mise-tasks/vm/` call that script. The guest is a place to prove the package on Linux before CI does, and it is separate from the gate: `mise run check` never starts it. The Windows guest, which UTM runs and the same script drives, has [its own guide](windows-vm.md).
+`mise run vm:linux-check` runs the package's tests on Linux, and `core-example` against a scripted terminal on a pseudo-terminal, in a [Lima](https://lima-vm.io/) guest on this Mac. `scripts/vm.py` drives it; the `vm:` tasks in `mise-tasks/vm/` call that script. The guest is a place to prove the package on Linux before CI does, and it is separate from the gate: `mise run check` never starts it. The Windows guest, which UTM runs and the same script drives, has [its own guide](windows-vm.md).
 
 Requirements: an Apple silicon Mac and `limactl` (`brew install lima`; Lima 2.0 or later).
 
 ## Tasks
 
-| Task                                | What it does                                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `mise run vm:linux-check`           | Runs `swift test` in the guest with the floor's Swift (`.swift-version`) and exits with its status  |
-| `mise run vm:linux-check-swift-6.4` | The same with Swift 6.4, which swiftly installs in the guest on first use                           |
-| `mise run vm:linux-delete`          | Deletes the guest and its disk; one that does not exist is reported, not an error                   |
-| `mise run vm:linux-ssh`             | Opens a shell in the guest, or runs the command after `--` there; starts the guest if it is stopped |
-| `mise run vm:linux-start`           | Creates the guest on first use, then starts it                                                      |
-| `mise run vm:linux-stop`            | Stops the guest; one that is already stopped is reported, not an error                              |
-| `mise run vm:status`                | Lists the Lima guests under `LIMA_HOME`, and the UTM guests of the Windows guide                    |
+| Task                                | What it does                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run vm:linux-check`           | Runs `swift test`, then `scripts/core-example-check.py`, in the guest with the floor's Swift (`.swift-version`); exits with the status of the first to fail |
+| `mise run vm:linux-check-swift-6.4` | The same with Swift 6.4, which swiftly installs in the guest on first use                                                                                   |
+| `mise run vm:linux-delete`          | Deletes the guest and its disk; one that does not exist is reported, not an error                                                                           |
+| `mise run vm:linux-ssh`             | Opens a shell in the guest, or runs the command after `--` there; starts the guest if it is stopped                                                         |
+| `mise run vm:linux-start`           | Creates the guest on first use, then starts it                                                                                                              |
+| `mise run vm:linux-stop`            | Stops the guest; one that is already stopped is reported, not an error                                                                                      |
+| `mise run vm:status`                | Lists the Lima guests under `LIMA_HOME`, and the UTM guests of the Windows guide                                                                            |
 
-Arguments after `--` reach `swift test`: `mise run vm:linux-check -- --filter FramingTests`. A check starts a stopped guest and stops it again when it ends, whether the start fails, the tests fail or the run is killed with `SIGINT`, `SIGTERM` or `SIGHUP`; a guest that was already running stays running (`SIGKILL` cannot be caught, so `mise run vm:linux-stop` stops what it leaves). Like `mise run test` and `mise run test-swift-6.4`, each check prints `swift --version` and fails unless it names the major and minor of the release it was asked for, so a run cannot pass on another compiler.
+Arguments after `--` reach `swift test`: `mise run vm:linux-check -- --filter FramingTests`; a run with arguments is for some of the tests, so it does not run the `core-example` check. A check starts a stopped guest and stops it again when it ends, whether the start fails, the tests fail or the run is killed with `SIGINT`, `SIGTERM` or `SIGHUP`; a guest that was already running stays running (`SIGKILL` cannot be caught, so `mise run vm:linux-stop` stops what it leaves). Like `mise run test` and `mise run test-swift-6.4`, each check prints `swift --version` and fails unless it names the major and minor of the release it was asked for, so a run cannot pass on another compiler.
 
 ## Where it lives
 

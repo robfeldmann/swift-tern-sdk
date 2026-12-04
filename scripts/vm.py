@@ -298,6 +298,11 @@ fi
 mkdir -p "$(dirname "$marker")"
 touch "$marker"
 swiftly run swift test --scratch-path "$scratch" "$@" "+$swift_version"
+# `swift test` builds every target, `core-example` included, so its pty check can run on
+# what that build left. A run with swift test arguments is for some of the tests, not all.
+if [[ $# -eq 0 ]]; then
+  python3 scripts/core-example-check.py "$scratch/debug/core-example"
+fi
 """
 
 
