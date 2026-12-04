@@ -64,7 +64,7 @@ A Rust test's slice comes from its file, by the table `RUST_SLICES` in `scripts/
 | `rust/src/session.rs`, `rust/tests/session.rs`               | 6     |
 | `rust/src/ui/`                                               | 9     |
 
-A Rust test that pins two layers takes the later one, the one its Swift test needs, by a second table, `RUST_TEST_SLICES`, which names the test and wins over its file's slice; the check fails for a name in it the port does not have. It holds six tests of `rust/src/reconcile.rs` that build their views through the core of a view (`Build::tree`, its slots, handlers and actions), so slice 8 ports them. Slice 5 holds the reconciler's half of each in a Swift test of `ReconcilerPortTests`, which closes no line, so that slice 8 can extend it:
+A Rust test that pins two layers takes the later one, the one its Swift test needs, by a second table, `RUST_TEST_SLICES`, which names the test and wins over its file's slice; the check fails for a name in it the port does not have. It holds six tests of `rust/src/reconcile.rs` and twelve of `rust/src/session.rs` and `rust/tests/session.rs` (below). The six build their views through the core of a view (`Build::tree`, its slots, handlers and actions), so slice 8 ports them. Slice 5 holds the reconciler's half of each in a Swift test of `ReconcilerPortTests`, which closes no line, so that slice 8 can extend it:
 
 | Rust test                                                   | Swift test of the reconciler's half                                      |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -74,6 +74,25 @@ A Rust test that pins two layers takes the later one, the one its Swift test nee
 | `reordered_and_inserted_children_diff_as_when_built_afresh` | `reordered and inserted children give what views reconciled afresh give` |
 | `slotted_nodes_become_keyed_children_sent_by_id`            | `a view already arranged comes through with its ids`                     |
 | `text_after_a_slotted_head_drops_the_child`                 | `a string prop with no child to name stays as the view gave it`          |
+
+The twelve tests of the Rust session that the value does not decide wait for a later slice. Slice 10 holds the tty, the environment, keys and the recording file; slice 8 holds handlers. The value's half of a slice-10 test is in a Swift test of `ProgramSession`'s suites, which closes no line. Sixteen other tests of the Rust session stay at slice 6; five of them also assert the tty (restoring it, enabling or undoing the modes), which slice 10's tests assert:
+
+| Rust test                                                           | Slice | Why                                                                                           |
+| ------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------- |
+| `doctest (module)`                                                  | 10    | its example connects over a tty and loops on `next`                                           |
+| `probe_follows_the_environment_and_the_tmux_option`                 | 10    | it reads `TERN_TSP`, `TMUX` and tmux's option; the value takes the result as `Probe`          |
+| `tmux_refusing_titles_off_means_no_tsp`                             | 10    | tmux's titles are the tty layer's                                                             |
+| `tmux_sends_hello_alone_and_restores_titles_on_close`               | 10    | the titles are the tty's; the value's half is `Probe.alone` with `deviceAttributesAnswered()` |
+| `tmux_without_a_reply_restores_titles`                              | 10    | restoring titles; the value's half is `timeOut(.helloReply)`                                  |
+| `a_lone_escape_becomes_a_key_after_quiet`                           | 10    | it asserts a `Key`; the value hands out `undecidedInput` and then `.bytes([0x1B])`            |
+| `a_wake_ends_an_unbounded_wait`                                     | 10    | a `Waker` breaks a blocking read, which the value never does                                  |
+| `failed_mode_setup_resets_attempted_modes_and_restores`             | 10    | the modes are the tty's                                                                       |
+| `recording_logs_both_directions`                                    | 10    | the recording file; the value's half is `ProgramSessionWrite.message` and `inputs`            |
+| `short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks` | 10    | polls with deadlines and a key; the value acts on an ack in the read that brings it           |
+| `events_route_to_handlers_and_the_rest_reach_the_loop`              | 8     | `on_click`, `on_menu` and `on_change` build `actions` props and map events to messages        |
+| `table_row_actions_route_with_the_row_as_item`                      | 8     | `on_action_with` maps a row's `item`; the value hands the `item` in the event                 |
+
+The five slice-6 tests with a tty half are `close_attempts_x_and_restores_even_when_final_frame_and_resets_fail`, `close_flushes_closes_surfaces_undoes_modes_and_restores`, `da1_first_means_no_tsp_and_restores_the_tty`, `handshake_reads_the_reply_and_enables_modes` and `silence_times_out_and_restores_the_tty`; the Rust test for each says what the tty's half asserts.
 
 A Python, Go or TypeScript test has the slice of the layer whose behaviour its assertions pin, which only the body tells (a file holds tests of the session, the keys and the terminal together); a test of a port's example program is slice 13 in every port. A test that pins two layers takes the one whose behaviour it is named for. A new test of these ports lands as `?` and the check fails until its slice is set.
 

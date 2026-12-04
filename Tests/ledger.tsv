@@ -221,11 +221,11 @@ rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_af
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
 rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	pending
 rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	pending
-rust	rust/src/session.rs	doctest (module)	6	pending
-rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	6	pending
-rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	6	pending
-rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	6	pending
-rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	6	pending
+rust	rust/src/session.rs	doctest (module)	10	pending
+rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	pending
+rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	pending
+rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
+rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	10	pending
 rust	rust/src/term.rs	console_text_reaches_the_program_as_utf8	10	pending
 rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	pending
 rust	rust/src/ui/html.rs	doctest (module)	9	pending
@@ -254,29 +254,29 @@ rust	rust/src/wire.rs	doc_events_decode	4	ported	the events of a doc decode
 rust	rust/src/wire.rs	doctest encode	4	ported	an open is one string with its body as compact JSON
 rust	rust/src/wire.rs	selects_take_an_integer_item	4	ported	a select takes an integer item
 rust	rust/src/wire.rs	toggles_carry_open_and_item_without_collapsed	4	ported	a toggle carries open and item, and no collapsed when it has none
-rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	6	pending
-rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	6	pending
-rust	rust/tests/session.rs	adopting_reuses_main_and_sequence_but_not_live_regions	6	pending
-rust	rust/tests/session.rs	adopting_unknown_surface_resets_main_once	6	pending
-rust	rust/tests/session.rs	close_attempts_x_and_restores_even_when_final_frame_and_resets_fail	6	pending
-rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restores	6	pending
-rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	6	pending
-rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	pending
-rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	pending
-rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	6	pending
-rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	pending
-rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	6	pending
-rust	rust/tests/session.rs	gone_closes_the_surface	6	pending
-rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	6	pending
-rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	6	pending
-rust	rust/tests/session.rs	hour12_follows_the_hello_and_defaults_to_24_hour	6	pending
-rust	rust/tests/session.rs	listen_false_sends_without_acks	6	pending
-rust	rust/tests/session.rs	recording_logs_both_directions	6	pending
-rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	6	pending
-rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	pending
-rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	6	pending
-rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	6	pending
-rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	6	pending
+rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	10	pending
+rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	10	pending
+rust	rust/tests/session.rs	adopting_reuses_main_and_sequence_but_not_live_regions	6	ported	adopting reuses main and sequence but not live regions
+rust	rust/tests/session.rs	adopting_unknown_surface_resets_main_once	6	ported	adopting unknown surface resets main once
+rust	rust/tests/session.rs	close_attempts_x_and_restores_even_when_final_frame_and_resets_fail	6	ported	close attempts x even when its final frame is refused
+rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restores	6	ported	close flushes closes surfaces in order
+rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	6	ported	a DA1 answer before the reply means no TSP
+rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	ported	default surface listens and is kept
+rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	ported	duplicate ids reject the view and send nothing
+rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	8	pending
+rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	ported	failed frame preserves view ops sequence and credit
+rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	pending
+rust	rust/tests/session.rs	gone_closes_the_surface	6	ported	gone closes the surface
+rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	6	ported	the handshake keeps the input that followed the reply, in order
+rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	6	ported	the handshake reads the reply and gives its capabilities
+rust	rust/tests/session.rs	hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
+rust	rust/tests/session.rs	listen_false_sends_without_acks	6	ported	listen false sends without acks
+rust	rust/tests/session.rs	recording_logs_both_directions	10	pending
+rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	6	ported	renders while blocked coalesce into one frame on ack
+rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans font goes out in the open message
+rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	pending
+rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	6	ported	silence ends the handshake when the wait runs out
+rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	8	pending
 typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
 typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
 typescript	typescript/test/jsx.test.tsx	TSX > <span> inside <text> builds styled spans	9	pending

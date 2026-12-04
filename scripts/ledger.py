@@ -69,7 +69,8 @@ RUST_SLICES = {
 }
 
 # The Rust tests whose slice is not their file's: a test that holds two layers waits for the
-# later one, which the Swift test of it needs. A name the port no longer has is a problem.
+# later one, which the Swift test of it needs (a tty, the environment, a key or the recording
+# file: slice 10; a handler: slice 8). A name the port no longer has is a problem.
 RUST_TEST_SLICES = {
     ("rust/src/reconcile.rs", "a_failed_render_keeps_the_last"): 8,
     ("rust/src/reconcile.rs", "a_render_builds_and_diffs_only_what_changed"): 8,
@@ -77,6 +78,18 @@ RUST_TEST_SLICES = {
     ("rust/src/reconcile.rs", "reordered_and_inserted_children_diff_as_when_built_afresh"): 8,
     ("rust/src/reconcile.rs", "slotted_nodes_become_keyed_children_sent_by_id"): 8,
     ("rust/src/reconcile.rs", "text_after_a_slotted_head_drops_the_child"): 8,
+    ("rust/src/session.rs", "doctest (module)"): 10,  # the example connects over a tty and loops on `next`
+    ("rust/src/session.rs", "probe_follows_the_environment_and_the_tmux_option"): 10,  # reads `TERN_TSP`, `TMUX` and tmux's option
+    ("rust/src/session.rs", "tmux_refusing_titles_off_means_no_tsp"): 10,  # tmux's titles are the tty layer's
+    ("rust/src/session.rs", "tmux_sends_hello_alone_and_restores_titles_on_close"): 10,  # the titles are the tty's; the value's half is a hello alone
+    ("rust/src/session.rs", "tmux_without_a_reply_restores_titles"): 10,  # restores the titles; the value's half is the hello wait timing out
+    ("rust/tests/session.rs", "a_lone_escape_becomes_a_key_after_quiet"): 10,  # asserts a key; the value hands out the undecided bytes
+    ("rust/tests/session.rs", "a_wake_ends_an_unbounded_wait"): 10,  # a waker breaks a blocking read, which the value never does
+    ("rust/tests/session.rs", "events_route_to_handlers_and_the_rest_reach_the_loop"): 8,  # builds handler props and maps events to messages
+    ("rust/tests/session.rs", "failed_mode_setup_resets_attempted_modes_and_restores"): 10,  # the modes are the tty's
+    ("rust/tests/session.rs", "recording_logs_both_directions"): 10,  # asserts the recording file
+    ("rust/tests/session.rs", "short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks"): 10,  # asserts polls with deadlines and a key
+    ("rust/tests/session.rs", "table_row_actions_route_with_the_row_as_item"): 8,  # maps a row's item to a message
 }
 
 RUST_ROOTS = ["rust/src", "rust/tests", "rust/examples"]
