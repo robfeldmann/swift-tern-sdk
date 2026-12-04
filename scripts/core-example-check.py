@@ -5,8 +5,11 @@ The script plays Tern: it reads the `hello` and DA1 queries, answers them, reads
 surface's open message and first frame, presses `+1` and `Quit` as `action` events, and
 checks each frame and the close, the exit status, and that the terminal's modes are what
 they were. Every run gives the program the pty as its controlling terminal, as a terminal
-emulator's shell does. More runs: one credit and two clicks, DA1 answered alone, `q`,
-Control-C, the terminal going away, and no terminal at all. Takes the program's path; `mise run test-scripts` runs it after a build.
+emulator's shell does. More runs: one credit and two clicks, DA1 answered alone (the counter
+in one line of plain text, keys typed before the answer, a late `hello` reply and escape
+sequences that are no keys, the terminal going away), `q`,
+Control-C, Control-D, the terminal going away, and no terminal at all. Takes the program's path;
+`mise run test-scripts` runs it after a build.
 """
 
 from __future__ import annotations
@@ -184,17 +187,136 @@ def check_credits(binary: str) -> None:
     terminal.finish()
 
 
-def check_not_tern(binary: str) -> None:
-    """A terminal that answers DA1 alone gets one plain line."""
+PLAIN_LINE = "count: {}   + - q"
+
+
+def plain_line(count: int) -> bytes:
+    """The line the program rewrites in place in a terminal that is not Tern."""
+    return PLAIN_LINE.format(count).encode()
+
+
+def check_plain_counter(binary: str) -> None:
+    """A terminal that answers DA1 alone gets the counter in one line of plain text: `+`
+    and `-` change it, `q` ends it with a newline, 0 and the modes restored."""
     terminal = Pty(binary)
     terminal.read_until(ESC + b"[c")
     os.write(terminal.master, DA1_ANSWER)
+    terminal.read_until(plain_line(0))
+    os.write(terminal.master, b"+")
+    terminal.read_until(plain_line(1))
+    os.write(terminal.master, b"+")
+    terminal.read_until(plain_line(2))
+    os.write(terminal.master, b"-")
+    terminal.read_until(plain_line(1))
+    os.write(terminal.master, b"q")
     rest = terminal.finish()
-    assert rest.endswith(b"count: 0\r\n") and b"tsp;o;" not in rest, rest
+    assert rest.endswith(b"\r\n") and b"tsp;o;" not in rest, rest
+    assert rest.replace(ESC + b"[K", b"").count(ESC) == 0, "no escape sequence but the erase"
+
+
+def check_plain_keys_before_answer(binary: str) -> None:
+    """Keys written before the DA1 answer count once the plain path starts, whether the
+    session handed them out in an earlier read or in the read that brought the answer; the
+    answer's own bytes are not keys."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    os.write(terminal.master, b"+")
+    time.sleep(0.3)
+    os.write(terminal.master, b"=" + DA1_ANSWER + b"+")
+    terminal.drain()
+    assert plain_line(3) in terminal.buffer and plain_line(0) in terminal.buffer, terminal.buffer
+    after = terminal.buffer[terminal.buffer.rindex(b"count:") :]
+    assert after.startswith(plain_line(3)), after
+    os.write(terminal.master, b"\x03")
+    rest = terminal.finish()
+    assert rest.endswith(b"\r\n"), rest
+
+
+def plain_terminal(binary: str) -> Pty:
+    """The program on the plain path, after the DA1 answer and the first line."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    os.write(terminal.master, DA1_ANSWER)
+    terminal.read_until(plain_line(0))
+    return terminal
+
+
+def assert_no_keys(terminal: Pty, *pieces: bytes) -> None:
+    """The pieces, written one after the other with a pause between them, change nothing
+    on the plain path and do not end it: the next `+` gives the first count the program
+    draws, and `q` ends it."""
+    for piece in pieces:
+        os.write(terminal.master, piece)
+        time.sleep(0.3)
+    os.write(terminal.master, b"+")
+    drawn = terminal.read_until(plain_line(1))
+    assert drawn.count(b"count:") == 1, drawn
+    os.write(terminal.master, b"q")
+    terminal.finish()
+
+
+def check_plain_late_reply(binary: str) -> None:
+    """A `hello` reply that comes after the wait ran out is a message, not keys: its field
+    names hold a `q`, a `-` and an `=`, and none of them counts."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    terminal.read_until(plain_line(0))
+    reply = message(
+        b"r",
+        {
+            "r": "hello",
+            "v": 1,
+            "term": "tern",
+            "kinds": ["col", "row", "text", "button"],
+            "credits": 4,
+            "questions": [],
+            "reduce-motion": True,
+        },
+    )
+    assert_no_keys(terminal, reply, reply[:20], reply[20:])
+
+
+def check_plain_escape_sequences(binary: str) -> None:
+    """An arrow key and the text of an OSC, a DCS and a bracketed string change nothing."""
+    assert_no_keys(
+        plain_terminal(binary),
+        ESC + b"[A",
+        ESC + b"]0;q+-" + ST,
+        ESC + b"]0;q+-q" + b"\x07",
+        ESC + b"P+q-" + ST,
+        ESC + b"[200~" + ESC + b"[201~",
+        ESC + b"q",
+    )
+
+
+def check_plain_cut_sequences(binary: str) -> None:
+    """A sequence cut across two writes changes nothing, wherever it is cut."""
+    assert_no_keys(
+        plain_terminal(binary),
+        ESC,
+        b"[1",
+        b" q",
+        ESC + b"]0;q+",
+        b"-q" + ST[:1],
+        ST[1:],
+        ESC + b"P-",
+        b"+" + b"\x07",
+    )
+
+
+def check_plain_end_of_input(binary: str) -> None:
+    """When the terminal goes away on the plain path, the program ends with 0."""
+    terminal = Pty(binary, ignore_hangup=True)
+    terminal.read_until(ESC + b"[c")
+    os.write(terminal.master, DA1_ANSWER)
+    terminal.read_until(plain_line(0))
+    os.close(terminal.slave)
+    os.close(terminal.master)
+    assert terminal.proc.wait(timeout=TIMEOUT) == 0, "the program exits 0"
 
 
 def check_key(binary: str, key: bytes) -> None:
-    """`q` and Control-C close the surface."""
+    """`q`, Control-C and Control-D close the surface."""
     terminal = Pty(binary)
     terminal.answer_hello()
     terminal.read_message(b"o")
@@ -230,9 +352,15 @@ def main() -> None:
     for name, run in [
         ("the counter", lambda: check_counter(binary)),
         ("credits", lambda: check_credits(binary)),
-        ("not Tern", lambda: check_not_tern(binary)),
+        ("plain counter", lambda: check_plain_counter(binary)),
+        ("plain keys before the answer", lambda: check_plain_keys_before_answer(binary)),
+        ("plain late reply", lambda: check_plain_late_reply(binary)),
+        ("plain escape sequences", lambda: check_plain_escape_sequences(binary)),
+        ("plain cut sequences", lambda: check_plain_cut_sequences(binary)),
+        ("plain end of input", lambda: check_plain_end_of_input(binary)),
         ("q", lambda: check_key(binary, b"q")),
         ("Control-C", lambda: check_key(binary, b"\x03")),
+        ("Control-D", lambda: check_key(binary, b"\x04")),
         ("end of input", lambda: check_end_of_input(binary)),
         ("no terminal", lambda: check_no_terminal(binary)),
     ]:
