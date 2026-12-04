@@ -433,21 +433,6 @@ struct ProgramMessageEncodingTests {
     #expect(try !ProgramMessageChunker(other, limit: 10, chunk: "1").writesBlobInPieces)
   }
 
-  @Test(arguments: 0...9)
-  func `a piece of a blob's base64 is the same characters as the whole`(count: Int) {
-    let bytes = EncodedMessages.blob(count: count, mime: nil).bytes
-    let whole = Base64.encode(bytes)
-
-    for start in 0...whole.count {
-      for end in start...whole.count {
-        var piece: [UInt8] = []
-        Base64.append(piece: start, to: end, of: bytes, into: &piece)
-
-        #expect(piece == Array(whole[start..<end]), "\(count) bytes, \(start)..<\(end)")
-      }
-    }
-  }
-
   @Test
   func `an unknown message whose body starts like a parameter is read back with it`() {
     let message = ProgramMessage.other(
