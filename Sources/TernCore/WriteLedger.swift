@@ -6,7 +6,7 @@ struct WriteLedger: Equatable {
     case hello
     case open(ProgramSession.SurfaceID)
     case frame(ProgramSession.SurfaceID, SurfaceTable.Entry)
-    case close(ProgramSession.SurfaceID)
+    case close(ProgramSession.SurfaceID, SurfaceTable.Entry)
     case stylesheet
     case blob(String)
     case blobsQuery

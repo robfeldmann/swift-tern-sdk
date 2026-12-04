@@ -267,7 +267,8 @@ public struct ProgramSession: ~Copyable {
       return response
     case .assumed, .answered:
       for index in surfaces.entries.indices where surfaces.entries[index].isOpen {
-        for (message, undo) in surfaces.closing(at: index) {
+        let keep = surfaces.entries[index].options.keep
+        for (message, undo) in surfaces.close(at: index, keep: keep) {
           // A frame or an `x` holds no blob, so encoding it cannot fail.
           if let write = try? writes.write(message, undo: undo, encoder: &encoder) {
             response.writes.append(write)
