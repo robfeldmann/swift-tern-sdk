@@ -433,12 +433,12 @@ class Launch(unittest.TestCase):
         self.assertIn("did not quit within 30 s", note)
 
     def test_a_guest_running_keeps_the_launched_app_open(self) -> None:
-        with self.run_with([(0, None), (1, PID)], guests=["tessera"]) as mac:
+        with self.run_with([(0, None), (1, PID)], guests=["sandbox"]) as mac:
             vm.utm_launch()
             note = vm.utm_release()
             self.assertEqual((mac.kills, mac.quits), ([], []))
             self.assertEqual(vm.utm_pid(), PID)
-        self.assertEqual(note, "UTM.app, which this run launched, stays open: tessera is running")
+        self.assertEqual(note, "UTM.app, which this run launched, stays open: sandbox is running")
 
     def test_the_launch_dying_and_the_owners_app_appearing_signals_nothing(self) -> None:
         # The run's UTM.app dies; later the owner opens their own, which is another process.
@@ -480,14 +480,14 @@ class Launch(unittest.TestCase):
 
     def test_stopping_with_quit_says_so_only_when_it_quit_something(self) -> None:
         with self.run_with([(0, None)]) as mac:
-            vm.utm_quit_when_alone("tessera")
+            vm.utm_quit_when_alone("sandbox")
             self.assertFalse(vm.utm_quit())
             self.assertEqual(mac.stdout.getvalue(), "")
         with self.run_with([(0, OWNERS_PID)], grant=vm.GRANT_GRANTED) as mac:
-            vm.utm_quit_when_alone("tessera")
+            vm.utm_quit_when_alone("sandbox")
             self.assertEqual(mac.stdout.getvalue(), "vm: UTM.app quit\n")
         with self.run_with([(0, OWNERS_PID)], guests=["other"]) as mac:
-            vm.utm_quit_when_alone("tessera")
+            vm.utm_quit_when_alone("sandbox")
             self.assertEqual(mac.stdout.getvalue(), "vm: UTM.app stays open: other is running\n")
             self.assertEqual((mac.kills, mac.quits), ([], []))
 

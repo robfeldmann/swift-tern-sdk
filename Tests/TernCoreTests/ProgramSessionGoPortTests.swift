@@ -378,14 +378,17 @@ struct ProgramSessionGoPortTests {
     #expect(operations.contains(["text", "main.a", "replace", "new"]))
     #expect(!operations.contains(["del", "main"]))
     #expect(!operations.contains(["del", "layer"]))
-    #expect(
-      operations.contains {
-        if case .array(let operation) = $0 {
-          operation.first == "add" && operation.dropFirst().first == "dock"
-        } else {
-          false
-        }
-      })
+    for (region, added) in [("dock", true), ("main", false)] {
+      #expect(
+        operations.contains {
+          if case .array(let operation) = $0 {
+            operation.first == "add" && operation.dropFirst().first == .string(region)
+          } else {
+            false
+          }
+        } == added,
+        "an add for \(region)")
+    }
     let (unknown, _) = try session.openSurface(.init(id: "unknown", adopt: true))
     let fresh = try #require(
       Self.frames(

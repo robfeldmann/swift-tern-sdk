@@ -444,6 +444,7 @@ struct ProgramSessionTranscriptTests {
       "\(scripts) scripts played, \(whole) compared whole; held back by field: \(fields.sorted().joined(separator: ", "))"
     )
     #expect(scripts == 59)
+    #expect(whole == 46)
     #expect(
       fields.isSubset(of: [
         "received.clipboard", "received.key", "received.msg",

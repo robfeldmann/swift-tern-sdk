@@ -55,14 +55,14 @@ _ = session.close()
 
 Only `TernSDK`, what a program's author imports, is planned and does not exist yet.
 
-`Examples/core-example/` is a counter that uses `TernWire` and `TernCore` alone, as a terminal UI framework that adds Tern as a backend would: the program has its own view tree, which one function turns into the wire's nodes, owns its terminal's raw mode, standard input and output, and keeps the one `ProgramSession` in an actor that writes every response's writes, handles its inputs in order and times its waits. It asks DA1 itself after the `hello` query (`Probe.alone`), so that a terminal that is not Tern gets one plain line. Run it in Tern with `swift run core-example`; `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal. It needs a POSIX terminal, and elsewhere it only says so. It does not restore the terminal when a signal ends it.
+`Examples/core-example/` is a counter that uses `TernWire` and `TernCore` alone, the two modules a terminal UI framework that adds Tern as a backend builds on: the program has its own view tree, which one function turns into the wire's nodes, owns its terminal's raw mode, standard input and output, and keeps the one `ProgramSession` in an actor that writes every response's writes, handles its inputs in order and times its waits. It asks DA1 itself after the `hello` query (`Probe.alone`). In a terminal that is not Tern it prints one plain line and ends; it does not show what such a framework does there, going on in cells and handing the terminal's other bytes to a parser of its own. `swift run core-example` starts it. `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal, and nobody has run it in Tern itself yet. It needs a POSIX terminal, and elsewhere it only says so. It does not restore the terminal when a signal ends it.
 
 ## Installation
 
-The newest release is 0.3.0. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
+The newest release is 0.4.0. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
 
 ```swift
-.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.3.0")),
+.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.4.0")),
 ```
 
 and, in a target's dependencies:
