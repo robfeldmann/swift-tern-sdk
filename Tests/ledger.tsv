@@ -98,11 +98,11 @@ python	python/tests/test_regressions.py	test_ask_example_reads_only_submit_value
 python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	10	pending
 python	python/tests/test_regressions.py	test_chat_draft_edits_code_points	13	pending
 python	python/tests/test_regressions.py	test_cleanup_is_armed_before_raw_setup_and_rolls_back	10	pending
-python	python/tests/test_regressions.py	test_close_attempts_x_and_all_resets_after_write_errors	6	ported	close attempts x even when its final frame is refused
+python	python/tests/test_regressions.py	test_close_attempts_x_and_all_resets_after_write_errors	10	pending
 python	python/tests/test_regressions.py	test_close_records_late_replies_without_dispatch	10	pending
 python	python/tests/test_regressions.py	test_direct_failed_frame_can_retry	6	ported	a frame the terminal refused goes out again with the next render
 python	python/tests/test_regressions.py	test_failed_frame_preserves_view_sequence_and_queue	6	ported	failed frame preserves view ops sequence and credit
-python	python/tests/test_regressions.py	test_handshake_keeps_items_after_hello_in_the_same_read	6	ported	the handshake keeps the input that followed the reply, in order
+python	python/tests/test_regressions.py	test_handshake_keeps_items_after_hello_in_the_same_read	10	pending
 python	python/tests/test_regressions.py	test_incomplete_key_sequences_drop_on_flush	10	pending
 python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	10	pending
 python	python/tests/test_regressions.py	test_kind_props_replace_common_meanings	9	pending
@@ -123,24 +123,24 @@ python	python/tests/test_session.py	test_a_frame_without_ops_is_never_sent	6	por
 python	python/tests/test_session.py	test_a_view_with_duplicate_ids_is_rejected_and_sends_nothing	5	ported	a view with two siblings of one id is refused whole and sends nothing
 python	python/tests/test_session.py	test_an_ack_covers_every_frame_up_to_it	6	ported	an ack covers every frame up to it
 python	python/tests/test_session.py	test_blobs_are_sent_once_and_queried	6	ported	a blob is sent once per session and the terminal is asked what it holds
-python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	6	ported	resize, theme and motion events update the capabilities and still arrive
+python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	10	pending
 python	python/tests/test_session.py	test_close_flushes_pending_view_then_closes	6	ported	closing a surface sends its held view, then x, and refuses it afterwards
-python	python/tests/test_session.py	test_close_sequence	6	ported	close writes x for each open surface with its own keep, and no frame after an ack
+python	python/tests/test_session.py	test_close_sequence	10	pending
 python	python/tests/test_session.py	test_connect_reports_unavailable	10	pending
 python	python/tests/test_session.py	test_credits_block_and_one_frame_carries_the_difference	6	ported	no credit holds renders and a focus, and the ack sends one frame of the difference
 python	python/tests/test_session.py	test_da1_first_means_no_tsp	6	ported	a DA1 answer before the reply means no TSP
 python	python/tests/test_session.py	test_end_of_input_ends_the_loop	10	pending
-python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	6	ported	an event for another surface reaches the program with the surface it names
-python	python/tests/test_session.py	test_gone_closes_the_surface	6	ported	gone closes the surface
+python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	10	pending
+python	python/tests/test_session.py	test_gone_closes_the_surface	10	pending
 python	python/tests/test_session.py	test_handlers_consume_their_events	8	pending
 python	python/tests/test_session.py	test_handshake_without_modes	10	pending
-python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	6	ported	the handshake writes hello with DA1 in one write and keeps what the reply says
+python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	10	pending
 python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
-python	python/tests/test_session.py	test_input_before_the_reply_is_kept	6	ported	bytes that came before the reply are handed out once
+python	python/tests/test_session.py	test_input_before_the_reply_is_kept	10	pending
 python	python/tests/test_session.py	test_keys_and_a_lone_escape_after_the_flush_delay	10	pending
 python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	6	ported	a large frame is chunked at the negotiated limit and joins into one message
 python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	ported	listen false sends without acks
-python	python/tests/test_session.py	test_no_answer_times_out	6	ported	silence ends the handshake when the wait runs out
+python	python/tests/test_session.py	test_no_answer_times_out	10	pending
 python	python/tests/test_session.py	test_probe_follows_the_environment_and_the_tmux_option	10	pending
 python	python/tests/test_session.py	test_recording	10	pending
 python	python/tests/test_session.py	test_render_keyword_regions	8	pending

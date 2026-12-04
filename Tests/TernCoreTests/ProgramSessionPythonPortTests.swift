@@ -4,10 +4,8 @@ import TernCore
 import TernWire
 import Testing
 
-/// The value halves of the Python SDK's session tests that the other suites of
-/// ``ProgramSession`` do not assert as the Python SDK does: what the value writes,
-/// hands out and refuses for the calls those tests make. What a pty, the environment,
-/// the modes and the keys add to them is the tty layer's.
+/// Python SDK session tests held against ``ProgramSession``: the ones the value decides
+/// whole, and the value's half of the ones a tty also decides.
 struct ProgramSessionPythonPortTests {
   // MARK: Helpers
 
@@ -96,8 +94,7 @@ struct ProgramSessionPythonPortTests {
 
   // MARK: Handshake
 
-  /// `test_handshake_writes_hello_then_da1_and_enables_modes`. The modes it enables
-  /// are the tty layer's; the value writes the `hello` query and DA1 in one write.
+  /// The value's half of Python's `test_handshake_writes_hello_then_da1_and_enables_modes`; the tty layer's tests assert the rest.
   @Test
   func `the handshake writes hello with DA1 in one write and keeps what the reply says`()
     throws
@@ -133,8 +130,7 @@ struct ProgramSessionPythonPortTests {
       answered.inputs, [.handshake(.answered), .capabilities(capabilities)])
   }
 
-  /// `test_input_before_the_reply_is_kept`: a byte that came before the reply is
-  /// handed out, once, with the reply's own inputs.
+  /// The value's half of Python's `test_input_before_the_reply_is_kept`; the tty layer's tests assert the rest.
   @Test
   func `bytes that came before the reply are handed out once`() throws {
     var session = ProgramSession(Self.configuration())
@@ -281,8 +277,7 @@ struct ProgramSessionPythonPortTests {
     }
   }
 
-  /// `test_close_sequence`. The terminal modes' resets, the closed session's silence
-  /// to `poll` and a second `close` are the tty layer's.
+  /// The value's half of Python's `test_close_sequence`; the tty layer's tests assert the rest.
   @Test
   func
     `close writes x for each open surface with its own keep, and no frame after an ack`()
@@ -323,9 +318,51 @@ struct ProgramSessionPythonPortTests {
     #expect(Self.messages(response).count == 1)
   }
 
+  // MARK: Reads that hold an ack, a refused query
+
+  /// The value's half of Python's `test_buffered_keys_do_not_starve_pending_frame_acks`;
+  /// the tty layer's tests assert the rest.
+  @Test
+  func `an ack read together with keys sends its frame and hands the keys out`() throws {
+    var session = Self.answered(credits: 2)
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.view("first"), on: surface)
+    _ = try session.render(Self.view("second"), on: surface)
+    let held = try session.render(Self.view("coalesced"), on: surface)
+    #expect(held.writes.isEmpty)
+    let focused = try session.focus("main.t", on: surface)
+    #expect(focused.writes.isEmpty)
+    let response = session.read(Self.ack("s1", 2) + Array("abc".utf8))
+    expectNoDifference(
+      Self.bodies("f", response),
+      [
+        [
+          "sf": "s1", "s": 3,
+          "ops": [["text", "main.t", "replace", "coalesced"], ["focus", "main.t"]],
+        ]
+      ])
+    var bytes: [UInt8] = []
+    for case .bytes(let more) in response.inputs { bytes += more }
+    #expect(bytes == Array("abc".utf8))
+  }
+
+  /// The value's half of Python's `test_tmux_refusing_titles_off_means_no_tsp`; the tty
+  /// layer's tests assert the rest.
+  @Test
+  func `a refused write of the hello query ends the handshake as not Tern`() throws {
+    var session = ProgramSession(Self.configuration())
+    let started = session.start()
+    let refused = session.writeRefused(try #require(started.writes.first).id)
+    #expect(session.phase == .notTern(.queryRefused))
+    #expect(session.capabilities == nil)
+    expectNoDifference(refused.inputs, [.handshake(.notTern(.queryRefused))])
+    #expect(refused.writes.isEmpty)
+    #expect(session.waits.isEmpty)
+  }
+
   // MARK: Events
 
-  /// `test_events_for_other_surfaces_or_unknown_ids_reach_the_loop`.
+  /// The value's half of Python's `test_events_for_other_surfaces_or_unknown_ids_reach_the_loop`; the tty layer's tests assert the rest.
   @Test
   func `an event for another surface reaches the program with the surface it names`()
     throws
@@ -350,7 +387,7 @@ struct ProgramSessionPythonPortTests {
     #expect(action.act == "click")
   }
 
-  /// `test_capability_events_update_and_still_arrive`.
+  /// The value's half of Python's `test_capability_events_update_and_still_arrive`; the tty layer's tests assert the rest.
   @Test
   func `resize, theme and motion events update the capabilities and still arrive`()
     throws
