@@ -743,6 +743,8 @@ def check(
             expected = rust_slice(entry.file, entry.test)
             if expected is None:
                 problems.append(f"{where}: the slice table holds no slice for {entry.file}")
+            elif expected not in SLICES:
+                problems.append(f"{where}: slice `{expected}` is none of {sorted(SLICES)}")
             elif entry.slice != str(expected):
                 problems.append(f"{where}: slice {entry.slice}, but the table says {expected}")
         elif entry.slice == UNSET:

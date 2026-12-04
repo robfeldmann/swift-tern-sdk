@@ -54,7 +54,7 @@ struct ReconcilerVectorTests {
   /// The lines held of each group of a cases file, by group, as the lines present.
   private static let heldOfRust: [String: Int] = [
     "duplicate-key-message": 44, "duplicate-keys": 27, "empty-views": 10,
-    "explicit-ids": 9, "key-duplicate-one-number": 3, "key-number-form-float": 22,
+    "explicit-ids": 9, "key-duplicate-one-number": 3, "key-number-form-float": 23,
     "key-number-form-integer": 5, "keyed-children": 61, "keys": 30, "props": 40,
     "props-js-names": 39, "props-number-form": 12, "region-changes": 15,
     "text-edits": 68, "text-kinds": 30, "tree-edits": 13,
@@ -196,7 +196,7 @@ struct ReconcilerVectorTests {
     file: String, isRust: Bool
   ) throws {
     let lines = try ReconcilerVectors.lines(file)
-    #expect(lines.count == 528)
+    #expect(lines.count == 529)
     var held: [String: Int] = [:]
     for line in lines where try Self.holdCase(line, of: file, isRust: isRust) {
       held[try ReconcilerVectors.string("group", of: line), default: 0] += 1

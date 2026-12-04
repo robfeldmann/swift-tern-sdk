@@ -102,7 +102,7 @@ A slice is closed when `mise run ledger -- --through N` passes, with N its numbe
 - a line is out of order or listed twice
 - a line names a test the port does not have
 - a line's slice is not the tables', for a Rust test, or is `?` or not one of the slices above, for another port
-- the table of Rust tests names a test the port does not have
+- the tables give a Rust test a slice that is not one of the slices above, or the table of Rust tests names a test the port does not have
 - a line's status is none of the three, a `pending` line has a note, or a `not applicable` line has a reason of fewer than three words
 - a `ported` line names a test that no file under `Tests/` declares and runs
 - a port's test has no line

@@ -544,6 +544,12 @@ class Rules(Fixture):
             "the test slice table names rust rust/src/wire.rs renamed_away, which the port has not",
         )
 
+    def test_a_rust_slice_the_tables_give_must_be_one_of_the_slices(self) -> None:
+        ledger.RUST_TEST_SLICES[("rust/src/wire.rs", "rejects_a_frame")] = 99
+        rows = self.rows()
+        rows[7] = (*rows[7][:3], "99", *rows[7][4:])
+        self.assertOnly(self.problems(rows), "slice `99` is none of")
+
     def test_a_python_go_or_typescript_slice_is_one_of_the_tables(self) -> None:
         rows = self.rows()
         rows[0] = (*rows[0][:3], "?", *rows[0][4:])
