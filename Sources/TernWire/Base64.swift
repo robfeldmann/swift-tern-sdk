@@ -95,38 +95,8 @@ enum Base64 {
   /// Encodes `bytes` with padding.
   static func encode(_ bytes: [UInt8]) -> [UInt8] {
     var text: [UInt8] = []
-    text.reserveCapacity((bytes.count + 2) / 3 * 4)
-    var index = 0
-    while index < bytes.count {
-      let first = bytes[index]
-      let second = index + 1 < bytes.count ? bytes[index + 1] : 0
-      let third = index + 2 < bytes.count ? bytes[index + 2] : 0
-      text.append(alphabet[Int(first >> 2)])
-      text.append(alphabet[Int((first & 0x03) << 4 | second >> 4)])
-      text.append(
-        index + 1 < bytes.count
-          ? alphabet[Int((second & 0x0F) << 2 | third >> 6)] : padding)
-      text.append(index + 2 < bytes.count ? alphabet[Int(third & 0x3F)] : padding)
-      index += 3
-    }
+    append(piece: 0, to: encodedCount(of: bytes.count), of: bytes, into: &text)
     return text
-  }
-
-  private static func value(_ character: UInt8) throws(WireError) -> UInt8 {
-    switch character {
-    case UInt8(ascii: "A")...UInt8(ascii: "Z"):
-      character - UInt8(ascii: "A")
-    case UInt8(ascii: "a")...UInt8(ascii: "z"):
-      character - UInt8(ascii: "a") + 26
-    case UInt8(ascii: "0")...UInt8(ascii: "9"):
-      character - UInt8(ascii: "0") + 52
-    case UInt8(ascii: "+"):
-      62
-    case UInt8(ascii: "/"):
-      63
-    default:
-      throw WireError.invalidBase64
-    }
   }
 }
 
