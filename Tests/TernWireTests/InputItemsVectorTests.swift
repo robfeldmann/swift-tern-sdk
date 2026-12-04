@@ -275,11 +275,12 @@ struct InputItemsVectorTests {
   }
 
   private static func joinedBytes(_ timed: [Timed]) -> [UInt8] {
-    timed.flatMap { timed -> [UInt8] in
+    // `append(contentsOf:)` per item: a `flatMap` of a 32 MiB item appends it byte by byte in
+    // a debug build.
+    timed.reduce(into: [UInt8]()) { joined, timed in
       if case .bytes(let bytes) = timed.item {
-        return bytes
+        joined.append(contentsOf: bytes)
       }
-      return []
     }
   }
 

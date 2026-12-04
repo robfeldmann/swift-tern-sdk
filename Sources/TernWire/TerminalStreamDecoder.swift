@@ -154,17 +154,6 @@ public struct TerminalStreamDecoder: ~Copyable {
     }
   }
 
-  /// The index of the first byte from `start` that `isMatch` accepts, or the end.
-  private static func firstIndex(
-    in bytes: Span<UInt8>, from start: Int, where isMatch: (UInt8) -> Bool
-  ) -> Int {
-    var index = start
-    while index < bytes.count, !isMatch(bytes[index]) {
-      index += 1
-    }
-    return index
-  }
-
   /// Reads the next piece of the terminal's output, giving the messages, DA1 answers,
   /// failures and other bytes it completes, in order.
   public mutating func feed(_ bytes: Span<UInt8>) -> [Item] {
@@ -206,7 +195,7 @@ public struct TerminalStreamDecoder: ~Copyable {
   ) -> Int {
     switch scan {
     case .bytes:
-      let end = Self.firstIndex(in: bytes, from: start) { $0 == Self.escape }
+      let end = bytes.firstIndex(from: start) { $0 == Self.escape }
       output.bytes.append(copying: bytes.extracting(start..<end))
       if end < bytes.count {
         held.append(Self.escape)
@@ -215,7 +204,7 @@ public struct TerminalStreamDecoder: ~Copyable {
       }
       return end
     case .paste where held.isEmpty:
-      let end = Self.firstIndex(in: bytes, from: start) { $0 == Self.escape }
+      let end = bytes.firstIndex(from: start) { $0 == Self.escape }
       output.bytes.append(copying: bytes.extracting(start..<end))
       if end < bytes.count {
         held.append(Self.escape)
@@ -228,13 +217,15 @@ public struct TerminalStreamDecoder: ~Copyable {
     case .csi, .escape, .introducer:
       return takeUndecided(bytes[start], &output) ? start + 1 : start
     case .message:
-      let end = Self.firstIndex(in: bytes, from: start) {
+      // Only the byte that passes the cap is looked for: a message past it is dropped, and
+      // what follows is read once, in `.skipping`, from the byte after those looked at.
+      let end = bytes.firstIndex(from: start, before: start + room + 1) {
         $0 == Self.escape || $0 == Self.bell
       }
       guard end - start <= room else {
         message = []
         scan = .skipping
-        return start
+        return end
       }
       message.append(copying: bytes.extracting(start..<end))
       room -= end - start
@@ -263,7 +254,7 @@ public struct TerminalStreamDecoder: ~Copyable {
       scan = .message
       return start
     case .skipping:
-      let end = Self.firstIndex(in: bytes, from: start) {
+      let end = bytes.firstIndex(from: start) {
         $0 == Self.escape || $0 == Self.bell
       }
       if end < bytes.count {

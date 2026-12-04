@@ -1,3 +1,4 @@
+import CustomDump
 import Foundation
 import Testing
 
@@ -7,6 +8,10 @@ import Testing
 /// `apc` limit.
 @Suite(.timeLimit(.minutes(2)))
 struct ProgramMessageEncodingTests {
+  private static let fixtureLimits = Recording.fixtureNames.flatMap { name in
+    [0, 1, 7, 64, 1_000, 65_536].map { (name: name, limit: $0) }
+  }
+
   // MARK: The oracle's vectors
 
   @Test
@@ -241,7 +246,7 @@ struct ProgramMessageEncodingTests {
 
   // MARK: Recordings
 
-  @Test(arguments: Recording.fixtureNames, [0, 1, 7, 64, 1_000, 65_536])
+  @Test(arguments: fixtureLimits)
   func `a fixture's messages encoded again decode to the same messages`(
     name: String, limit: Int
   ) throws {
@@ -262,11 +267,22 @@ struct ProgramMessageEncodingTests {
     }
     let expected = messages.map(ProgramStreamDecoder.Item.message)
 
+    // Each comparison is made before anything reflects it: `#expect` reflects the operands
+    // of a comparison it is given, and a fixture's messages are many and deep. A difference
+    // is diffed only when there is one.
+    let chunkedWhole = Stream.decode(chunked, in: .whole)
+    if chunkedWhole != expected {
+      expectNoDifference(chunkedWhole, expected, "\(name) at \(limit)")
+    }
+    let chunkedRandom = Stream.decode(chunked, in: .random(seed: 1))
+    if chunkedRandom != expected {
+      expectNoDifference(chunkedRandom, expected, "\(name) at \(limit), random cuts")
+    }
+    let wholeWhole = Stream.decode(whole, in: .whole)
+    if wholeWhole != expected {
+      expectNoDifference(wholeWhole, expected, "\(name), whole")
+    }
     #expect(!messages.isEmpty)
-    #expect(Stream.decode(chunked, in: .whole) == expected, "\(name) at \(limit)")
-    #expect(
-      Stream.decode(chunked, in: .random(seed: 1)) == expected, "\(name) at \(limit)")
-    #expect(Stream.decode(whole, in: .whole) == expected, "\(name), whole")
   }
 
   // MARK: Blobs
