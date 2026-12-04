@@ -135,7 +135,8 @@ struct SHA256BackendTests {
         }
       }
     }
-    #expect(differing.isEmpty, "\(differing.prefix(10))")
+    #expect(
+      differing.isEmpty, "\(differing.count) differ, the first: \(differing.prefix(10))")
   }
 
   @Test(arguments: Implementation.allCases)

@@ -714,37 +714,6 @@
         }
       ]
     },
-    "Tests/TSPWireTests/SizeTests.swift": {
-      "hunks": [
-        {
-          "reason": "a debug build on a 3-core CI runner took the whole test run past a suite's one-minute limit, which counts a test's wait behind the others; the sizes are halved, and a quadratic reader still runs past the ten seconds each test allows",
-          "original": [
-            "  private static let count = 200_000"
-          ],
-          "copy": [
-            "  private static let count = 100_000"
-          ]
-        },
-        {
-          "reason": "a debug build on a 3-core CI runner took the whole test run past a suite's one-minute limit, which counts a test's wait behind the others; the sizes are halved, and a quadratic reader still runs past the ten seconds each test allows",
-          "original": [
-            "    let text = String(repeating: \"abc \", count: 1_000_000)"
-          ],
-          "copy": [
-            "    let text = String(repeating: \"abc \", count: 500_000)"
-          ]
-        },
-        {
-          "reason": "a debug build on a 3-core CI runner took the whole test run past a suite's one-minute limit, which counts a test's wait behind the others; the sizes are halved, and a quadratic reader still runs past the ten seconds each test allows",
-          "original": [
-            "      String(repeating: \"\\u{1B}[31mred\\u{1B}[0m plain \", count: 100_000).utf8)"
-          ],
-          "copy": [
-            "      String(repeating: \"\\u{1B}[31mred\\u{1B}[0m plain \", count: 50_000).utf8)"
-          ]
-        }
-      ]
-    },
     "Tests/TSPWireTests/StreamRecordingTests.swift": {
       "hunks": [
         {

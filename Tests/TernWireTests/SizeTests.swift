@@ -20,7 +20,7 @@ struct SizeTests {
     }
   }
 
-  private static let count = 100_000
+  private static let count = 200_000
 
   /// Whether `work` finishes, and holds, within ten seconds: room for a slow machine, and
   /// still far short of what a quadratic reader takes at these sizes. Work that runs past
@@ -91,7 +91,7 @@ struct SizeTests {
   @Test
   func `a frame cut into many small chunks joins in linear time`() async {
     // Spaces keep each cut's look for a parameter-shaped segment short.
-    let text = String(repeating: "abc ", count: 500_000)
+    let text = String(repeating: "abc ", count: 1_000_000)
     let body = Array(#"{"sf":"s1","s":1,"ops":[["text","a","append","\#(text)"]]}"#.utf8)
     let bytes = Stream.chunked("f", body, limit: 10)
 
@@ -115,7 +115,7 @@ struct SizeTests {
     let message = Stream.message(
       #"f;{"sf":"s1","s":1,"ops":[["text","a","append","\#(text)"]]}"#)
     let other = Array(
-      String(repeating: "\u{1B}[31mred\u{1B}[0m plain ", count: 50_000).utf8)
+      String(repeating: "\u{1B}[31mred\u{1B}[0m plain ", count: 100_000).utf8)
     let bytes = other + message + other
 
     let finished = await Self.finishesInTime {

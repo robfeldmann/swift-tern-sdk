@@ -1,3 +1,4 @@
+import CustomDump
 import Foundation
 import Testing
 
@@ -7,20 +8,9 @@ import Testing
 /// `apc` limit.
 @Suite(.timeLimit(.minutes(2)))
 struct ProgramMessageEncodingTests {
-  /// Each fixture at each limit, and a limit of 0 on the smallest alone: it cuts as 1
-  /// (`a limit of 0 cuts as 1`, and the chunker takes `max(limit, 1)` wherever it cuts), so
-  /// the other fixtures at 0 would write and read the bytes they do at 1, the costliest
-  /// limit in a debug build.
-  private static let fixtureLimits: [(name: String, limit: Int)] = {
-    let names = Recording.fixtureNames
-    var cases = names.flatMap { name in
-      [1, 7, 64, 1_000, 65_536].map { (name: name, limit: $0) }
-    }
-    if let smallest = names.first(where: { $0.hasSuffix("-chrome") }) {
-      cases.append((name: smallest, limit: 0))
-    }
-    return cases
-  }()
+  private static let fixtureLimits = Recording.fixtureNames.flatMap { name in
+    [0, 1, 7, 64, 1_000, 65_536].map { (name: name, limit: $0) }
+  }
 
   // MARK: The oracle's vectors
 
@@ -277,16 +267,22 @@ struct ProgramMessageEncodingTests {
     }
     let expected = messages.map(ProgramStreamDecoder.Item.message)
 
-    // Each comparison is made before `#expect` sees it: `#expect` reflects the operands of
-    // a comparison it is given, and a fixture's messages are many and deep.
-    let chunkedWhole = Stream.decode(chunked, in: .whole) == expected
-    let chunkedRandom = Stream.decode(chunked, in: .random(seed: 1)) == expected
-    let wholeWhole = Stream.decode(whole, in: .whole) == expected
-
+    // Each comparison is made before anything reflects it: `#expect` reflects the operands
+    // of a comparison it is given, and a fixture's messages are many and deep. A difference
+    // is diffed only when there is one.
+    let chunkedWhole = Stream.decode(chunked, in: .whole)
+    if chunkedWhole != expected {
+      expectNoDifference(chunkedWhole, expected, "\(name) at \(limit)")
+    }
+    let chunkedRandom = Stream.decode(chunked, in: .random(seed: 1))
+    if chunkedRandom != expected {
+      expectNoDifference(chunkedRandom, expected, "\(name) at \(limit), random cuts")
+    }
+    let wholeWhole = Stream.decode(whole, in: .whole)
+    if wholeWhole != expected {
+      expectNoDifference(wholeWhole, expected, "\(name), whole")
+    }
     #expect(!messages.isEmpty)
-    #expect(chunkedWhole, "\(name) at \(limit)")
-    #expect(chunkedRandom, "\(name) at \(limit)")
-    #expect(wholeWhole, "\(name), whole")
   }
 
   // MARK: Blobs
