@@ -6,6 +6,12 @@ struct BlobLedger: Equatable {
   var asked: [String] = []
   var isAsking = false
 
+  /// A `blobs` query for `ids` was written: its answer is awaited.
+  mutating func ask(_ ids: [String]) {
+    asked = ids
+    isAsking = true
+  }
+
   /// The terminal's `blobs` reply: the answer to the query that waits, or nothing when
   /// none does.
   mutating func receive(_ reply: BlobsReply) -> ProgramSessionInput? {

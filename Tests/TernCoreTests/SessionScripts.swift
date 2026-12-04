@@ -446,6 +446,9 @@ enum SessionScripts {
       }
       for input in response.inputs {
         if case .bytes(let bytes) = input { handed += bytes }
+        if case .blobs(.held(let have, _)) = input {
+          result = .array(have.map(JSONValue.string))
+        }
         if case .handshake(let phase) = input, startPending {
           result = .bool(phase == .answered)
           startPending = false
