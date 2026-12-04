@@ -57,7 +57,10 @@ struct ReconcilerTests {
         == ReconcilerVectors.bytes(ReconcilerVectors.json(expected)))
   }
 
-  @Test func `a doc whose text changes is set, as the reference's text kinds omit doc`()
+  // The SDKs and omp's wire count `doc` as a text kind, as `Kind.isText` does, so its
+  // `text` changes by the `text` operation; the reference's Documents page, fetched 21
+  // November 2026, does not count it.
+  @Test func `a doc whose text grows is appended, as the SDKs and the wire count doc`()
     throws
   {
     var reconciler = Reconciler(surface: "s1")
@@ -65,7 +68,7 @@ struct ReconcilerTests {
     let operations = try reconciler.reconcile(
       Self.main([Self.node("doc", ["text": "# Plan\n\nStep one"])]))
     expectNoDifference(
-      operations, [.set(id: "main.0", props: ["text": "# Plan\n\nStep one"])])
+      operations, [.text(id: "main.0", mode: .append, text: "\n\nStep one")])
   }
 
   @Test func `two children keyed as the last view's second refuse the view`() throws {

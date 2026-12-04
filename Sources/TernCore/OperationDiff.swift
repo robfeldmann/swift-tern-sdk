@@ -5,14 +5,14 @@ import TernWire
 ///
 /// A region gone is deleted, a region new is added to the surface, and a region whose
 /// root changes kind is deleted and added again. Two nodes with one id and kind diff:
-/// a `set` of the props that changed, with each prop gone set to null; for a text kind,
-/// then, a `text` operation that appends when the new text extends a non-empty old one
-/// and replaces it otherwise, or a `set` of `text` to null when the text is gone; then
-/// their children. Of the children, those gone are deleted first, in their old order;
-/// then, from the last child back, a new child is added and one that changed kind is
-/// deleted and added before its next sibling, and one that kept its id and kind but is
-/// not on one longest run of rising old places moves there, and diffs. A node both
-/// documents share, unchanged, gives nothing.
+/// a `set` of the props that changed, with each prop gone set to null; for a text kind
+/// (``TernWire/Kind/isText``), then, a `text` operation that appends when the new text
+/// extends a non-empty old one and replaces it otherwise, or a `set` of `text` to null
+/// when the text is gone; then their children. Of the children, those gone are deleted
+/// first, in their old order; then, from the last child back, a new child is added and
+/// one that changed kind is deleted and added before its next sibling, and one that kept
+/// its id and kind but is not on one longest run of rising old places moves there, and
+/// diffs. A node both documents share, unchanged, gives nothing.
 enum OperationDiff {
   /// What remains to do, last first.
   private enum Task {
@@ -94,7 +94,7 @@ enum OperationDiff {
   private static func props(
     _ old: Node, _ new: Node, into operations: inout [FrameOperation]
   ) {
-    let text = new.kind.isReferenceText
+    let text = new.kind.isText
     var set: [String: JSONValue] = [:]
     for (name, value) in new.props where !(text && name.hasSameScalars(as: "text")) {
       if old.props.value(named: name).map({ value.isIdentical(to: $0) }) != true {
