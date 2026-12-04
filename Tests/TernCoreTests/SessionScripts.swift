@@ -147,6 +147,9 @@ enum SessionScripts {
             })
         }
       }
+      if case .object(let cell)? = fields["cell"] {
+        fields["cell"] = .object(cell.mapValues(Self.whole))
+      }
       result = .object(fields)
     }
     return Step(
@@ -337,6 +340,20 @@ enum SessionScripts {
     return Array(stripped.utf8)
   }
 
+  /// A number as an integer when it is whole: the Rust SDK writes a cell as `8.0` and
+  /// the TypeScript SDK as `8`, which JSON reads as the same number.
+  private static func whole(_ value: JSONValue) -> JSONValue {
+    guard case .number(let number) = value else {
+      return value
+    }
+    return whole(number)
+  }
+
+  private static func whole(_ number: Double) -> JSONValue {
+    number == number.rounded() && abs(number) < 1e15
+      ? .integer(Int(number)) : .number(number)
+  }
+
   /// The capabilities as the Rust SDK's `caps` call writes them. `typescript` fills
   /// what the reply left unknown with the TypeScript SDK's defaults (every kind
   /// `expectedKinds` names, 80 columns, a cell of 8 by 16, a dark theme), which
@@ -346,7 +363,7 @@ enum SessionScripts {
     expectedKinds: [JSONValue] = []
   ) -> JSONValue {
     let cell: JSONValue =
-      caps.cell.map { ["w": .number($0.width), "h": .number($0.height)] }
+      caps.cell.map { ["w": whole($0.width), "h": whole($0.height)] }
       ?? (typescript ? ["w": 8, "h": 16] : .null)
     let kinds: [JSONValue] =
       caps.kinds.map { $0.map(\.rawValue).sorted().map(JSONValue.string) }

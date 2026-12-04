@@ -316,4 +316,32 @@ struct ProgramSessionBlobTests {
     let asked = try session.askForBlobs([offered.id])
     #expect(asked.waits == Self.blobsWait)
   }
+
+  @Test
+  func `keys and events that come while a query waits are handed out, the reply after`()
+    throws
+  {
+    var session = Self.answered()
+    _ = try session.askForBlobs(["a"])
+    let key = session.read([UInt8(ascii: "k")])
+    expectNoDifference(Seen(key), Seen(inputs: [.bytes([UInt8(ascii: "k")])]))
+    #expect(session.waits.map(\.reason) == [.blobsReply])
+    let theme = session.read(
+      Array("\u{1B}_tsp;e;{\"ev\":\"theme\",\"dark\":false}\u{1B}\\".utf8))
+    let current = session.capabilities
+    let caps = try #require(current)
+    #expect(caps.dark == false)
+    expectNoDifference(
+      Seen(theme),
+      Seen(inputs: [
+        .capabilities(caps),
+        .event(
+          RoutedEvent(surface: nil, node: nil, event: .theme(ThemeEvent(dark: false)))),
+      ]))
+    #expect(session.waits.map(\.reason) == [.blobsReply])
+    expectNoDifference(
+      Seen(session.read(Self.blobsReply([]))),
+      Seen(inputs: [.blobs(.held([], asked: ["a"]))]))
+    #expect(session.capabilities?.dark == false)
+  }
 }
