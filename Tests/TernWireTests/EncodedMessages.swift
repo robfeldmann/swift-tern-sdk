@@ -113,10 +113,15 @@ enum EncodedMessages {
     .other(UnknownMessage(verb: verb, parameters: parameters, body: body))
   }
 
-  /// A blob of `count` bytes drawn from a seeded generator.
+  /// A blob of `count` bytes drawn from a seeded generator. A `while` loop draws them: a
+  /// `map` over a range does the same in about five times the time in a debug build.
   static func blob(count: Int, mime: String? = nil) -> Blob {
     var generator = SplitMix64(seed: UInt64(count))
-    let bytes = (0..<count).map { _ in UInt8(truncatingIfNeeded: generator.next()) }
+    var bytes: [UInt8] = []
+    bytes.reserveCapacity(count)
+    while bytes.count < count {
+      bytes.append(UInt8(truncatingIfNeeded: generator.next()))
+    }
     return Blob(mime: mime, bytes: bytes)
   }
 
@@ -154,9 +159,12 @@ enum EncodedMessages {
     String(validating: bytes, as: UTF8.self) ?? "not UTF-8"
   }
 
-  /// The strings joined: the bytes a program writes.
+  /// The strings joined: the bytes a program writes. Each is appended whole, as a `flatMap`
+  /// appends a debug build's bytes one at a time.
   static func joined(_ strings: [[UInt8]]) -> [UInt8] {
-    strings.flatMap(\.self)
+    strings.reduce(into: [UInt8]()) { joined, string in
+      joined.append(contentsOf: string)
+    }
   }
 
   /// The body each of `strings` carries, after the header it starts with: `ESC _ tsp;

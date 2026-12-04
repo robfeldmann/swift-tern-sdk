@@ -327,6 +327,61 @@
           ]
         },
         {
+          "reason": "the stream is read in runs, not byte by byte: the other bytes up to an `ESC`, and a message's bytes up to its next `ESC` or `BEL`, are taken together, which a debug build reads in a fraction of the time and a release build in a third",
+          "original": [
+            "    for index in bytes.indices {",
+            "      take(bytes[index], &output)"
+          ],
+          "copy": [
+            "    var index = 0",
+            "    while index < bytes.count {",
+            "      index = take(bytes, from: index, &output)"
+          ]
+        },
+        {
+          "reason": "the run-reading step of `feed`: it gives the same items as taking each of the run's bytes alone, since a run holds no byte that changes the place but its last",
+          "original": [],
+          "copy": [
+            "    }",
+            "  }",
+            "",
+            "  /// Reads the bytes from `start` that the decoder's place decides, giving where to go",
+            "  /// on: the other bytes between messages and the bytes of a message up to its next `ESC`",
+            "  /// or `BEL` are taken as a run, every other byte alone.",
+            "  private mutating func take(",
+            "    _ bytes: Span<UInt8>, from start: Int, _ output: inout Output",
+            "  ) -> Int {",
+            "    switch scan {",
+            "    case .bytes:",
+            "      let end = bytes.firstIndex(from: start) { $0 == Self.escape }",
+            "      output.bytes.append(copying: bytes.extracting(start..<end))",
+            "      if end < bytes.count {",
+            "        scan = .escape",
+            "        return end + 1",
+            "      }",
+            "      return end",
+            "    case .message:",
+            "      let end = bytes.firstIndex(from: start) { $0 == Self.escape || $0 == Self.bell }",
+            "      let room = Self.messageLimit - message.count",
+            "      guard end - start <= room else {",
+            "        // The byte that passes the limit is the first of the other bytes that follow.",
+            "        message.removeAll(keepingCapacity: true)",
+            "        scan = .bytes",
+            "        return start + room",
+            "      }",
+            "      message.append(copying: bytes.extracting(start..<end))",
+            "      if end < bytes.count {",
+            "        take(bytes[end], &output)",
+            "        return end + 1",
+            "      }",
+            "      return end",
+            "    case .escape, .introducer, .messageEscape:",
+            "      take(bytes[start], &output)",
+            "      return start + 1"
+          ],
+          "after": "      []"
+        },
+        {
           "reason": "the conformance is an extension that exists from Swift 6.4",
           "original": [],
           "copy": [
@@ -360,6 +415,57 @@
             "    /// Reads the head of `bytes`, a message after `ESC _ tsp;` (or `ESC ] 877;tsp;`);",
             "    /// `nil` when it has no verb, or one that is not UTF-8. A message with no `;` after",
             "    /// its verb has an empty body."
+          ]
+        },
+        {
+          "reason": "the search for the next `ESC` or `BEL` that the run-reading step makes, shared with the terminal's stream decoder",
+          "original": [],
+          "copy": [
+            "  }",
+            "}",
+            "",
+            "extension Span<UInt8> {",
+            "  /// The index of the first byte from `start`, before `limit` when given, that `isMatch`",
+            "  /// accepts, or where the search ended.",
+            "  func firstIndex(",
+            "    from start: Int, before limit: Int? = nil, where isMatch: (UInt8) -> Bool",
+            "  ) -> Int {",
+            "    let end = Swift.min(limit ?? count, count)",
+            "    var index = start",
+            "    while index < end, !isMatch(self[index]) {",
+            "      index += 1",
+            "    }",
+            "    return index"
+          ],
+          "after": "    }"
+        },
+        {
+          "reason": "the copy of a run counts with an integer, which a debug build walks at a fifth of the cost of `bytes.indices`",
+          "original": [],
+          "copy": [
+            "  ///",
+            "  /// The loop counts with an integer, not through `bytes.indices`, which a debug build",
+            "  /// walks at about five times the cost."
+          ],
+          "after": "  /// Reserving the exact size here would copy it on every chunk."
+        },
+        {
+          "reason": "the copy of a run is appended through `append(addingCapacity:)`, one reservation and no check for each byte",
+          "original": [
+            "    for index in bytes.indices {",
+            "      append(bytes[index])"
+          ],
+          "copy": [
+            "    let added = bytes.count",
+            "    if count + added > capacity {",
+            "      reserveCapacity(Swift.max(count + added, 2 * capacity))",
+            "    }",
+            "    append(addingCapacity: added) { (output: inout OutputSpan<UInt8>) in",
+            "      var index = 0",
+            "      while index < added {",
+            "        output.append(bytes[index])",
+            "        index += 1",
+            "      }"
           ]
         }
       ]
@@ -605,6 +711,37 @@
             "  }"
           ],
           "copy": []
+        }
+      ]
+    },
+    "Tests/TSPWireTests/SizeTests.swift": {
+      "hunks": [
+        {
+          "reason": "a debug build on a 3-core CI runner took the whole test run past a suite's one-minute limit, which counts a test's wait behind the others; the sizes are halved, and a quadratic reader still runs past the ten seconds each test allows",
+          "original": [
+            "  private static let count = 200_000"
+          ],
+          "copy": [
+            "  private static let count = 100_000"
+          ]
+        },
+        {
+          "reason": "a debug build on a 3-core CI runner took the whole test run past a suite's one-minute limit, which counts a test's wait behind the others; the sizes are halved, and a quadratic reader still runs past the ten seconds each test allows",
+          "original": [
+            "    let text = String(repeating: \"abc \", count: 1_000_000)"
+          ],
+          "copy": [
+            "    let text = String(repeating: \"abc \", count: 500_000)"
+          ]
+        },
+        {
+          "reason": "a debug build on a 3-core CI runner took the whole test run past a suite's one-minute limit, which counts a test's wait behind the others; the sizes are halved, and a quadratic reader still runs past the ten seconds each test allows",
+          "original": [
+            "      String(repeating: \"\\u{1B}[31mred\\u{1B}[0m plain \", count: 100_000).utf8)"
+          ],
+          "copy": [
+            "      String(repeating: \"\\u{1B}[31mred\\u{1B}[0m plain \", count: 50_000).utf8)"
+          ]
         }
       ]
     },

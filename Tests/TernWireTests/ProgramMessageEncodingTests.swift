@@ -7,6 +7,21 @@ import Testing
 /// `apc` limit.
 @Suite(.timeLimit(.minutes(2)))
 struct ProgramMessageEncodingTests {
+  /// Each fixture at each limit, and a limit of 0 on the smallest alone: it cuts as 1
+  /// (`a limit of 0 cuts as 1`, and the chunker takes `max(limit, 1)` wherever it cuts), so
+  /// the other fixtures at 0 would write and read the bytes they do at 1, the costliest
+  /// limit in a debug build.
+  private static let fixtureLimits: [(name: String, limit: Int)] = {
+    let names = Recording.fixtureNames
+    var cases = names.flatMap { name in
+      [1, 7, 64, 1_000, 65_536].map { (name: name, limit: $0) }
+    }
+    if let smallest = names.first(where: { $0.hasSuffix("-chrome") }) {
+      cases.append((name: smallest, limit: 0))
+    }
+    return cases
+  }()
+
   // MARK: The oracle's vectors
 
   @Test
@@ -241,7 +256,7 @@ struct ProgramMessageEncodingTests {
 
   // MARK: Recordings
 
-  @Test(arguments: Recording.fixtureNames, [0, 1, 7, 64, 1_000, 65_536])
+  @Test(arguments: fixtureLimits)
   func `a fixture's messages encoded again decode to the same messages`(
     name: String, limit: Int
   ) throws {
@@ -262,11 +277,16 @@ struct ProgramMessageEncodingTests {
     }
     let expected = messages.map(ProgramStreamDecoder.Item.message)
 
+    // Each comparison is made before `#expect` sees it: `#expect` reflects the operands of
+    // a comparison it is given, and a fixture's messages are many and deep.
+    let chunkedWhole = Stream.decode(chunked, in: .whole) == expected
+    let chunkedRandom = Stream.decode(chunked, in: .random(seed: 1)) == expected
+    let wholeWhole = Stream.decode(whole, in: .whole) == expected
+
     #expect(!messages.isEmpty)
-    #expect(Stream.decode(chunked, in: .whole) == expected, "\(name) at \(limit)")
-    #expect(
-      Stream.decode(chunked, in: .random(seed: 1)) == expected, "\(name) at \(limit)")
-    #expect(Stream.decode(whole, in: .whole) == expected, "\(name), whole")
+    #expect(chunkedWhole, "\(name) at \(limit)")
+    #expect(chunkedRandom, "\(name) at \(limit)")
+    #expect(wholeWhole, "\(name), whole")
   }
 
   // MARK: Blobs

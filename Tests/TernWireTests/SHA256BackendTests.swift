@@ -120,18 +120,22 @@ struct SHA256BackendTests {
   func `a message of up to four blocks cut in two anywhere hashes as it does whole`(
     implementation: Implementation
   ) {
+    // The 137,000 cuts are collected and judged once: `#expect` costs more than a digest
+    // in a debug build.
+    var differing: [String] = []
     for count in 0...260 {
       let bytes = SHA256Tests.message(count)
       let whole = implementation.digest(bytes)
       for cut in 0...count {
         let pieces = [Array(bytes[..<cut]), Array(bytes[cut...])]
-        for asSpans in [false, true] {
-          #expect(
-            implementation.digest(pieces, asSpans: asSpans) == whole,
-            "\(implementation): \(count) bytes cut at \(cut)")
+        for asSpans in [false, true]
+        where implementation.digest(pieces, asSpans: asSpans) != whole {
+          differing.append(
+            "\(implementation): \(count) bytes cut at \(cut), asSpans \(asSpans)")
         }
       }
     }
+    #expect(differing.isEmpty, "\(differing.prefix(10))")
   }
 
   @Test(arguments: Implementation.allCases)

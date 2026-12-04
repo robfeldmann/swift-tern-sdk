@@ -112,8 +112,9 @@ public struct ProgramStreamDecoder: ~Copyable {
   /// shows whether they do.
   public mutating func feed(_ bytes: Span<UInt8>) -> [Item] {
     var output = Output()
-    for index in bytes.indices {
-      take(bytes[index], &output)
+    var index = 0
+    while index < bytes.count {
+      index = take(bytes, from: index, &output)
     }
     output.flush()
     return output.items
@@ -146,6 +147,42 @@ public struct ProgramStreamDecoder: ~Copyable {
       [Self.escape, UInt8(ascii: "_")] + Self.introducer[..<matched]
     case .bytes, .message, .messageEscape:
       []
+    }
+  }
+
+  /// Reads the bytes from `start` that the decoder's place decides, giving where to go
+  /// on: the other bytes between messages and the bytes of a message up to its next `ESC`
+  /// or `BEL` are taken as a run, every other byte alone.
+  private mutating func take(
+    _ bytes: Span<UInt8>, from start: Int, _ output: inout Output
+  ) -> Int {
+    switch scan {
+    case .bytes:
+      let end = bytes.firstIndex(from: start) { $0 == Self.escape }
+      output.bytes.append(copying: bytes.extracting(start..<end))
+      if end < bytes.count {
+        scan = .escape
+        return end + 1
+      }
+      return end
+    case .message:
+      let end = bytes.firstIndex(from: start) { $0 == Self.escape || $0 == Self.bell }
+      let room = Self.messageLimit - message.count
+      guard end - start <= room else {
+        // The byte that passes the limit is the first of the other bytes that follow.
+        message.removeAll(keepingCapacity: true)
+        scan = .bytes
+        return start + room
+      }
+      message.append(copying: bytes.extracting(start..<end))
+      if end < bytes.count {
+        take(bytes[end], &output)
+        return end + 1
+      }
+      return end
+    case .escape, .introducer, .messageEscape:
+      take(bytes[start], &output)
+      return start + 1
     }
   }
 
@@ -407,13 +444,39 @@ extension ProgramStreamDecoder {
   }
 }
 
+extension Span<UInt8> {
+  /// The index of the first byte from `start`, before `limit` when given, that `isMatch`
+  /// accepts, or where the search ended.
+  func firstIndex(
+    from start: Int, before limit: Int? = nil, where isMatch: (UInt8) -> Bool
+  ) -> Int {
+    let end = Swift.min(limit ?? count, count)
+    var index = start
+    while index < end, !isMatch(self[index]) {
+      index += 1
+    }
+    return index
+  }
+}
+
 extension Array where Element == UInt8 {
   /// Appends a copy of the borrowed bytes, growing as `append` does: geometrically, so
   /// joining chunks of any size copies the joined body a logarithmic number of times.
   /// Reserving the exact size here would copy it on every chunk.
+  ///
+  /// The loop counts with an integer, not through `bytes.indices`, which a debug build
+  /// walks at about five times the cost.
   mutating func append(copying bytes: Span<UInt8>) {
-    for index in bytes.indices {
-      append(bytes[index])
+    let added = bytes.count
+    if count + added > capacity {
+      reserveCapacity(Swift.max(count + added, 2 * capacity))
+    }
+    append(addingCapacity: added) { (output: inout OutputSpan<UInt8>) in
+      var index = 0
+      while index < added {
+        output.append(bytes[index])
+        index += 1
+      }
     }
   }
 }
