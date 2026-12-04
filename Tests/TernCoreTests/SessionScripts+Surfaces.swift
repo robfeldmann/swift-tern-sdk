@@ -106,7 +106,7 @@ extension SessionScripts {
 
   /// What an `open` call's `surface` fields name; a field not given is the value's
   /// default.
-  private static func surfaceOptions(
+  static func surfaceOptions(
     _ fields: [String: JSONValue]
   ) throws(ProgramSessionError) -> ProgramSession.SurfaceOptions {
     var options = ProgramSession.SurfaceOptions()

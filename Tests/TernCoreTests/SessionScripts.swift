@@ -42,7 +42,15 @@ enum SessionScripts {
     var step: [String: JSONValue]
     var result: JSONValue
     var sent: [Sent]
+    /// What the step wrote, the tty layer's mode switches included.
+    var sentWithModes: [Sent]
     var received: [JSONValue]
+    /// The terminal's record of the step (`write`, `failed`, `modes`, `restore`; the
+    /// TypeScript port's `raw`), as the transcript has it.
+    var terminal: [JSONValue]
+    /// The fields of the received entries that are not events and so are not in
+    /// `received`: `key`, `clipboard` and `msg`, one name for each entry that has one.
+    var undecoded: [String]
   }
 
   /// One thing the session wrote to the terminal, outside the tty layer's modes.
@@ -154,8 +162,11 @@ enum SessionScripts {
     }
     return Step(
       step: step, result: result,
-      sent: try sent.compactMap(expectedSent),
-      received: try received.compactMap(expectedReceived))
+      sent: try sent.compactMap { try expectedSent($0, keepingModes: false) },
+      sentWithModes: try sent.compactMap { try expectedSent($0, keepingModes: true) },
+      received: try received.compactMap(expectedReceived),
+      terminal: try terminalEntries(of: json),
+      undecoded: received.flatMap(undecodedFields))
   }
 
   /// Bytes as a transcript writes them: a string, `{"base64": …}`, or parts of
@@ -188,13 +199,14 @@ enum SessionScripts {
     }
   }
 
-  private static func expectedSent(_ json: JSONValue) throws -> Sent? {
+  private static func expectedSent(_ json: JSONValue, keepingModes: Bool) throws -> Sent?
+  {
     guard case .object(let fields) = json else {
       throw Malformed(description: "a sent entry that is not an object")
     }
     if let raw = fields["raw"] {
       let bytes = try bytes(raw)
-      return isMode(bytes) ? nil : .raw(bytes)
+      return !keepingModes && isMode(bytes) ? nil : .raw(bytes)
     }
     guard case .string(let verb)? = fields["verb"],
       case .array(let parameters)? = fields["params"],
@@ -227,6 +239,22 @@ enum SessionScripts {
     return fields["event"]
   }
 
+  /// What a received entry holds that is not an event: `key`, `clipboard` or `msg`.
+  private static func undecodedFields(_ json: JSONValue) -> [String] {
+    guard case .object(let fields) = json else {
+      return []
+    }
+    return ["key", "clipboard", "msg"].filter { fields[$0] != nil }
+  }
+
+  private static func terminalEntries(of json: JSONValue) throws -> [JSONValue] {
+    guard case .array(let entries) = try ReconcilerVectors.field("terminal", of: json)
+    else {
+      throw Malformed(description: "a step whose terminal is not a list")
+    }
+    return entries
+  }
+
   /// Whether `bytes` are only the tty layer's mode switches.
   private static func isMode(_ bytes: [UInt8]) -> Bool {
     var rest = String(validating: bytes, as: UTF8.self) ?? ""
@@ -242,6 +270,11 @@ enum SessionScripts {
   /// The writes' bytes as TSP: each message one entry (the chunks of one joined), each
   /// run of other bytes one entry.
   static func sent(_ writes: [ProgramSessionWrite]) -> [Sent] {
+    sent(bytes: writes.map(\.bytes))
+  }
+
+  /// The bytes of writes as TSP, as ``sent(_:)`` reads them.
+  static func sent(bytes writes: [[UInt8]]) -> [Sent] {
     var entries: [Sent] = []
     var raw: [UInt8] = []
     var joining: (verb: String, parameters: [[String]], body: [UInt8])?
@@ -252,7 +285,7 @@ enum SessionScripts {
       }
     }
     for write in writes {
-      var rest = write.bytes[...]
+      var rest = write[...]
       let introducer = Array("\u{1B}_tsp;".utf8)
       let terminator: [UInt8] = [0x1B, UInt8(ascii: "\\")]
       while !rest.isEmpty {
@@ -502,7 +535,7 @@ enum SessionScripts {
   }
 
   /// The kinds a `caps` result names.
-  private static func expectedKinds(_ result: JSONValue) -> [JSONValue] {
+  static func expectedKinds(_ result: JSONValue) -> [JSONValue] {
     guard case .object(let fields) = result, case .array(let kinds)? = fields["kinds"]
     else {
       return []
@@ -511,7 +544,7 @@ enum SessionScripts {
   }
 
   /// The session `start` call's arguments make.
-  private static func configuration(of step: [String: JSONValue]) throws
+  static func configuration(of step: [String: JSONValue]) throws
     -> ProgramSession.Configuration
   {
     guard case .string(let app)? = step["app"] else {
