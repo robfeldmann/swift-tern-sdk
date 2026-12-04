@@ -913,6 +913,21 @@
     "Sources/TSPWire/JSONRepresentable.swift": {
       "hunks": [
         {
+          "reason": "a pane's cell size is a pair of numbers, as the Rust and TypeScript SDKs read it, so a reader takes a number, a whole one or one with a fraction",
+          "original": [],
+          "copy": [
+            "  }",
+            "",
+            "  mutating func optionalNumber(_ key: String) throws(WireError) -> Double? {",
+            "    try take(key, \"a number\", JSONValue.readNumber)",
+            "  }",
+            "",
+            "  mutating func number(_ key: String) throws(WireError) -> Double {",
+            "    try required(optionalNumber(key), key, \"a number\")"
+          ],
+          "after": "    try required(optionalInteger(key), key, \"an integer\")"
+        },
+        {
           "reason": "a `hello` reply may lack `kinds`, so a reader takes an array that may be absent: `array` is `optionalArray` with the absence refused",
           "original": [],
           "copy": [
@@ -1077,6 +1092,53 @@
           ]
         },
         {
+          "reason": "a pane's cell size is a pair of numbers, as the Rust and TypeScript SDKs read it, so `CellSize` holds a `Double` for each of `w` and `h`, and its doc comments say a number that may hold a fraction",
+          "original": [
+            "/// A pane's cell size in pixels, `{\"w\", \"h\"}`."
+          ],
+          "copy": [
+            "/// A pane's cell size in pixels, `{\"w\", \"h\"}`: each a number that may hold a fraction",
+            "/// (`7.5`), as the Rust and TypeScript SDKs read it."
+          ]
+        },
+        {
+          "reason": "a pane's cell size is a pair of numbers, as the Rust and TypeScript SDKs read it, so `CellSize` holds a `Double` for each of `w` and `h`, and its doc comments say a number that may hold a fraction",
+          "original": [
+            "  /// The cell's width (`w`).",
+            "  public var width: Int",
+            "  /// The cell's height (`h`).",
+            "  public var height: Int"
+          ],
+          "copy": [
+            "  /// The cell's width in pixels (`w`), a number that may hold a fraction.",
+            "  public var width: Double",
+            "  /// The cell's height in pixels (`h`), a number that may hold a fraction.",
+            "  public var height: Double"
+          ]
+        },
+        {
+          "reason": "a pane's cell size is a pair of numbers, as the Rust and TypeScript SDKs read it, so `CellSize` holds a `Double` for each of `w` and `h`, and its doc comments say a number that may hold a fraction",
+          "original": [
+            "  /// A cell `width` by `height` pixels.",
+            "  public init(width: Int, height: Int, otherFields: [String: JSONValue] = [:]) {"
+          ],
+          "copy": [
+            "  /// A cell `width` by `height` pixels, each a number that may hold a fraction.",
+            "  public init(width: Double, height: Double, otherFields: [String: JSONValue] = [:]) {"
+          ]
+        },
+        {
+          "reason": "a pane's cell size is a pair of numbers, as the Rust and TypeScript SDKs read it, so `CellSize` holds a `Double` for each of `w` and `h`, and its doc comments say a number that may hold a fraction",
+          "original": [
+            "    width = try reader.integer(\"w\")",
+            "    height = try reader.integer(\"h\")"
+          ],
+          "copy": [
+            "    width = try reader.number(\"w\")",
+            "    height = try reader.number(\"h\")"
+          ]
+        },
+        {
           "reason": "the doc comment of `BlobsReply` says a reply without `have` is kept as an unknown reply, where the Rust SDK reads it with an empty list",
           "original": [],
           "copy": [
@@ -1104,6 +1166,7 @@
     }
   ],
   "added": {
+    "Tests/TernWireTests/CellSizeTests.swift": "holds a pane's cell size to being read as a number, a whole one or one with a fraction, and to not fitting with a `w` or `h` that is absent or not a number, which the original, whose cell size was a pair of integers, has no test for",
     "Tests/TernWireTests/NodeEqualityTests.swift": "holds Node's hand-written equality to every stored property, to a difference in any leaf of a chain as deep as the nesting limit allows, to skipping children that share storage and to stopping at the first difference in order, which the original, with a synthesized equality, needs no test for",
     "Tests/TernWireTests/ImportBoundaryTests.swift": "holds TernWire to importing nothing but CryptoKit, in one file and inside canImport(CryptoKit), a rule of this package",
     "Tests/TernWireTests/EventFitTests.swift": "holds every known event to being kept whole as `.other` when a field has the wrong type or a required field is missing, and to reading as its event once the field is put right, which the original, whose events threw, has no test for",
