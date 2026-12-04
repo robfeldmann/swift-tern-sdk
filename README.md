@@ -8,20 +8,52 @@ Tern and Stencil are names of Stencil Labs, Inc., used here only to say what thi
 
 ## Modules
 
-Two modules exist today.
+Two modules exist today, and a third is planned.
 
 | Module     | What it is                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TernWire` | The wire both halves of the protocol share: messages, nodes, frame operations and events, and the framing that carries them on a pty, written and read both ways |
-| `TernCore` | The reconciler: a view of the wire's nodes becomes the frame operations that turn the last view into it, with ids derived from keys and places                  |
+| `TernCore` | The reconciler, and a program's session as a value: a view becomes frame operations, and the session plays the program's side of the protocol toward a terminal |
 
 The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol` among them). `TernWire` imports nothing, except CryptoKit on Apple's platforms, which hashes a blob for its id (elsewhere a Swift implementation of SHA-256 does), and has its own JSON reader and writer. Beside the kinds of the protocol's reference, it reads the props of a few roles that [omp](https://github.com/can1357/oh-my-pi), Stencil's coding agent, sends to Tern and the reference does not describe (`omp.tray`, `omp.tape` and their like).
 
 For a program, the wire writes and reads its side of a pty: `ProgramMessageEncoder` gives a message as the strings to write, chunked under the terminal's limit; `TerminalStreamDecoder` splits what the terminal writes back into its messages, the answers to a device attributes query and the bytes between, such as keys; and `Blob.id` is the id a terminal knows a blob by. It keeps no session: no handshake, no credits and no surfaces.
 
-`TernCore` imports nothing but `TernWire`. A `Reconciler`, one per surface, takes each view as `SurfaceRegions` (the `main`, `dock` and `layer` trees of the wire's nodes, whose ids it does not read), derives every node's id as Stencil's Rust SDK does, and returns the `FrameOperation`s of the surface's next frame; a view in which two siblings derive one id is refused with a `ReconciliationError`, and the last view stays. A framework with its own view tree turns it into the wire's nodes and calls this; `TernCore` names no type `View`, `Node` or `Surface`, so it imports beside one without a clash. A node the next view shares with the last, the same children array unchanged, is kept as built, so an unchanged subtree costs nothing.
+`TernCore` imports nothing but `TernWire`. A `Reconciler`, one per surface, takes each view as `SurfaceRegions` (the `main`, `dock` and `layer` trees of the wire's nodes, whose ids it does not read), derives every node's id as Stencil's Rust SDK does, and returns the `FrameOperation`s of the surface's next frame; a view in which two siblings derive one id is refused with a `ReconciliationError`, and the last view stays. A framework with its own view tree turns it into the wire's nodes and calls this; `TernCore` names no type `View`, `Node` or `Surface` (the session's `SurfaceID` is nested in `ProgramSession`; its other types are `ProgramSession…`, `RoutedEvent`, `BlobsAnswer` and `TerminalCapabilities`), so it imports beside one without a clash. A node the next view shares with the last, the same children array unchanged, is kept as built, so an unchanged subtree costs nothing.
 
-Two more parts are planned and do not exist yet: a program's session as a value, in `TernCore`, and `TernSDK`, what a program's author imports.
+`ProgramSession`, beside the reconciler in `TernCore`, plays a program toward one terminal and does no input or output: it is a noncopyable value that reads no clock and no environment, so everything it does is a return value and everything its owner does arrives as the next call. Its owner gives it the bytes it read from the terminal (`read(_:)`), a wait that ran out (`timeOut(_:)`), a write the terminal refused (`writeRefused(_:)`) and the program's calls (`openSurface`, `render`, `offer`, `askForBlobs`, `close` and the rest). Each call returns a `ProgramSessionResponse`: the writes to put on the terminal in order, the waits to start by reason and duration (the owner times them), and the inputs to handle in order (bytes that are not the protocol's, events routed to the surface and node they name, capability changes, the handshake's result and a `blobs` answer).
+
+A session starts one of three ways. `Probe.withDeviceAttributes` sends the `hello` query with a DA1 query and waits for the reply, and a DA1 answer read first ends the session as not Tern. `Probe.alone` sends the query alone for an owner that asks DA1 itself, and the owner tells the session when that answer comes (`deviceAttributesAnswered()`). `Start.assuming` lets the program open surfaces at once on capabilities its owner assumes and replaces them when the reply comes; if the session then ends as not Tern, it closes each open surface with `x` and `keep: false` and drops a frame held for credit, and the program paints with its own renderer. A frame waits for the credits the terminal grants and a view that changes nothing sends nothing, so renders made while a surface has no credit go out as one frame when an acknowledgement returns credit. A `blobs` query waits two seconds for its reply, and a reply that comes after its query's wait ran out is dropped.
+
+The session leaves to its owner the tty and its modes (raw mode, bracketed paste and the keyboard protocol, written around the session's own writes), tmux, the environment that decides whether a terminal could be Tern, keys, timers, and recording a session; the bytes it does not understand come back as inputs unchanged for the owner's own key parser.
+
+```swift
+import TernCore
+import TernWire
+
+var session = ProgramSession(.init(hello: HelloQuery(versions: [1], app: "demo")))
+var writes = session.start().bytes  // The query and DA1: write them to the terminal.
+
+// The terminal answers with a `hello` reply, here as the bytes it wrote.
+let reply = Array(
+  #"\#u{1B}_tsp;r;{"r":"hello","v":1,"term":"tern","kinds":["col","text"],"credits":2}\#u{1B}\"#.utf8)
+var response = session.read(reply)  // `inputs` holds `.handshake(.answered)`.
+
+let (surface, opened) = try session.openSurface(.init(id: "main"))
+writes = opened.bytes
+let view = SurfaceRegions(main: Node(id: "greeting", kind: .text, props: ["text": "Hello"]))
+response = try session.render(view, on: surface)
+writes = response.bytes  // The frame that draws the view.
+
+// Later, the terminal writes an event.
+let event = Array(#"\#u{1B}_tsp;e;{"ev":"select","sf":"main","id":"greeting","item":1}\#u{1B}\"#.utf8)
+for case .event(let routed) in session.read(event).inputs {
+  print(routed.surface as Any, routed.node as Any, routed.event)
+}
+_ = session.close()
+```
+
+Only `TernSDK`, what a program's author imports, is planned and does not exist yet.
 
 ## Installation
 
