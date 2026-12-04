@@ -12,6 +12,7 @@ public enum ProgramSessionError: Error, Equatable {
   case surfaceAlreadyOpen(String)
   /// The surface is closed or gone, or not this session's.
   case surfaceClosed(ProgramSession.SurfaceID)
-  /// The view was refused: two siblings derive one id.
+  /// The view was refused: two siblings derive one id, or a node is deeper than a
+  /// surface may hold.
   case view(ReconciliationError)
 }
