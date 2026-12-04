@@ -24,7 +24,7 @@ go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	pending
 go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending
 go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
-go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a query that timed out hands its late reply to the next query
+go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a reply that comes after its query timed out is dropped, and the next query gets its own
 go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	pending
 go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	pending
 go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	10	pending
