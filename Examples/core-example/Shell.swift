@@ -9,10 +9,13 @@ actor Shell {
   typealias Write = @Sendable ([UInt8]) -> Bool
 
   /// Where the program is: asking the terminal what it is, drawing in Tern through the
-  /// session, drawing in plain text without it, or done.
+  /// session, drawing in plain text without it, or done. `leaving` is the moment between
+  /// deciding to go on in plain text and closing the session, which waits for the end of
+  /// the response that decided it.
   private enum Stage {
     case done
     case drawing
+    case leaving
     case plain
     case probing
   }
@@ -28,8 +31,9 @@ actor Shell {
   private var reading: Task<Void, Never>?
   private var count = 0
   private var stage = Stage.probing
-  /// The bytes the session handed out before the handshake decided, which are the
-  /// program's keys if the terminal is not Tern.
+  /// The bytes the session handed out before the handshake decided, and those handed out
+  /// after the decision to go plain, which are the program's keys if the terminal is not
+  /// Tern: the terminal's bytes, in order, up to what `close()` hands out.
   private var early: [UInt8] = []
   /// The program's own reading of the terminal's bytes without the session: the
   /// decoder takes the protocol's messages out, and the key reader skips escape
@@ -38,6 +42,8 @@ actor Shell {
   private var keyReader = KeyReader()
   /// Whether a write was refused or a session call threw.
   private var failed = false
+  /// How many responses are being handled, one inside another.
+  private var depth = 0
 
   init(hello: HelloQuery, write: @escaping Write) {
     self.write = write
@@ -68,7 +74,7 @@ actor Shell {
     switch stage {
     case .plain:
       decode(bytes)
-    case .done:
+    case .done, .leaving:
       break
     case .drawing, .probing:
       handle(session?.read(bytes))
@@ -86,6 +92,10 @@ actor Shell {
     guard let response else {
       return
     }
+    depth += 1
+    defer {
+      depth -= 1
+    }
     for message in response.writes where !write(message.bytes) {
       // The terminal refused this write and the ones after it, so none of them went out.
       handle(session?.writeRefused(message.id))
@@ -94,6 +104,12 @@ actor Shell {
     }
     for input in response.inputs {
       handle(input)
+    }
+    // The session closes once the outermost response has handed out all its inputs: what
+    // `close()` hands out is the end of the stream, and the response's later inputs come
+    // before it.
+    if depth == 1, stage == .leaving {
+      closeForPlain()
     }
     for wait in response.waits where session != nil {
       timers[wait.reason]?.cancel()
@@ -112,6 +128,14 @@ actor Shell {
   }
 
   private func handle(_ input: ProgramSessionInput) {
+    if stage == .leaving {
+      // Going plain is decided, and the session is not drawn on: its events and
+      // handshake items change nothing, and only the bytes are the program's.
+      if case .bytes(let bytes) = input {
+        early += bytes
+      }
+      return
+    }
     switch input {
     case .deviceAttributes:
       handle(session?.deviceAttributesAnswered())
@@ -135,7 +159,7 @@ actor Shell {
         }
       case .plain:
         decode(bytes)
-      case .done:
+      case .done, .leaving:
         break
       }
     case .event(let routed):
@@ -203,11 +227,21 @@ actor Shell {
     finish()
   }
 
-  /// Goes on without the session, as a framework does in a terminal that is not Tern:
-  /// closes it, which hands out the bytes it held, and reads the terminal's bytes itself
-  /// from here on. Those it handed out before, those `close()` hands out, and then every
-  /// later read are the key reader's, in the order the terminal wrote them.
+  /// Decides to go on without the session, as a framework does in a terminal that is not
+  /// Tern. The session closes when the response being handled has handed out its inputs.
   private func goPlain() {
+    if session != nil, stage != .leaving {
+      stage = .leaving
+    }
+  }
+
+  /// Closes the session, which hands out the bytes it held, and reads the terminal's bytes
+  /// itself from here on. Those it handed out before and after the decision, those
+  /// `close()` hands out, and then every later read are the key reader's, in the order
+  /// the terminal wrote them. A message not yet ended comes out of `close()` from its
+  /// introducer, so the decoder reads the rest of it, when it arrives, as a message and
+  /// not as keys.
+  private func closeForPlain() {
     guard let closing = session.take()?.close() else {
       return
     }

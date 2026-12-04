@@ -263,9 +263,13 @@ public struct ProgramSession: ~Copyable {
 
   /// Ends the session: for each open surface, in the order they opened, the frame that
   /// waits for it and its `x`; and, as inputs, whatever the session held for the `hello`
-  /// reply, in order, then the bytes still undecided. Its
-  /// owner writes every write, going on past one the terminal refuses, then resets its
-  /// modes.
+  /// reply, in order, then what the terminal's stream still holds, as other bytes: an
+  /// undecided prefix, or a message not yet ended with its introducer and the bytes
+  /// that arrived (see ``TerminalStreamDecoder/finish()``), so an owner that reads the
+  /// `.bytes` inputs in order and then the rest of the terminal's stream finds that
+  /// message whole.
+  /// Its owner writes every write, going on past one the terminal refuses, then resets
+  /// its modes.
   public consuming func close() -> ProgramSessionResponse {
     var response = ProgramSessionResponse()
     switch handshake.phase {
@@ -290,9 +294,9 @@ public struct ProgramSession: ~Copyable {
     case .notTern:
       break
     }
-    let undecided = decoder.finish()
-    if !undecided.isEmpty {
-      response.inputs.append(.bytes(undecided))
+    let unread = decoder.finish()
+    if !unread.isEmpty {
+      response.inputs.append(.bytes(unread))
     }
     return response
   }
