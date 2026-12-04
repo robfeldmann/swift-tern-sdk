@@ -82,8 +82,23 @@ extension ProgramSession {
   mutating func fail(
     _ reason: NotTernReason, into response: inout ProgramSessionResponse
   ) {
+    let wasAssumed = handshake.phase == .assumed
     handshake.fail(reason)
+    if wasAssumed {
+      // The reference: close the surfaces and paint with the program's own renderer.
+      // A refusal of one of these writes changes nothing back.
+      for index in surfaces.entries.indices where surfaces.entries[index].isOpen {
+        let (message, undo) = surfaces.abandon(at: index)
+        // An `x` holds no blob, so encoding it cannot fail.
+        if let write = try? writes.write(message, undo: undo, encoder: &encoder) {
+          response.writes.append(write)
+        }
+      }
+    }
     response.inputs.append(.handshake(.notTern(reason)))
+    if let input = blobs.timeOut() {
+      response.inputs.append(input)
+    }
     for item in handshake.takeHeld() {
       process(item, into: &response)
     }
@@ -111,7 +126,7 @@ extension ProgramSession {
   }
 
   /// Acts on one item of the terminal's output as the phase says.
-  private mutating func process(
+  mutating func process(
     _ item: TerminalStreamDecoder.Item, into response: inout ProgramSessionResponse
   ) {
     switch item {
@@ -134,17 +149,29 @@ extension ProgramSession {
         answer(reply, into: &response)
       }
     case .message(.reply(.blobs(let reply))):
-      switch handshake.phase {
-      case .assumed, .answered:
-        if let input = blobs.receive(reply) {
-          response.inputs.append(input)
-        }
-      case .unstarted, .waiting, .notTern:
-        break
+      processBlobsReply(reply, into: &response)
+    case .message(.reply(.other(let fields))):
+      if fields["r"] == .string("blobs") {
+        processBlobsReply(nil, into: &response)
       }
     case .message(.event(let event)):
       processEvent(event, into: &response)
-    case .message(.reply(.other)), .message(.other):
+    case .message(.other):
+      break
+    }
+  }
+
+  /// A `blobs` reply, or nil for one that is malformed: the reply of a query once the
+  /// session runs.
+  private mutating func processBlobsReply(
+    _ reply: BlobsReply?, into response: inout ProgramSessionResponse
+  ) {
+    switch handshake.phase {
+    case .assumed, .answered:
+      if let input = blobs.receive(reply) {
+        response.inputs.append(input)
+      }
+    case .unstarted, .waiting, .notTern:
       break
     }
   }

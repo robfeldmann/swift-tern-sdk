@@ -209,6 +209,7 @@ struct ProgramSessionTranscriptTests {
         problems.append(
           "received: \(dump(step.received)) but the value gave \(dump(received))")
       }
+      problems += SessionScripts.routingProblems(turn.inputs).map { "routing: \($0)" }
       if !followsTypeScript {
         let entries = try step.terminal.map(entry)
         if entries != turn.entries {

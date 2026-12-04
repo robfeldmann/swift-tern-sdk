@@ -39,7 +39,10 @@ extension ProgramSession {
   /// ``ProgramSessionInput/blobs(_:)`` input, or as unanswered once the wait runs out
   /// (or the terminal refuses the query's write). A reply names no query: it answers the
   /// oldest query the terminal has not answered, so one that comes after its query's
-  /// wait ran out is dropped, and the next query gets its own reply.
+  /// wait ran out is dropped, and the next query gets its own reply. A terminal that never
+  /// answers a query leaves each later query unanswered, for each reply is taken for the
+  /// query before it: a reply names no query, and unanswered is the safe mistake, where
+  /// another query's ids are not.
   ///
   /// - Throws: ``ProgramSessionError/blobsQueryPending`` while an earlier query waits;
   ///   ``ProgramSessionError/notRunning(_:)`` as ``offer(_:)`` does. A refused call
@@ -64,15 +67,5 @@ extension ProgramSession {
     return ProgramSessionResponse(
       writes: [write],
       waits: [ProgramSessionWait(reason: .blobsReply, duration: Self.blobsTimeout)])
-  }
-
-  /// Refuses a call before the handshake lets surfaces and blobs through.
-  private func requireRunning() throws(ProgramSessionError) {
-    switch handshake.phase {
-    case .assumed, .answered:
-      break
-    case .unstarted, .waiting, .notTern:
-      throw .notRunning(handshake.phase)
-    }
   }
 }

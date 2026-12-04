@@ -362,6 +362,32 @@ enum SessionScripts {
     }
   }
 
+  /// How each event the program is handed was routed, against the `sf` and `id` the
+  /// event carries: the node must be the event's `id` (none when it has none), and the
+  /// surface, when there is one, the event's `sf`. A surface that is none is one that
+  /// was closed or gone by then, so the name cannot be checked against the script.
+  static func routingProblems(_ inputs: [ProgramSessionInput]) -> [String] {
+    inputs.compactMap { input -> String? in
+      guard case .event(let routed) = input,
+        case .object(let fields) = routed.event.json
+      else {
+        return nil
+      }
+      let node: String? = if case .string(let id)? = fields["id"] { id } else { nil }
+      let surface: String? = if case .string(let sf)? = fields["sf"] { sf } else { nil }
+      // `visible` is about a pane, and the typed event reads no node: the oracle's
+      // script carries an `id` the ports ignore.
+      if fields["ev"] != .string("visible"), routed.node != node {
+        return "routed to node \(dump(routed.node)) but the event names \(dump(node))"
+      }
+      if let routedSurface = routed.surface?.wireID, routedSurface != surface {
+        return
+          "routed to surface \(dump(routedSurface)) but the event names \(dump(surface))"
+      }
+      return nil
+    }
+  }
+
   /// What a read of `fed` leaves for the program's own parser: everything outside the
   /// protocol's replies, events and DA1 answers.
   static func outsideMessages(_ fed: [UInt8]) -> [UInt8] {
@@ -518,6 +544,7 @@ enum SessionScripts {
         problems.append(
           "received: \(dump(step.received)) but the value gave \(dump(receivedNow))")
       }
+      problems += routingProblems(response.inputs).map { "routing: \($0)" }
       for problem in problems {
         outcome.differences.append("step \(index) \(dump(step.step)): \(problem)")
       }

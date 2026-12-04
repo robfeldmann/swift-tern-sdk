@@ -164,6 +164,18 @@ struct SurfaceTable: Equatable {
     return outgoing
   }
 
+  /// The `x` that closes the entry at `index` without keeping anything, for a session
+  /// that turned out not to be Tern: whatever waits for credit is dropped, not sent.
+  mutating func abandon(at index: Int) -> Outgoing {
+    let before = entries[index]
+    kept[ScalarString(value: before.name.wireID)] = Kept(
+      sequence: before.sequence, sent: ReconciledDocument())
+    entries[index].isOpen = false
+    entries[index].pending = nil
+    entries[index].queued = []
+    return (.close(Close(id: before.name.wireID, keep: false)), .abandon)
+  }
+
   /// What the terminal said about a surface: `ack` returns credit, and the frame that
   /// waits goes out; `gone` closes surfaces; and every event is routed to the open
   /// surface and node it names.
@@ -219,7 +231,7 @@ struct SurfaceTable: Equatable {
         restore(index, from: before)
         entries[index].isOpen = true
       }
-    case .hello, .stylesheet, .blob, .blobsQuery:
+    case .hello, .stylesheet, .blob, .blobsQuery, .abandon:
       break
     }
   }

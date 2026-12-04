@@ -65,7 +65,10 @@ public struct ProgramSession: ~Copyable {
     /// At once, on `capabilities` its owner assumes, as the reference allows where the
     /// environment names Tern and no multiplexer sits between; the reply then replaces
     /// them. A DA1 answer first, or no reply within `timeout`, still ends the session as
-    /// not Tern.
+    /// not Tern, and the response that says so writes an `x` with `keep: false` for each
+    /// surface then open, in the order they opened, whatever its options say: the
+    /// surfaces are closed, a frame held for credit is dropped, and the program paints
+    /// with its own renderer. A refusal of one of those writes changes nothing back.
     case assuming(TerminalCapabilities, timeout: Duration)
   }
 
@@ -80,7 +83,9 @@ public struct ProgramSession: ~Copyable {
     /// as they come, and only events wait.
     case waiting
     /// The `hello` query is out and no reply has come; surfaces work on the assumed
-    /// capabilities.
+    /// capabilities. If the session then ends as not Tern, it closes each open surface
+    /// (`x` with `keep: false`) and hands out the `blobs` query that waits as
+    /// unanswered.
     case assumed
     /// The `hello` reply came; the capabilities are the terminal's.
     case answered
@@ -257,14 +262,21 @@ public struct ProgramSession: ~Copyable {
   // MARK: Closing
 
   /// Ends the session: for each open surface, in the order they opened, the frame that
-  /// waits for it and its `x`; and, as the last input, the bytes still undecided. Its
+  /// waits for it and its `x`; and, as inputs, whatever the session held for the `hello`
+  /// reply, in order, then the bytes still undecided. Its
   /// owner writes every write, going on past one the terminal refuses, then resets its
   /// modes.
   public consuming func close() -> ProgramSessionResponse {
     var response = ProgramSessionResponse()
     switch handshake.phase {
-    case .unstarted, .waiting:
-      return response
+    case .unstarted:
+      break
+    case .waiting:
+      // What the session held for the reply is the program's, as no reply will decide it.
+      handshake.fail(.unanswered)
+      for item in handshake.takeHeld() {
+        process(item, into: &response)
+      }
     case .assumed, .answered:
       for index in surfaces.entries.indices where surfaces.entries[index].isOpen {
         let keep = surfaces.entries[index].options.keep

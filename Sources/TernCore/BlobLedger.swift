@@ -1,6 +1,11 @@
 import TernWire
 
 /// The blobs' part of a session: the ids sent, and the `blobs` query that waits.
+///
+/// A reply names no query, so each is taken for the oldest query the terminal has not
+/// answered. A terminal that never answers one query therefore leaves every later query
+/// unanswered, each later reply taken for the query before it: as the Go SDK does, that
+/// is the safe mistake, where handing a query another query's ids is not.
 struct BlobLedger: Equatable {
   var sent: Set<String> = []
   var asked: [String] = []
@@ -14,10 +19,12 @@ struct BlobLedger: Equatable {
     isAsking = true
   }
 
-  /// The terminal's `blobs` reply. It answers the oldest query the terminal has not
-  /// answered: one whose wait ran out takes it, and nothing is handed out; otherwise the
-  /// query that waits is answered; with neither, the reply is dropped.
-  mutating func receive(_ reply: BlobsReply) -> ProgramSessionInput? {
+  /// The terminal's `blobs` reply, or nil for one that did not decode as such (a reply
+  /// whose `r` is `blobs` and that is malformed is still its query's reply). It answers
+  /// the oldest query the terminal has not answered: one whose wait ran out takes it,
+  /// and nothing is handed out; otherwise the query that waits is answered, as
+  /// unanswered when the reply is malformed; with neither, the reply is dropped.
+  mutating func receive(_ reply: BlobsReply?) -> ProgramSessionInput? {
     if abandoned > 0 {
       abandoned -= 1
       return nil
@@ -28,6 +35,9 @@ struct BlobLedger: Equatable {
     let ids = asked
     isAsking = false
     asked = []
+    guard let reply else {
+      return .blobs(.unanswered(asked: ids))
+    }
     return .blobs(.held(reply.have, asked: ids))
   }
 
@@ -50,7 +60,7 @@ struct BlobLedger: Equatable {
       return nil
     case .blobsQuery:
       return unanswered()
-    case .hello, .open, .frame, .close, .stylesheet:
+    case .hello, .open, .frame, .close, .abandon, .stylesheet:
       return nil
     }
   }

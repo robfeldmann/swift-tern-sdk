@@ -83,6 +83,10 @@ struct ProgramSessionHandshakeTests {
 
   private static let da1 = Array("\u{1B}[?62;22c".utf8)
 
+  private static let abandonedWrites: [ProgramMessage] = [
+    .close(Close(id: "s1", keep: false)), .close(Close(id: "s2", keep: false)),
+  ]
+
   private static func handshakeScripts() throws -> [String] {
     try SessionScripts.all().map(\.name).filter {
       $0.hasPrefix("handshake-") || scriptNames.contains($0)
@@ -107,6 +111,31 @@ struct ProgramSessionHandshakeTests {
     _ = session.start()
     _ = session.read(hello(credits: 2))
     return session
+  }
+
+  /// An assuming session with credit for one frame, two surfaces open (`s1` to be kept,
+  /// `s2` not) and a render on `s1` held for credit.
+  private static func assumedWithSurfaces(
+    _ session: inout ProgramSession
+  ) throws -> [ProgramSession.SurfaceID] {
+    let assumed = TerminalCapabilities(
+      HelloReply(version: 1, terminal: "tern", kinds: [.col, .text], credits: 1))
+    session = ProgramSession(
+      configuration(start: .assuming(assumed, timeout: .seconds(1))))
+    _ = session.start()
+    let (first, _) = try session.openSurface(.init(mode: .flow, keep: true))
+    let (second, _) = try session.openSurface(.init(mode: .flow, keep: false))
+    for text in ["a", "ab"] {
+      let node = Node(
+        id: "", kind: Kind(rawValue: "text"),
+        props: ["key": .string("t"), "text": .string(text)], children: [])
+      let view = SurfaceRegions(
+        main: Node(id: "", kind: Kind(rawValue: "col"), props: [:], children: [node]))
+      _ = try session.render(view, on: first)
+    }
+    let blocked = session.isBlocked(first)
+    #expect(blocked)
+    return [first, second]
   }
 
   private static func reply(_ body: String) -> [UInt8] {
@@ -396,5 +425,78 @@ struct ProgramSessionHandshakeTests {
     _ = undecided.read([0x1B])
     let closed = undecided.close()
     expectNoDifference(closed.inputs, [.bytes([0x1B])])
+  }
+
+  // MARK: A session that assumed Tern and was not
+
+  @Test
+  func `a DA1 answer first closes the surfaces an assuming session opened`() throws {
+    var session = ProgramSession(Self.configuration())
+    let surfaces = try Self.assumedWithSurfaces(&session)
+    let response = session.read(Self.da1)
+    expectNoDifference(response.writes.map(\.message), Self.abandonedWrites)
+    expectNoDifference(response.inputs, [.handshake(.notTern(.deviceAttributesFirst))])
+    for surface in surfaces {
+      let open = session.isOpen(surface)
+      #expect(!open)
+    }
+    do {
+      _ = try session.closeSurface(surfaces[0])
+      Issue.record("closeSurface did not throw")
+    } catch {
+      #expect(error == .notRunning(.notTern(.deviceAttributesFirst)))
+    }
+    let waits = session.waits
+    #expect(waits.isEmpty)
+    let closedWrites = session.close().writes
+    #expect(closedWrites.isEmpty)
+    var refused = ProgramSession(Self.configuration())
+    _ = try Self.assumedWithSurfaces(&refused)
+    let writes = refused.read(Self.da1).writes
+    // The session is not Tern whether or not the terminal got the `x`.
+    let afterRefusal = refused.writeRefused(try #require(writes.first).id)
+    expectNoDifference(afterRefusal.writes.map(\.message), [])
+    expectNoDifference(afterRefusal.inputs, [])
+    let refusedPhase = refused.phase
+    #expect(refusedPhase == .notTern(.deviceAttributesFirst))
+    let refusedClose = refused.close().writes
+    #expect(refusedClose.isEmpty)
+  }
+
+  @Test
+  func
+    `the wait for the reply running out closes the surfaces an assuming session opened`()
+    throws
+  {
+    var session = ProgramSession(Self.configuration())
+    _ = try Self.assumedWithSurfaces(&session)
+    let response = session.timeOut(.helloReply)
+    expectNoDifference(response.writes.map(\.message), Self.abandonedWrites)
+    expectNoDifference(response.inputs, [.handshake(.notTern(.unanswered))])
+    let phase = session.phase
+    #expect(phase == .notTern(.unanswered))
+    let closedWrites = session.close().writes
+    #expect(closedWrites.isEmpty)
+  }
+
+  // MARK: Closing while the reply is awaited
+
+  @Test(arguments: [ProgramSession.Probe.withDeviceAttributes, .alone])
+  func `close hands out what was held for the reply, then the undecided bytes`(
+    probe: ProgramSession.Probe
+  ) {
+    var session = ProgramSession(Self.configuration(probe: probe))
+    _ = session.start()
+    let other = Array("ab".utf8)
+    _ = session.read(other)
+    _ = session.read(Self.event(#"{"ev":"theme","dark":false}"#))
+    _ = session.read([0x1B])
+    let closed = session.close()
+    let theme = ProgramSessionInput.event(
+      RoutedEvent(surface: nil, node: nil, event: .theme(ThemeEvent(dark: false))))
+    let held: [ProgramSessionInput] =
+      probe == .alone ? [theme] : [.bytes(other), theme]
+    expectNoDifference(closed.inputs, held + [.bytes([0x1B])])
+    #expect(closed.writes.isEmpty)
   }
 }

@@ -346,7 +346,7 @@ struct ProgramSessionSurfaceTests {
   }
 
   @Test
-  func `close attempts x even when its final frame is refused`() throws {
+  func `close writes the held frame and the x as separate writes`() throws {
     var session = Self.answered(credits: 1)
     let (surface, _) = try session.openSurface(.init(mode: .flow))
     _ = try session.render(Self.textView("a"), on: surface)

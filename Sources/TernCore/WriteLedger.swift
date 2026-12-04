@@ -7,6 +7,9 @@ struct WriteLedger: Equatable {
     case open(ProgramSession.SurfaceID)
     case frame(ProgramSession.SurfaceID, SurfaceTable.Entry)
     case close(ProgramSession.SurfaceID, SurfaceTable.Entry)
+    /// The `x` of a surface closed because the session is not Tern: a refusal changes
+    /// nothing back, for the session is not Tern whether or not the terminal got it.
+    case abandon
     case stylesheet
     case blob(String)
     case blobsQuery
@@ -76,7 +79,7 @@ extension ProgramSession {
         if let input = blobs.undo(undo) {
           response.inputs.append(input)
         }
-      case .stylesheet:
+      case .stylesheet, .abandon:
         break
       }
     }

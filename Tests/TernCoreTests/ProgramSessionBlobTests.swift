@@ -243,7 +243,8 @@ struct ProgramSessionBlobTests {
     let asked = try session.askForBlobs(["a"])
     let undone = session.writeRefused(asked.writes[0].id)
     expectNoDifference(Seen(undone), Seen(inputs: [.blobs(.unanswered(asked: ["a"]))]))
-    #expect(session.waits.isEmpty)
+    let waits = session.waits
+    #expect(waits.isEmpty)
     expectNoDifference(Seen(session.timeOut(.blobsReply)), Seen())
     expectNoDifference(Seen(session.read(Self.blobsReply(["a"]))), Seen())
     let next = try session.askForBlobs(["b"])
@@ -372,5 +373,67 @@ struct ProgramSessionBlobTests {
       Seen(session.read(Self.blobsReply([]))),
       Seen(inputs: [.blobs(.held([], asked: ["a"]))]))
     #expect(session.capabilities?.dark == false)
+  }
+
+  @Test
+  func `a malformed blobs reply is its query's reply and answers it as unanswered`()
+    throws
+  {
+    var session = Self.answered()
+    _ = try session.askForBlobs(["a"])
+    let malformed = session.read(Self.bytes(#"\#u{1B}_tsp;r;{"r":"blobs"}\#u{1B}\"#))
+    expectNoDifference(
+      Seen(malformed), Seen(inputs: [.blobs(.unanswered(asked: ["a"]))]))
+    #expect(session.waits.isEmpty)
+  }
+
+  @Test
+  func `a malformed blobs reply after a timeout is dropped as the late reply`() throws {
+    var session = Self.answered()
+    _ = try session.askForBlobs(["a"])
+    _ = session.timeOut(.blobsReply)
+    _ = try session.askForBlobs(["b"])
+    let replies = session.read(
+      Self.bytes(#"\#u{1B}_tsp;r;{"r":"blobs"}\#u{1B}\"#) + Self.blobsReply(["b"]))
+    expectNoDifference(Seen(replies), Seen(inputs: [.blobs(.held(["b"], asked: ["b"]))]))
+  }
+
+  @Test
+  func `a query the terminal never answers leaves each later query unanswered`() throws {
+    var session = Self.answered()
+    _ = try session.askForBlobs(["a"])
+    _ = session.timeOut(.blobsReply)
+    _ = try session.askForBlobs(["b"])
+    // The terminal's reply to `b` is taken for the reply to `a`, which never came.
+    expectNoDifference(Seen(session.read(Self.blobsReply(["b"]))), Seen())
+    expectNoDifference(
+      Seen(session.timeOut(.blobsReply)),
+      Seen(inputs: [.blobs(.unanswered(asked: ["b"]))]))
+    _ = try session.askForBlobs(["c"])
+    expectNoDifference(Seen(session.read(Self.blobsReply(["c"]))), Seen())
+    expectNoDifference(
+      Seen(session.timeOut(.blobsReply)),
+      Seen(inputs: [.blobs(.unanswered(asked: ["c"]))]))
+  }
+
+  @Test
+  func `a query asked while assumed is unanswered when the session turns out not Tern`()
+    throws
+  {
+    let assumed = TerminalCapabilities(
+      HelloReply(version: 1, terminal: "tern", kinds: [.col]))
+    var session = ProgramSession(
+      Self.configuration(start: .assuming(assumed, timeout: .seconds(1))))
+    _ = session.start()
+    _ = try session.askForBlobs(["a"])
+    let failed = session.timeOut(.helloReply)
+    expectNoDifference(
+      Seen(failed),
+      Seen(inputs: [
+        .handshake(.notTern(.unanswered)), .blobs(.unanswered(asked: ["a"])),
+      ]))
+    let waits = session.waits
+    #expect(waits.isEmpty)
+    expectNoDifference(Seen(session.timeOut(.blobsReply)), Seen())
   }
 }

@@ -195,8 +195,9 @@ extension ProgramSession {
 
   // MARK: Helpers
 
-  /// Whether surfaces may be used: the session is assumed or answered.
-  private func requireRunning() throws(ProgramSessionError) {
+  /// Refuses a call before the handshake lets surfaces and blobs through: the session
+  /// must be assumed or answered.
+  func requireRunning() throws(ProgramSessionError) {
     switch handshake.phase {
     case .assumed, .answered:
       break
