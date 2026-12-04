@@ -3,10 +3,8 @@ import TernCore
 import TernWire
 import Testing
 
-/// The value halves of the Go SDK's session tests that no test of the three suites
-/// holds whole: the same scenarios, played on ``ProgramSession`` and read from its
-/// responses. What Go asserts about a tty, its modes, its reader or its `Next` belongs
-/// to slice 10.
+/// The value's half of Go SDK session tests that no test of the other suites holds, played
+/// on ``ProgramSession`` and read from its responses.
 struct ProgramSessionGoPortTests {
   // MARK: Helpers
 
@@ -101,6 +99,7 @@ struct ProgramSessionGoPortTests {
 
   // MARK: Handshake
 
+  /// The value's half of Go's `TestConnectHandshake`; the tty layer's tests assert the rest.
   @Test
   func
     `the hello query carries the program's features and the reply sets the capabilities`()
@@ -139,6 +138,7 @@ struct ProgramSessionGoPortTests {
     #expect(closed.writes.isEmpty)
   }
 
+  /// The value's half of Go's `TestHandshakeArrivalAndTrailingInput`; the tty layer's tests assert the rest.
   @Test
   func `a DA1 answer before the reply ends the handshake, and a reply first goes on`()
     throws
@@ -185,6 +185,7 @@ struct ProgramSessionGoPortTests {
     #expect(routed.surface == nil)
   }
 
+  /// The value's half of Go's `TestIdleFlushAndQueuedInputUnderExpiredDeadline`; the tty layer's tests assert the rest.
   @Test
   func `a lone escape comes back as bytes when the wait for the rest runs out`() {
     var session = Self.answered()
@@ -206,6 +207,7 @@ struct ProgramSessionGoPortTests {
 
   // MARK: Surfaces
 
+  /// The value's half of Go's `TestCreditsCoalesceOnAck`.
   @Test
   func `four renders under two credits go out as two frames and one coalesced`() throws {
     var session = Self.answered()
@@ -250,6 +252,7 @@ struct ProgramSessionGoPortTests {
       Self.frames(focused), [["sf": "s1", "s": 4, "ops": [["focus", "main.a"]]]])
   }
 
+  /// The value's half of Go's `TestListenFalseSendsAtOnce`.
   @Test
   func `a surface that does not listen sends every render at once and closes kept`()
     throws
@@ -271,6 +274,7 @@ struct ProgramSessionGoPortTests {
       Self.messages(closed).map(\.body), [["id": "ls", "keep": true]])
   }
 
+  /// The value's half of Go's `TestResizeAndGone`; the tty layer's tests assert the rest.
   @Test
   func `a resize updates the capabilities and a gone closes the surface`() throws {
     var session = Self.answered()
@@ -304,6 +308,7 @@ struct ProgramSessionGoPortTests {
     }
   }
 
+  /// The value's half of Go's `TestCloseSequence`; the tty layer's tests assert the rest.
   @Test
   func
     `close sends the pending frame, then each surface's close in the order they opened`()
@@ -327,6 +332,7 @@ struct ProgramSessionGoPortTests {
     expectNoDifference(messages[2].body, ["id": "s2", "keep": false])
   }
 
+  /// The value's half of Go's `TestAckWriteFailureReachesNext`; the tty layer's tests assert the rest.
   @Test
   func `a refused ack frame is sent again, with the same sequence, by the next call`()
     throws
@@ -347,6 +353,7 @@ struct ProgramSessionGoPortTests {
     expectNoDifference(Self.frames(retried), [frame])
   }
 
+  /// The value's half of Go's `TestAdoptPreservesMainAndSequence`.
   @Test
   func
     `adopting keeps main and the sequence of a kept surface and resets an unknown one`()
@@ -395,6 +402,7 @@ struct ProgramSessionGoPortTests {
     #expect(add.dropFirst().first == "main")
   }
 
+  /// The value's half of Go's `TestFrameWriteFailureRetainsState`; the tty layer's tests assert the rest.
   @Test
   func `refused frames keep their view and focus, and the sequence is not spent`() throws
   {
