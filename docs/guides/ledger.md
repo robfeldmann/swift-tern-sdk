@@ -64,6 +64,17 @@ A Rust test's slice comes from its file, by the table `RUST_SLICES` in `scripts/
 | `rust/src/session.rs`, `rust/tests/session.rs`               | 6     |
 | `rust/src/ui/`                                               | 9     |
 
+A Rust test that pins two layers takes the later one, the one its Swift test needs, by a second table, `RUST_TEST_SLICES`, which names the test and wins over its file's slice; the check fails for a name in it the port does not have. It holds six tests of `rust/src/reconcile.rs` that build their views through the core of a view (`Build::tree`, its slots, handlers and actions), so slice 8 ports them. Slice 5 holds the reconciler's half of each in a Swift test of `ReconcilerPortTests`, which closes no line, so that slice 8 can extend it:
+
+| Rust test                                                   | Swift test of the reconciler's half                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `a_failed_render_keeps_the_last`                            | `a refused view leaves the last view, which the next reconciles against` |
+| `a_render_builds_and_diffs_only_what_changed`               | `a view that changes one entry of many keeps the others as built`        |
+| `pointer_actions_match_both_name_and_value`                 | `a node's actions reach the document as the view gave them`              |
+| `reordered_and_inserted_children_diff_as_when_built_afresh` | `reordered and inserted children give what views reconciled afresh give` |
+| `slotted_nodes_become_keyed_children_sent_by_id`            | `a view already arranged comes through with its ids`                     |
+| `text_after_a_slotted_head_drops_the_child`                 | `a string prop with no child to name stays as the view gave it`          |
+
 A Python, Go or TypeScript test has the slice of the layer whose behaviour its assertions pin, which only the body tells (a file holds tests of the session, the keys and the terminal together); a test of a port's example program is slice 13 in every port. A test that pins two layers takes the one whose behaviour it is named for. A new test of these ports lands as `?` and the check fails until its slice is set.
 
 ## Porting a test
@@ -90,7 +101,8 @@ A slice is closed when `mise run ledger -- --through N` passes, with N its numbe
 
 - a line is out of order or listed twice
 - a line names a test the port does not have
-- a line's slice is not the table's, for a Rust file, or is `?` or not one of the slices above, for another port
+- a line's slice is not the tables', for a Rust test, or is `?` or not one of the slices above, for another port
+- the tables give a Rust test a slice that is not one of the slices above, or the table of Rust tests names a test the port does not have
 - a line's status is none of the three, a `pending` line has a note, or a `not applicable` line has a reason of fewer than three words
 - a `ported` line names a test that no file under `Tests/` declares and runs
 - a port's test has no line
@@ -101,4 +113,4 @@ Every run prints the tests each file holds, the slices, the counts by port, slic
 
 ## A new release of the SDKs
 
-A new release is a new commit in `scripts/config/tern-sdk.json`. After it moves, `mise run ledger` fails naming each new test (no line) and each test that went (a line the port does not have). `mise run ledger -- --sync` adds a `pending` line for each new test, with its file's slice for a Rust test and `?` for another port's, which the check fails until someone reads the test's body and sets the slice. A line of a test that went is removed by hand, after reading what its status was: a `ported` line of a deleted test leaves a Swift test the SDK no longer holds to account.
+A new release is a new commit in `scripts/config/tern-sdk.json`. After it moves, `mise run ledger` fails naming each new test (no line) and each test that went (a line the port does not have, or a name in `RUST_TEST_SLICES`). `mise run ledger -- --sync` adds a `pending` line for each new test, with the tables' slice for a Rust test and `?` for another port's, which the check fails until someone reads the test's body and sets the slice. A line of a test that went is removed by hand, after reading what its status was: a `ported` line of a deleted test leaves a Swift test the SDK no longer holds to account.

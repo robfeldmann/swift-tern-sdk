@@ -125,7 +125,7 @@ jobs:
 
       # The Static Linux SDK needs a swift.org toolchain of its own version, so this runs
       # on Linux rather than from Xcode on a Mac.
-      - name: Build TernWire for x86_64 and aarch64 musl
+      - name: Build TernWire and TernCore for x86_64 and aarch64 musl
         run: scripts/build-static-linux.sh
 
   webassembly:
@@ -147,6 +147,6 @@ jobs:
         with:
           swift-version: ${{ env.SWIFT_VERSION }}
 
-      # No test runs: the build proves that the wire compiles for WASI.
-      - name: Build TernWire for WebAssembly
+      # No test runs: the build proves that the wire and the reconciler compile for WASI.
+      - name: Build TernWire and TernCore for WebAssembly
         run: scripts/build-wasm.sh "$SWIFT_VERSION"

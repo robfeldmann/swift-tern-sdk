@@ -68,6 +68,17 @@ RUST_SLICES = {
     "rust/tests/session.rs": 6,
 }
 
+# The Rust tests whose slice is not their file's: a test that holds two layers waits for the
+# later one, which the Swift test of it needs. A name the port no longer has is a problem.
+RUST_TEST_SLICES = {
+    ("rust/src/reconcile.rs", "a_failed_render_keeps_the_last"): 8,
+    ("rust/src/reconcile.rs", "a_render_builds_and_diffs_only_what_changed"): 8,
+    ("rust/src/reconcile.rs", "pointer_actions_match_both_name_and_value"): 8,
+    ("rust/src/reconcile.rs", "reordered_and_inserted_children_diff_as_when_built_afresh"): 8,
+    ("rust/src/reconcile.rs", "slotted_nodes_become_keyed_children_sent_by_id"): 8,
+    ("rust/src/reconcile.rs", "text_after_a_slotted_head_drops_the_child"): 8,
+}
+
 RUST_ROOTS = ["rust/src", "rust/tests", "rust/examples"]
 PYTHON_ROOT = "python/tests"
 GO_ROOT = "go"
@@ -105,7 +116,9 @@ class Entry:
         return "\t".join([*fields, self.note] if self.note else fields)
 
 
-def rust_slice(file: str) -> int | None:
+def rust_slice(file: str, test: str) -> int | None:
+    if (file, test) in RUST_TEST_SLICES:
+        return RUST_TEST_SLICES[(file, test)]
     for path, slice_ in RUST_SLICES.items():
         if file == path or (path.endswith("/") and file.startswith(path)):
             return slice_
@@ -727,9 +740,11 @@ def check(
                 f"{MINIMUM_WORDS_OF_REASON} words"
             )
         if entry.port == "rust":
-            expected = rust_slice(entry.file)
+            expected = rust_slice(entry.file, entry.test)
             if expected is None:
                 problems.append(f"{where}: the slice table holds no slice for {entry.file}")
+            elif expected not in SLICES:
+                problems.append(f"{where}: slice `{expected}` is none of {sorted(SLICES)}")
             elif entry.slice != str(expected):
                 problems.append(f"{where}: slice {entry.slice}, but the table says {expected}")
         elif entry.slice == UNSET:
@@ -746,6 +761,9 @@ def check(
     for test in found:
         if test.key not in listed:
             problems.append(f"{name}: {test.port} {test.file} {test.name}: no ledger line")
+    rust = {(test.file, test.name) for test in found if test.port == "rust"}
+    for file, test in sorted(RUST_TEST_SLICES.keys() - rust):
+        problems.append(f"{name}: the test slice table names rust {file} {test}, which the port has not")
     return problems
 
 
@@ -836,7 +854,7 @@ def synced(entries: list[Entry], found: list[PortTest]) -> tuple[str, list[PortT
     added = [test for test in found if test.key not in listed]
     rows = [entry.line() for entry in entries]
     for test in added:
-        slice_ = rust_slice(test.file) if test.port == "rust" else None
+        slice_ = rust_slice(test.file, test.name) if test.port == "rust" else None
         rows.append("\t".join([test.port, test.file, test.name, str(slice_ or UNSET), "pending"]))
     rows.sort(key=lambda row: tuple(row.split("\t")[:3]))
     return "\n".join(["\t".join(HEADER), *rows]) + "\n", added

@@ -163,6 +163,10 @@ class Fixture(unittest.TestCase):
         (root / "Tests" / "MadeTests.swift").write_text(SWIFT)
         self.found = ledger.port_tests(sdk)
         self.swift = ledger.swift_tests(root / "Tests")
+        # The tests of this export are not Stencil's, so the table of tests is the fixture's.
+        patcher = mock.patch.object(ledger, "RUST_TEST_SLICES", {})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def rows(self, **changes: tuple[str, ...]) -> list[tuple[str, ...]]:
         """The passing ledger with a status and a note set for the tests named."""
@@ -527,6 +531,24 @@ class Rules(Fixture):
         rows = self.rows()
         rows[6] = (*rows[6][:3], "10", *rows[6][4:])
         self.assertOnly(self.problems(rows), "slice 10, but the table says 4")
+
+    def test_a_rust_test_in_the_test_table_takes_its_slice_and_must_still_exist(self) -> None:
+        ledger.RUST_TEST_SLICES[("rust/src/wire.rs", "rejects_a_frame")] = 6
+        self.assertOnly(self.problems(self.rows()), "slice 4, but the table says 6")
+        rows = self.rows()
+        rows[7] = (*rows[7][:3], "6", *rows[7][4:])
+        self.assertEqual(self.problems(rows), [])
+        ledger.RUST_TEST_SLICES[("rust/src/wire.rs", "renamed_away")] = 6
+        self.assertOnly(
+            self.problems(rows),
+            "the test slice table names rust rust/src/wire.rs renamed_away, which the port has not",
+        )
+
+    def test_a_rust_slice_the_tables_give_must_be_one_of_the_slices(self) -> None:
+        ledger.RUST_TEST_SLICES[("rust/src/wire.rs", "rejects_a_frame")] = 99
+        rows = self.rows()
+        rows[7] = (*rows[7][:3], "99", *rows[7][4:])
+        self.assertOnly(self.problems(rows), "slice `99` is none of")
 
     def test_a_python_go_or_typescript_slice_is_one_of_the_tables(self) -> None:
         rows = self.rows()

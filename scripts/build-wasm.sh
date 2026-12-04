@@ -12,5 +12,7 @@ version="${1:-$(jq -er '.wasm | keys | sort_by(split(".") | map(tonumber)) | las
 bundle_id="$(jq -er --arg version "$version" '.wasm[$version].bundleID' scripts/config/swift-sdks.json)"
 
 scripts/install-swift-sdk.sh wasm "$version"
-echo "▶ TernWire for $bundle_id"
-swift build --swift-sdk "$bundle_id" --target TernWire
+for target in TernWire TernCore; do
+  echo "▶ $target for $bundle_id"
+  swift build --swift-sdk "$bundle_id" --target "$target"
+done
