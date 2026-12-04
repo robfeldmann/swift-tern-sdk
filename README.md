@@ -55,7 +55,7 @@ _ = session.close()
 
 Only `TernSDK`, what a program's author imports, is planned and does not exist yet.
 
-`Examples/core-example/` is a counter that uses `TernWire` and `TernCore` alone, as a terminal UI framework that adds Tern as a backend would: the program has its own view tree, which one function turns into the wire's nodes, owns its terminal's raw mode, standard input and output, and keeps the one `ProgramSession` in an actor that writes every response's writes, handles its inputs in order and times its waits. It asks DA1 itself after the `hello` query (`Probe.alone`), so that a terminal that is not Tern gets one plain line. Run it in Tern with `swift run core-example`; `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal. It needs a POSIX terminal, and elsewhere it only says so.
+`Examples/core-example/` is a counter that uses `TernWire` and `TernCore` alone, as a terminal UI framework that adds Tern as a backend would: the program has its own view tree, which one function turns into the wire's nodes, owns its terminal's raw mode, standard input and output, and keeps the one `ProgramSession` in an actor that writes every response's writes, handles its inputs in order and times its waits. It asks DA1 itself after the `hello` query (`Probe.alone`), so that a terminal that is not Tern gets one plain line. Run it in Tern with `swift run core-example`; `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal. It needs a POSIX terminal, and elsewhere it only says so. It does not restore the terminal when a signal ends it.
 
 ## Installation
 

@@ -46,7 +46,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 ## The gate
 
 1. `mise run quality:format` applies every fix (SwiftLint `--fix`, swift-format, rumdl, taplo, `iwe normalize`). Spelling is checked, never rewritten.
-2. `mise run check` runs the oracles against the committed vectors (the first run fetches the pinned SDKs, and no later run needs the network; CI runs it too), the ledger of the ports' tests, the tests of `scripts/vm.py`'s pure functions, the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
+2. `mise run check` runs the oracles against the committed vectors (the first run fetches the pinned SDKs, and no later run needs the network; CI runs it too), the ledger of the ports' tests, the tests of `scripts/vm.py`'s pure functions, a build of `core-example` and its run against a scripted terminal on a pseudo-terminal (`scripts/core-example-check.py`), the tests with Swift 6.3 and with Swift 6.4 side by side, each in a build folder of its own, then every check on every file in strict mode. Each test run fails unless `swift --version` names its compiler.
 
 While iterating, `mise run test -- --filter <name>` runs some tests and `hk check` the checks on changed files. `mise run vm:linux-check` runs the tests in the Linux guest (`vm:linux-check-swift-6.4` with Swift 6.4; the guide says how the guest is made and deleted), and `mise run vm:windows-check` the tests in the Windows guest; neither is part of the gate. `mise run setup:hooks` installs the pre-commit hook and opts in to the Conventional Commits hook.
 

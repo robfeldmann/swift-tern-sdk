@@ -5,6 +5,9 @@
   /// echoes nothing, which a program that owns its terminal sets before it draws.
   /// `tcgetattr` and `tcsetattr` take pointers, which strict memory safety refuses
   /// without an `unsafe` expression, so this runs `stty` on the inherited standard input.
+  /// `Process` starts the child in a process group of its own, and a background group
+  /// that changes the controlling terminal's modes is stopped by SIGTTOU; so `stty` runs
+  /// under `sh`, which ignores that signal and passes the ignoring on through `exec`.
   struct RawMode {
     private let saved: String
 
@@ -24,8 +27,8 @@
     /// What `stty` printed, or nil when it failed or could not run.
     private static func stty(_ arguments: [String]) -> String? {
       let process = Process()
-      process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-      process.arguments = ["stty"] + arguments
+      process.executableURL = URL(fileURLWithPath: "/bin/sh")
+      process.arguments = ["-c", "trap '' TTOU; exec stty \"$@\"", "sh"] + arguments
       let output = Pipe()
       process.standardOutput = output
       process.standardError = FileHandle.nullDevice

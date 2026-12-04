@@ -1,21 +1,16 @@
 import TernWire
 
 /// The program's own view tree, the kind a framework holds before any wire exists: it
-/// knows layouts, text and buttons, and nothing of nodes, ids or frames.
+/// knows layouts, text and buttons, and nothing of ids or frames. A view gives each child
+/// a key that tells it from its siblings; the reconciler derives every id from them.
 enum View {
-  case button(key: String, label: String, variant: String, action: String)
-  case column(key: String, [Self])
-  case row(key: String, [Self])
-  case text(key: String, String)
+  case button(label: String, variant: String, action: String)
+  case column([Child])
+  case row([Child])
+  case text(String)
 
-  /// The part that distinguishes this view among its siblings.
-  var key: String {
-    switch self {
-    case .button(let key, _, _, _), .column(let key, _), .row(let key, _),
-      .text(let key, _):
-      key
-    }
-  }
+  /// A view and the key it has among its siblings.
+  typealias Child = (key: String, view: Self)
 
   /// The kind of element that draws the view.
   var kind: Kind {
@@ -31,9 +26,9 @@ enum View {
   var kinds: Set<Kind> {
     var kinds: Set<Kind> = [kind]
     switch self {
-    case .column(_, let children), .row(_, let children):
+    case .column(let children), .row(let children):
       for child in children {
-        kinds.formUnion(child.kinds)
+        kinds.formUnion(child.view.kinds)
       }
     case .text, .button:
       break
@@ -41,41 +36,44 @@ enum View {
     return kinds
   }
 
-  /// The wire's node for the view, named `id`. A child's id is its parent's, a dot and
-  /// its key, which is the id the reconciler derives for it, so a button keeps its id
-  /// as the view changes around it.
-  func node(id: String) -> Node {
-    var props: [String: JSONValue] = ["key": .string(key)]
+  /// The wire's node for the view, with `key` among its siblings if it has one. The id is
+  /// empty: the reconciler gives every node its id, the region's name for a root and the
+  /// parent's id, a dot and the key for a child, so a button keeps its id as the view
+  /// changes around it.
+  func node(key: String? = nil) -> Node {
+    var props: [String: JSONValue] = [:]
     var children: [Node] = []
+    if let key {
+      props["key"] = .string(key)
+    }
     switch self {
-    case .column(_, let views), .row(_, let views):
+    case .column(let views), .row(let views):
       props["gap"] = "sm"
-      children = views.map { $0.node(id: "\(id).\($0.key)") }
-    case .text(_, let text):
+      children = views.map { $0.view.node(key: $0.key) }
+    case .text(let text):
       props["text"] = .string(text)
-    case .button(_, let label, let variant, let action):
+    case .button(let label, let variant, let action):
       props["text"] = .string(label)
       props["variant"] = .string(variant)
       props["actions"] = ["click": .string(action)]
     }
-    return Node(id: id, kind: kind, props: props, children: children)
+    return Node(id: "", kind: kind, props: props, children: children)
   }
 }
 
 /// What the counter shows: a title, the count and three buttons whose actions are
 /// `plus`, `minus` and `quit`.
 func counterView(count: Int) -> View {
-  .column(
-    key: "counter",
-    [
-      .text(key: "title", "Counter"),
-      .text(key: "count", "count: \(count)"),
-      .row(
-        key: "buttons",
-        [
-          .button(key: "plus", label: "+1", variant: "primary", action: "plus"),
-          .button(key: "minus", label: "-1", variant: "default", action: "minus"),
-          .button(key: "quit", label: "Quit", variant: "quiet", action: "quit"),
-        ]),
-    ])
+  .column([
+    (key: "title", view: .text("Counter")),
+    (key: "count", view: .text("count: \(count)")),
+    (
+      key: "buttons",
+      view: .row([
+        (key: "plus", view: .button(label: "+1", variant: "primary", action: "plus")),
+        (key: "minus", view: .button(label: "-1", variant: "default", action: "minus")),
+        (key: "quit", view: .button(label: "Quit", variant: "quiet", action: "quit")),
+      ])
+    ),
+  ])
 }

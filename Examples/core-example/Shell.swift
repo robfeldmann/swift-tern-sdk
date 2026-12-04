@@ -8,6 +8,14 @@ actor Shell {
   /// What the shell writes to the terminal with: whether the terminal took the bytes.
   typealias Write = @Sendable ([UInt8]) -> Bool
 
+  /// How the program ended.
+  struct Outcome {
+    /// Whether Tern drew the program's view; false when the terminal is not Tern.
+    var drew: Bool
+    /// Whether a write was refused or a session call threw.
+    var failed: Bool
+  }
+
   /// DA1, which the program asks itself after the `hello` query under `Probe.alone`.
   private static let deviceAttributesQuery: [UInt8] = [0x1B, 0x5B, 0x63]
 
@@ -18,8 +26,7 @@ actor Shell {
   private var timers: [ProgramSessionWait.Reason: Task<Void, Never>] = [:]
   private var reading: Task<Void, Never>?
   private var count = 0
-  /// Whether Tern drew the program's view; false when the terminal is not Tern.
-  private var drew = false
+  private var outcome = Outcome(drew: false, failed: false)
 
   init(hello: HelloQuery, write: @escaping Write) {
     self.write = write
@@ -27,58 +34,39 @@ actor Shell {
   }
 
   /// Runs the program over what the terminal wrote, in order, until it closes the
-  /// session: on Quit, on a `q` or Control-C, on the end of input, or when the
-  /// terminal is not Tern. Whether Tern drew the view.
-  func run(reading input: AsyncStream<[UInt8]>) async -> Bool {
+  /// session: on Quit, on a `q` or Control-C, on the end of input, when the terminal is
+  /// not Tern, or when the session or a write fails.
+  func run(reading input: AsyncStream<[UInt8]>) async -> Outcome {
     let reader = Task {
       for await bytes in input {
-        self.receive(bytes)
+        self.handle(self.session?.read(bytes))
       }
       self.finish()
     }
     reading = reader
-    send { $0.start() }
-    if !write(Self.deviceAttributesQuery) {
-      finish()
+    handle(session?.start())
+    if session != nil, !write(Self.deviceAttributesQuery) {
+      fail()
     }
     await reader.value
-    return drew
-  }
-
-  private func receive(_ bytes: [UInt8]) {
-    send { $0.read(bytes) }
+    return outcome
   }
 
   private func timeOut(_ reason: ProgramSessionWait.Reason) {
     timers[reason] = nil
-    send { $0.timeOut(reason) }
-  }
-
-  /// Makes one call on the session and handles what it returns; a call it refuses ends
-  /// the program. Nothing once the session is closed.
-  private func send(
-    _ call: (inout ProgramSession) throws(ProgramSessionError) -> ProgramSessionResponse
-  ) {
-    guard var current = session.take() else {
-      return
-    }
-    do throws(ProgramSessionError) {
-      let response = try call(&current)
-      session = consume current
-      handle(response)
-    } catch {
-      session = consume current
-      finish()
-    }
+    handle(session?.timeOut(reason))
   }
 
   /// Writes the response's writes in order, then handles its inputs in order, then times
-  /// its waits.
-  private func handle(_ response: ProgramSessionResponse) {
+  /// its waits. Nothing for a session that is closed.
+  private func handle(_ response: ProgramSessionResponse?) {
+    guard let response else {
+      return
+    }
     for message in response.writes where !write(message.bytes) {
       // The terminal refused this write and the ones after it, so none of them went out.
-      send { $0.writeRefused(message.id) }
-      finish()
+      handle(session?.writeRefused(message.id))
+      fail()
       return
     }
     for input in response.inputs {
@@ -92,6 +80,9 @@ actor Shell {
         } catch {
           return
         }
+        guard !Task.isCancelled else {
+          return
+        }
         self.timeOut(wait.reason)
       }
     }
@@ -100,7 +91,7 @@ actor Shell {
   private func handle(_ input: ProgramSessionInput) {
     switch input {
     case .deviceAttributes:
-      send { $0.deviceAttributesAnswered() }
+      handle(session?.deviceAttributesAnswered())
     case .handshake(.answered):
       show()
     case .handshake(.notTern):
@@ -140,11 +131,16 @@ actor Shell {
     else {
       return finish()
     }
-    drew = true
-    send { session throws(ProgramSessionError) in
-      let (opened, response) = try session.openSurface(.init(title: "Counter"))
-      self.surface = opened
-      return response
+    outcome.drew = true
+    do throws(ProgramSessionError) {
+      if case (let opened, let response)? = try session?.openSurface(
+        .init(title: "Counter"))
+      {
+        surface = opened
+        handle(response)
+      }
+    } catch {
+      return fail()
     }
     render()
   }
@@ -153,10 +149,19 @@ actor Shell {
     guard let surface else {
       return
     }
-    let view = SurfaceRegions(main: counterView(count: count).node(id: "main"))
-    send { session throws(ProgramSessionError) in
-      try session.render(view, on: surface)
+    let view = SurfaceRegions(main: counterView(count: count).node())
+    do throws(ProgramSessionError) {
+      handle(try session?.render(view, on: surface))
+    } catch {
+      fail()
     }
+  }
+
+  /// Ends the program after a write the terminal refused or a call the session refused,
+  /// which its exit status tells.
+  private func fail() {
+    outcome.failed = true
+    finish()
   }
 
   /// Closes the surface and the session, and writes what that returns; one write the

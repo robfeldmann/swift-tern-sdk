@@ -4,16 +4,19 @@
 The script plays Tern: it reads the `hello` and DA1 queries, answers them, reads the
 surface's open message and first frame, presses `+1` and `Quit` as `action` events, and
 checks each frame and the close, the exit status, and that the terminal's modes are what
-they were. A second run answers DA1 alone, a third quits with `q`, and a fourth has no
-terminal at all. Takes the program's path; `mise run test-scripts` runs it after a build.
+they were. Every run gives the program the pty as its controlling terminal, as a terminal
+emulator's shell does. More runs: one credit and two clicks, DA1 answered alone, `q`,
+Control-C, the terminal going away, and no terminal at all. Takes the program's path; `mise run test-scripts` runs it after a build.
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import pty
 import select
+import signal
 import subprocess
 import sys
 import termios
@@ -31,11 +34,11 @@ def message(verb: bytes, body: dict[str, object]) -> bytes:
     return ESC + b"_tsp;" + verb + b";" + json.dumps(body, separators=(",", ":")).encode() + ST
 
 
-def hello_reply() -> bytes:
-    """The reply of a terminal that draws every kind the program uses."""
+def hello_reply(credits: int = 4) -> bytes:
+    """The reply of a terminal that draws every kind the program uses, with `credits`."""
     return message(
         b"r",
-        {"r": "hello", "v": 1, "term": "tern", "kinds": ["col", "row", "text", "button"], "credits": 4},
+        {"r": "hello", "v": 1, "term": "tern", "kinds": ["col", "row", "text", "button"], "credits": credits},
     )
 
 
@@ -52,12 +55,30 @@ def ack(sequence: int) -> bytes:
 class Pty:
     """The program on a pseudo-terminal, with the bytes it wrote not yet read."""
 
-    def __init__(self, binary: str) -> None:
+    def __init__(self, binary: str, ignore_hangup: bool = False) -> None:
         self.master, self.slave = pty.openpty()
         self.modes = termios.tcgetattr(self.slave)
+        slave = self.slave
+
+        def take_controlling_terminal() -> None:
+            # Runs in the child after `setsid`: the pty becomes its controlling terminal, as
+            # a terminal emulator's shell has it, so a child in another process group is
+            # stopped by SIGTTOU when it changes the terminal's modes.
+            fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+        # An ignored signal stays ignored through `exec`, so the program inherits this.
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN) if ignore_hangup else None
         self.proc = subprocess.Popen(
-            [binary], stdin=self.slave, stdout=self.slave, stderr=self.slave, close_fds=True
+            [binary],
+            stdin=self.slave,
+            stdout=self.slave,
+            stderr=self.slave,
+            close_fds=True,
+            start_new_session=True,
+            preexec_fn=take_controlling_terminal,
         )
+        if before is not None:
+            signal.signal(signal.SIGHUP, before)
         self.buffer = b""
 
     def fill(self, deadline: float) -> None:
@@ -88,21 +109,40 @@ class Pty:
         assert frame["sf"] == "s1" and frame["s"] == sequence, frame
         return json.dumps(frame, ensure_ascii=False)
 
-    def answer_hello(self) -> None:
+    def answer_hello(self, credits: int = 4) -> None:
         """Reads the program's `hello` and DA1 queries and answers them as Tern would."""
         query = self.read_until(ESC + b"[c")
         assert query.startswith(ESC + b"_tsp;q;") and b'"q":"hello"' in query, query
         assert query.endswith(ST + ESC + b"[c"), "DA1 follows the hello query: " + repr(query)
         flags = termios.tcgetattr(self.slave)[3]
         assert flags & (termios.ECHO | termios.ICANON) == 0, "raw mode is on while it runs"
-        os.write(self.master, hello_reply() + DA1_ANSWER)
+        os.write(self.master, hello_reply(credits) + DA1_ANSWER)
+
+    def drain(self, wait: float = 0.2) -> None:
+        """Reads what the program wrote that is not read yet, up to the pty's hang-up."""
+        while select.select([self.master], [], [], wait)[0]:
+            try:
+                data = os.read(self.master, 65536)
+            except OSError:
+                return
+            if not data:
+                return
+            self.buffer += data
+
+    def wait_for_exit(self, status: int) -> None:
+        """Waits for the program to exit with `status`, reading what it writes, as a
+        terminal does: a pty does not let its last user go until its output is read."""
+        deadline = time.monotonic() + TIMEOUT
+        while self.proc.poll() is None:
+            assert time.monotonic() < deadline, f"the program did not exit: {self.buffer!r}"
+            self.drain(0.05)
+        assert self.proc.returncode == status, f"the program exits {status}: {self.proc.returncode}"
 
     def finish(self) -> bytes:
         """Waits for the exit, which is 0 with the terminal's modes as they were."""
-        assert self.proc.wait(timeout=TIMEOUT) == 0, "the program exits 0"
-        while select.select([self.master], [], [], 0.2)[0]:
-            self.buffer += os.read(self.master, 65536)
-        assert termios.tcgetattr(self.slave) == self.modes, "the terminal's modes are restored"
+        self.wait_for_exit(0)
+        self.drain()
+        assert termios.tcgetattr(self.master) == self.modes, "the terminal's modes are restored"
         rest, self.buffer = self.buffer, b""
         os.close(self.master)
         os.close(self.slave)
@@ -123,6 +163,24 @@ def check_counter(binary: str) -> None:
     os.write(terminal.master, ack(2) + action("quit"))
     closing = terminal.read_message(b"x")
     assert closing["id"] == "s1", closing
+    terminal.finish()
+
+
+def check_credits(binary: str) -> None:
+    """With one credit, a second frame waits for the acknowledgement of the first."""
+    terminal = Pty(binary)
+    terminal.answer_hello(credits=1)
+    terminal.read_message(b"o")
+    assert "count: 0" in terminal.read_frame(1)
+    os.write(terminal.master, action("plus") + action("plus"))
+    time.sleep(0.5)
+    terminal.drain()
+    assert b"tsp;f;" not in terminal.buffer, "no frame before the acknowledgement"
+    os.write(terminal.master, ack(1))
+    second = terminal.read_frame(2)
+    assert "count: 2" in second, second
+    os.write(terminal.master, ack(2) + action("quit"))
+    assert terminal.read_message(b"x")["id"] == "s1"
     terminal.finish()
 
 
@@ -147,8 +205,10 @@ def check_key(binary: str, key: bytes) -> None:
 
 
 def check_end_of_input(binary: str) -> None:
-    """When the terminal goes away, the program closes the surface and exits 0."""
-    terminal = Pty(binary)
+    """When the terminal goes away, and the hang-up does not end the program, standard
+    input ends and the program exits; the terminal is gone, so its status is all that
+    is left to check. A refused write at the close is not a failure, so it is 0."""
+    terminal = Pty(binary, ignore_hangup=True)
     terminal.answer_hello()
     terminal.read_message(b"o")
     terminal.read_frame(1)
@@ -169,6 +229,7 @@ def main() -> None:
     binary = sys.argv[1]
     for name, run in [
         ("the counter", lambda: check_counter(binary)),
+        ("credits", lambda: check_credits(binary)),
         ("not Tern", lambda: check_not_tern(binary)),
         ("q", lambda: check_key(binary, b"q")),
         ("Control-C", lambda: check_key(binary, b"\x03")),
