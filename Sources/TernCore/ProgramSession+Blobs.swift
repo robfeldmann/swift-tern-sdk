@@ -37,7 +37,9 @@ extension ProgramSession {
   /// Asks which of `ids` the terminal holds: the `blobs` query, and the wait
   /// ``ProgramSessionWait/Reason/blobsReply``. The answer arrives as a
   /// ``ProgramSessionInput/blobs(_:)`` input, or as unanswered once the wait runs out
-  /// (or the terminal refuses the query's write).
+  /// (or the terminal refuses the query's write). A reply names no query: it answers the
+  /// oldest query the terminal has not answered, so one that comes after its query's
+  /// wait ran out is dropped, and the next query gets its own reply.
   ///
   /// - Throws: ``ProgramSessionError/blobsQueryPending`` while an earlier query waits;
   ///   ``ProgramSessionError/notRunning(_:)`` as ``offer(_:)`` does. A refused call
