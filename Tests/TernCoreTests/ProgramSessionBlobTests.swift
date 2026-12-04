@@ -264,9 +264,11 @@ struct ProgramSessionBlobTests {
   }
 
   @Test
-  func `a query that timed out hands its late reply to the next query`() throws {
-    // The value's half of Go's cancelled-reply test. A reply names no query, so the one
-    // that waits takes the first reply that comes, as the Rust SDK's does.
+  func
+    `a reply that comes after its query timed out is dropped, and the next query gets its own`()
+    throws
+  {
+    // The value's half of Go's cancelled-reply test.
     var session = Self.answered()
     _ = try session.askForBlobs(["a"])
     _ = session.timeOut(.blobsReply)
@@ -274,8 +276,35 @@ struct ProgramSessionBlobTests {
     expectNoDifference(
       Seen(second), Seen(writes: [Self.query(["b"])], waits: Self.blobsWait))
     let replies = session.read(Self.blobsReply(["a"]) + Self.blobsReply(["b"]))
-    expectNoDifference(Seen(replies), Seen(inputs: [.blobs(.held(["a"], asked: ["b"]))]))
+    expectNoDifference(Seen(replies), Seen(inputs: [.blobs(.held(["b"], asked: ["b"]))]))
     #expect(session.waits.isEmpty)
+  }
+
+  @Test
+  func `a query whose write was refused leaves no reply to drop`() throws {
+    var session = Self.answered()
+    let first = try session.askForBlobs(["a"])
+    let undone = session.writeRefused(first.writes[0].id)
+    expectNoDifference(Seen(undone), Seen(inputs: [.blobs(.unanswered(asked: ["a"]))]))
+    _ = try session.askForBlobs(["b"])
+    let reply = session.read(Self.blobsReply(["b"]))
+    expectNoDifference(Seen(reply), Seen(inputs: [.blobs(.held(["b"], asked: ["b"]))]))
+  }
+
+  @Test
+  func `two queries that timed out drop two replies`() throws {
+    var session = Self.answered()
+    _ = try session.askForBlobs(["a"])
+    _ = session.timeOut(.blobsReply)
+    _ = try session.askForBlobs(["b"])
+    let second = session.timeOut(.blobsReply)
+    expectNoDifference(Seen(second), Seen(inputs: [.blobs(.unanswered(asked: ["b"]))]))
+    _ = try session.askForBlobs(["c"])
+    let dropped = session.read(Self.blobsReply(["a"]) + Self.blobsReply(["b"]))
+    expectNoDifference(Seen(dropped), Seen())
+    #expect(session.waits.map(\.reason) == [.blobsReply])
+    let answered = session.read(Self.blobsReply(["c"]))
+    expectNoDifference(Seen(answered), Seen(inputs: [.blobs(.held(["c"], asked: ["c"]))]))
   }
 
   @Test
