@@ -3,24 +3,8 @@ import TernCore
 import TernWire
 import Testing
 
-/// The value halves of the TypeScript SDK's session tests that no other suite of
-/// ``ProgramSession`` asserts whole.
-///
-/// A TypeScript test that also holds the terminal in raw mode, writes the modes, reads
-/// the environment or asks tmux has a second half that the program's terminal layer
-/// answers (slice 10), and one that also runs a handler has a half for the author's
-/// handlers (slice 8). These tests hold what the session's response decides: the
+/// The TypeScript SDK's session tests, as the session's response decides them: the
 /// writes, the inputs and the capabilities.
-///
-/// - `connect > a hello reply before DA1 connects, with its capabilities`: the terminal
-///   layer owes the raw mode, the cut of the output and the modes written after the
-///   reply.
-/// - `connect > inside tmux > sends hello alone, ignores DA1 and restores titles on
-///   close`: it owes the `tmux` commands around the session.
-/// - `connect > handshake decides in arrival order and preserves trailing input`: it
-///   owes the restored terminal and the listeners it removes.
-/// - `close > closes surfaces with keep, undoes the modes, drains, restores the tty`: it
-///   owes the modes, the drain and the restore.
 struct ProgramSessionTypeScriptPortTests {
   // MARK: Helpers
 
@@ -107,6 +91,7 @@ struct ProgramSessionTypeScriptPortTests {
 
   // MARK: Connecting
 
+  /// The value's half of TypeScript's `connect > a hello reply before DA1 connects, with its capabilities`; the tty layer's tests assert the rest.
   @Test
   func `a hello reply before DA1 connects the session and sets its capabilities`()
     throws
@@ -136,6 +121,7 @@ struct ProgramSessionTypeScriptPortTests {
     #expect(Set(caps.features.map(\.rawValue)) == ["flow", "styles"])
   }
 
+  /// The value's half of TypeScript's `connect > handshake decides in arrival order and preserves trailing input`; the tty layer's tests assert the rest.
   @Test
   func `the reply, then a DA1 answer, an event and a key come out in arrival order`()
     throws
@@ -171,6 +157,7 @@ struct ProgramSessionTypeScriptPortTests {
     #expect(plain.capabilities == nil)
   }
 
+  /// The value's half of TypeScript's `connect > inside tmux > sends hello alone, ignores DA1 and restores titles on close`; the tty layer's tests assert the rest.
   @Test
   func `a hello alone writes no DA1 and connects past a DA1 answer that came first`()
     throws
@@ -191,6 +178,7 @@ struct ProgramSessionTypeScriptPortTests {
     #expect(session.phase == .answered)
   }
 
+  /// The value's half of TypeScript's `input > the DA1 answer after the reply is swallowed`; the tty layer's tests assert the rest.
   @Test
   func `a DA1 answer after the reply is swallowed and the next key is the first input`() {
     var session = ProgramSession(Self.configuration())
@@ -310,6 +298,7 @@ struct ProgramSessionTypeScriptPortTests {
     #expect(sent.count == 2)
   }
 
+  /// The value's half of TypeScript's `surfaces > failed frames retain sequence, sent view and queued ops for retry`; the tty layer's tests assert the rest.
   @Test
   func `a refused frame keeps its sequence, view and queued operations for the next`()
     throws
@@ -345,6 +334,7 @@ struct ProgramSessionTypeScriptPortTests {
       Self.bodies("f", again), [Self.frame("s1", 3, [Self.append("de")])])
   }
 
+  /// The value's half of TypeScript's `surfaces > a gone for the surface closes it`; the tty layer's tests assert the rest.
   @Test
   func `a surface that goes is closed, refuses a render and writes no x`() throws {
     var session = Self.answered()
@@ -400,6 +390,26 @@ struct ProgramSessionTypeScriptPortTests {
 
   // MARK: Closing
 
+  @Test
+  func `a closed surface's pending view goes as a last frame before its x`() throws {
+    var session = Self.answered(credits: 1)
+    let (surface, _) = try session.openSurface(.init(mode: .flow))
+    let first = try session.render(Self.textView("a"), on: surface)
+    let blocked = try session.render(Self.textView("done"), on: surface)
+    #expect(Self.bodies("f", first).count == 1)
+    #expect(blocked.writes.isEmpty)
+    let closed = try session.closeSurface(surface)
+    expectNoDifference(
+      SessionScripts.sent(closed.writes).compactMap { sent -> String? in
+        if case .message(let verb, _, _) = sent { verb } else { nil }
+      },
+      ["f", "x"])
+    expectNoDifference(
+      Self.bodies("f", closed).map(Self.operations(of:)),
+      [[["text", "main.t", "replace", "done"]]])
+  }
+
+  /// The value's half of TypeScript's `close > closes surfaces with keep, undoes the modes, drains, restores the tty`; the tty layer's tests assert the rest.
   @Test
   func `closing one surface without keep and then the session writes each x in order`()
     throws

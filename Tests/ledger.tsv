@@ -309,24 +309,24 @@ typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	pen
 typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > el block tags take lines of their own, inline tags join them	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > el children dispatch native kinds through the fallback renderer	11	pending
-typescript	typescript/test/session.test.ts	blobs and recording > a blob is sent once per session; blobs asks what Tern holds	6	ported	a blob is sent once per session and the terminal is asked what it holds
-typescript	typescript/test/session.test.ts	close > a pending view goes as a last frame before x	6	ported	close flushes closes surfaces in order
+typescript	typescript/test/session.test.ts	blobs and recording > a blob is sent once per session; blobs asks what Tern holds	10	pending
+typescript	typescript/test/session.test.ts	close > a pending view goes as a last frame before x	6	ported	a closed surface's pending view goes as a last frame before its x
 typescript	typescript/test/session.test.ts	close > await using closes the session	10	pending
-typescript	typescript/test/session.test.ts	close > close tries x and every reset after output failures, drains and restores	6	ported	close attempts x even when its final frame is refused
-typescript	typescript/test/session.test.ts	close > closes surfaces with keep, undoes the modes, drains, restores the tty	6	ported	closing one surface without keep and then the session writes each x in order
+typescript	typescript/test/session.test.ts	close > close tries x and every reset after output failures, drains and restores	10	pending
+typescript	typescript/test/session.test.ts	close > closes surfaces with keep, undoes the modes, drains, restores the tty	10	pending
 typescript	typescript/test/session.test.ts	close > termination signals use normal close and drain, including during handshake	10	pending
-typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	6	ported	a DA1 answer before the reply means no TSP
+typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	10	pending
 typescript	typescript/test/session.test.ts	connect > TERN_TSP=0, screen and zellij skip the probe	10	pending
-typescript	typescript/test/session.test.ts	connect > a hello reply before DA1 connects, with its capabilities	6	ported	a hello reply before DA1 connects the session and sets its capabilities
+typescript	typescript/test/session.test.ts	connect > a hello reply before DA1 connects, with its capabilities	10	pending
 typescript	typescript/test/session.test.ts	connect > a second session cannot acquire an owned tty	10	pending
-typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	6	ported	the reply, then a DA1 answer, an event and a key come out in arrival order
+typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	10	pending
 typescript	typescript/test/session.test.ts	connect > handshake writes and partial raw/mode setup always roll back	10	pending
 typescript	typescript/test/session.test.ts	connect > inside tmux > no reply restores titles and the tty	10	pending
 typescript	typescript/test/session.test.ts	connect > inside tmux > probes only while Tern draws the session	10	pending
-typescript	typescript/test/session.test.ts	connect > inside tmux > sends hello alone, ignores DA1 and restores titles on close	6	ported	a hello alone writes no DA1 and connects past a DA1 answer that came first
+typescript	typescript/test/session.test.ts	connect > inside tmux > sends hello alone, ignores DA1 and restores titles on close	10	pending
 typescript	typescript/test/session.test.ts	connect > inside tmux > titles that stay on mean no TSP	10	pending
 typescript	typescript/test/session.test.ts	connect > modes can be left off	10	pending
-typescript	typescript/test/session.test.ts	connect > no answer within the timeout means no TSP	6	ported	silence ends the handshake when the wait runs out
+typescript	typescript/test/session.test.ts	connect > no answer within the timeout means no TSP	10	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns null on Escape and Ctrl+C	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns the first handled submit after its handler runs	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns the submit action with its values	11	pending
@@ -336,18 +336,18 @@ typescript	typescript/test/session.test.ts	helpers > print sends a listen:false 
 typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	pending
 typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape after the idle flush	10	pending
 typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	pending
-typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	6	ported	sans font goes out in the open message
+typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	8	pending
 typescript	typescript/test/session.test.ts	input > handlers take their events; keys and other events reach the loop in order	8	pending
 typescript	typescript/test/session.test.ts	input > idle flushing waits for silence and preserves paste terminators	10	pending
 typescript	typescript/test/session.test.ts	input > named click and double-click match act plus value	8	pending
-typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	6	ported	a DA1 answer after the reply is swallowed and the next key is the first input
+typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	10	pending
 typescript	typescript/test/session.test.ts	surfaces > a blocked focus drops the queued focus of a node never sent	6	ported	a blocked focus on a node that was never sent is dropped with its node
-typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	6	ported	a surface that goes is closed, refuses a render and writes no x
+typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	10	pending
 typescript	typescript/test/session.test.ts	surfaces > a view with two siblings of one id is rejected whole	5	ported	a view with two siblings of one id is refused whole and sends nothing
 typescript	typescript/test/session.test.ts	surfaces > adopt retains main and sequence but drops dock and layer	6	ported	adopting keeps main and sequence but drops dock and layer
 typescript	typescript/test/session.test.ts	surfaces > an ack covers every frame up to it	6	ported	an ack past the first frame sends the next one the view holds
 typescript	typescript/test/session.test.ts	surfaces > blocked renders coalesce into one frame when an ack returns credit	6	ported	renders while blocked coalesce into one frame on ack
-typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	6	ported	a refused frame keeps its sequence, view and queued operations for the next
+typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	10	pending
 typescript	typescript/test/session.test.ts	surfaces > frames number from 1 and the first view adds main	6	ported	the first frame numbers 1 and adds main after the open message
 typescript	typescript/test/session.test.ts	surfaces > hour12 follows the hello reply and defaults to 24-hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 typescript	typescript/test/session.test.ts	surfaces > listen:false surfaces send at once	6	ported	listen false sends without acks
