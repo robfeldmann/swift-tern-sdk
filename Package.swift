@@ -28,6 +28,12 @@ let package = Package(
     .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.3.3")
   ],
   targets: [
+    .executableTarget(
+      name: "core-example",
+      dependencies: ["TernCore", "TernWire"],
+      path: "Examples/core-example",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",
