@@ -6,4 +6,11 @@ public enum ReconciliationError: Error, Equatable {
   /// Of the duplicates in a view, the one named is the first met in the order the nodes
   /// are written, a parent before its children.
   case duplicateID(parent: String, key: String)
+  /// The child `key` of the node `parent` (its id) would be deeper than a surface's
+  /// document may be: `limit` levels (`TSPProtocol.depthLimit`, 64), the surface being
+  /// the first and a region's root, `main`, `dock` or `layer`, the second, so a region's
+  /// tree may be 63 levels deep. Of the nodes past the limit, the one named is the first
+  /// met in the order the nodes are written, a parent before its children; its id is
+  /// `parent.key`. The terminal rejects a frame that puts a node deeper.
+  case tooDeep(limit: Int, parent: String, key: String)
 }

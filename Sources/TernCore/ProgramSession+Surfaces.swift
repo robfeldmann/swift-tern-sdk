@@ -77,7 +77,9 @@ extension ProgramSession {
   /// kept to go out with the next frame. A view that changes nothing sends nothing.
   ///
   /// - Throws: ``ProgramSessionError/view(_:)`` for a view in which two siblings derive
-  ///   one id; nothing is sent and the last view stays;
+  ///   one id or a node is deeper than ``TSPProtocol/depthLimit`` levels (64, the surface
+  ///   being the first and a region's root the second); nothing is sent, the sequence is
+  ///   not spent and the last view stays;
   ///   ``ProgramSessionError/notRunning(_:)`` while the session is not running;
   ///   ``ProgramSessionError/surfaceClosed(_:)`` for a surface that is not open.
   public mutating func render(
