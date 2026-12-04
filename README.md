@@ -59,10 +59,10 @@ Only `TernSDK`, what a program's author imports, is planned and does not exist y
 
 ## Installation
 
-The newest release is 0.4.0. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
+The newest release is 0.4.1. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
 
 ```swift
-.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.4.0")),
+.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.4.1")),
 ```
 
 and, in a target's dependencies:
