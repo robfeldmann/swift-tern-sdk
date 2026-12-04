@@ -52,25 +52,26 @@
     }
   }
 
-  /// What the terminal writes to standard input, in order. One thread blocks in the read,
-  /// and the stream ends with the input.
+  /// What the terminal writes to standard input, in order, as it comes: `DispatchIO`
+  /// hands over each read of at least one byte, and a read error, which Linux gives where
+  /// macOS gives the end of the file once a terminal has gone, ends the stream as the end
+  /// of input does. `FileHandle.availableData` traps on that error on Linux.
   func standardInputStream() -> AsyncStream<[UInt8]> {
     let (stream, continuation) = AsyncStream.makeStream(of: [UInt8].self)
-    let reader = Thread {
-      // `availableData` returns what one read gives; `read(upToCount:)` waits for a full
-      // count, which a terminal's few bytes never fill.
-      while true {
-        let data = FileHandle.standardInput.availableData
-        if data.isEmpty {
-          break
-        }
-        if case .terminated = continuation.yield([UInt8](data)) {
-          return
-        }
+    let queue = DispatchQueue(label: "core-example.standard-input")
+    let channel = DispatchIO(
+      type: .stream, fileDescriptor: STDIN_FILENO, queue: queue
+    ) { _ in }
+    channel.setLimit(lowWater: 1)
+    channel.read(offset: 0, length: Int.max, queue: queue) { done, data, error in
+      if let data, !data.isEmpty, case .terminated = continuation.yield([UInt8](data)) {
+        channel.close(flags: .stop)
+        return
       }
-      continuation.finish()
+      if done || error != 0 {
+        continuation.finish()
+      }
     }
-    reader.start()
     return stream
   }
 
