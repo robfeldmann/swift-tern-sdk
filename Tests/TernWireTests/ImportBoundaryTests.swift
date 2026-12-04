@@ -5,7 +5,8 @@ import Testing
 /// and nothing an app needs reaches it, and a program with no screen can use it alone,
 /// on every platform the package builds for. The one exception is CryptoKit, which
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
-/// `#if canImport(CryptoKit)`.
+/// `#if canImport(CryptoKit)`. `TernCore` is held as `TernWire` is: it imports
+/// `TernWire` and nothing else.
 struct ImportBoundaryTests {
   /// What one import of a source is: its line, its module, the conditions of the
   /// `#if` blocks it sits in, outermost first, and the attributes and access level
@@ -32,13 +33,8 @@ struct ImportBoundaryTests {
       file: "CryptoKitSHA256.swift", condition: "canImport(CryptoKit)")
   ]
 
-  /// The folder of `TernWire`'s sources, three folders above this file is the package's
-  /// root.
-  private static let sourceFolder = URL(filePath: #filePath)
-    .deletingLastPathComponent()
-    .deletingLastPathComponent()
-    .deletingLastPathComponent()
-    .appending(path: "Sources/TernWire")
+  /// The modules `Sources/TernCore` may import everywhere: `TernWire` alone.
+  private static let coreAllowedModules: Set<String> = ["TernWire"]
 
   /// The words that may come between an import's attributes and `import`.
   private static let accessLevels: Set<Substring> = [
@@ -49,6 +45,16 @@ struct ImportBoundaryTests {
   private static let importKinds: Set<Substring> = [
     "class", "enum", "func", "let", "protocol", "struct", "typealias", "var",
   ]
+
+  /// The folder of the sources of `target`, three folders above this file is the
+  /// package's root.
+  private static func sourceFolder(_ target: String) -> URL {
+    URL(filePath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .appending(path: "Sources/\(target)")
+  }
 
   /// The modules `source` imports, in order, with the line of each: every statement of
   /// every line, split at `;`, outside comments and string literals.
@@ -225,13 +231,15 @@ struct ImportBoundaryTests {
       in: source, file: file, allowed: Self.allowedModules, exceptions: Self.exceptions)
   }
 
-  @Test func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
-    throws
-  {
+  /// The imports of the sources of `target` that `allowed` and `exceptions` do not
+  /// allow, as `file:line: module`.
+  private static func offenders(
+    inTarget target: String, allowed: Set<String>, exceptions: [String: Exception]
+  ) throws -> [String] {
+    let folder = sourceFolder(target)
     let files = try #require(
-      FileManager.default.enumerator(
-        at: Self.sourceFolder, includingPropertiesForKeys: nil),
-      "No sources at \(Self.sourceFolder.path)")
+      FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil),
+      "No sources at \(folder.path)")
     var count = 0
     var offenders: [String] = []
     for case let file as URL in files where file.pathExtension == "swift" {
@@ -239,15 +247,31 @@ struct ImportBoundaryTests {
       let source = try String(contentsOf: file, encoding: .utf8)
       offenders +=
         Self.offenders(
-          in: source, file: file.lastPathComponent, allowed: Self.allowedModules,
-          exceptions: Self.exceptions
+          in: source, file: file.lastPathComponent, allowed: allowed,
+          exceptions: exceptions
         ).map { "\(file.lastPathComponent):\($0)" }
     }
-    #expect(count > 0, "No Swift sources in \(Self.sourceFolder.path)")
+    #expect(count > 0, "No Swift sources in \(folder.path)")
+    return offenders
+  }
+
+  @Test func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
+    throws
+  {
+    let offenders = try Self.offenders(
+      inTarget: "TernWire", allowed: Self.allowedModules, exceptions: Self.exceptions)
     #expect(
       offenders.isEmpty,
       "TernWire imports nothing but CryptoKit, in one file, where it exists, but:\n\(offenders.joined(separator: "\n"))"
     )
+  }
+
+  @Test func `TernCore imports nothing but TernWire`() throws {
+    let offenders = try Self.offenders(
+      inTarget: "TernCore", allowed: Self.coreAllowedModules, exceptions: [:])
+    #expect(
+      offenders.isEmpty,
+      "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
   }
 
   @Test func `an import is found whatever its attributes, access and kind`() {

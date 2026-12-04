@@ -21,12 +21,23 @@ let package = Package(
     .macOS(.v26),
   ],
   products: [
-    .library(name: "TernWire", targets: ["TernWire"])
+    .library(name: "TernCore", targets: ["TernCore"]),
+    .library(name: "TernWire", targets: ["TernWire"]),
   ],
   dependencies: [
     .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.3.3")
   ],
   targets: [
+    .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
+    .testTarget(
+      name: "TernCoreTests",
+      dependencies: [
+        "TernCore",
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ],
+      swiftSettings: settings
+    ),
     .target(name: "TernWire", swiftSettings: settings),
     .testTarget(
       name: "TernWireTests",

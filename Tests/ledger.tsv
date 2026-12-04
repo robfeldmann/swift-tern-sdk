@@ -5,7 +5,7 @@ go	go/tern/example_test.go	ExampleHandlers	8	pending
 go	go/tern/example_test.go	ExampleParser	10	pending
 go	go/tern/example_test.go	ExamplePlain	11	pending
 go	go/tern/example_test.go	ExamplePrint	11	pending
-go	go/tern/example_test.go	ExampleReconciler	5	pending
+go	go/tern/example_test.go	ExampleReconciler	5	ported	a text that grows is appended, and a child that is new is added
 go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	pending
 go	go/tern/examples/table/main_test.go	TestDirectoryViewPlainAlignsSizes	13	pending
 go	go/tern/keys_test.go	TestKeyDecoderFlushBoundaries	10	pending
@@ -108,7 +108,7 @@ python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_w
 python	python/tests/test_regressions.py	test_kind_props_replace_common_meanings	9	pending
 python	python/tests/test_regressions.py	test_mode_setup_failure_resets_and_restores	6	pending
 python	python/tests/test_regressions.py	test_named_gesture_matches_action_and_value	8	pending
-python	python/tests/test_regressions.py	test_nested_props_are_snapshotted	5	pending
+python	python/tests/test_regressions.py	test_nested_props_are_snapshotted	5	ported	a nested prop that changes is set whole
 python	python/tests/test_regressions.py	test_nonblocking_poll_dispatches_available_ack	6	pending
 python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_thirty_ms	10	pending
 python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	6	pending
@@ -120,7 +120,7 @@ python	python/tests/test_regressions.py	test_unknown_kitty_functional_codes_are_
 python	python/tests/test_regressions.py	test_windows_console_skips_noncharacters_and_preserves_unicode	10	pending
 python	python/tests/test_regressions.py	test_windows_partial_raw_setup_rolls_back	10	pending
 python	python/tests/test_session.py	test_a_frame_without_ops_is_never_sent	6	pending
-python	python/tests/test_session.py	test_a_view_with_duplicate_ids_is_rejected_and_sends_nothing	5	pending
+python	python/tests/test_session.py	test_a_view_with_duplicate_ids_is_rejected_and_sends_nothing	5	ported	a view with two siblings of one id is refused whole and sends nothing
 python	python/tests/test_session.py	test_an_ack_covers_every_frame_up_to_it	6	pending
 python	python/tests/test_session.py	test_blobs_are_sent_once_and_queried	6	pending
 python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	6	pending
@@ -209,18 +209,18 @@ rust	rust/src/plain.rs	meters_inline_pairs_and_blocked_items_read_as_text	11	pen
 rust	rust/src/plain.rs	navigation_people_and_groups_read_as_text	11	pending
 rust	rust/src/plain.rs	panels_buttons_stats_and_rich_cells_read_as_text	11	pending
 rust	rust/src/plain.rs	shell_presentations_leave_success_unmarked	11	pending
-rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	5	pending
-rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	5	pending
-rust	rust/src/reconcile.rs	duplicate_child_errors_name_parent_and_key	5	pending
-rust	rust/src/reconcile.rs	integer_keys_derive_decimal_ids	5	pending
-rust	rust/src/reconcile.rs	json_empty_luau_tables_are_empty_children	5	pending
-rust	rust/src/reconcile.rs	json_rejects_malformed_nodes_with_paths	5	pending
-rust	rust/src/reconcile.rs	json_rejects_unknown_regions_even_when_null	5	pending
-rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	5	pending
-rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	5	pending
-rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	pending
-rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	5	pending
-rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	5	pending
+rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	5	ported	a refused view leaves the last view, which the next reconciles against
+rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	5	ported	a view that changes one entry of many keeps the others as built
+rust	rust/src/reconcile.rs	duplicate_child_errors_name_parent_and_key	5	ported	two siblings that derive one id refuse the view, naming the parent and the key
+rust	rust/src/reconcile.rs	integer_keys_derive_decimal_ids	5	ported	an integer key derives its id in decimal
+rust	rust/src/reconcile.rs	json_empty_luau_tables_are_empty_children	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
+rust	rust/src/reconcile.rs	json_rejects_malformed_nodes_with_paths	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
+rust	rust/src/reconcile.rs	json_rejects_unknown_regions_even_when_null	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
+rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	5	ported	a node's actions reach the document as the view gave them
+rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	5	ported	reordered and inserted children give what views reconciled afresh give
+rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
+rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	5	ported	slot children, keyed by their slots after the body, take the slots' ids
+rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	5	ported	a slot given as text stays a prop, with no child
 rust	rust/src/session.rs	doctest (module)	6	pending
 rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	6	pending
 rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	6	pending
@@ -343,7 +343,7 @@ typescript	typescript/test/session.test.ts	input > named click and double-click 
 typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	6	pending
 typescript	typescript/test/session.test.ts	surfaces > a blocked focus drops the queued focus of a node never sent	6	pending
 typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	6	pending
-typescript	typescript/test/session.test.ts	surfaces > a view with two siblings of one id is rejected whole	5	pending
+typescript	typescript/test/session.test.ts	surfaces > a view with two siblings of one id is rejected whole	5	ported	a view with two siblings of one id is refused whole and sends nothing
 typescript	typescript/test/session.test.ts	surfaces > adopt retains main and sequence but drops dock and layer	6	pending
 typescript	typescript/test/session.test.ts	surfaces > an ack covers every frame up to it	6	pending
 typescript	typescript/test/session.test.ts	surfaces > blocked renders coalesce into one frame when an ack returns credit	6	pending
