@@ -12,7 +12,8 @@ struct BuiltNode {
 /// How a view's nodes take their ids: a region's root its region's name, and a child
 /// `<parent>.<key>`, where `key` is its `key` prop (a string as it is, a number in
 /// decimal), else its index among its siblings. A node the view shares with the last one
-/// accepted, at the same id, keeps the node built for it then.
+/// accepted, at the same id, keeps the node built for it then. A node deeper than
+/// ``TSPProtocol/depthLimit`` levels, the surface being the first, is refused.
 enum IdentityDerivation {
   /// One node whose children are being built.
   private struct Frame {
@@ -98,7 +99,8 @@ enum IdentityDerivation {
 
   /// The tree of `source` under `id`, where the last view had `last`. Its nodes wait on
   /// a stack, rather than in a recursion, for their children, so a tree as deep as a
-  /// view may nest builds within a thread's stack.
+  /// view may nest builds within a thread's stack; the walk ends at the first node
+  /// deeper than ``TSPProtocol/depthLimit``, so no view is built deeper.
   static func tree(_ source: Node, id: String, last: BuiltNode?)
     throws(ReconciliationError) -> Node
   {
@@ -127,6 +129,12 @@ enum IdentityDerivation {
       if let lastChild, shares(child, with: lastChild.source) {
         stack[top].children.append(lastChild.built)
         continue
+      }
+      // The surface is level 1 and the region's root level 2, so a frame at `top` is at
+      // level `top + 2`, and its child at `top + 3`. A node shared with the last view is
+      // at the level it had when that view was accepted, so only a node built is checked.
+      guard top + 3 <= TSPProtocol.depthLimit else {
+        throw .tooDeep(limit: TSPProtocol.depthLimit, parent: stack[top].id, key: key)
       }
       stack[top].children.reserveCapacity(stack[top].source.children.count)
       stack.append(Frame(source: child, id: childID, last: lastChild))

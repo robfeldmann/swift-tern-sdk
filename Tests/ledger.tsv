@@ -1,6 +1,6 @@
 port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
-go	go/tern/example_test.go	ExampleConnect	6	pending
+go	go/tern/example_test.go	ExampleConnect	10	pending
 go	go/tern/example_test.go	ExampleHandlers	8	pending
 go	go/tern/example_test.go	ExampleParser	10	pending
 go	go/tern/example_test.go	ExamplePlain	11	pending
@@ -21,40 +21,40 @@ go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	pending
 go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	pending
 go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	pending
 go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	pending
-go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	6	pending
-go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	pending
+go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending
+go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
-go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	pending
-go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	6	pending
-go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	6	pending
-go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	6	pending
-go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	6	pending
-go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	6	pending
-go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	6	pending
-go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	6	pending
+go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a reply that comes after its query timed out is dropped, and the next query gets its own
+go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	pending
+go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	pending
+go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	10	pending
+go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	10	pending
+go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	10	pending
+go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	10	pending
+go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	pending
 go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	pending
 go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	pending
 go	go/tern/session_test.go	TestAsk	11	pending
-go	go/tern/session_test.go	TestBlobs	6	pending
-go	go/tern/session_test.go	TestCloseSequence	6	pending
-go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	6	pending
-go	go/tern/session_test.go	TestConnectHandshake	6	pending
-go	go/tern/session_test.go	TestConnectInTmux	6	pending
-go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	6	pending
-go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	6	pending
-go	go/tern/session_test.go	TestConnectOptOuts	6	pending
-go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	6	pending
-go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	pending
+go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
+go	go/tern/session_test.go	TestCloseSequence	10	pending
+go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	10	pending
+go	go/tern/session_test.go	TestConnectHandshake	10	pending
+go	go/tern/session_test.go	TestConnectInTmux	10	pending
+go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	10	pending
+go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	10	pending
+go	go/tern/session_test.go	TestConnectOptOuts	10	pending
+go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	10	pending
+go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	ported	four renders under two credits go out as two frames and one coalesced
 go	go/tern/session_test.go	TestEventsCarryNewKindsPayloads	4	ported	the events of the new kinds carry their payloads
 go	go/tern/session_test.go	TestHandlersRouteEvents	8	pending
-go	go/tern/session_test.go	TestHelloHour12	6	pending
-go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	pending
+go	go/tern/session_test.go	TestHelloHour12	6	ported	hour12 follows the hello and defaults to the 24-hour clock
+go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	ported	a surface that does not listen sends every render at once and closes kept
 go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	pending
 go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	pending
 go	go/tern/session_test.go	TestPrint	11	pending
 go	go/tern/session_test.go	TestPrintFallback	11	pending
-go	go/tern/session_test.go	TestProbe	6	pending
-go	go/tern/session_test.go	TestResizeAndGone	6	pending
+go	go/tern/session_test.go	TestProbe	10	pending
+go	go/tern/session_test.go	TestResizeAndGone	10	pending
 go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	pending
 go	go/tern/ui/ui_test.go	TestAgentStates	9	pending
 go	go/tern/ui/ui_test.go	TestCodeWashAndFolds	9	pending
@@ -81,7 +81,7 @@ go	go/tern/ui/ui_test.go	TestZeroPropsStayAbsent	9	pending
 python	python/tests/test_design_kinds.py	test_action_events_carry_the_row_item	4	ported	an action event carries the row item it names
 python	python/tests/test_design_kinds.py	test_doc_falls_back_to_its_source_without_comments	11	pending
 python	python/tests/test_design_kinds.py	test_kinds_keep_terns_order_with_stats_and_button	9	pending
-python	python/tests/test_design_kinds.py	test_open_sends_font_only_when_given	6	pending
+python	python/tests/test_design_kinds.py	test_open_sends_font_only_when_given	6	ported	sans font goes out in the open message
 python	python/tests/test_design_kinds.py	test_plain_covers_the_wave_two_kinds	11	pending
 python	python/tests/test_design_kinds.py	test_plain_fallbacks_for_new_kinds_and_cells	11	pending
 python	python/tests/test_design_kinds.py	test_slot_nodes_become_children_named_by_derived_id	8	pending
@@ -93,61 +93,61 @@ python	python/tests/test_helpers.py	test_plain_layout_kinds	11	pending
 python	python/tests/test_helpers.py	test_plain_tables_align_columns	11	pending
 python	python/tests/test_helpers.py	test_show_sends_one_static_flow_surface	11	pending
 python	python/tests/test_helpers.py	test_show_without_tsp_prints_plain_or_fallback	11	pending
-python	python/tests/test_regressions.py	test_adopt_reuses_last_sent_main_and_sequence	6	pending
+python	python/tests/test_regressions.py	test_adopt_reuses_last_sent_main_and_sequence	6	ported	adopting reuses main and sequence but not live regions
 python	python/tests/test_regressions.py	test_ask_example_reads_only_submit_values	13	pending
-python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	6	pending
+python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	10	pending
 python	python/tests/test_regressions.py	test_chat_draft_edits_code_points	13	pending
 python	python/tests/test_regressions.py	test_cleanup_is_armed_before_raw_setup_and_rolls_back	10	pending
-python	python/tests/test_regressions.py	test_close_attempts_x_and_all_resets_after_write_errors	6	pending
+python	python/tests/test_regressions.py	test_close_attempts_x_and_all_resets_after_write_errors	10	pending
 python	python/tests/test_regressions.py	test_close_records_late_replies_without_dispatch	10	pending
-python	python/tests/test_regressions.py	test_direct_failed_frame_can_retry	6	pending
-python	python/tests/test_regressions.py	test_failed_frame_preserves_view_sequence_and_queue	6	pending
-python	python/tests/test_regressions.py	test_handshake_keeps_items_after_hello_in_the_same_read	6	pending
+python	python/tests/test_regressions.py	test_direct_failed_frame_can_retry	6	ported	a frame the terminal refused goes out again with the next render
+python	python/tests/test_regressions.py	test_failed_frame_preserves_view_sequence_and_queue	6	ported	failed frame preserves view ops sequence and credit
+python	python/tests/test_regressions.py	test_handshake_keeps_items_after_hello_in_the_same_read	10	pending
 python	python/tests/test_regressions.py	test_incomplete_key_sequences_drop_on_flush	10	pending
-python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	6	pending
+python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	10	pending
 python	python/tests/test_regressions.py	test_kind_props_replace_common_meanings	9	pending
-python	python/tests/test_regressions.py	test_mode_setup_failure_resets_and_restores	6	pending
+python	python/tests/test_regressions.py	test_mode_setup_failure_resets_and_restores	10	pending
 python	python/tests/test_regressions.py	test_named_gesture_matches_action_and_value	8	pending
 python	python/tests/test_regressions.py	test_nested_props_are_snapshotted	5	ported	a nested prop that changes is set whole
-python	python/tests/test_regressions.py	test_nonblocking_poll_dispatches_available_ack	6	pending
+python	python/tests/test_regressions.py	test_nonblocking_poll_dispatches_available_ack	10	pending
 python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_thirty_ms	10	pending
-python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	6	pending
+python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	10	pending
 python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handler	11	pending
 python	python/tests/test_regressions.py	test_tty_cannot_be_armed_twice	10	pending
 python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	9	pending
-python	python/tests/test_regressions.py	test_unknown_adopt_deletes_main_once	6	pending
+python	python/tests/test_regressions.py	test_unknown_adopt_deletes_main_once	6	ported	adopting unknown surface resets main once
 python	python/tests/test_regressions.py	test_unknown_kitty_functional_codes_are_not_text	10	pending
 python	python/tests/test_regressions.py	test_windows_console_skips_noncharacters_and_preserves_unicode	10	pending
 python	python/tests/test_regressions.py	test_windows_partial_raw_setup_rolls_back	10	pending
-python	python/tests/test_session.py	test_a_frame_without_ops_is_never_sent	6	pending
+python	python/tests/test_session.py	test_a_frame_without_ops_is_never_sent	6	ported	a frame without operations is never sent
 python	python/tests/test_session.py	test_a_view_with_duplicate_ids_is_rejected_and_sends_nothing	5	ported	a view with two siblings of one id is refused whole and sends nothing
-python	python/tests/test_session.py	test_an_ack_covers_every_frame_up_to_it	6	pending
-python	python/tests/test_session.py	test_blobs_are_sent_once_and_queried	6	pending
-python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	6	pending
-python	python/tests/test_session.py	test_close_flushes_pending_view_then_closes	6	pending
-python	python/tests/test_session.py	test_close_sequence	6	pending
-python	python/tests/test_session.py	test_connect_reports_unavailable	6	pending
-python	python/tests/test_session.py	test_credits_block_and_one_frame_carries_the_difference	6	pending
-python	python/tests/test_session.py	test_da1_first_means_no_tsp	6	pending
+python	python/tests/test_session.py	test_an_ack_covers_every_frame_up_to_it	6	ported	an ack covers every frame up to it
+python	python/tests/test_session.py	test_blobs_are_sent_once_and_queried	6	ported	a blob is sent once per session and the terminal is asked what it holds
+python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	10	pending
+python	python/tests/test_session.py	test_close_flushes_pending_view_then_closes	6	ported	closing a surface sends its held view, then x, and refuses it afterwards
+python	python/tests/test_session.py	test_close_sequence	10	pending
+python	python/tests/test_session.py	test_connect_reports_unavailable	10	pending
+python	python/tests/test_session.py	test_credits_block_and_one_frame_carries_the_difference	6	ported	no credit holds renders and a focus, and the ack sends one frame of the difference
+python	python/tests/test_session.py	test_da1_first_means_no_tsp	6	ported	a DA1 answer before the reply means no TSP
 python	python/tests/test_session.py	test_end_of_input_ends_the_loop	10	pending
-python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	6	pending
-python	python/tests/test_session.py	test_gone_closes_the_surface	6	pending
+python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	10	pending
+python	python/tests/test_session.py	test_gone_closes_the_surface	10	pending
 python	python/tests/test_session.py	test_handlers_consume_their_events	8	pending
-python	python/tests/test_session.py	test_handshake_without_modes	6	pending
-python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	6	pending
-python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	pending
-python	python/tests/test_session.py	test_input_before_the_reply_is_kept	6	pending
+python	python/tests/test_session.py	test_handshake_without_modes	10	pending
+python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	10	pending
+python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
+python	python/tests/test_session.py	test_input_before_the_reply_is_kept	10	pending
 python	python/tests/test_session.py	test_keys_and_a_lone_escape_after_the_flush_delay	10	pending
-python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	6	pending
-python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	pending
-python	python/tests/test_session.py	test_no_answer_times_out	6	pending
-python	python/tests/test_session.py	test_probe_follows_the_environment_and_the_tmux_option	6	pending
+python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	6	ported	a large frame is chunked at the negotiated limit and joins into one message
+python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	ported	listen false sends without acks
+python	python/tests/test_session.py	test_no_answer_times_out	10	pending
+python	python/tests/test_session.py	test_probe_follows_the_environment_and_the_tmux_option	10	pending
 python	python/tests/test_session.py	test_recording	10	pending
-python	python/tests/test_session.py	test_render_keyword_regions	6	pending
-python	python/tests/test_session.py	test_surface_ids_count_up_and_open_says_mode	6	pending
-python	python/tests/test_session.py	test_tmux_refusing_titles_off_means_no_tsp	6	pending
-python	python/tests/test_session.py	test_tmux_sends_hello_alone_and_restores_titles_on_close	6	pending
-python	python/tests/test_session.py	test_tmux_without_a_reply_restores_titles	6	pending
+python	python/tests/test_session.py	test_render_keyword_regions	8	pending
+python	python/tests/test_session.py	test_surface_ids_count_up_and_open_says_mode	6	ported	surface ids count up and the open message says the mode
+python	python/tests/test_session.py	test_tmux_refusing_titles_off_means_no_tsp	10	pending
+python	python/tests/test_session.py	test_tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
+python	python/tests/test_session.py	test_tmux_without_a_reply_restores_titles	10	pending
 python	python/tests/test_ui.py	test_action_and_event_handlers_route_by_event	8	pending
 python	python/tests/test_ui.py	test_click_handler_names_the_click_action_unless_the_node_does	8	pending
 python	python/tests/test_ui.py	test_code_bars_folds_and_overview	9	pending
@@ -221,11 +221,11 @@ rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_af
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
 rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	pending
 rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	pending
-rust	rust/src/session.rs	doctest (module)	6	pending
-rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	6	pending
-rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	6	pending
-rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	6	pending
-rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	6	pending
+rust	rust/src/session.rs	doctest (module)	10	pending
+rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	pending
+rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	pending
+rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
+rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	10	pending
 rust	rust/src/term.rs	console_text_reaches_the_program_as_utf8	10	pending
 rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	pending
 rust	rust/src/ui/html.rs	doctest (module)	9	pending
@@ -254,29 +254,29 @@ rust	rust/src/wire.rs	doc_events_decode	4	ported	the events of a doc decode
 rust	rust/src/wire.rs	doctest encode	4	ported	an open is one string with its body as compact JSON
 rust	rust/src/wire.rs	selects_take_an_integer_item	4	ported	a select takes an integer item
 rust	rust/src/wire.rs	toggles_carry_open_and_item_without_collapsed	4	ported	a toggle carries open and item, and no collapsed when it has none
-rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	6	pending
-rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	6	pending
-rust	rust/tests/session.rs	adopting_reuses_main_and_sequence_but_not_live_regions	6	pending
-rust	rust/tests/session.rs	adopting_unknown_surface_resets_main_once	6	pending
-rust	rust/tests/session.rs	close_attempts_x_and_restores_even_when_final_frame_and_resets_fail	6	pending
-rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restores	6	pending
-rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	6	pending
-rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	pending
-rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	pending
-rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	6	pending
-rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	pending
-rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	6	pending
-rust	rust/tests/session.rs	gone_closes_the_surface	6	pending
-rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	6	pending
-rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	6	pending
-rust	rust/tests/session.rs	hour12_follows_the_hello_and_defaults_to_24_hour	6	pending
-rust	rust/tests/session.rs	listen_false_sends_without_acks	6	pending
-rust	rust/tests/session.rs	recording_logs_both_directions	6	pending
-rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	6	pending
-rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	pending
-rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	6	pending
-rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	6	pending
-rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	6	pending
+rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	10	pending
+rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	10	pending
+rust	rust/tests/session.rs	adopting_reuses_main_and_sequence_but_not_live_regions	6	ported	adopting reuses main and sequence but not live regions
+rust	rust/tests/session.rs	adopting_unknown_surface_resets_main_once	6	ported	adopting unknown surface resets main once
+rust	rust/tests/session.rs	close_attempts_x_and_restores_even_when_final_frame_and_resets_fail	10	pending
+rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restores	10	pending
+rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	10	pending
+rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	ported	default surface listens and is kept
+rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	ported	duplicate ids reject the view and send nothing
+rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	8	pending
+rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	ported	failed frame preserves view ops sequence and credit
+rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	pending
+rust	rust/tests/session.rs	gone_closes_the_surface	6	ported	gone closes the surface
+rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	10	pending
+rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	10	pending
+rust	rust/tests/session.rs	hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
+rust	rust/tests/session.rs	listen_false_sends_without_acks	6	ported	listen false sends without acks
+rust	rust/tests/session.rs	recording_logs_both_directions	10	pending
+rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	6	ported	renders while blocked coalesce into one frame on ack
+rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans font goes out in the open message
+rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	pending
+rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	pending
+rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	8	pending
 typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
 typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
 typescript	typescript/test/jsx.test.tsx	TSX > <span> inside <text> builds styled spans	9	pending
@@ -294,7 +294,7 @@ typescript	typescript/test/jsx.test.tsx	TSX > keyed fragment components retain t
 typescript	typescript/test/jsx.test.tsx	TSX > kind-specific props, agent statuses and picker reasons survive the builders	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their wire names	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	9	pending
-typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	6	pending
+typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	8	pending
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	9	pending
@@ -309,24 +309,24 @@ typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	pen
 typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > el block tags take lines of their own, inline tags join them	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > el children dispatch native kinds through the fallback renderer	11	pending
-typescript	typescript/test/session.test.ts	blobs and recording > a blob is sent once per session; blobs asks what Tern holds	6	pending
-typescript	typescript/test/session.test.ts	close > a pending view goes as a last frame before x	6	pending
-typescript	typescript/test/session.test.ts	close > await using closes the session	6	pending
-typescript	typescript/test/session.test.ts	close > close tries x and every reset after output failures, drains and restores	6	pending
-typescript	typescript/test/session.test.ts	close > closes surfaces with keep, undoes the modes, drains, restores the tty	6	pending
-typescript	typescript/test/session.test.ts	close > termination signals use normal close and drain, including during handshake	6	pending
-typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	6	pending
-typescript	typescript/test/session.test.ts	connect > TERN_TSP=0, screen and zellij skip the probe	6	pending
-typescript	typescript/test/session.test.ts	connect > a hello reply before DA1 connects, with its capabilities	6	pending
+typescript	typescript/test/session.test.ts	blobs and recording > a blob is sent once per session; blobs asks what Tern holds	10	pending
+typescript	typescript/test/session.test.ts	close > a pending view goes as a last frame before x	6	ported	a closed surface's pending view goes as a last frame before its x
+typescript	typescript/test/session.test.ts	close > await using closes the session	10	pending
+typescript	typescript/test/session.test.ts	close > close tries x and every reset after output failures, drains and restores	10	pending
+typescript	typescript/test/session.test.ts	close > closes surfaces with keep, undoes the modes, drains, restores the tty	10	pending
+typescript	typescript/test/session.test.ts	close > termination signals use normal close and drain, including during handshake	10	pending
+typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	10	pending
+typescript	typescript/test/session.test.ts	connect > TERN_TSP=0, screen and zellij skip the probe	10	pending
+typescript	typescript/test/session.test.ts	connect > a hello reply before DA1 connects, with its capabilities	10	pending
 typescript	typescript/test/session.test.ts	connect > a second session cannot acquire an owned tty	10	pending
-typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	6	pending
+typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	10	pending
 typescript	typescript/test/session.test.ts	connect > handshake writes and partial raw/mode setup always roll back	10	pending
-typescript	typescript/test/session.test.ts	connect > inside tmux > no reply restores titles and the tty	6	pending
-typescript	typescript/test/session.test.ts	connect > inside tmux > probes only while Tern draws the session	6	pending
-typescript	typescript/test/session.test.ts	connect > inside tmux > sends hello alone, ignores DA1 and restores titles on close	6	pending
-typescript	typescript/test/session.test.ts	connect > inside tmux > titles that stay on mean no TSP	6	pending
-typescript	typescript/test/session.test.ts	connect > modes can be left off	6	pending
-typescript	typescript/test/session.test.ts	connect > no answer within the timeout means no TSP	6	pending
+typescript	typescript/test/session.test.ts	connect > inside tmux > no reply restores titles and the tty	10	pending
+typescript	typescript/test/session.test.ts	connect > inside tmux > probes only while Tern draws the session	10	pending
+typescript	typescript/test/session.test.ts	connect > inside tmux > sends hello alone, ignores DA1 and restores titles on close	10	pending
+typescript	typescript/test/session.test.ts	connect > inside tmux > titles that stay on mean no TSP	10	pending
+typescript	typescript/test/session.test.ts	connect > modes can be left off	10	pending
+typescript	typescript/test/session.test.ts	connect > no answer within the timeout means no TSP	10	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns null on Escape and Ctrl+C	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns the first handled submit after its handler runs	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns the submit action with its values	11	pending
@@ -335,21 +335,21 @@ typescript	typescript/test/session.test.ts	helpers > print outside Tern writes t
 typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	pending
 typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	pending
 typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape after the idle flush	10	pending
-typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	6	pending
-typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	6	pending
+typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	pending
+typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	8	pending
 typescript	typescript/test/session.test.ts	input > handlers take their events; keys and other events reach the loop in order	8	pending
 typescript	typescript/test/session.test.ts	input > idle flushing waits for silence and preserves paste terminators	10	pending
 typescript	typescript/test/session.test.ts	input > named click and double-click match act plus value	8	pending
-typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	6	pending
-typescript	typescript/test/session.test.ts	surfaces > a blocked focus drops the queued focus of a node never sent	6	pending
-typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	6	pending
+typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	10	pending
+typescript	typescript/test/session.test.ts	surfaces > a blocked focus drops the queued focus of a node never sent	6	ported	a blocked focus on a node that was never sent is dropped with its node
+typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	10	pending
 typescript	typescript/test/session.test.ts	surfaces > a view with two siblings of one id is rejected whole	5	ported	a view with two siblings of one id is refused whole and sends nothing
-typescript	typescript/test/session.test.ts	surfaces > adopt retains main and sequence but drops dock and layer	6	pending
-typescript	typescript/test/session.test.ts	surfaces > an ack covers every frame up to it	6	pending
-typescript	typescript/test/session.test.ts	surfaces > blocked renders coalesce into one frame when an ack returns credit	6	pending
-typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	6	pending
-typescript	typescript/test/session.test.ts	surfaces > frames number from 1 and the first view adds main	6	pending
-typescript	typescript/test/session.test.ts	surfaces > hour12 follows the hello reply and defaults to 24-hour	6	pending
-typescript	typescript/test/session.test.ts	surfaces > listen:false surfaces send at once	6	pending
-typescript	typescript/test/session.test.ts	surfaces > resize, theme and motion keep the capabilities current	6	pending
-typescript	typescript/test/session.test.ts	surfaces > stylesheets go to the surface	6	pending
+typescript	typescript/test/session.test.ts	surfaces > adopt retains main and sequence but drops dock and layer	6	ported	adopting keeps main and sequence but drops dock and layer
+typescript	typescript/test/session.test.ts	surfaces > an ack covers every frame up to it	6	ported	an ack past the first frame sends the next one the view holds
+typescript	typescript/test/session.test.ts	surfaces > blocked renders coalesce into one frame when an ack returns credit	6	ported	renders while blocked coalesce into one frame on ack
+typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	10	pending
+typescript	typescript/test/session.test.ts	surfaces > frames number from 1 and the first view adds main	6	ported	the first frame numbers 1 and adds main after the open message
+typescript	typescript/test/session.test.ts	surfaces > hour12 follows the hello reply and defaults to 24-hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
+typescript	typescript/test/session.test.ts	surfaces > listen:false surfaces send at once	6	ported	listen false sends without acks
+typescript	typescript/test/session.test.ts	surfaces > resize, theme and motion keep the capabilities current	6	ported	resize, theme and motion events keep the capabilities current
+typescript	typescript/test/session.test.ts	surfaces > stylesheets go to the surface	6	ported	a stylesheet goes out set and cleared
