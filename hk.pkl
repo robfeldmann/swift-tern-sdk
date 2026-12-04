@@ -7,7 +7,7 @@ amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.
 // fixes on demand. Commit subjects are checked by a machine-wide Conventional Commits
 // hook, where one is installed (`git config --local hook.conventional-commit.enabled true`).
 
-local swiftFiles = List("Sources/**/*.swift", "Tests/**/*.swift", "Package.swift")
+local swiftFiles = List("Examples/**/*.swift", "Sources/**/*.swift", "Tests/**/*.swift", "Package.swift")
 
 // SwiftLint's corrections come first: swift-format then settles the layout they leave.
 local swiftlint = new Step {
