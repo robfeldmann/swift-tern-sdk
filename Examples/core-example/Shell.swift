@@ -31,6 +31,11 @@ actor Shell {
   /// The bytes the session handed out before the handshake decided, which are the
   /// program's keys if the terminal is not Tern.
   private var early: [UInt8] = []
+  /// The program's own reading of the terminal's bytes without the session: the
+  /// decoder takes the protocol's messages out, and the key reader skips escape
+  /// sequences.
+  private var decoder = TerminalStreamDecoder()
+  private var keyReader = KeyReader()
   /// Whether a write was refused or a session call threw.
   private var failed = false
 
@@ -62,7 +67,7 @@ actor Shell {
   private func receive(_ bytes: [UInt8]) {
     switch stage {
     case .plain:
-      read(keys: bytes)
+      decode(bytes)
     case .done:
       break
     case .drawing, .probing:
@@ -111,7 +116,8 @@ actor Shell {
     case .deviceAttributes:
       handle(session?.deviceAttributesAnswered())
     case .handshake(.answered):
-      if early.contains(where: { Key(byte: $0) == .quit }) {
+      if keyReader.keys(in: early).contains(.quit) {
+        early = []
         finish()
       } else {
         show()
@@ -123,12 +129,12 @@ actor Shell {
       case .probing:
         early += bytes
       case .drawing:
-        // The program's own keys while Tern draws: `q` and Control-C quit.
-        if bytes.contains(where: { $0 == UInt8(ascii: "q") || $0 == 0x03 }) {
+        // The program's own keys while Tern draws: only the quit keys count.
+        if keyReader.keys(in: bytes).contains(.quit) {
           finish()
         }
       case .plain:
-        read(keys: bytes)
+        decode(bytes)
       case .done:
         break
       }
@@ -207,6 +213,7 @@ actor Shell {
     }
     stage = .plain
     stopTimers()
+    keyReader = KeyReader()
     var bytes = early
     early = []
     for input in closing.inputs {
@@ -216,28 +223,39 @@ actor Shell {
     }
     writeEach(closing)
     drawLine()
-    read(keys: bytes)
+    decode(bytes)
+  }
+
+  /// Reads bytes the session no longer sees: the decoder takes the protocol's messages
+  /// out, as a late `hello` reply, and only the other bytes are the key reader's. The
+  /// DA1 answer's bytes are the terminal's reply, not keys, so they are dropped too.
+  private func decode(_ bytes: [UInt8]) {
+    var keys: [Key] = []
+    for item in decoder.feed(bytes) {
+      if case .bytes(let other) = item {
+        keys += keyReader.keys(in: other)
+      }
+    }
+    take(keys)
   }
 
   /// Takes each key, in order: `+` and `-` change the count and the line shows it, and a
   /// quit key ends the program.
-  private func read(keys bytes: [UInt8]) {
+  private func take(_ keys: [Key]) {
     var changed = false
-    for byte in bytes where stage == .plain {
-      switch Key(byte: byte) {
-      case .plus?:
+    for key in keys where stage == .plain {
+      switch key {
+      case .plus:
         count += 1
         changed = true
-      case .minus?:
+      case .minus:
         count -= 1
         changed = true
-      case .quit?:
+      case .quit:
         if changed {
           drawLine()
         }
         return finish()
-      case nil:
-        break
       }
     }
     if changed, stage == .plain {
