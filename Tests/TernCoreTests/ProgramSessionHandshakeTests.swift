@@ -499,4 +499,30 @@ struct ProgramSessionHandshakeTests {
     expectNoDifference(closed.inputs, held + [.bytes([0x1B])])
     #expect(closed.writes.isEmpty)
   }
+
+  @Test
+  func `close while a reply is cut gives bytes that read with the rest as that reply`() {
+    let reply = Self.hello(credits: 2)
+    var expected = TerminalStreamDecoder()
+    let whole = expected.feed(reply)
+    #expect(whole.count == 1)
+
+    for cut in 1..<reply.count {
+      var session = Self.session()
+      _ = session.start()
+      _ = session.read(Array(reply[..<cut]))
+      let closed = session.close()
+      let given = Self.merged(closed.inputs)
+      #expect(given == [.bytes(Array(reply[..<cut]))], "cut at \(cut)")
+
+      var decoder = TerminalStreamDecoder()
+      var items: [TerminalStreamDecoder.Item] = []
+      for case .bytes(let bytes) in given {
+        items += decoder.feed(bytes)
+      }
+      items += decoder.feed(Array(reply[cut...]))
+      #expect(items == whole, "cut at \(cut)")
+      #expect(decoder.finish().isEmpty, "cut at \(cut)")
+    }
+  }
 }

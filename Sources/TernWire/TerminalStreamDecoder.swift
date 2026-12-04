@@ -18,8 +18,9 @@
 /// `ESC [ 201 ~`, pass through unread, so pasted text never reads as a message or an
 /// answer. The input is, in order, the bytes items, the DA1 answers, the messages taken
 /// out and what ``flush()`` and ``finish()`` return, together with the messages dropped
-/// without an item: those over the cap, those with no verb, and one unfinished at
-/// ``finish()``.
+/// without an item: those over the cap and those with no verb. A message not yet ended
+/// at ``finish()`` is given back there, so whatever reads the stream next is in the
+/// same place the decoder was.
 ///
 /// A message whose bytes before its terminator, from its `ESC`, number more than
 /// ``messageLimit`` is dropped silently, up to its terminator, however it is cut into
@@ -63,15 +64,15 @@ public struct TerminalStreamDecoder: ~Copyable {
     /// Holding `ESC _` or `ESC ]` and the first bytes of what follows it in a message.
     case introducer(Introducer)
     /// Inside a message, after its introducer.
-    case message
+    case message(Introducer)
     /// After an `ESC` inside a message.
-    case messageEscape
+    case messageEscape(Introducer)
     /// Inside a bracketed paste, holding what has arrived of its end marker.
     case paste
     /// Inside a message dropped for its size.
-    case skipping
+    case skipping(Introducer)
     /// After an `ESC` inside a message dropped for its size.
-    case skippingEscape
+    case skippingEscape(Introducer)
   }
 
   /// What follows `ESC` in a message: `_ tsp;`, or `] 877;tsp;` through a ConPTY.
@@ -113,6 +114,7 @@ public struct TerminalStreamDecoder: ~Copyable {
   public static let messageLimit = 33_554_432
 
   private static let escape = UInt8(ascii: "\u{1B}")
+  private static let semicolon = UInt8(ascii: ";")
   private static let bell = UInt8(ascii: "\u{07}")
   private static let apcIntroducer = Array("\u{1B}_\(TSPProtocol.identifier);".utf8)
   private static let oscIntroducer = Array("\u{1B}]877;\(TSPProtocol.identifier);".utf8)
@@ -183,10 +185,34 @@ public struct TerminalStreamDecoder: ~Copyable {
     return bytes
   }
 
-  /// Ends the stream, giving the bytes held back: an undecided prefix, or the part of a
-  /// paste's end marker that arrived. A message not yet ended is dropped.
+  /// Ends the stream, giving the bytes held back, so that whatever reads the stream next
+  /// (a new decoder, or an escape-sequence parser) is where this decoder was: fed these
+  /// bytes and then the rest of the stream, a new decoder gives the items this one
+  /// would have.
+  ///
+  /// An undecided prefix, or the part of a paste's end marker that arrived, comes as it
+  /// was. A message not yet ended comes as the terminal wrote it so far: its
+  /// introducer (`ESC _ tsp;`, or `ESC ] 877;tsp;` through a ConPTY), the bytes after
+  /// it, and the `ESC` when one is pending inside it, so the next reader sees one
+  /// string and no part of it as other bytes. A message dropped for its size has no
+  /// bytes left: what comes is its introducer, a `;` that gives it no verb, and the
+  /// pending `ESC` if there is one, so the next reader is inside a string too, and a
+  /// new decoder drops it silently, as this one does. The next reader then sees the
+  /// string shorter than the cap. A terminal's message is never chunked, so no chunk
+  /// state is held.
   public consuming func finish() -> [UInt8] {
-    held
+    switch scan {
+    case .bytes, .csi, .escape, .introducer, .paste:
+      return held
+    case .message(let introducer):
+      return introducer.bytes + message
+    case .messageEscape(let introducer):
+      return introducer.bytes + message + [Self.escape]
+    case .skipping(let introducer):
+      return introducer.bytes + [Self.semicolon]
+    case .skippingEscape(let introducer):
+      return introducer.bytes + [Self.semicolon, Self.escape]
+    }
   }
 
   /// Reads the bytes from `start` that the decoder's place decides, giving where to go on.
@@ -216,7 +242,7 @@ public struct TerminalStreamDecoder: ~Copyable {
       return start + 1
     case .csi, .escape, .introducer:
       return takeUndecided(bytes[start], &output) ? start + 1 : start
-    case .message:
+    case .message(let introducer):
       // Only the byte that passes the cap is looked for: a message past it is dropped, and
       // what follows is read once, in `.skipping`, from the byte after those looked at.
       let end = bytes.firstIndex(from: start, before: start + room + 1) {
@@ -224,7 +250,7 @@ public struct TerminalStreamDecoder: ~Copyable {
       }
       guard end - start <= room else {
         message = []
-        scan = .skipping
+        scan = .skipping(introducer)
         return end
       }
       message.append(copying: bytes.extracting(start..<end))
@@ -233,12 +259,12 @@ public struct TerminalStreamDecoder: ~Copyable {
         if bytes[end] == Self.bell {
           complete(&output)
         } else {
-          scan = .messageEscape
+          scan = .messageEscape(introducer)
         }
         return end + 1
       }
       return end
-    case .messageEscape:
+    case .messageEscape(let introducer):
       if bytes[start] == UInt8(ascii: "\\") {
         complete(&output)
         return start + 1
@@ -246,28 +272,28 @@ public struct TerminalStreamDecoder: ~Copyable {
       // An ESC that does not begin ST is the message's.
       guard room > 0 else {
         message = []
-        scan = .skipping
+        scan = .skipping(introducer)
         return start
       }
       message.append(Self.escape)
       room -= 1
-      scan = .message
+      scan = .message(introducer)
       return start
-    case .skipping:
+    case .skipping(let introducer):
       let end = bytes.firstIndex(from: start) {
         $0 == Self.escape || $0 == Self.bell
       }
       if end < bytes.count {
-        scan = bytes[end] == Self.bell ? .bytes : .skippingEscape
+        scan = bytes[end] == Self.bell ? .bytes : .skippingEscape(introducer)
         return end + 1
       }
       return end
-    case .skippingEscape:
+    case .skippingEscape(let introducer):
       if bytes[start] == UInt8(ascii: "\\") {
         scan = .bytes
         return start + 1
       }
-      scan = .skipping
+      scan = .skipping(introducer)
       return start
     }
   }
@@ -301,7 +327,7 @@ public struct TerminalStreamDecoder: ~Copyable {
       if held.count == expected.count {
         room = Self.messageLimit - held.count
         held.removeAll(keepingCapacity: true)
-        scan = .message
+        scan = .message(introducer)
       }
       return true
     case .csi:

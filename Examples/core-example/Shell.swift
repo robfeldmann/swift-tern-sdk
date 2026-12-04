@@ -206,7 +206,9 @@ actor Shell {
   /// Goes on without the session, as a framework does in a terminal that is not Tern:
   /// closes it, which hands out the bytes it held, and reads the terminal's bytes itself
   /// from here on. Those it handed out before, those `close()` hands out, and then every
-  /// later read are the key reader's, in the order the terminal wrote them.
+  /// later read are the key reader's, in the order the terminal wrote them. A message
+  /// not yet ended comes out of `close()` from its introducer, so the decoder reads the
+  /// rest of it, when it arrives, as a message and not as keys.
   private func goPlain() {
     guard let closing = session.take()?.close() else {
       return

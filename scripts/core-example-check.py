@@ -7,7 +7,7 @@ checks each frame and the close, the exit status, and that the terminal's modes 
 they were. Every run gives the program the pty as its controlling terminal, as a terminal
 emulator's shell does. More runs: one credit and two clicks, DA1 answered alone (the counter
 in one line of plain text, keys typed before the answer, a late `hello` reply and escape
-sequences that are no keys, the terminal going away), `q`,
+sequences that are no keys, a reply cut by the wait running out, the terminal going away), `q`,
 Control-C, Control-D, the terminal going away, and no terminal at all. Takes the program's path;
 `mise run test-scripts` runs it after a build.
 """
@@ -255,13 +255,9 @@ def assert_no_keys(terminal: Pty, *pieces: bytes) -> None:
     terminal.finish()
 
 
-def check_plain_late_reply(binary: str) -> None:
-    """A `hello` reply that comes after the wait ran out is a message, not keys: its field
-    names hold a `q`, a `-` and an `=`, and none of them counts."""
-    terminal = Pty(binary)
-    terminal.read_until(ESC + b"[c")
-    terminal.read_until(plain_line(0))
-    reply = message(
+def late_reply() -> bytes:
+    """A `hello` reply whose field names hold a `q`, a `-` and an `=`."""
+    return message(
         b"r",
         {
             "r": "hello",
@@ -273,7 +269,28 @@ def check_plain_late_reply(binary: str) -> None:
             "reduce-motion": True,
         },
     )
+
+
+def check_plain_late_reply(binary: str) -> None:
+    """A `hello` reply that comes after the wait ran out is a message, not keys: its field
+    names hold a `q`, a `-` and an `=`, and none of them counts."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    terminal.read_until(plain_line(0))
+    reply = late_reply()
     assert_no_keys(terminal, reply, reply[:20], reply[20:])
+
+
+def check_plain_cut_reply(binary: str) -> None:
+    """A `hello` reply whose start arrives before the wait runs out and whose rest arrives
+    after the plain line shows is one message: the `q` of `questions` in the rest does not
+    end the program, and the count does not change."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    reply = late_reply()
+    os.write(terminal.master, reply[:30])
+    terminal.read_until(plain_line(0))
+    assert_no_keys(terminal, reply[30:])
 
 
 def check_plain_escape_sequences(binary: str) -> None:
@@ -355,6 +372,7 @@ def main() -> None:
         ("plain counter", lambda: check_plain_counter(binary)),
         ("plain keys before the answer", lambda: check_plain_keys_before_answer(binary)),
         ("plain late reply", lambda: check_plain_late_reply(binary)),
+        ("plain cut reply", lambda: check_plain_cut_reply(binary)),
         ("plain escape sequences", lambda: check_plain_escape_sequences(binary)),
         ("plain cut sequences", lambda: check_plain_cut_sequences(binary)),
         ("plain end of input", lambda: check_plain_end_of_input(binary)),
