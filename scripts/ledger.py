@@ -69,8 +69,7 @@ RUST_SLICES = {
 }
 
 # The Rust tests whose slice is not their file's: a test that holds two layers waits for the
-# later one, which the Swift test of it needs (a tty, the environment, a key or the recording
-# file: slice 10; a handler: slice 8). A name the port no longer has is a problem.
+# later one, which the Swift test of it needs. A name the port no longer has is a problem.
 RUST_TEST_SLICES = {
     ("rust/src/reconcile.rs", "a_failed_render_keeps_the_last"): 8,
     ("rust/src/reconcile.rs", "a_render_builds_and_diffs_only_what_changed"): 8,
@@ -85,10 +84,16 @@ RUST_TEST_SLICES = {
     ("rust/src/session.rs", "tmux_without_a_reply_restores_titles"): 10,  # restores the titles; the value's half is the hello wait timing out
     ("rust/tests/session.rs", "a_lone_escape_becomes_a_key_after_quiet"): 10,  # asserts a key; the value hands out the undecided bytes
     ("rust/tests/session.rs", "a_wake_ends_an_unbounded_wait"): 10,  # a waker breaks a blocking read, which the value never does
+    ("rust/tests/session.rs", "close_attempts_x_and_restores_even_when_final_frame_and_resets_fail"): 10,  # asserts the tty's restoring and the error `close` returns
+    ("rust/tests/session.rs", "close_flushes_closes_surfaces_undoes_modes_and_restores"): 10,  # asserts the tty's modes undone and restored
+    ("rust/tests/session.rs", "da1_first_means_no_tsp_and_restores_the_tty"): 10,  # asserts the tty restored
     ("rust/tests/session.rs", "events_route_to_handlers_and_the_rest_reach_the_loop"): 8,  # builds handler props and maps events to messages
     ("rust/tests/session.rs", "failed_mode_setup_resets_attempted_modes_and_restores"): 10,  # the modes are the tty's
+    ("rust/tests/session.rs", "handshake_keeps_trailing_input_and_obeys_same_read_order"): 10,  # asserts the keys `next` hands out and the tty restored
+    ("rust/tests/session.rs", "handshake_reads_the_reply_and_enables_modes"): 10,  # asserts the modes written to the tty
     ("rust/tests/session.rs", "recording_logs_both_directions"): 10,  # asserts the recording file
     ("rust/tests/session.rs", "short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks"): 10,  # asserts polls with deadlines and a key
+    ("rust/tests/session.rs", "silence_times_out_and_restores_the_tty"): 10,  # asserts a timer and the tty restored
     ("rust/tests/session.rs", "table_row_actions_route_with_the_row_as_item"): 8,  # maps a row's item to a message
 }
 
@@ -729,7 +734,7 @@ def check(
         if entry.status not in STATUSES:
             problems.append(f"{where}: status `{entry.status}` is none of {', '.join(STATUSES)}")
         elif entry.status == "pending" and entry.note:
-            problems.append(f"{where}: a pending line has no note")
+            problems.append(f"{where}: is `pending` but has a note, which only a `ported` or `not applicable` line holds")
         elif entry.status == "ported":
             if entry.note not in swift:
                 problems.append(

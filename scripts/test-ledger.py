@@ -574,7 +574,7 @@ class Rules(Fixture):
 
     def test_a_pending_line_has_no_note(self) -> None:
         rows = self.rows(decodes_a_frame=("pending", "later"))
-        self.assertOnly(self.problems(rows), "a pending line has no note")
+        self.assertOnly(self.problems(rows), "is `pending` but has a note")
 
     def test_lines_are_sorted_and_listed_once(self) -> None:
         rows = self.rows()
