@@ -265,8 +265,9 @@ public struct ProgramSession: ~Copyable {
   /// waits for it and its `x`; and, as inputs, whatever the session held for the `hello`
   /// reply, in order, then what the terminal's stream still holds, as other bytes: an
   /// undecided prefix, or a message not yet ended with its introducer and the bytes
-  /// that arrived (see ``TerminalStreamDecoder/finish()``), so an owner that goes on
-  /// reading the terminal finds the rest of that message inside the string it began.
+  /// that arrived (see ``TerminalStreamDecoder/finish()``), so an owner that reads the
+  /// `.bytes` inputs in order and then the rest of the terminal's stream finds that
+  /// message whole.
   /// Its owner writes every write, going on past one the terminal refuses, then resets
   /// its modes.
   public consuming func close() -> ProgramSessionResponse {

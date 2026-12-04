@@ -444,15 +444,17 @@ struct TerminalStreamDecoderTests {
     ("\u{1B}_tsp;", "\u{1B}\\"), ("\u{1B}_tsp;", "\u{07}"),
     ("\u{1B}]877;tsp;", "\u{1B}\\"), ("\u{1B}]877;tsp;", "\u{07}"),
   ])
-  func `a stream cut at every offset reads the same through a new decoder`(
-    introducer: String, end: String
-  ) {
+  func
+    `a decoder that read the bytes passed through and finish's reads on as the old one`(
+      introducer: String, end: String
+    )
+  {
     func message(_ verb: String, _ body: String) -> [UInt8] {
       Array("\(introducer)\(verb);\(body)\(end)".utf8)
     }
     let input =
       Array("ab\u{1B}[A".utf8) + message("e", Self.ack) + Array("c".utf8) + Self.answer
-      + Array("\u{1B}[200~pp\u{1B}[201~".utf8)
+      + Array("\u{1B}[200~a".utf8) + message("e", Self.ack) + Array("b\u{1B}[201~".utf8)
       + message("later", "x\u{1B}y\u{1B}\u{1B}z") + Array("d".utf8)
     let whole = Self.decode(input)
     #expect(whole.items.count >= 6)
@@ -461,6 +463,8 @@ struct TerminalStreamDecoderTests {
       var first = TerminalStreamDecoder()
       var items = first.feed(Array(input[..<cut]))
       var second = TerminalStreamDecoder()
+      // What the first passed through is read again, and its items are not new.
+      _ = second.feed(Self.passed(items))
       items += second.feed(first.finish() + Array(input[cut...]))
 
       expectNoDifference(Self.joined(items), Self.joined(whole.items), "cut at \(cut)")

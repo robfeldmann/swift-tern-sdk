@@ -18,9 +18,10 @@
 /// `ESC [ 201 ~`, pass through unread, so pasted text never reads as a message or an
 /// answer. The input is, in order, the bytes items, the DA1 answers, the messages taken
 /// out and what ``flush()`` and ``finish()`` return, together with the messages dropped
-/// without an item: those over the cap and those with no verb. A message not yet ended
-/// at ``finish()`` is given back there, so whatever reads the stream next is in the
-/// same place the decoder was.
+/// without an item: those over the cap and those with no verb. The one exception is a
+/// message over the cap that ``finish()`` finds not yet ended, which it gives back as
+/// an introducer and a `;` the terminal never wrote. Any other message not yet ended at
+/// ``finish()`` is given back there as it came.
 ///
 /// A message whose bytes before its terminator, from its `ESC`, number more than
 /// ``messageLimit`` is dropped silently, up to its terminator, however it is cut into
@@ -186,9 +187,12 @@ public struct TerminalStreamDecoder: ~Copyable {
   }
 
   /// Ends the stream, giving the bytes held back, so that whatever reads the stream next
-  /// (a new decoder, or an escape-sequence parser) is where this decoder was: fed these
-  /// bytes and then the rest of the stream, a new decoder gives the items this one
-  /// would have.
+  /// is where this decoder was. The rule: a reader that has read every byte this decoder
+  /// passed through so far (the bytes items and the DA1 answers, in order), then these
+  /// bytes, then the rest of the stream, reads on as this decoder would have; a new
+  /// decoder gives the items this one would have from here on. A reader that has not
+  /// read the passed-through bytes is not where this decoder was: it does not know that
+  /// it is inside a paste, and reads a message in the paste's rest as a message.
   ///
   /// An undecided prefix, or the part of a paste's end marker that arrived, comes as it
   /// was. A message not yet ended comes as the terminal wrote it so far: its

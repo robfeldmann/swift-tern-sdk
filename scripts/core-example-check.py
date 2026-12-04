@@ -7,7 +7,8 @@ checks each frame and the close, the exit status, and that the terminal's modes 
 they were. Every run gives the program the pty as its controlling terminal, as a terminal
 emulator's shell does. More runs: one credit and two clicks, DA1 answered alone (the counter
 in one line of plain text, keys typed before the answer, a late `hello` reply and escape
-sequences that are no keys, a reply cut by the wait running out, the terminal going away), `q`,
+sequences that are no keys, a reply cut by the wait running out, a key and a cut reply written
+together, a reply of a terminal that cannot draw the view, the terminal going away), `q`,
 Control-C, Control-D, the terminal going away, and no terminal at all. Takes the program's path;
 `mise run test-scripts` runs it after a build.
 """
@@ -37,11 +38,12 @@ def message(verb: bytes, body: dict[str, object]) -> bytes:
     return ESC + b"_tsp;" + verb + b";" + json.dumps(body, separators=(",", ":")).encode() + ST
 
 
-def hello_reply(credits: int = 4) -> bytes:
-    """The reply of a terminal that draws every kind the program uses, with `credits`."""
+def hello_reply(credits: int = 4, kinds: tuple[str, ...] = ("col", "row", "text", "button")) -> bytes:
+    """The reply of a terminal that draws `kinds`, every kind the program uses unless said
+    otherwise, with `credits`."""
     return message(
         b"r",
-        {"r": "hello", "v": 1, "term": "tern", "kinds": ["col", "row", "text", "button"], "credits": credits},
+        {"r": "hello", "v": 1, "term": "tern", "kinds": list(kinds), "credits": credits},
     )
 
 
@@ -241,15 +243,15 @@ def plain_terminal(binary: str) -> Pty:
     return terminal
 
 
-def assert_no_keys(terminal: Pty, *pieces: bytes) -> None:
+def assert_no_keys(terminal: Pty, *pieces: bytes, counted: int = 0) -> None:
     """The pieces, written one after the other with a pause between them, change nothing
-    on the plain path and do not end it: the next `+` gives the first count the program
-    draws, and `q` ends it."""
+    on the plain path and do not end it: the next `+` gives the count after `counted`, the
+    first the program draws, and `q` ends it."""
     for piece in pieces:
         os.write(terminal.master, piece)
         time.sleep(0.3)
     os.write(terminal.master, b"+")
-    drawn = terminal.read_until(plain_line(1))
+    drawn = terminal.read_until(plain_line(counted + 1))
     assert drawn.count(b"count:") == 1, drawn
     os.write(terminal.master, b"q")
     terminal.finish()
@@ -291,6 +293,29 @@ def check_plain_cut_reply(binary: str) -> None:
     os.write(terminal.master, reply[:30])
     terminal.read_until(plain_line(0))
     assert_no_keys(terminal, reply[30:])
+
+
+def check_plain_key_and_cut_reply(binary: str) -> None:
+    """The DA1 answer, a key and the start of a `hello` reply written together: the key
+    counts, as it came before the reply, and the reply's rest changes nothing."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    reply = late_reply()
+    os.write(terminal.master, DA1_ANSWER + b"+" + reply[:30])
+    terminal.read_until(plain_line(1))
+    assert_no_keys(terminal, reply[30:], counted=1)
+
+
+def check_cannot_draw_key_and_cut_event(binary: str) -> None:
+    """A reply of a terminal that does not draw every kind the program uses, a key and the
+    start of an event written together: the program goes on in plain text, the key counts,
+    and the event's rest changes nothing."""
+    terminal = Pty(binary)
+    terminal.read_until(ESC + b"[c")
+    event = ack(1)
+    os.write(terminal.master, hello_reply(kinds=("col", "text")) + b"+" + event[:20])
+    terminal.read_until(plain_line(1))
+    assert_no_keys(terminal, event[20:], counted=1)
 
 
 def check_plain_escape_sequences(binary: str) -> None:
@@ -373,6 +398,8 @@ def main() -> None:
         ("plain keys before the answer", lambda: check_plain_keys_before_answer(binary)),
         ("plain late reply", lambda: check_plain_late_reply(binary)),
         ("plain cut reply", lambda: check_plain_cut_reply(binary)),
+        ("plain key and cut reply", lambda: check_plain_key_and_cut_reply(binary)),
+        ("cannot draw, key and cut event", lambda: check_cannot_draw_key_and_cut_event(binary)),
         ("plain escape sequences", lambda: check_plain_escape_sequences(binary)),
         ("plain cut sequences", lambda: check_plain_cut_sequences(binary)),
         ("plain end of input", lambda: check_plain_end_of_input(binary)),
