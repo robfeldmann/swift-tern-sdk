@@ -29,18 +29,6 @@ struct ScalarString: Hashable {
 }
 
 extension Kind {
-  /// The text kinds, as the reference lists them: the kinds whose primary text is the
-  /// `text` prop, which the `text` operation addresses. `doc`, which the SDKs and
-  /// ``Kind/textKinds`` also count, is not among them.
-  static let referenceTextKinds: [Self] = [
-    .ansi, .code, .editor, .el, .input, .math, .md, .shimmer, .text,
-  ]
-
-  /// Whether this is one of the reference's text kinds.
-  var isReferenceText: Bool {
-    Self.referenceTextKinds.contains { hasSameName(as: $0) }
-  }
-
   /// Whether the two kinds have the same name, scalar for scalar.
   func hasSameName(as other: Self) -> Bool {
     rawValue.hasSameScalars(as: other.rawValue)

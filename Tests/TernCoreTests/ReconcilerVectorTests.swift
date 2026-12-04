@@ -12,9 +12,9 @@ import Testing
 /// Of the cases, a group is held to the port `docs/guides/oracles.md` names for it:
 ///
 /// - In both files: `duplicate-keys`, `empty-views`, `explicit-ids`, `keyed-children`,
-///   `keys`, `props`, `region-changes`, `text-edits`, `text-kinds` and `tree-edits`; and
-///   `duplicate-key-message`, of which a refusal is compared as a refusal, never its
-///   message, as of every refused view.
+///   `keys`, `props`, `region-changes`, `text-edits`, `text-kind-doc`, `text-kinds` and
+///   `tree-edits`; and `duplicate-key-message`, of which a refusal is compared as a
+///   refusal, never its message, as of every refused view.
 /// - In the Rust file alone: `key-duplicate-one-number` and `key-number-form-float`,
 ///   where the TypeScript SDK writes a float key as JavaScript writes a number, and a
 ///   key is a `JSONValue`, so a float can arrive; `key-number-form-integer`, but for
@@ -26,14 +26,13 @@ import Testing
 ///
 /// No group holds the rest: `loader-malformed-nodes`, `loader-refusal-order` and
 /// `loader-region-shapes`, which read a view from JSON, which this reconciler, given the
-/// wire's typed nodes, never does; and `text-kind-doc`, as this reconciler's text kinds
-/// are the reference's, which do not hold `doc`, where both SDKs count it.
+/// wire's typed nodes, never does.
 struct ReconcilerVectorTests {
   /// The groups held in both files.
   private static let groupsOfBoth: Set<String> = [
     "duplicate-key-message", "duplicate-keys", "empty-views", "explicit-ids",
-    "keyed-children", "keys", "props", "region-changes", "text-edits", "text-kinds",
-    "tree-edits",
+    "keyed-children", "keys", "props", "region-changes", "text-edits", "text-kind-doc",
+    "text-kinds", "tree-edits",
   ]
 
   /// The groups held in the Rust file alone, each with the cases of it not held.
@@ -48,7 +47,6 @@ struct ReconcilerVectorTests {
   /// The groups no test holds.
   private static let groupsOfNone: Set<String> = [
     "loader-malformed-nodes", "loader-refusal-order", "loader-region-shapes",
-    "text-kind-doc",
   ]
 
   /// The lines held of each group of a cases file, by group, as the lines present.
@@ -57,7 +55,7 @@ struct ReconcilerVectorTests {
     "explicit-ids": 9, "key-duplicate-one-number": 3, "key-number-form-float": 23,
     "key-number-form-integer": 5, "keyed-children": 61, "keys": 30, "props": 40,
     "props-js-names": 39, "props-number-form": 12, "region-changes": 15,
-    "text-edits": 68, "text-kinds": 30, "tree-edits": 13,
+    "text-edits": 68, "text-kind-doc": 17, "text-kinds": 30, "tree-edits": 13,
   ]
 
   /// A view as an SDK built it, its three regions always present.
