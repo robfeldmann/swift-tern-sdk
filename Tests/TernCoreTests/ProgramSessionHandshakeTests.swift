@@ -294,23 +294,43 @@ struct ProgramSessionHandshakeTests {
   }
 
   @Test
-  func
-    `a hello alone holds a DA1 answer until the reply and the owner's DA1 after it is nothing`()
-    throws
+  func `a hello alone hands out bytes and the DA1 answer as they are read, events wait`()
   {
     var session = ProgramSession(Self.configuration(probe: .alone))
     _ = session.start()
-    let held = session.read(Self.da1)
+    let other = Array("ab".utf8)
+    let first = session.read(other)
+    expectNoDifference(first.inputs, [.bytes(other)])
+    let second = session.read(Self.da1)
+    expectNoDifference(second.inputs, [.deviceAttributes(Self.da1)])
     #expect(session.phase == .waiting)
-    #expect(held == ProgramSessionResponse())
+    let both = session.read(other + Self.da1)
+    expectNoDifference(both.inputs, [.bytes(other), .deviceAttributes(Self.da1)])
+    expectNoDifference(
+      session.deviceAttributesAnswered().inputs,
+      [.handshake(.notTern(.deviceAttributesFirst))])
+    #expect(session.phase == .notTern(.deviceAttributesFirst))
+  }
+
+  @Test
+  func `a hello reply after the reads of a hello alone hands nothing out twice`() throws {
+    var session = ProgramSession(Self.configuration(probe: .alone))
+    _ = session.start()
+    let other = Array("ab".utf8)
+    #expect(session.read(other).inputs == [.bytes(other)])
+    #expect(session.read(Self.da1).inputs == [.deviceAttributes(Self.da1)])
+    let event = Self.event(#"{"ev":"theme","dark":false}"#)
+    #expect(session.read(event).inputs.isEmpty)
     let answered = session.read(Self.hello(credits: 2))
     let current = session.capabilities
     let caps = try #require(current)
-    expectNoDifference(
-      answered.inputs,
-      [.handshake(.answered), .capabilities(caps), .deviceAttributes(Self.da1)])
-    let after = session.deviceAttributesAnswered()
-    #expect(after == ProgramSessionResponse())
+    var first = caps
+    first.dark = true
+    #expect(answered.inputs.first == .handshake(.answered))
+    #expect(answered.inputs[1] == .capabilities(first))
+    #expect(answered.inputs[2] == .capabilities(caps))
+    #expect(answered.inputs.count == 4)
+    #expect(session.deviceAttributesAnswered() == ProgramSessionResponse())
     #expect(session.phase == .answered)
   }
 

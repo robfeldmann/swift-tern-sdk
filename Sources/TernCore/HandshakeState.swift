@@ -23,6 +23,12 @@ struct HandshakeState: Equatable {
     }
   }
 
+  /// Whether the terminal's bytes, failures and DA1 answers wait for the reply: only
+  /// with the session's own DA1 probe, while the reply is awaited.
+  var holdsInput: Bool {
+    phase == .waiting && configuration.probe == .withDeviceAttributes
+  }
+
   init(_ configuration: ProgramSession.Configuration) {
     self.configuration = configuration
     phase = .unstarted

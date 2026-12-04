@@ -51,7 +51,9 @@ public struct ProgramSession: ~Copyable {
     /// under a multiplexer that answers DA1 for the terminal). The session reads no DA1
     /// answer as the handshake's; its owner calls
     /// ``ProgramSession/deviceAttributesAnswered()`` when the DA1 it sent after the
-    /// `hello` query is answered.
+    /// `hello` query is answered. Nothing the terminal says is held while the reply is
+    /// awaited, except events: the owner's own probe round sees each answer, a DA1
+    /// answer above all, as it arrives.
     case alone
   }
 
@@ -72,7 +74,10 @@ public struct ProgramSession: ~Copyable {
     /// Made, and ``ProgramSession/start()`` not yet called: nothing is sent, and a read
     /// hands every byte back unchanged as one ``ProgramSessionInput/bytes(_:)`` input.
     case unstarted
-    /// The `hello` query is out and no reply has come; no surface may open.
+    /// The `hello` query is out and no reply has come; no surface may open. With
+    /// ``Probe/withDeviceAttributes`` the terminal's other bytes are held until the
+    /// reply decides; with ``Probe/alone`` they, failures and DA1 answers are handed out
+    /// as they come, and only events wait.
     case waiting
     /// The `hello` query is out and no reply has come; surfaces work on the assumed
     /// capabilities.

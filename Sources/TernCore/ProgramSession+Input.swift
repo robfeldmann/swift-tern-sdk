@@ -4,7 +4,11 @@ extension ProgramSession {
   /// Reads `bytes` the terminal wrote: the protocol's replies and events are taken out
   /// and acted on, and every other byte is handed back unchanged, in order with them.
   /// A read that leaves the start of an escape sequence undecided names the wait
-  /// ``ProgramSessionWait/Reason/undecidedInput`` again.
+  /// ``ProgramSessionWait/Reason/undecidedInput`` again. While the session waits for the
+  /// `hello` reply, the bytes, failures and DA1 answers it reads are held until the
+  /// reply decides and then follow `.handshake(…)`, with ``Probe/withDeviceAttributes``;
+  /// with ``Probe/alone`` they come out at once, in the response of the read that
+  /// brought them, and only events wait for the reply.
   public mutating func read(_ bytes: Span<UInt8>) -> ProgramSessionResponse {
     writes.beginResponse()
     var response = ProgramSessionResponse()
@@ -112,13 +116,13 @@ extension ProgramSession {
   ) {
     switch item {
     case .bytes(let bytes):
-      if handshake.phase == .waiting {
+      if handshake.holdsInput {
         handshake.held.append(item)
       } else {
         response.inputs.append(.bytes(bytes))
       }
     case .failure(let failure):
-      if handshake.phase == .waiting {
+      if handshake.holdsInput {
         handshake.held.append(item)
       } else {
         response.inputs.append(.failure(failure))
@@ -155,8 +159,6 @@ extension ProgramSession {
     case .waiting, .assumed:
       if withQuery {
         fail(.deviceAttributesFirst, into: &response)
-      } else if handshake.phase == .waiting {
-        handshake.held.append(.deviceAttributes(bytes))
       } else {
         response.inputs.append(.deviceAttributes(bytes))
       }
