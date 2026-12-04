@@ -32,10 +32,19 @@ public struct ReconciledDocument: Equatable, Sendable {
     self = try Self().reconciling(view)
   }
 
-  /// Two documents are equal when their regions are: the same nodes with the same ids,
-  /// whatever views gave them.
+  /// Two documents are equal when their regions hold the same nodes, whatever views gave
+  /// them: the same ids, kinds and props, scalar for scalar, as the frame operations
+  /// compare them, so none turn one into the other. A precomposed letter is not the
+  /// letter followed by its combining mark, as it is to ``SurfaceRegions``' equality.
+  /// Nodes kept from the last view compare at no cost.
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.regions == rhs.regions
+    SurfaceRegions.names.indices.allSatisfy { region in
+      switch (lhs.regions[region], rhs.regions[region]) {
+      case (nil, nil): true
+      case (let left?, let right?): left.isIdentical(to: right)
+      default: false
+      }
+    }
   }
 
   /// The document of `view`, reconciled against this one: the nodes `view` shares with

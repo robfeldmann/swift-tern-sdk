@@ -209,18 +209,18 @@ rust	rust/src/plain.rs	meters_inline_pairs_and_blocked_items_read_as_text	11	pen
 rust	rust/src/plain.rs	navigation_people_and_groups_read_as_text	11	pending
 rust	rust/src/plain.rs	panels_buttons_stats_and_rich_cells_read_as_text	11	pending
 rust	rust/src/plain.rs	shell_presentations_leave_success_unmarked	11	pending
-rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	5	ported	a refused view leaves the last view, which the next reconciles against
-rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	5	ported	a view that changes one entry of many keeps the others as built
+rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	8	pending
+rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	8	pending
 rust	rust/src/reconcile.rs	duplicate_child_errors_name_parent_and_key	5	ported	two siblings that derive one id refuse the view, naming the parent and the key
 rust	rust/src/reconcile.rs	integer_keys_derive_decimal_ids	5	ported	an integer key derives its id in decimal
 rust	rust/src/reconcile.rs	json_empty_luau_tables_are_empty_children	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	json_rejects_malformed_nodes_with_paths	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	json_rejects_unknown_regions_even_when_null	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
-rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	5	ported	a node's actions reach the document as the view gave them
-rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	5	ported	reordered and inserted children give what views reconciled afresh give
+rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	8	pending
+rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	8	pending
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
-rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	5	ported	slot children, keyed by their slots after the body, take the slots' ids
-rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	5	ported	a slot given as text stays a prop, with no child
+rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	pending
+rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	pending
 rust	rust/src/session.rs	doctest (module)	6	pending
 rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	6	pending
 rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	6	pending

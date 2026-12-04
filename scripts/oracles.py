@@ -76,8 +76,8 @@ ORACLES = [
         237,
         reads="elements-documents.jsonl",
     ),
-    Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 517),
-    Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 517),
+    Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 528),
+    Oracle("reconciler-cases-typescript.jsonl", "bun", "typescript/reconciler-cases.ts", "typescript", 528),
     Oracle("reconciler-pairs.jsonl", "bun", "typescript/reconciler-pairs.ts", "typescript", 144),
     Oracle(
         "reconciler-rust-pairs.jsonl",

@@ -87,7 +87,10 @@ enum OperationDiff {
       && old.props.hasSameProps(as: new.props)
   }
 
-  /// Appends the `set` and `text` operations that turn `old`'s props into `new`'s.
+  /// Appends the `set` and `text` operations that turn `old`'s props into `new`'s. A
+  /// removed name canonically equivalent to a name set (a precomposed letter where the
+  /// other has the letter and its combining mark) cannot share a `set` with it, whose
+  /// names compare as `String` does, so its removal follows in a `set` of its own.
   private static func props(
     _ old: Node, _ new: Node, into operations: inout [FrameOperation]
   ) {
@@ -98,13 +101,24 @@ enum OperationDiff {
         set[name] = value
       }
     }
+    var removed: [String: JSONValue] = [:]
     for name in old.props.keys where !(text && name.hasSameScalars(as: "text")) {
-      if new.props.value(named: name) == nil, set[name] == nil {
+      guard new.props.value(named: name) == nil else {
+        continue
+      }
+      // The name is not in `new`, so a name of `set` that `String` finds for it is
+      // another name, canonically equivalent.
+      if set[name] == nil {
         set[name] = .null
+      } else {
+        removed[name] = .null
       }
     }
     if !set.isEmpty {
       operations.append(.set(id: new.id, props: set))
+    }
+    if !removed.isEmpty {
+      operations.append(.set(id: new.id, props: removed))
     }
     guard text else {
       return

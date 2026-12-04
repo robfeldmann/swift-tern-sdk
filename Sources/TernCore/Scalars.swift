@@ -47,6 +47,28 @@ extension Kind {
   }
 }
 
+extension Node {
+  /// Whether the two trees hold the same ids, kinds and props, scalar for scalar, at
+  /// every level. Children in one storage are one set of nodes, so a tree the reconciler
+  /// kept compares at the cost of its root. Nodes compare on a stack rather than by
+  /// recursion, so a deep tree compares within a thread's stack.
+  func isIdentical(to other: Self) -> Bool {
+    var pairs = [(self, other)]
+    while let (left, right) = pairs.popLast() {
+      guard left.id.hasSameScalars(as: right.id), left.kind.hasSameName(as: right.kind),
+        left.children.count == right.children.count,
+        left.props.hasSameProps(as: right.props)
+      else {
+        return false
+      }
+      if !left.children.span.isIdentical(to: right.children.span) {
+        pairs.append(contentsOf: zip(left.children, right.children))
+      }
+    }
+    return true
+  }
+}
+
 extension Dictionary where Key == String, Value == JSONValue {
   /// Whether the two sets of props hold the same names and values, scalar for scalar.
   func hasSameProps(as other: Self) -> Bool {

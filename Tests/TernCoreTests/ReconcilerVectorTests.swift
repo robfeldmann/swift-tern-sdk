@@ -15,16 +15,16 @@ import Testing
 ///   `keys`, `props`, `region-changes`, `text-edits`, `text-kinds` and `tree-edits`; and
 ///   `duplicate-key-message`, of which a refusal is compared as a refusal, never its
 ///   message, as of every refused view.
-/// - In the Rust file alone: `key-duplicate-one-number`, its case of two integers past
-///   2^53 alone, since the other two have a float key; `key-number-form-integer`, but
-///   for `key-u64-max`; `props-js-names`, where the TypeScript SDK loses a prop named
-///   as a property of a JavaScript object; and `props-number-form`, where it reads
-///   every number as a double, but for `props-u64-max-neighbours`. The two left out
-///   hold 2^64 - 1, which a Swift program cannot give: the wire's integer is an `Int`,
-///   so the number reads as a `Double`.
+/// - In the Rust file alone: `key-duplicate-one-number` and `key-number-form-float`,
+///   where the TypeScript SDK writes a float key as JavaScript writes a number, and a
+///   key is a `JSONValue`, so a float can arrive; `key-number-form-integer`, but for
+///   `key-u64-max`; `props-js-names`, where the TypeScript SDK loses a prop named as a
+///   property of a JavaScript object; and `props-number-form`, where it reads every
+///   number as a double, but for `props-u64-max-neighbours`. The two left out hold
+///   2^64 - 1, which a Swift program cannot give: the wire's integer is an `Int`, so the
+///   number reads as a `Double`.
 ///
-/// No group holds the rest: `key-number-form-float`, as a Swift program's key is a
-/// string or an integer; `loader-malformed-nodes`, `loader-refusal-order` and
+/// No group holds the rest: `loader-malformed-nodes`, `loader-refusal-order` and
 /// `loader-region-shapes`, which read a view from JSON, which this reconciler, given the
 /// wire's typed nodes, never does; and `text-kind-doc`, as this reconciler's text kinds
 /// are the reference's, which do not hold `doc`, where both SDKs count it.
@@ -38,9 +38,8 @@ struct ReconcilerVectorTests {
 
   /// The groups held in the Rust file alone, each with the cases of it not held.
   private static let groupsOfRust: [String: Set<String>] = [
-    "key-duplicate-one-number": [
-      "key-float-integral-and-int-duplicate", "key-negative-zero-and-zero-duplicate",
-    ],
+    "key-duplicate-one-number": [],
+    "key-number-form-float": [],
     "key-number-form-integer": ["key-u64-max"],
     "props-js-names": [],
     "props-number-form": ["props-u64-max-neighbours"],
@@ -48,17 +47,17 @@ struct ReconcilerVectorTests {
 
   /// The groups no test holds.
   private static let groupsOfNone: Set<String> = [
-    "key-number-form-float", "loader-malformed-nodes", "loader-refusal-order",
-    "loader-region-shapes", "text-kind-doc",
+    "loader-malformed-nodes", "loader-refusal-order", "loader-region-shapes",
+    "text-kind-doc",
   ]
 
   /// The lines held of each group of a cases file, by group, as the lines present.
   private static let heldOfRust: [String: Int] = [
     "duplicate-key-message": 44, "duplicate-keys": 27, "empty-views": 10,
-    "explicit-ids": 9, "key-duplicate-one-number": 1, "key-number-form-integer": 5,
-    "keyed-children": 61, "keys": 30, "props": 40, "props-js-names": 39,
-    "props-number-form": 12, "region-changes": 15, "text-edits": 68, "text-kinds": 30,
-    "tree-edits": 13,
+    "explicit-ids": 9, "key-duplicate-one-number": 3, "key-number-form-float": 22,
+    "key-number-form-integer": 5, "keyed-children": 61, "keys": 30, "props": 40,
+    "props-js-names": 39, "props-number-form": 12, "region-changes": 15,
+    "text-edits": 68, "text-kinds": 30, "tree-edits": 13,
   ]
 
   /// A view as an SDK built it, its three regions always present.
@@ -197,7 +196,7 @@ struct ReconcilerVectorTests {
     file: String, isRust: Bool
   ) throws {
     let lines = try ReconcilerVectors.lines(file)
-    #expect(lines.count == 517)
+    #expect(lines.count == 528)
     var held: [String: Int] = [:]
     for line in lines where try Self.holdCase(line, of: file, isRust: isRust) {
       held[try ReconcilerVectors.string("group", of: line), default: 0] += 1

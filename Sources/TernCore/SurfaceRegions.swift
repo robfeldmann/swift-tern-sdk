@@ -7,8 +7,13 @@ public import TernWire
 /// the reconciler derives every id from the node's place. A region's root takes the
 /// region's name, `main`, and a child takes its parent's id, a dot, and its key: its `key`
 /// prop when that is a string, the string as it is; when it is a number, the number in
-/// decimal; otherwise the child's index among its siblings. A ``ReconciledDocument``
-/// holds the regions with those ids, at every level.
+/// decimal, a float as the Rust SDK writes it (`1.0`, `0.00001`, `1e+16`); otherwise the
+/// child's index among its siblings. A ``ReconciledDocument`` holds the regions with those
+/// ids, at every level.
+///
+/// Two sets of regions are equal as their nodes are to `TernWire`, whose strings compare
+/// by canonical equivalence; a ``ReconciledDocument`` compares its regions scalar for
+/// scalar, as the frame operations do.
 public struct SurfaceRegions: Equatable, Sendable {
   /// The `main` region: the flowing document, which scrolls with the pane and stays when
   /// the surface closes with `keep`.

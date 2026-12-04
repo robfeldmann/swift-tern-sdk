@@ -179,9 +179,7 @@ struct ReconcilerPortTests {
     #expect(document.operations(to: next, surface: "s1").isEmpty)
   }
 
-  @Test func `slot children, keyed by their slots after the body, take the slots' ids`()
-    throws
-  {
+  @Test func `a view already arranged comes through with its ids`() throws {
     let card = Self.node(
       "card",
       ["key": "panel", "head": "main.panel.head", "end": "main.panel.end"],
@@ -198,7 +196,7 @@ struct ReconcilerPortTests {
     #expect(built.children[2].props["text"] == "Reload")
   }
 
-  @Test func `a slot given as text stays a prop, with no child`() throws {
+  @Test func `a string prop with no child to name stays as the view gave it`() throws {
     let document = try ReconciledDocument(
       Self.main([Self.node("card", ["head": "Plain"])]))
     let built = try #require(Self.entries(of: document).first)
