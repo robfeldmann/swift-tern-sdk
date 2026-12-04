@@ -261,12 +261,13 @@ public struct TerminalFeature: Hashable, RawRepresentable, Sendable {
   }
 }
 
-/// A pane's cell size in pixels, `{"w", "h"}`.
+/// A pane's cell size in pixels, `{"w", "h"}`: each a number that may hold a fraction
+/// (`7.5`), as the Rust and TypeScript SDKs read it.
 public struct CellSize: JSONRepresentable {
-  /// The cell's width (`w`).
-  public var width: Int
-  /// The cell's height (`h`).
-  public var height: Int
+  /// The cell's width in pixels (`w`), a number that may hold a fraction.
+  public var width: Double
+  /// The cell's height in pixels (`h`), a number that may hold a fraction.
+  public var height: Double
   /// The size's fields other than `w` and `h`, kept as they arrived.
   public var otherFields: [String: JSONValue]
 
@@ -278,8 +279,8 @@ public struct CellSize: JSONRepresentable {
     return writer.json
   }
 
-  /// A cell `width` by `height` pixels.
-  public init(width: Int, height: Int, otherFields: [String: JSONValue] = [:]) {
+  /// A cell `width` by `height` pixels, each a number that may hold a fraction.
+  public init(width: Double, height: Double, otherFields: [String: JSONValue] = [:]) {
     self.width = width
     self.height = height
     self.otherFields = otherFields
@@ -288,8 +289,8 @@ public struct CellSize: JSONRepresentable {
   /// Reads a cell size.
   public init(json: JSONValue) throws(WireError) {
     var reader = try FieldReader(json, field: "cell")
-    width = try reader.integer("w")
-    height = try reader.integer("h")
+    width = try reader.number("w")
+    height = try reader.number("h")
     otherFields = reader.others
   }
 }

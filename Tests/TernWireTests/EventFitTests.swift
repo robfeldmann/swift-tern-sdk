@@ -165,9 +165,24 @@ struct EventFitTests {
     }
   }
 
-  /// A `cell` that is not a `{"w","h"}` of integers costs the event only the `cell`.
+  /// A `cell` of numbers fits, a fraction included, and is written back as it arrived.
+  @Test
+  func `a resize event with a fractional cell is typed, with the cell`() throws {
+    let fields = try Self.fields(
+      #"{"ev":"resize","sf":"s1","cols":80,"visible":true,"cell":{"w":7.5,"h":15}}"#)
+
+    guard case .resize(let resize) = try Self.event(fields) else {
+      Issue.record("a resize with a fractional `cell` is typed")
+      return
+    }
+    #expect(resize.cell == CellSize(width: 7.5, height: 15))
+    #expect(resize.otherFields["cell"] == nil)
+    expectNoDifference(Event.resize(resize).json, .object(fields))
+  }
+
+  /// A `cell` that is not a `{"w","h"}` of numbers costs the event only the `cell`.
   @Test(arguments: [
-    "7", #""x""#, "null", #"{"w":8}"#, #"{"h":17}"#, #"{"w":8.5,"h":17}"#,
+    "7", #""x""#, "null", #"{"w":8}"#, #"{"h":17}"#,
     #"{"w":"x","h":17}"#, #"{"w":8,"h":[17]}"#, "{}", "[]",
   ])
   func `a resize event with a cell that does not fit is typed, with no cell`(

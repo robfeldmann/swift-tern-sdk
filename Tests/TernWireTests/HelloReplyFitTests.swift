@@ -189,8 +189,22 @@ struct HelloReplyFitTests {
     #expect(reply.json == .object(fields))
   }
 
+  @Test
+  func `a hello reply with a fractional cell is typed, with the cell`() throws {
+    var fields = try Self.fields(Self.full)
+    fields["cell"] = try JSONValue(parsing: Array(#"{"w":7.5,"h":15}"#.utf8))
+
+    guard case .reply(.hello(let reply)) = try Self.message(fields) else {
+      Issue.record("a hello reply with a fractional `cell` is typed")
+      return
+    }
+    #expect(reply.cell == CellSize(width: 7.5, height: 15))
+    #expect(reply.otherFields["cell"] == nil)
+    expectNoDifference(reply.json, .object(fields))
+  }
+
   @Test(arguments: [
-    "7", #""x""#, "null", #"{"w":8}"#, #"{"h":17}"#, #"{"w":8.5,"h":17}"#,
+    "7", #""x""#, "null", #"{"w":8}"#, #"{"h":17}"#,
     #"{"w":"x","h":17}"#, #"{"w":8,"h":[17]}"#, "{}", "[]",
   ])
   func `a hello reply with a cell that does not fit is typed, with no cell`(

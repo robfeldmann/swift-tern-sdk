@@ -108,6 +108,14 @@ struct FieldReader {
     try required(optionalInteger(key), key, "an integer")
   }
 
+  mutating func optionalNumber(_ key: String) throws(WireError) -> Double? {
+    try take(key, "a number", JSONValue.readNumber)
+  }
+
+  mutating func number(_ key: String) throws(WireError) -> Double {
+    try required(optionalNumber(key), key, "a number")
+  }
+
   // swiftlint:disable:next discouraged_optional_boolean
   mutating func optionalBool(_ key: String) throws(WireError) -> Bool? {
     try take(key, "a Boolean", JSONValue.readBool)
