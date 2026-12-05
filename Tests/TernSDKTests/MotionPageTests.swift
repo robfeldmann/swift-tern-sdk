@@ -128,8 +128,9 @@ struct MotionPageTests {
       Elapsed(age: 3_725_000).format(.short).id("short")
       Elapsed().id("idle")
     }
-    // `build` of this state is not compared: the recording's `set` leaves `age` as a null
-    // prop that no builder call writes, and `nil` removes a prop.
+    page.expect(node: "main.elapsed.build", screen: "elapsed", state: 1) {
+      Elapsed(stopped: 13_800).id("build")
+    }
     let rest: [(String, Elapsed<SampleAction>)] = [
       ("tests", Elapsed(stopped: 18_400)),
       ("retry", Elapsed(age: -30_000).format(.clock)),
