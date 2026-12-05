@@ -80,6 +80,21 @@ struct BuilderCoverageTests {
     ]
   }
 
+  /// Expects each kind of `page` to have a type in `kinds` or be named in its `unwritten`,
+  /// and nothing else to be named or written there.
+  static func expectCovered(_ page: String, _ kinds: PageKinds) {
+    let reference = Self.reference[page] ?? []
+    let written = kinds.written
+
+    expectNoDifference(written.subtracting(reference).map(\.rawValue), [])
+    expectNoDifference(written.intersection(kinds.unwritten).map(\.rawValue), [])
+    expectNoDifference(
+      kinds.unwritten.subtracting(reference).map(\.rawValue).sorted(), [])
+    expectNoDifference(
+      reference.subtracting(written).subtracting(kinds.unwritten).map(\.rawValue)
+        .sorted(), [])
+  }
+
   @Test func `the pages hold the reference's kinds, each once`() {
     let kinds = Self.reference.values.flatMap(\.self)
 
@@ -89,15 +104,18 @@ struct BuilderCoverageTests {
 
   @Test(arguments: reference.keys.sorted())
   func `each kind of the page has a type, or is named unwritten`(page: String) throws {
-    let kinds = try #require(Self.pages[page])
-    let written = kinds.written
+    Self.expectCovered(page, try #require(Self.pages[page]))
+  }
 
-    expectNoDifference(
-      written.subtracting(Self.reference[page] ?? []).map(\.rawValue), [])
-    expectNoDifference(written.intersection(kinds.unwritten).map(\.rawValue), [])
-    expectNoDifference(
-      (Self.reference[page] ?? []).subtracting(written).subtracting(kinds.unwritten)
-        .map(\.rawValue).sorted(),
-      [])
+  @Test func `a kind of another page, or no kind, named unwritten fails the page`() {
+    var stray = KindCoverage.layout
+    stray.unwritten.formUnion(["sectoin", "tabs"])
+
+    withKnownIssue {
+      Self.expectCovered("layout", stray)
+    } matching: { issue in
+      String(describing: issue).contains("sectoin")
+        && String(describing: issue).contains("tabs")
+    }
   }
 }

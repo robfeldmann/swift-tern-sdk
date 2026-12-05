@@ -289,6 +289,37 @@ struct RenderTests {
   }
 
   @Test
+  func `a menu row's one key is a string, several a list`() {
+    let page = Page<AppAction>(
+      main: Text("deploy-notes")
+        .gestures(menu: [
+          MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
+          MenuItem("reveal", label: "Open folder", icon: "folder")
+            .keyboardShortcut("cmd", "alt", "R"),
+        ]))
+
+    expectNoDifference(
+      page.render().regions.main?.props["actions"],
+      [
+        "menu": [
+          ["id": "open", "label": "Open", "icon": "file", "keys": "enter"],
+          [
+            "id": "reveal", "label": "Open folder", "icon": "folder",
+            "keys": ["cmd", "alt", "R"],
+          ],
+        ]
+      ])
+  }
+
+  @Test
+  func `a typed modifier given nil removes the prop`() {
+    let removed = Page<AppAction>(
+      main: Text("x").tone(.accent).tone(nil).mark(.pick).mark(nil))
+
+    expectNoDifference(removed.render().regions.main?.props, ["text": "x"])
+  }
+
+  @Test
   func `the later of two handlers for one event wins`() {
     let page = Page<AppAction>(
       main: Row {

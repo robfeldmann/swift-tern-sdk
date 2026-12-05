@@ -43,6 +43,22 @@ struct SpansTests {
     expectNoDifference(Self.props(Text(word)), ["text": "Notes"])
   }
 
+  @Test func `an unstyled span is the bare string, however its text is written`() {
+    let word = "Syncing "
+    let total = 3
+    let plain: [String: JSONValue] = [
+      "spans": [["t": "2", "s": "num"], "Syncing ", " of 3"]
+    ]
+
+    expectNoDifference(
+      Self.props(Text(Span("2", .num), "Syncing ", " of \(total)")), plain)
+    expectNoDifference(
+      Self.props(Text(Span("2", .num), Span(word), Span(" of 3"))), plain)
+    expectNoDifference(
+      Self.props(Card([Span("Deploy", .strong), " \(total) files"]) {}),
+      ["head": [["t": "Deploy", "s": "strong"], " 3 files"]])
+  }
+
   @Test func `one citation is an object, more are a list`() {
     let one = Span("fact").cite(Citation("https://a", number: 1))
     let two = one.cite(Citation("https://b", site: "b"))

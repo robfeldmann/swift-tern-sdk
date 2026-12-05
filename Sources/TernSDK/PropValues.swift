@@ -305,9 +305,22 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
     var disabledReason: String?
     var icon: IconName?
     var items: [MenuItem] = []
-    var keys: [String] = []
+    var keys: Keys?
     var label: String?
     var radio: String?
+  }
+
+  /// A row's keys, as it was given them: one key goes out as a string, several as a list.
+  private enum Keys: Hashable, Sendable {
+    case one(String)
+    case several([String])
+
+    var json: JSONValue {
+      switch self {
+      case .one(let key): .string(key)
+      case .several(let keys): .array(keys.map(JSONValue.string))
+      }
+    }
   }
 
   /// A line between groups of rows (`"-"`).
@@ -334,9 +347,7 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
       var fields: [String: JSONValue] = ["id": .string(act.rawValue)]
       fields["label"] = row.label.map(JSONValue.string)
       fields["icon"] = row.icon?.json
-      if !row.keys.isEmpty {
-        fields["keys"] = .array(row.keys.map(JSONValue.string))
-      }
+      fields["keys"] = row.keys?.json
       fields["detail"] = row.detail.map(JSONValue.string)
       fields["checked"] = row.checked.map(JSONValue.bool)
       fields["radio"] = row.radio.map(JSONValue.string)
@@ -395,10 +406,15 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
     return Self(entry: .row(act, row))
   }
 
-  /// This row showing `keys` at its right, display only (`keys`): `"cmd", "shift", "C"`
-  /// reads ⌘⇧C.
+  /// This row showing `key` at its right, display only (`keys`, one string): `"enter"`.
+  public func keyboardShortcut(_ key: String) -> Self {
+    changing { $0.keys = .one(key) }
+  }
+
+  /// This row showing `keys` at its right, display only (`keys`, a list): `"cmd",
+  /// "shift", "C"` reads ⌘⇧C.
   public func keyboardShortcut(_ keys: String...) -> Self {
-    changing { $0.keys = keys }
+    changing { $0.keys = keys.isEmpty ? nil : .several(keys) }
   }
 
   /// This row with `detail` as a second line under its label (`detail`); a right-click

@@ -228,8 +228,14 @@ struct RecordedPage {
     let candidates =
       key.map(states(of:)) ?? states.filter { Self.node(id, in: $0) != nil }
     guard !candidates.isEmpty else {
+      let screens = states.reduce(into: [String]()) { screens, state in
+        if screens.last != state.screen { screens.append(state.screen) }
+      }
       Issue.record(
-        "\(name) has no frame of the screen \(key ?? "?") holding \(id)",
+        """
+        \(name) has no frame of the screen \(key ?? "?") holding \(id); its screens are \
+        \(screens.joined(separator: ", "))
+        """,
         sourceLocation: sourceLocation)
       return nil
     }
@@ -242,11 +248,30 @@ struct RecordedPage {
     }
     guard let node = Self.node(id, in: candidates[index]) else {
       Issue.record(
-        "\(name): no node \(id) in frame \(candidates[index].frame)",
+        """
+        \(name): no node \(id) in frame \(candidates[index].frame); the nearest are \
+        \(Self.nearest(id, in: candidates[index]).joined(separator: ", "))
+        """,
         sourceLocation: sourceLocation)
       return nil
     }
     return node
+  }
+}
+
+extension RecordedPage {
+  /// The ids of `state` nearest `id`: the children of its nearest ancestor that `state`
+  /// holds (its parent, else its grandparent), sorted; else the regions' roots.
+  static func nearest(_ id: String, in state: State) -> [String] {
+    var ancestor = Substring(id)
+    while let dot = ancestor.lastIndex(of: ".") {
+      ancestor = ancestor[..<dot]
+      if let node = node(String(ancestor), in: state) {
+        return node.children.map(\.id).sorted()
+      }
+    }
+    return [state.regions.main, state.regions.dock, state.regions.layer]
+      .compactMap { $0?.id }
   }
 }
 
@@ -351,8 +376,10 @@ extension RecordedPage {
     }
   }
 
-  /// Whether two values are the same JSON, a number equal to an integer of its value.
-  private static func same(_ left: JSONValue, _ right: JSONValue) -> Bool {
+  /// Whether two values are the same JSON, a number equal to an integer of its value. A
+  /// span holding only its text (`{"t": "Commits "}`) is the same as the text's string,
+  /// as the reference reads the two alike; a span with any other field is not.
+  static func same(_ left: JSONValue, _ right: JSONValue) -> Bool {
     switch (left, right) {
     case (.integer(let integer), .number(let number)),
       (.number(let number), .integer(let integer)):
@@ -362,6 +389,8 @@ extension RecordedPage {
     case (.object(let left), .object(let right)):
       left.count == right.count
         && left.allSatisfy { name, value in right[name].map { same(value, $0) } ?? false }
+    case (.object(let span), .string(let text)), (.string(let text), .object(let span)):
+      span == ["t": .string(text)]
     default:
       left == right
     }

@@ -5,9 +5,9 @@ import TernWire
 /// whose type is ``Spans``.
 ///
 /// `Span("2 min", .muted)` is a span the wire carries as `{"t": "2 min", "s": "muted"}`;
-/// a string literal where a span belongs, `" ago"`, is a plain run the wire carries as
-/// the string itself.
-public struct Span: ExpressibleByStringLiteral, Hashable, PropValue, Sendable {
+/// a span with no token, effect, link or citation is a plain run the wire carries as the
+/// string itself, however it is written: `" ago"`, `" of \(total)"` or `Span(word)`.
+public struct Span: ExpressibleByStringInterpolation, Hashable, PropValue, Sendable {
   /// The text (`t`).
   let text: String
   /// The style tokens (`s`), written space-separated.
@@ -18,12 +18,9 @@ public struct Span: ExpressibleByStringLiteral, Hashable, PropValue, Sendable {
   let link: String?
   /// The sources the run cites (`cite`).
   let citations: [Citation]
-  /// Whether the span is a plain run written as a string literal, which the wire carries
-  /// as the string.
-  let isLiteral: Bool
 
   var json: JSONValue {
-    if isLiteral {
+    if style.isEmpty, effect == nil, link == nil, citations.isEmpty {
       return .string(text)
     }
     var fields: [String: JSONValue] = ["t": .string(text)]
@@ -43,48 +40,45 @@ public struct Span: ExpressibleByStringLiteral, Hashable, PropValue, Sendable {
   /// The text `text` drawn with the tokens `style`, in order (`Span("+12", .ins, .num)`
   /// is `"ins num"`).
   public init(_ text: String, _ style: SpanToken...) {
-    self.init(
-      text: text, style: style, effect: nil, link: nil, citations: [], isLiteral: false)
+    self.init(text: text, style: style, effect: nil, link: nil, citations: [])
   }
 
   /// A plain run of `value`.
   public init(stringLiteral value: String) {
-    self.init(
-      text: value, style: [], effect: nil, link: nil, citations: [], isLiteral: true)
+    self.init(value)
+  }
+
+  /// A plain run of the text the interpolation writes.
+  public init(stringInterpolation: DefaultStringInterpolation) {
+    self.init(stringInterpolation.description)
   }
 
   private init(
     text: String, style: [SpanToken], effect: SpanEffect?, link: String?,
-    citations: [Citation], isLiteral: Bool
+    citations: [Citation]
   ) {
     self.text = text
     self.style = style
     self.effect = effect
     self.link = link
     self.citations = citations
-    self.isLiteral = isLiteral
   }
 
   /// This span drawn with `effect` (`fx`).
   public func effect(_ effect: SpanEffect) -> Self {
-    Self(
-      text: text, style: style, effect: effect, link: link, citations: citations,
-      isLiteral: false)
+    Self(text: text, style: style, effect: effect, link: link, citations: citations)
   }
 
   /// This span as a link to `link` (`href`).
   public func link(_ link: String) -> Self {
-    Self(
-      text: text, style: style, effect: effect, link: link, citations: citations,
-      isLiteral: false)
+    Self(text: text, style: style, effect: effect, link: link, citations: citations)
   }
 
   /// This span citing `sources`, after the ones it cites already (`cite`).
   public func cite(_ sources: Citation...) -> Self {
     Self(
-      text: text, style: style, effect: effect, link: link,
-      citations: citations + sources,
-      isLiteral: false)
+      text: text, style: style, effect: effect, link: link, citations: citations + sources
+    )
   }
 }
 
