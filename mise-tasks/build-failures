@@ -7,4 +7,4 @@ source scripts/swift-toolchain.sh
 require_swift_floor
 scripts/build-failures.py "$@"
 use_swift_6_4
-scripts/build-failures.py --scratch-path .build/swift-6.4 "$@"
+scripts/build-failures.py --scratch-path "$swift_6_4_scratch_path" "$@"

@@ -2,23 +2,7 @@
 #MISE description="Run the tests with Swift 6.4 from Xcode 27.x, in a build folder of its own (pass `-- --filter <name>` for some of them)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
-swift_version_is_6_4() {
-  swift --version 2>&1 | grep -Eq 'Swift version 6\.4\.'
-}
-if [[ "$(uname -s)" == "Darwin" ]] && ! swift_version_is_6_4; then
-  # mise selects the floor's Xcode: ask each installed Xcode, the newest name first, for
-  # its compiler rather than trust its folder's name.
-  while read -r candidate; do
-    if DEVELOPER_DIR="$candidate/Contents/Developer" swift_version_is_6_4; then
-      export DEVELOPER_DIR="$candidate/Contents/Developer"
-      break
-    fi
-  done < <(printf '%s\n' /Applications/Xcode*.app | sort -rV)
-fi
-version="$(swift --version 2>&1)"
-echo "$version"
-if ! grep -Eq 'Swift version 6\.4\.' <<<"$version"; then
-  echo "error: this run needs Swift 6.4, but \`swift\` is not it (DEVELOPER_DIR is '${DEVELOPER_DIR:-}'); install Xcode 27 in /Applications or put a Swift 6.4 toolchain first on PATH" >&2
-  exit 1
-fi
-swift test --scratch-path .build/swift-6.4 "$@"
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+use_swift_6_4
+swift test --scratch-path "$swift_6_4_scratch_path" "$@"
