@@ -7,10 +7,10 @@ enum AppAction {
 }
 
 /// A closure where the action belongs, in the initializer's `action:`: reported on the
-/// closure's line, since the page's type says what its buttons send.
+/// closure's line, with what to write: the page's type says what its buttons send.
 func page() -> some Element<AppAction> {
   Col {
     // swiftlint:disable:next trailing_closure
-    Button("Save", action: {})  // error: 'AppAction' and '() -> ()' be equivalent
+    Button("Save", action: {})  // error: a handler takes an action here
   }
 }
