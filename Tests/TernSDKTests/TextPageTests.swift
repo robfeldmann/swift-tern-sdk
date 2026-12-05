@@ -1,3 +1,4 @@
+import TernCore
 import TernSDK
 import TernWire
 import Testing
@@ -98,14 +99,16 @@ struct TextPageTests {
   @Test func `text fit`() {
     let scanning = "Scanning the project for symbols and imports"
     page.expect(screen: "text fit") {
-      Text(TextSpan("end    ", .dim), TextSpan(scanning)).truncate(.end).id("end")
-      Text(TextSpan("start  ", .dim), TextSpan(scanning)).truncate(.start).id("start")
-      Text(TextSpan("middle ", .dim), TextSpan(scanning)).truncate(.middle).id("middle")
+      Text(TextSpan("end    ", .dim), TextSpan(scanning)).truncationMode(.end).id("end")
+      Text(TextSpan("start  ", .dim), TextSpan(scanning)).truncationMode(.start).id(
+        "start")
+      Text(TextSpan("middle ", .dim), TextSpan(scanning)).truncationMode(.middle).id(
+        "middle")
       Text(
         TextSpan("path   ", .dim), TextSpan("Edited ", .muted),
         TextSpan("app/server/src/routes/users.ts", .path), TextSpan(" +12", .ins, .num)
       )
-      .truncate(.middle)
+      .truncationMode(.middle)
       .id("path")
       Text(
         TextSpan("lines=2 ", .dim),
@@ -113,29 +116,29 @@ struct TextPageTests {
           "Scanning the project for symbols and imports, "
             + "then rebuilding the type cache for each open file.")
       )
-      .lines(2)
+      .lineLimit(2)
       .id("lines")
       Text(
         TextSpan(
           "lines=0 is no clamp: this sentence keeps every word it has, "
             + "however far it wraps across the line.")
       )
-      .lines(0)
+      .lineLimit(0)
       .id("lines-zero")
       Text(
         TextSpan(
           "wrap none, cut at the end: Scanning the project for symbols and imports")
       )
       .wrap(.none)
-      .truncate(.end)
+      .truncationMode(.end)
       .id("one-line")
       Text(
         TextSpan(
           "lines=1 keeps one line, cut at the start: "
             + "Scanning the project for symbols and imports")
       )
-      .lines(1)
-      .truncate(.start)
+      .lineLimit(1)
+      .truncationMode(.start)
       .id("lines-one")
     }
   }
@@ -211,7 +214,7 @@ struct TextPageTests {
         TextSpan("app/server/src/routes/users.ts", .path)
           .link("file:///home/dev/acme/app/server/src/routes/users.ts")
       )
-      .truncate(.middle)
+      .truncationMode(.middle)
       .id("path")
     }
   }
@@ -299,6 +302,17 @@ struct TextPageTests {
       page.expect(screen: "md streamed", state: state) {
         Md(step.0).stream(step.1).id("answer")
       }
+    }
+  }
+
+  @Test func `a plain string of marks goes out as a list`() {
+    let word = "review"
+    let built: [Md<Never>] = [
+      Md("a").marks("review"), Md("a").marks(word), Md("a").marks(TextSpan("review")),
+    ]
+    for element in built {
+      let node = Page<Never>(main: element).render().regions.main
+      #expect(node?.props["marks"] == .array([.string("review")]))
     }
   }
 
