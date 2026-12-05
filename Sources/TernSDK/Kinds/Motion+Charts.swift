@@ -109,6 +109,18 @@ public struct Chart<Action>: Element {
     anyElement.set("series", points)
   }
 
+  /// A one-series ``init(line:)`` of the numbers `values`, in order.
+  public init(line values: some Sequence<Double>) {
+    self.init(kind: "line")
+    anyElement.set("series", values.map { ChartValue($0) })
+  }
+
+  /// A one-series ``init(line:)`` of the numbers `values`, a nil one a gap.
+  public init(line values: some Sequence<Double?>) {
+    self.init(kind: "line")
+    anyElement.set("series", values.map { ChartValue($0) })
+  }
+
   /// Several lines over the same time and value domain (`series`), with legend chips
   /// above and no last value.
   public init(lines series: [ChartSeries]) {
@@ -120,6 +132,18 @@ public struct Chart<Action>: Element {
   public init(area points: [ChartValue]) {
     self.init(kind: "area")
     anyElement.set("series", points)
+  }
+
+  /// A one-series ``init(area:)`` of the numbers `values`, in order.
+  public init(area values: some Sequence<Double>) {
+    self.init(kind: "area")
+    anyElement.set("series", values.map { ChartValue($0) })
+  }
+
+  /// A one-series ``init(area:)`` of the numbers `values`, a nil one a gap.
+  public init(area values: some Sequence<Double?>) {
+    self.init(kind: "area")
+    anyElement.set("series", values.map { ChartValue($0) })
   }
 
   /// Like ``init(lines:)`` of several series, with a fuller fill under every series.

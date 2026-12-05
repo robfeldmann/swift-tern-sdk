@@ -20,6 +20,10 @@ extension KindCoverage {
   }
 }
 
+/// Both modules name a chart point; the SDK's is `ChartValue`, so naming it as a type in
+/// a file that imports both stays unambiguous.
+private let chartValues: [ChartValue] = []
+
 /// The reference's motion page, rebuilt with the SDK's builders, against the recording of
 /// the page as Tern's TypeScript SDK sent it.
 @Suite(.timeLimit(.minutes(1)))
@@ -442,6 +446,31 @@ struct MotionPageTests {
     let areas: Chart<SampleAction> = Chart(areas: [])
     for chart in [line, area, lines, areas] {
       #expect(try props(of: chart)["series"] == .array([]))
+    }
+  }
+
+  @Test func `a line or an area takes literals, values, numbers and gaps alike`() throws {
+    let doubles: [Double] = [1, 2]
+    let gaps: [Double?] = [1, nil, 2.5]
+    let values: [ChartValue] = [ChartValue(3, label: "a")]
+    let lines: [Chart<SampleAction>] = [
+      Chart(line: []), Chart(line: [1, nil, 2.5]), Chart(line: [1, 2]),
+      Chart(line: values), Chart(line: doubles), Chart(line: gaps),
+    ]
+    let areas: [Chart<SampleAction>] = [
+      Chart(area: []), Chart(area: [1, nil, 2.5]), Chart(area: [1, 2]),
+      Chart(area: values), Chart(area: doubles), Chart(area: gaps),
+    ]
+    let series: [JSONValue] = [
+      .array([]), .array([.number(1), .null, .number(2.5)]),
+      .array([.number(1), .number(2)]),
+      .array([.object(["value": .number(3), "label": .string("a")])]),
+      .array([.number(1), .number(2)]), .array([.number(1), .null, .number(2.5)]),
+    ]
+    for charts in [lines, areas] {
+      for (chart, expected) in zip(charts, series) {
+        #expect(try props(of: chart)["series"] == expected)
+      }
     }
   }
 
