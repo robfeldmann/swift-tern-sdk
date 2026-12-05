@@ -93,7 +93,7 @@ public struct Card<Action>: Element {
   }
 
   /// This card with a chip of its state (`status`).
-  public func status(_ status: Status?) -> Self {
+  public func status(_ status: WorkStatus?) -> Self {
     setting("status", status)
   }
 

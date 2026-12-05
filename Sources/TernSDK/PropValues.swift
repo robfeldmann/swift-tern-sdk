@@ -198,8 +198,12 @@ public struct ControlSize: NamedValue, PropValue {
   }
 }
 
-/// A card's state, drawn as its ring and head (`status`).
-public struct Status: NamedValue, PropValue {
+/// The state of a piece of work (`status`), drawn as a `card`'s chip and as the glyph and
+/// tint of a `tool`, `agent` or `trace`; each kind's page lists the states it draws.
+public struct WorkStatus: NamedValue, PropValue {
+  /// Waiting for the person's approval: a `tool` draws its approval panel; a `card`
+  /// shows no chip.
+  public static let ask = Self(rawValue: "ask")
   /// Cancelled.
   public static let cancelled = Self(rawValue: "cancelled")
   /// Done.
@@ -214,7 +218,7 @@ public struct Status: NamedValue, PropValue {
   /// The name.
   public let rawValue: String
 
-  /// The status named `rawValue`.
+  /// The state named `rawValue`.
   public init(rawValue: String) {
     self.rawValue = rawValue
   }

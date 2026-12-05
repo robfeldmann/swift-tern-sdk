@@ -13,7 +13,7 @@ description: How a kind of the reference becomes a type of TernSDK, its props mo
 2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id (`Card`'s `head` and `end`). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out.
 3. Give the initializer the prop the kind cannot go without (a button's label, a text's string) as an unlabeled first argument, and every other prop a label SwiftUI uses for the same thing (`alignment:`, `spacing:`) or the reference's name.
 4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `hidden`, `frame`) is already a modifier on `Element` in `Modifiers.swift`.
-5. A prop whose values are a closed list of names is a `NamedValue` in `PropValues.swift`, with a static property for each name the reference lists, so a new name from the terminal is still a value.
+5. A prop whose values are a closed list of names is a `NamedValue` in `PropValues.swift`, with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A set of values several kinds share is one type, and a kind added later adds the values its page lists to it (`WorkStatus` serves `card`, `tool`, `agent` and `trace`).
 
 Every public declaration has a documentation comment that names the prop or kind it sets in backticks, in the protocol's terms.
 
