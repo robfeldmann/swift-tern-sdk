@@ -186,6 +186,22 @@ struct PageSessionTests {
   }
 
   @Test
+  func `a close can still be refused after a second start`() throws {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.page(), on: surface)
+    session.markStale(surface)
+
+    let closed = try session.closeSurface(surface)
+    _ = session.start()
+    _ = session.writeRefused(try #require(closed.writes.first).id)
+    let response = session.read(Self.act("click", on: "main.1.2"))
+
+    #expect(Self.actions(response) == [.log("first")])
+    #expect(session.staleSurfaces == [surface])
+  }
+
+  @Test
   func `a handled event comes back with the action and the event it answered`() throws {
     var session = Self.connected()
     let (surface, _) = try session.openSurface()

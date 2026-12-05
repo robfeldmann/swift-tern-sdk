@@ -117,9 +117,13 @@ public struct PageSession<Action>: ~Copyable {
 
   // MARK: Starting and closing
 
-  /// Starts the session, as ``TernCore/ProgramSession/start()`` does.
+  /// Starts the session, as ``TernCore/ProgramSession/start()`` does. Once started it
+  /// does nothing, so a close written before it can still be refused after it.
   public mutating func start() -> PageSessionResponse<Action> {
-    finish(program.start())
+    guard program.phase == .unstarted else {
+      return resolve(program.start())
+    }
+    return finish(program.start())
   }
 
   /// Ends the session, as ``TernCore/ProgramSession/close()`` does; what the terminal
