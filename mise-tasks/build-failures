@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Check that pages which must not build fail on the line of the mistake, with the compiler's own words, with Swift 6.3 and with Swift 6.4 (Tests/BuildFailures/; pass a case's name to run only it)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+require_swift_floor
+scripts/build-failures.py "$@"
+use_swift_6_4
+scripts/build-failures.py --scratch-path "$swift_6_4_scratch_path" "$@"
