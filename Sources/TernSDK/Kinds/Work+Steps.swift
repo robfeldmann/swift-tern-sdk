@@ -343,3 +343,75 @@ public struct Stacktrace<Action>: Element {
     }
   }
 }
+
+/// A trace of work (`trace`): an agent's steps, a chain of thought, a reasoning block with
+/// its sources. Its children are the body, except a child keyed as one of its lines' ids,
+/// which opens under that line.
+public struct Trace<Action>: Element {
+  /// This trace, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A trace in `variant` (``TraceVariant/rail`` when nil) whose head says `title` (a
+  /// caption in `rail`), in state `status` (``WorkStatus/pending`` when nil), of `lines`
+  /// (none are sent when empty), with `content` as the body.
+  public init(
+    variant: TraceVariant? = nil, title: (any SpansConvertible)? = nil,
+    status: WorkStatus? = nil, lines: [TraceLine] = [],
+    @ElementBuilder<Action> content: () -> [AnyElement<Action>] = { [] }
+  ) {
+    anyElement = AnyElement(kind: "trace", children: content())
+    anyElement.set("variant", variant)
+    anyElement.set("title", title?.spans)
+    anyElement.set("status", status)
+    anyElement.set("lines", lines.isEmpty ? nil : lines)
+  }
+
+  /// This trace's `summary` head text: derived from `status` and the time when unset
+  /// ("Worked for 12s").
+  public func summary(_ summary: String) -> Self {
+    setting("summary", summary)
+  }
+
+  /// This trace's head glyph when it is not running or failed (`lightbulb` on `card`).
+  public func icon(_ icon: IconName) -> Self {
+    setting("icon", icon)
+  }
+
+  /// This trace's milliseconds elapsed when sent: the head's live timer while it runs or
+  /// waits.
+  public func age(_ age: Int) -> Self {
+    setting("age", age)
+  }
+
+  /// This trace's total milliseconds once settled (else `age`).
+  public func took(_ took: Int) -> Self {
+    setting("took", took)
+  }
+
+  /// This trace's head fold open or closed (`summary` and `card`; closed on `summary`,
+  /// open otherwise unset), as written; a change wins over the user's choice.
+  public func open(_ open: Bool = true) -> Self {
+    setting("open", open)
+  }
+
+  /// This trace with a `Sources` row of `sources` at the foot, sent as given, an empty
+  /// list too.
+  public func sources(_ sources: [TraceSource]) -> Self {
+    setting("sources", sources)
+  }
+
+  /// This trace sending what `action` makes of the id of the line the user flipped, nil
+  /// for the head, and whether it is now open (the `toggle` event's `item` and `open`).
+  public func onToggle(_ action: @escaping (String?, Bool) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.toggle),
+        .derive { event in
+          guard case .toggle(let toggle) = event, let open = toggle.open else {
+            return nil
+          }
+          return action(toggle.item, open)
+        })
+    }
+  }
+}

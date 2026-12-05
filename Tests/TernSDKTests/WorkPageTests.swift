@@ -8,7 +8,7 @@ extension KindCoverage {
   /// The work page's kinds: each written kind's sample, and the kinds not written yet.
   static var work: PageKinds {
     PageKinds(
-      unwritten: ["prefs", "questions", "trace"]
+      unwritten: ["prefs", "questions"]
     ) {
       Checklist(phases: [])
       Suggestions([])
@@ -16,6 +16,7 @@ extension KindCoverage {
       Agent("runner")
       Message {}
       Stacktrace()
+      Trace()
       Tool("bash", title: "Run")
     }
   }
@@ -642,6 +643,106 @@ struct Foreign<Action>: Element {
 
     #expect(Self.action(trace, click) == "select 2")
     #expect(Self.action(trace, open) == "open 3")
+  }
+
+  static let pnpm = TraceSource(
+    title: "pnpm CLI reference", href: "https://pnpm.io/cli/install", site: "pnpm.io")
+
+  @Test func `a trace on a rail, with content under a line`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "trace timeline") {
+      Trace(
+        variant: .rail, title: "Fixing the manifest", status: .running,
+        lines: [
+          TraceLine(id: "think", title: "Weighed the options").icon("clock").status(.done)
+            .took(5_000),
+          TraceLine(id: "v", title: "Ran", target: "node --version").icon("terminal")
+            .status(.done).took(420),
+          TraceLine(id: "diff", title: "Ran", target: "git show --stat HEAD")
+            .icon("terminal").status(.done).took(180).open(),
+          TraceLine(id: "inst", title: "Failed", target: "pnpm install --filter acme-api")
+            .icon("terminal").status(.error).took(3_100).detail(
+              "ERR_PNPM_STALE_LOCKFILE"),
+          TraceLine(id: "search", title: "Searching").icon("search").status(.running)
+            .age(1_200),
+          TraceLine(id: "src", title: "Checked 2 pages").icon("globe").status(.done)
+            .sources([
+              Self.pnpm,
+              TraceSource(
+                title: "Pinning dependencies in CI",
+                href: "https://github.com/pnpm/pnpm/issues/1890", site: "github.com"),
+            ]),
+          TraceLine(id: "queued", title: "Queued step").status(.pending),
+        ]
+      ) {
+        Foreign(
+          "code", ["lang": "text", "text": "docs/setup.md | 3 ++-\n1 file changed"]
+        ).id("diff")
+        Text("Opening the diff in place.").id("prose")
+      }.age(4_000).id("rail")
+    }
+  }
+
+  @Test func `a trace as a summary, folded, failed, live, and unfolded`() throws {
+    let page = try RecordedPage("work")
+    let searched = TraceLine(id: "a", title: "Searched").icon("search").status(.done)
+      .took(300)
+    let read = TraceLine(id: "b", title: "Read", target: "docs/rollback.md").icon("globe")
+      .status(.done)
+
+    page.expect(screen: "trace summary", state: 0) {
+      Trace(variant: .summary, status: .done, lines: [searched, read]).took(12_000)
+        .open(false).id("folded")
+      Trace(
+        variant: .summary, status: .error,
+        lines: [
+          TraceLine(id: "cmd", title: "Failed", target: "cargo nextest run")
+            .icon("terminal").status(.error).took(1_200).detail("exit 101")
+            .sources([
+              TraceSource(
+                title: "Cargo test", href: "https://doc.rust-lang.org/cargo/",
+                site: "doc.rust-lang.org")
+            ])
+        ]
+      ).summary("Stopped after 12s · 5 steps").took(12_000).open().id("failed")
+      Trace(
+        variant: .summary, status: .running,
+        lines: [TraceLine(id: "live-step", title: "Planning").status(.pending)]
+      ).summary("Working").age(2_000).open().id("live")
+    }
+    page.expect(screen: "trace summary", state: 1) {
+      Trace(variant: .summary, status: .done, lines: [searched, read]).took(12_000)
+        .open().id("folded")
+    }
+  }
+
+  @Test func `a trace as a card, running, settled, failed and queued`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "trace card") {
+      Trace(variant: .card, status: .running) {
+        Text("The frozen install fails because the lockfile was not updated.").id("prose")
+      }.age(4_000).icon("lightbulb").open().sources([Self.pnpm]).id("reasoning")
+      Trace(variant: .card, title: "Compared two fixes", status: .done) {
+        Text("Pinned the version.").id("settled-prose")
+      }.took(4_000).open().id("settled")
+      Trace(variant: .card, title: "Reasoning", status: .error) {
+        Text("Stopped early.").id("hidden-prose")
+      }.open(false).sources([]).id("error-card")
+      Trace(variant: .card, status: .pending).summary("Queued").open(false)
+        .id("pending-card")
+    }
+  }
+
+  @Test func `a trace sends the line the user flipped, or the head`() {
+    let line = Event.toggle(
+      ToggleEvent(surface: "s1", id: "main.0", open: true, item: "diff"))
+    let head = Event.toggle(ToggleEvent(surface: "s1", id: "main.0", open: false))
+    let trace = Trace<String>().onToggle { "\($0 ?? "head") \($1)" }
+
+    #expect(Self.action(trace, line) == "diff true")
+    #expect(Self.action(trace, head) == "head false")
   }
 
   /// The action the first child of a column holding `element` sends for `event`.

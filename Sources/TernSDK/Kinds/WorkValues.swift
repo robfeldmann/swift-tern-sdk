@@ -810,3 +810,138 @@ public struct StackFrame: Hashable, PropValue, Sendable {
     return copy
   }
 }
+
+// MARK: - trace
+
+/// A `trace`'s look (`variant`). Any other name reads as ``rail``.
+public struct TraceVariant: NamedValue, PropValue {
+  /// A bare card: a head, a prose body on a hairline and a row of source chips.
+  public static let card = Self(rawValue: "card")
+  /// Lines on a vertical hairline rail, one glyph per step, the default.
+  public static let rail = Self(rawValue: "rail")
+  /// One line, "Worked for 12s · 5 steps", that unfolds into a compact list.
+  public static let summary = Self(rawValue: "summary")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A source chip of a `trace` or one of its lines (`sources`): a click opens `href`.
+public struct TraceSource: Hashable, PropValue, Sendable {
+  let title: String?
+  let href: String?
+  let site: String?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("title", title)
+    fields.set("href", href)
+    fields.set("site", site)
+    return fields.json
+  }
+
+  /// A chip for the page at `href` called `title` (the tooltip), showing `site` after a
+  /// colored dot (the host of `href`, without `www.`, when nil).
+  public init(title: String? = nil, href: String? = nil, site: String? = nil) {
+    self.title = title
+    self.href = href
+    self.site = site
+  }
+}
+
+/// One step of a `trace` (`lines`). A child of the trace keyed by its `id` is the content
+/// that opens under it.
+public struct TraceLine: Hashable, PropValue, Sendable {
+  let id: String?
+  var icon: IconName?
+  let title: Spans?
+  let target: String?
+  var detail: String?
+  var status: WorkStatus?
+  var age: Int?
+  var took: Int?
+  var open: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+  var sources: [TraceSource]?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("icon", icon)
+    fields.set("title", title)
+    fields.set("target", target)
+    fields.set("detail", detail)
+    fields.set("status", status)
+    fields.set("age", age)
+    fields.set("took", took)
+    fields.set("open", open)
+    fields.set("sources", sources)
+    return fields.json
+  }
+
+  /// A step identified by `id` (its index when nil, which is also the `toggle` event's
+  /// `item`), described in words by `title`, and acting on `target`, in mono.
+  public init(
+    id: String? = nil, title: (any SpansConvertible)? = nil, target: String? = nil
+  ) {
+    self.id = id
+    self.title = title?.spans
+    self.target = target
+  }
+
+  /// This step with the glyph `icon` (`clock`, `terminal`, `globe`, `search`, …), tinted by
+  /// its status.
+  public func icon(_ icon: IconName) -> Self {
+    var copy = self
+    copy.icon = icon
+    return copy
+  }
+
+  /// This step with a dim line `detail` under its row.
+  public func detail(_ detail: String) -> Self {
+    var copy = self
+    copy.detail = detail
+    return copy
+  }
+
+  /// This step in state `status` (``WorkStatus/pending`` when unset): its glyph, its
+  /// shimmer while running and its timer.
+  public func status(_ status: WorkStatus) -> Self {
+    var copy = self
+    copy.status = status
+    return copy
+  }
+
+  /// This step's milliseconds elapsed when sent, the live timer while it runs.
+  public func age(_ age: Int) -> Self {
+    var copy = self
+    copy.age = age
+    return copy
+  }
+
+  /// This step's milliseconds once settled (else `age`).
+  public func took(_ took: Int) -> Self {
+    var copy = self
+    copy.took = took
+    return copy
+  }
+
+  /// This step with its content shown or hidden, as written; a change wins over the
+  /// user's choice. Ignored without content.
+  public func open(_ open: Bool = true) -> Self {
+    var copy = self
+    copy.open = open
+    return copy
+  }
+
+  /// This step with chips `sources` under it.
+  public func sources(_ sources: [TraceSource]) -> Self {
+    var copy = self
+    copy.sources = sources
+    return copy
+  }
+}
