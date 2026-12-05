@@ -156,23 +156,17 @@ public struct Mark: NamedValue, PropValue {
   }
 }
 
-/// A kind's look (`variant`); each kind's page lists the looks it draws, and reads any
-/// other as its default.
-public struct Variant: NamedValue, PropValue {
-  /// A `card` with no ring, fill or rounding.
-  public static let bare = Self(rawValue: "bare")
-  /// A `button` for what destroys.
+/// A button's look (`variant`): a `button`'s, a `menu` trigger's, a `table`'s button
+/// cells' and bar actions'. Any other name reads as the default.
+public struct ButtonVariant: NamedValue, PropValue {
+  /// For what destroys.
   public static let danger = Self(rawValue: "danger")
-  /// A kind's default look.
+  /// The default look.
   public static let `default` = Self(rawValue: "default")
-  /// A `button` for the view's main action.
+  /// For the view's main action.
   public static let primary = Self(rawValue: "primary")
-  /// A `button` without chrome.
+  /// Without chrome.
   public static let quiet = Self(rawValue: "quiet")
-  /// `tabs` as a segmented control.
-  public static let segmented = Self(rawValue: "segmented")
-  /// `tabs` over an underline, their default.
-  public static let underline = Self(rawValue: "underline")
 
   /// The name.
   public let rawValue: String
@@ -286,65 +280,291 @@ public enum Extent: Hashable, PropValue, Sendable {
   }
 }
 
-/// A row of a node's right-click menu (`actions.menu`), which runs an act.
+/// A row of a menu: a `menu`'s, a `menubar`'s, or a node's right-click menu
+/// (`actions.menu`). A row runs an act; the separator and a header run none.
 public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
-  /// A line between groups of rows.
-  public static let separator = Self(act: nil, label: nil, icon: nil)
+  /// What the entry is.
+  private enum Entry: Hashable, Sendable {
+    /// A row running an act, written as its name.
+    case act(Act)
+    /// A section's title.
+    case header(String)
+    /// A row with its fields: `id` and the others given.
+    case row(Act, Row)
+    /// A line between groups of rows.
+    case separator
+  }
 
-  /// The act the row runs, or nil for a separator.
-  let act: Act?
-  /// Its label, or nil when it is labeled with its act.
-  let label: String?
-  /// The icon that leads it.
-  let icon: IconName?
+  /// A row's fields other than its act.
+  private struct Row: Hashable, Sendable {
+    var checked: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+    var danger = false
+    var detail: String?
+    var disabled = false
+    var disabledReason: String?
+    var icon: IconName?
+    var items: [MenuItem] = []
+    var keys: [String] = []
+    var label: String?
+    var radio: String?
+  }
 
-  /// The row, as the wire carries it.
+  /// A line between groups of rows (`"-"`).
+  public static let separator = Self(entry: .separator)
+
+  /// The entry.
+  private let entry: Entry
+
+  /// The act the row runs, or nil for the separator and a header.
+  var act: Act? {
+    switch entry {
+    case .act(let act), .row(let act, _): act
+    case .header, .separator: nil
+    }
+  }
+
+  /// The entry, as the wire carries it.
   var json: JSONValue {
-    guard let act else {
-      return .string("-")
+    switch entry {
+    case .act(let act): return .string(act.rawValue)
+    case .header(let title): return .object(["header": .string(title)])
+    case .separator: return .string("-")
+    case .row(let act, let row):
+      var fields: [String: JSONValue] = ["id": .string(act.rawValue)]
+      fields["label"] = row.label.map(JSONValue.string)
+      fields["icon"] = row.icon?.json
+      if !row.keys.isEmpty {
+        fields["keys"] = .array(row.keys.map(JSONValue.string))
+      }
+      fields["detail"] = row.detail.map(JSONValue.string)
+      fields["checked"] = row.checked.map(JSONValue.bool)
+      fields["radio"] = row.radio.map(JSONValue.string)
+      if let reason = row.disabledReason {
+        fields["disabled"] = .string(reason)
+      } else if row.disabled {
+        fields["disabled"] = .bool(true)
+      }
+      if row.danger {
+        fields["danger"] = .bool(true)
+      }
+      if !row.items.isEmpty {
+        fields["items"] = .array(row.items.map(\.json))
+      }
+      return .object(fields)
     }
-    guard let label else {
-      return .string(act.rawValue)
-    }
-    var row: [String: JSONValue] = ["id": .string(act.rawValue), "label": .string(label)]
-    row["icon"] = icon?.json
-    return .object(row)
   }
 
-  /// A row labeled with its act, or the separator when written `"-"`, as the wire
-  /// writes one.
+  /// A row labeled with its act, written as its name, or the separator when written
+  /// `"-"`, as the wire writes them.
   public init(stringLiteral value: String) {
-    self.init(act: value == "-" ? nil : Act(rawValue: value), label: nil, icon: nil)
+    entry = value == "-" ? .separator : .act(Act(rawValue: value))
   }
 
-  /// A row labeled `label` that runs `act`, led by `icon`.
-  public init(_ act: Act, label: String, icon: IconName? = nil) {
-    self.init(act: act, label: label, icon: icon)
+  /// A row that runs `act`, labeled `label` (by default from the act: `open-file` reads
+  /// "Open file") and led by `icon`.
+  public init(_ act: Act, label: String? = nil, icon: IconName? = nil) {
+    entry = .row(act, Row(icon: icon, label: label))
   }
 
-  /// The row running `act`, labeled `label` and led by `icon`.
-  private init(act: Act?, label: String?, icon: IconName?) {
-    self.act = act
-    self.label = label
-    self.icon = icon
+  private init(entry: Entry) {
+    self.entry = entry
+  }
+
+  /// A section's title, `title`, which runs nothing (`header`).
+  public static func header(_ title: String) -> Self {
+    Self(entry: .header(title))
+  }
+
+  /// This row with `change` made to its fields; the separator and a header have none,
+  /// and a row written as its name gains them.
+  private func changing(_ change: (inout Row) -> Void) -> Self {
+    var row: Row
+    let act: Act
+    switch entry {
+    case .act(let named):
+      act = named
+      row = Row()
+    case .row(let named, let fields):
+      act = named
+      row = fields
+    case .header, .separator:
+      return self
+    }
+    change(&row)
+    return Self(entry: .row(act, row))
+  }
+
+  /// This row showing `keys` at its right, display only (`keys`): `"cmd", "shift", "C"`
+  /// reads ⌘⇧C.
+  public func keyboardShortcut(_ keys: String...) -> Self {
+    changing { $0.keys = keys }
+  }
+
+  /// This row with `detail` as a second line under its label (`detail`); a right-click
+  /// menu shows it as the tooltip.
+  public func detail(_ detail: String) -> Self {
+    changing { $0.detail = detail }
+  }
+
+  /// This row as a check row, checked while `checked` (`checked`): choosing it sends the
+  /// new state as the `action` event's `checked`.
+  public func checked(_ checked: Bool = true) -> Self {
+    changing { $0.checked = checked }
+  }
+
+  /// This row as a radio row of the group `group` (`radio`): choosing it turns the
+  /// group's others off.
+  public func radio(_ group: String) -> Self {
+    changing { $0.radio = group }
+  }
+
+  /// This row dimmed and not choosable when `disabled` is true (`disabled`).
+  public func disabled(_ disabled: Bool = true) -> Self {
+    changing {
+      $0.disabled = disabled
+      $0.disabledReason = nil
+    }
+  }
+
+  /// This row dimmed and not choosable, with `reason` as its tooltip (`disabled`).
+  public func disabled(reason: String) -> Self {
+    changing { $0.disabledReason = reason }
+  }
+
+  /// This row drawn in the error color, for what destroys (`danger`).
+  public func danger(_ danger: Bool = true) -> Self {
+    changing { $0.danger = danger }
+  }
+
+  /// This row opening `items` beside it as a submenu (`items`); the row itself then
+  /// sends nothing.
+  public func submenu(_ items: [Self]) -> Self {
+    changing { $0.items = items }
   }
 }
 
-/// A tab of a `tabs` (`items`).
-public struct Tab: Hashable, Sendable {
-  /// The tab's id, which a `select` event names.
-  let id: String
-  /// Its label.
-  let label: String
+/// Where a text that doesn't fit is cut (`truncate`): a `text`'s, a `table` column's.
+/// Any other name reads as ``end``.
+public struct Truncation: NamedValue, PropValue {
+  /// The end, keeping the start (`abcd…`).
+  public static let end = Self(rawValue: "end")
+  /// The middle, keeping both ends (`ab…yz`).
+  public static let middle = Self(rawValue: "middle")
+  /// The start, keeping the end (`…wxyz`).
+  public static let start = Self(rawValue: "start")
 
-  /// The tab, as the wire carries it.
+  /// The name.
+  public let rawValue: String
+
+  /// The cut named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A small labeled chip (`{text, tone?, title?}`): a `tool`'s and an `agent`'s `badges`,
+/// a `picker` item's.
+public struct Chip: Hashable, PropValue, Sendable {
+  /// The chip's text.
+  let text: String
+  /// Its tone.
+  let tone: Tone?
+  /// Its tooltip.
+  let help: String?
+
   var json: JSONValue {
-    .object(["id": .string(id), "label": .string(label)])
+    var fields: [String: JSONValue] = ["text": .string(text)]
+    fields["tone"] = tone?.json
+    fields["title"] = help.map(JSONValue.string)
+    return .object(fields)
   }
 
-  /// A tab labeled `label`, whose id is `id`.
-  public init(_ label: String, id: String) {
-    self.id = id
+  /// A chip reading `text` in `tone`, with `help` as its tooltip (`title`).
+  public init(_ text: String, tone: Tone? = nil, help: String? = nil) {
+    self.text = text
+    self.tone = tone
+    self.help = help
+  }
+}
+
+/// An icon button that runs an act (`{act, icon?, title?}`): an `attachment`'s and a
+/// `message`'s `actions`, a list rather than the common `actions` table. A click sends an
+/// `action` event with the act, which a handler of the act (`onAction`) answers.
+public struct IconAct: Hashable, PropValue, Sendable {
+  /// The act a click runs.
+  let act: Act
+  /// Its icon.
+  let icon: IconName?
+  /// Its tooltip and accessible name.
+  let help: String?
+
+  var json: JSONValue {
+    var fields: [String: JSONValue] = ["act": act.json]
+    fields["icon"] = icon?.json
+    fields["title"] = help.map(JSONValue.string)
+    return .object(fields)
+  }
+
+  /// A button running `act`, drawn as `icon` (by default the act's own), with `help` as
+  /// its tooltip and accessible name (`title`; by default the act, capitalized).
+  public init(_ act: Act, icon: IconName? = nil, help: String? = nil) {
+    self.act = act
+    self.icon = icon
+    self.help = help
+  }
+}
+
+/// One stacked part of a meter (`parts`): a `meter`'s, a `table` meter cell's.
+public struct MeterPart: Hashable, PropValue, Sendable {
+  /// The part's value.
+  let value: Double
+  /// The theme or span token it is filled with.
+  let token: SpanToken?
+  /// Its name in the tooltip.
+  let label: String?
+  /// Whether it is striped.
+  let hatch: Bool
+
+  var json: JSONValue {
+    var fields: [String: JSONValue] = ["value": .number(value)]
+    fields["token"] = token?.json
+    fields["label"] = label.map(JSONValue.string)
+    if hatch {
+      fields["hatch"] = .bool(true)
+    }
+    return .object(fields)
+  }
+
+  /// A part of `value` filled with `token`, named `label` in the tooltip, striped when
+  /// `hatch` is true.
+  public init(
+    _ value: Double, token: SpanToken? = nil, label: String? = nil, hatch: Bool = false
+  ) {
+    self.value = value
+    self.token = token
     self.label = label
+    self.hatch = hatch
+  }
+}
+
+/// A meter's warning and danger levels (`thresholds`): a `meter`'s, a `table` meter
+/// cell's. At or above `bad` the fill reads bad, else at or above `warn` it warns.
+public struct Thresholds: Hashable, PropValue, Sendable {
+  /// The warning level.
+  let warn: Double?
+  /// The danger level.
+  let bad: Double?
+
+  var json: JSONValue {
+    var fields: [String: JSONValue] = [:]
+    fields["warn"] = warn.map(JSONValue.number)
+    fields["bad"] = bad.map(JSONValue.number)
+    return .object(fields)
+  }
+
+  /// Levels warning at `warn` and bad at `bad`.
+  public init(warn: Double? = nil, bad: Double? = nil) {
+    self.warn = warn
+    self.bad = bad
   }
 }
