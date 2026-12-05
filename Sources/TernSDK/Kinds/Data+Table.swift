@@ -115,14 +115,21 @@ public struct Table<Action>: Element {
   }
 
   /// This table sending what `action` makes of the ids of the picked rows when the
-  /// picks change (the `change` event's `value`, a list).
+  /// picks change (the `change` event's `value`, a list, or an empty object after Clear).
   public func onChange(_ action: @escaping ([String]) -> Action) -> Self {
     modified { element in
       element.handle(
         .event(.change),
         .derive { event in
-          guard case .change(let change) = event, case .array(let values) = change.value
-          else {
+          guard case .change(let change) = event else {
+            return nil
+          }
+          // Clear sends the empty table of the program's language, which the wire may
+          // carry as an empty object.
+          if case .object(let fields) = change.value, fields.isEmpty {
+            return action([])
+          }
+          guard case .array(let values) = change.value else {
             return nil
           }
           return action(

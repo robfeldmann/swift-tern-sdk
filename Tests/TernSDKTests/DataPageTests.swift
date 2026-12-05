@@ -559,22 +559,16 @@ struct DataPageTests {
     }
   }
 
-  /// `RecordedPage` rewrites a string prop equal to a node's id as that node's rebased id,
-  /// so the text `"main"` of the square icon avatar, the id of the page's root, reads as
-  /// `main.avatar-sources`: a known issue, which fails once the recording's helper stops
-  /// doing it.
   @Test func `avatar sources`() {
-    withKnownIssue("the text main is the id of the page's root") {
-      page.expect(screen: "avatar sources") {
-        row("sources", alignment: .center) {
-          Avatar(icon: "provider:anthropic").help("Anthropic").size(.lg).id("provider")
-          Avatar(icon: "provider:openai").help("OpenAI").size(.md).id("openai")
-          Avatar("main", icon: "branch").variant(.square).size(.md).id("square-icon")
-          Avatar("Ben", seed: "ben@example.com", blob: Blob.face).id("picture")
-          Avatar("ci", blob: Blob.face).variant(.square).id("square-picture")
-          Avatar("Eve", icon: "not-an-icon").id("unknown-icon")
-          Avatar().id("blank")
-        }
+    page.expect(screen: "avatar sources") {
+      row("sources", alignment: .center) {
+        Avatar(icon: "provider:anthropic").help("Anthropic").size(.lg).id("provider")
+        Avatar(icon: "provider:openai").help("OpenAI").size(.md).id("openai")
+        Avatar("main", icon: "branch").variant(.square).size(.md).id("square-icon")
+        Avatar("Ben", seed: "ben@example.com", blob: Blob.face).id("picture")
+        Avatar("ci", blob: Blob.face).variant(.square).id("square-picture")
+        Avatar("Eve", icon: "not-an-icon").id("unknown-icon")
+        Avatar().id("blank")
       }
     }
   }
