@@ -257,8 +257,13 @@ public struct List<Action>: Element {
   }
 }
 
-/// One row: an icon, a label, a dim detail, a value and keycaps (`item`). In a ``List`` it
-/// is an option of the listbox, and the list answers its events.
+/// One row: an icon, a label, a dim detail, a value and keycaps (`item`). Inside a
+/// ``List`` a click sends `select` and a double-click `activate` carrying the list's id,
+/// with the item's as `item`, so ``List/onSelect(_:)`` and ``List/onActivate(_:)`` answer
+/// them and the item's own ``onSelect(_:)`` and ``onActivate(_:)`` are never reached. An
+/// item with its own `actions.click` (the common `onClick`) sends that in `select`'s
+/// place, and `onDoubleClick` in `activate`'s. Outside a list, `id` and `item` are both
+/// the item's own id and the item's handlers answer.
 public struct Item<Action>: Element {
   /// This item, as a node of any kind.
   public var anyElement: AnyElement<Action>
@@ -302,13 +307,17 @@ public struct Item<Action>: Element {
   }
 
   /// This item, outside a list, sending `action` when the user clicks it (`select`, whose
-  /// `id` is then this item's own). In a list the list answers: use ``List/onSelect(_:)``.
+  /// `id` is then this item's own). Inside a list the event carries the list's id, so the
+  /// list's ``List/onSelect(_:)`` answers it and this handler is never reached; an item
+  /// with its own `onClick` sends that in `select`'s place.
   public func onSelect(_ action: Action) -> Self {
     modified { $0.handle(.event(.select), .send(action)) }
   }
 
   /// This item, outside a list, sending `action` when the user double-clicks it
-  /// (`activate`). In a list the list answers: use ``List/onActivate(_:)``.
+  /// (`activate`). Inside a list the event carries the list's id, so the list's
+  /// ``List/onActivate(_:)`` answers it and this handler is never reached; an item with
+  /// its own `onDoubleClick` sends that in `activate`'s place.
   public func onActivate(_ action: Action) -> Self {
     modified { $0.handle(.event(.activate), .send(action)) }
   }
@@ -444,5 +453,27 @@ public struct Menubar<Action>: Element {
           return action(menu, open)
         })
     }
+  }
+}
+
+extension Item {
+  /// Never available: the handler takes a value of the page's action type, not a closure.
+  @available(
+    *, unavailable,
+    message:
+      "a handler takes a value of the page's action type, not a closure, such as .onSelect(.open)"
+  )
+  public func onSelect(_ action: @escaping () -> Void) -> Self {
+    fatalError("unavailable: a closure is not a handler")
+  }
+
+  /// Never available: the handler takes a value of the page's action type, not a closure.
+  @available(
+    *, unavailable,
+    message:
+      "a handler takes a value of the page's action type, not a closure, such as .onActivate(.open)"
+  )
+  public func onActivate(_ action: @escaping () -> Void) -> Self {
+    fatalError("unavailable: a closure is not a handler")
   }
 }

@@ -46,7 +46,9 @@ public struct Picker<Action>: Element {
     setting("preview", preview)
   }
 
-  /// This picker headed `title` (`title`), else by its icon and the search alone.
+  /// This picker headed `title` (`title`), else by its icon and the search alone. The
+  /// common `help(_:)` writes this same prop, so a picker has no tooltip and a later
+  /// `help` replaces this heading.
   public func title(_ title: some SpansConvertible) -> Self {
     setting("title", title.spans)
   }
@@ -205,6 +207,41 @@ public struct Picker<Action>: Element {
         .derive { event in
           guard case .activate(let selection) = event,
             case .string(let id) = selection.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+
+  /// This picker sending what `action` makes of the id of the scope the user clicks
+  /// (the `action` event of the act `scope`, its `value`). A value that is not a string
+  /// sends nothing.
+  public func onScope(_ action: @escaping (String) -> Action) -> Self {
+    onValue(of: "scope", action)
+  }
+
+  /// This picker sending what `action` makes of the id of the tab the user clicks (the
+  /// `action` event of the act `tab`, its `value`). A value that is not a string sends
+  /// nothing.
+  public func onTab(_ action: @escaping (String) -> Action) -> Self {
+    onValue(of: "tab", action)
+  }
+
+  /// This picker sending what `action` makes of the id of the strip chip the user clicks
+  /// (the `action` event of the act `strip`, its `value`). A value that is not a string
+  /// sends nothing.
+  public func onStrip(_ action: @escaping (String) -> Action) -> Self {
+    onValue(of: "strip", action)
+  }
+
+  private func onValue(of act: String, _ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .act(Act(rawValue: act)),
+        .derive { event in
+          guard case .action(let payload) = event, case .string(let id)? = payload.value
           else {
             return nil
           }

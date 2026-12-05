@@ -336,7 +336,7 @@ public struct MenubarVariant: NamedValue, PropValue {
 }
 
 /// A menu of a `menubar` (`menus`).
-public struct MenubarMenu: PropValue, Sendable {
+public struct MenubarMenu: Hashable, PropValue, Sendable {
   /// The menu's id, which `open`, a `toggle` event and an `action` event's `item` name.
   let id: String
   /// Its title, else its id.
@@ -557,7 +557,8 @@ public enum PickerFact: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
 
   var json: JSONValue {
     switch self {
-    case .number(let number): .number(number)
+    case .number(let number):
+      Int(exactly: number).map(JSONValue.integer) ?? .number(number)
     case .text(let spans): spans.json
     }
   }
@@ -997,7 +998,7 @@ public struct PickerAction: Hashable, PropValue, Sendable {
 public struct PickerScope: Hashable, PropValue, Sendable {
   /// The scope's id.
   let id: String
-  let label: String
+  let label: Spans
   var group: String?
   var mark: PickerMark?
   var icon: IconName?
@@ -1006,7 +1007,7 @@ public struct PickerScope: Hashable, PropValue, Sendable {
   var disabled: Disabling?
 
   var json: JSONValue {
-    var fields: [String: JSONValue] = ["id": .string(id), "label": .string(label)]
+    var fields: [String: JSONValue] = ["id": .string(id), "label": label.json]
     fields["group"] = group.map(JSONValue.string)
     fields["mark"] = mark?.json
     fields["icon"] = icon?.json
@@ -1017,9 +1018,9 @@ public struct PickerScope: Hashable, PropValue, Sendable {
   }
 
   /// A scope labeled `label`, whose id is `id`.
-  public init(_ label: String, id: String) {
+  public init(_ label: some SpansConvertible, id: String) {
     self.id = id
-    self.label = label
+    self.label = label.spans
   }
 
   /// This scope under the header `group`, shared with the scopes beside it (`group`).
@@ -1077,19 +1078,19 @@ public struct PickerScope: Hashable, PropValue, Sendable {
 public struct PickerTab: Hashable, PropValue, Sendable {
   /// The tab's id.
   let id: String
-  let label: String
+  let label: Spans
   let count: Int?
 
   var json: JSONValue {
-    var fields: [String: JSONValue] = ["id": .string(id), "label": .string(label)]
+    var fields: [String: JSONValue] = ["id": .string(id), "label": label.json]
     fields["count"] = count.map(JSONValue.integer)
     return .object(fields)
   }
 
   /// A tab labeled `label`, whose id is `id`, with `count` after the label.
-  public init(_ label: String, id: String, count: Int? = nil) {
+  public init(_ label: some SpansConvertible, id: String, count: Int? = nil) {
     self.id = id
-    self.label = label
+    self.label = label.spans
     self.count = count
   }
 }
@@ -1099,21 +1100,21 @@ public struct PickerTab: Hashable, PropValue, Sendable {
 public struct PickerStripItem: Hashable, PropValue, Sendable {
   /// The chip's id.
   let id: String
-  let label: String
+  let label: Spans
   var on: Bool?  // swiftlint:disable:this discouraged_optional_boolean
   var dot: Tone?
 
   var json: JSONValue {
-    var fields: [String: JSONValue] = ["id": .string(id), "label": .string(label)]
+    var fields: [String: JSONValue] = ["id": .string(id), "label": label.json]
     fields["on"] = on.map(JSONValue.bool)
     fields["dot"] = dot?.json
     return .object(fields)
   }
 
   /// A chip labeled `label`, whose id is `id`.
-  public init(_ label: String, id: String) {
+  public init(_ label: some SpansConvertible, id: String) {
     self.id = id
-    self.label = label
+    self.label = label.spans
   }
 
   /// This chip checked (`on`).

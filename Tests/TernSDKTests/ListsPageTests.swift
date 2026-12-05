@@ -35,6 +35,18 @@ struct ListsPageTests {
     page = try RecordedPage("lists")
   }
 
+  @Test func `tabs segmented`() {
+    page.expect(screen: "tabs segmented") {
+      Tabs(
+        [
+          TabsItem("All", id: "all"), TabsItem("Failed", id: "failed"),
+          TabsItem("Running", id: "running"),
+        ], selection: "failed"
+      )
+      .variant(.segmented).id("filter")
+    }
+  }
+
   @Test func `breadcrumb chevron`() {
     page.expect(screen: "breadcrumb chevron") {
       Breadcrumb(
@@ -927,8 +939,12 @@ struct ListsHandlerTests {
     func answer(_ event: Event) -> String? {
       page.action(for: RoutedEvent(surface: nil, node: "main.list", event: event))
     }
-    #expect(answer(Self.select("logs", on: "main.list")) == "select logs")
-    #expect(answer(Self.activate("logs", on: "main.list")) == "activate logs")
+    #expect(
+      answer(Self.select("main.list.logs", on: "main.list"))
+        == "select main.list.logs")
+    #expect(
+      answer(Self.activate("main.list.logs", on: "main.list"))
+        == "activate main.list.logs")
     #expect(answer(Self.select(.integer(1), on: "main.list")) == nil)
     #expect(answer(Self.act("logs")) == nil)
   }
@@ -942,18 +958,22 @@ struct ListsHandlerTests {
     func answer(_ node: String, _ event: Event) -> String? {
       rendering.action(for: RoutedEvent(surface: nil, node: node, event: event))
     }
-    // The terminal sends the list's id with the item's id as the `item`.
-    #expect(answer("main.list", Self.select("logs")) == "list select logs")
-    #expect(answer("main.list", Self.activate("logs")) == nil)
-    #expect(answer("main.list.logs", Self.select("logs")) == "item select")
+    // The terminal sends the list's id with the item's node id as the `item`; the
+    // item's own handlers never fire for it.
+    #expect(
+      answer("main.list", Self.select("main.list.logs"))
+        == "list select main.list.logs")
+    #expect(answer("main.list", Self.activate("main.list.logs")) == nil)
   }
 
   @Test func `an item outside a list answers its own select and activate`() {
     let item = Item<String>("Logs").onSelect("select").onActivate("activate")
-    #expect(Self.action(of: item, on: Self.select(.null)) == "select")
-    #expect(Self.action(of: item, on: Self.activate(.null)) == "activate")
+    // Outside a list, `id` and `item` are both the item's own id.
+    #expect(Self.action(of: item, on: Self.select("main.node")) == "select")
+    #expect(Self.action(of: item, on: Self.activate("main.node")) == "activate")
     #expect(Self.action(of: item, on: Self.act("select")) == nil)
-    #expect(Self.action(of: item, on: Self.select(.null), node: "main.other") == nil)
+    #expect(
+      Self.action(of: item, on: Self.select("main.other"), node: "main.other") == nil)
   }
 
   @Test func `a menu answers a toggle with its state and a row run through onAction`() {
@@ -996,22 +1016,81 @@ struct ListsHandlerTests {
     #expect(Self.action(of: picker, on: Self.activate(.null)) == nil)
   }
 
-  @Test func `a picker's action bar, scope, tab and strip chip are actions`() {
-    let picker = Picker<String>()
-      .onAction(Act(rawValue: "use"), action: "use")
-      .onAction(Act(rawValue: "scope")) { "scope \($0.value ?? .null)" }
-      .onAction(Act(rawValue: "tab")) { "tab \($0.value ?? .null)" }
-      .onAction(Act(rawValue: "strip")) { "strip \($0.value ?? .null)" }
+  @Test func `a picker's action bar is an action`() {
+    let picker = Picker<String>().onAction(Act(rawValue: "use"), action: "use")
     #expect(Self.action(of: picker, on: Self.act("use")) == "use")
-    #expect(
-      Self.action(of: picker, on: Self.act("scope", value: "week"))
-        == "scope string(\"week\")")
-    #expect(
-      Self.action(of: picker, on: Self.act("tab", value: "recent"))
-        == "tab string(\"recent\")")
-    #expect(
-      Self.action(of: picker, on: Self.act("strip", value: "slow"))
-        == "strip string(\"slow\")")
     #expect(Self.action(of: picker, on: Self.act("close")) == nil)
+  }
+
+  @Test func `a picker answers a scope, a tab and a strip chip with their id`() {
+    let picker = Picker<String>()
+      .onScope { "scope \($0)" }
+      .onTab { "tab \($0)" }
+      .onStrip { "strip \($0)" }
+    #expect(Self.action(of: picker, on: Self.act("scope", value: "week")) == "scope week")
+    #expect(Self.action(of: picker, on: Self.act("tab", value: "recent")) == "tab recent")
+    #expect(Self.action(of: picker, on: Self.act("strip", value: "slow")) == "strip slow")
+    #expect(Self.action(of: picker, on: Self.act("scope", value: .integer(1))) == nil)
+    #expect(Self.action(of: picker, on: Self.act("tab")) == nil)
+    #expect(Self.action(of: picker, on: Self.act("strip", value: .bool(true))) == nil)
+    #expect(Self.action(of: picker, on: Self.act("close", value: "week")) == nil)
+  }
+}
+
+/// The wire forms of the lists page's values that no recording pins.
+struct ListsValueTests {
+  @Test func `a picker's scope, tab and strip labels go out as written`() {
+    let muted = TextSpan("3", .muted)
+    let props = Page<String>(
+      main: Picker<String>()
+        .scopes([PickerScope("Week", id: "w"), PickerScope(["Week ", muted], id: "x")])
+        .tabs([PickerTab("Recent", id: "r"), PickerTab([muted], id: "s")])
+        .strip(
+          PickerStrip(items: [
+            PickerStripItem("Slow", id: "a"), PickerStripItem([muted], id: "b"),
+          ]))
+    ).render().regions.main?.props
+    #expect(
+      props?["scopes"]
+        == [
+          ["id": "w", "label": "Week"],
+          ["id": "x", "label": ["Week ", ["t": "3", "s": "muted"]]],
+        ])
+    #expect(
+      props?["tabs"]
+        == [
+          ["id": "r", "label": "Recent"],
+          ["id": "s", "label": [["t": "3", "s": "muted"]]],
+        ])
+    #expect(
+      props?["strip"]
+        == [
+          "items": [
+            ["id": "a", "label": "Slow"],
+            ["id": "b", "label": [["t": "3", "s": "muted"]]],
+          ]
+        ])
+  }
+
+  @Test func `an integer fact goes out as an integer and a fraction as a number`() {
+    let props = Page<String>(
+      main: Picker<String>(items: [
+        PickerItem("Opus", id: "opus").facts(["ctx": 200_000, "share": 0.5])
+      ])
+    ).render().regions.main?.props
+    guard case .array(let items)? = props?["items"],
+      case .object(let item)? = items.first,
+      case .object(let facts)? = item["facts"]
+    else {
+      Issue.record("no facts")
+      return
+    }
+    #expect(facts["ctx"] == .integer(200_000))
+    #expect(facts["share"] == .number(0.5))
+  }
+
+  @Test func `a menubar's menus compare and hash`() {
+    let one = MenubarMenu("File", id: "file", items: ["new"])
+    #expect(Set([one, MenubarMenu("File", id: "file", items: ["new"])]).count == 1)
   }
 }
