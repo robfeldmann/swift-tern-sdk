@@ -14,7 +14,7 @@ struct SpansTests {
   @Test
   func `a text of spans carries a plain run as a string and a styled one as an object`() {
     expectNoDifference(
-      Self.props(Text(Span("+12", .ins, .num), " lines", Span(" ago").link("https://a"))),
+      Self.props(Text(TextSpan("+12", .ins, .num), " lines", TextSpan(" ago").link("https://a"))),
       [
         "spans": [
           ["t": "+12", "s": "ins num"], " lines", ["t": " ago", "href": "https://a"],
@@ -51,16 +51,16 @@ struct SpansTests {
     ]
 
     expectNoDifference(
-      Self.props(Text(Span("2", .num), "Syncing ", " of \(total)")), plain)
+      Self.props(Text(TextSpan("2", .num), "Syncing ", " of \(total)")), plain)
     expectNoDifference(
-      Self.props(Text(Span("2", .num), Span(word), Span(" of 3"))), plain)
+      Self.props(Text(TextSpan("2", .num), TextSpan(word), TextSpan(" of 3"))), plain)
     expectNoDifference(
-      Self.props(Card([Span("Deploy", .strong), " \(total) files"]) {}),
+      Self.props(Card([TextSpan("Deploy", .strong), " \(total) files"]) {}),
       ["head": [["t": "Deploy", "s": "strong"], " 3 files"]])
   }
 
   @Test func `one citation is an object, more are a list`() {
-    let one = Span("fact").cite(Citation("https://a", number: 1))
+    let one = TextSpan("fact").cite(Citation("https://a", number: 1))
     let two = one.cite(Citation("https://b", site: "b"))
 
     expectNoDifference(
@@ -80,7 +80,7 @@ struct SpansTests {
 
   @Test func `a spans prop takes a string or spans`() {
     expectNoDifference(
-      Self.props(Card("Notes", meta: [Span("draft", .muted), " saved"]) {}),
+      Self.props(Card("Notes", meta: [TextSpan("draft", .muted), " saved"]) {}),
       ["head": "Notes", "meta": [["t": "draft", "s": "muted"], " saved"]])
   }
 }

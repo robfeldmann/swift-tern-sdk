@@ -4,10 +4,10 @@ import TernWire
 /// effect, a link and the sources it cites. A `text` takes spans, and so does every prop
 /// whose type is ``Spans``.
 ///
-/// `Span("2 min", .muted)` is a span the wire carries as `{"t": "2 min", "s": "muted"}`;
+/// `TextSpan("2 min", .muted)` is a span the wire carries as `{"t": "2 min", "s": "muted"}`;
 /// a span with no token, effect, link or citation is a plain run the wire carries as the
-/// string itself, however it is written: `" ago"`, `" of \(total)"` or `Span(word)`.
-public struct Span: ExpressibleByStringInterpolation, Hashable, PropValue, Sendable {
+/// string itself, however it is written: `" ago"`, `" of \(total)"` or `TextSpan(word)`.
+public struct TextSpan: ExpressibleByStringInterpolation, Hashable, PropValue, Sendable {
   /// The text (`t`).
   let text: String
   /// The style tokens (`s`), written space-separated.
@@ -37,7 +37,7 @@ public struct Span: ExpressibleByStringInterpolation, Hashable, PropValue, Senda
     return .object(fields)
   }
 
-  /// The text `text` drawn with the tokens `style`, in order (`Span("+12", .ins, .num)`
+  /// The text `text` drawn with the tokens `style`, in order (`TextSpan("+12", .ins, .num)`
   /// is `"ins num"`).
   public init(_ text: String, _ style: SpanToken...) {
     self.init(text: text, style: style, effect: nil, link: nil, citations: [])
@@ -108,7 +108,7 @@ public struct SpanToken: NamedValue, PropValue {
   public static let ins = Self(rawValue: "ins")
   /// A keycap; a key id such as `ctrl+r` draws as the platform's keys.
   public static let key = Self(rawValue: "key")
-  /// The link color, without a link: give the span a ``Span/link(_:)`` for one.
+  /// The link color, without a link: give the span a ``TextSpan/link(_:)`` for one.
   public static let link = Self(rawValue: "link")
   /// A highlight, such as a search match.
   public static let mark = Self(rawValue: "mark")
@@ -198,16 +198,16 @@ public struct Citation: Hashable, PropValue, Sendable {
 }
 
 /// Text a prop takes as a string or as spans: `"Deploy"`, `"\(count) files"`, or
-/// `["Deploy ", Span("prod", .strong)]`. The wire carries a string, or a list of strings
+/// `["Deploy ", TextSpan("prod", .strong)]`. The wire carries a string, or a list of strings
 /// and span objects. A kind takes it as `some SpansConvertible`, so a `String` or a
-/// `[Span]` goes in as itself.
+/// `[TextSpan]` goes in as itself.
 public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation,
   Hashable, PropValue, Sendable, SpansConvertible
 {
   /// The text, when it is one plain string.
   let plain: String?
   /// The runs, when it is not.
-  let runs: [Span]
+  let runs: [TextSpan]
 
   var json: JSONValue {
     plain.map(JSONValue.string) ?? runs.json
@@ -225,18 +225,18 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
   }
 
   /// The spans `spans`, in order.
-  public init(_ spans: Span...) {
+  public init(_ spans: TextSpan...) {
     self.init(spans)
   }
 
   /// The spans `spans`, in order.
-  public init(_ spans: [Span]) {
+  public init(_ spans: [TextSpan]) {
     plain = nil
     runs = spans
   }
 
   /// The spans `elements`, in order.
-  public init(arrayLiteral elements: Span...) {
+  public init(arrayLiteral elements: TextSpan...) {
     self.init(elements)
   }
 
@@ -252,9 +252,9 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
 }
 
 /// A value a prop of text takes as itself: a `String` or a `Substring` as plain text, a
-/// `Span` or a `[Span]` as spans, and ``Spans``. A kind declares each such prop once,
+/// `TextSpan` or a `[TextSpan]` as spans, and ``Spans``. A kind declares each such prop once,
 /// `_ title: some SpansConvertible`, so `Card(item.title)` and
-/// `Card([Span("Notes", .strong), " draft"])` both read as written.
+/// `Card([TextSpan("Notes", .strong), " draft"])` both read as written.
 public protocol SpansConvertible {
   /// The value as spans.
   var spans: Spans { get }
@@ -274,14 +274,14 @@ extension Substring: SpansConvertible {
   }
 }
 
-extension Span: SpansConvertible {
+extension TextSpan: SpansConvertible {
   /// The span alone.
   public var spans: Spans {
     Spans([self])
   }
 }
 
-extension Array: SpansConvertible where Element == Span {
+extension Array: SpansConvertible where Element == TextSpan {
   /// The spans, in order.
   public var spans: Spans {
     Spans(self)

@@ -11,7 +11,7 @@ struct RecordedPageTests {
     Tabs(
       [
         Tab("Files", id: "files"),
-        Tab([Span("Commits "), Span("12", .muted)], id: "commits"),
+        Tab([TextSpan("Commits "), TextSpan("12", .muted)], id: "commits"),
         Tab("Checks", id: "checks"),
       ],
       selection: selection
@@ -21,9 +21,9 @@ struct RecordedPageTests {
   }
 
   /// The text page's linked file, its first run `open`.
-  static func linkedFile(_ open: Span) -> Text<SampleAction> {
+  static func linkedFile(_ open: TextSpan) -> Text<SampleAction> {
     Text(
-      open, Span("main.ts", .path).link("file:///home/dev/acme/src/main.ts"),
+      open, TextSpan("main.ts", .path).link("file:///home/dev/acme/src/main.ts"),
       " from the tree."
     )
     .id("file")
@@ -46,7 +46,7 @@ struct RecordedPageTests {
     page.expect(node: "main.linked-text.file") { Self.linkedFile("Open ") }
     withKnownIssue {
       page.expect(node: "main.linked-text.file") {
-        Self.linkedFile(Span("Open ", .strong))
+        Self.linkedFile(TextSpan("Open ", .strong))
       }
     } matching: { issue in
       String(describing: issue).contains(#"prop spans is ["Open ","#)

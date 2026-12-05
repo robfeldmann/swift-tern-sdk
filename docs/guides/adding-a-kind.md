@@ -5,7 +5,7 @@ description: How a kind of the reference becomes a type of TernSDK, where each p
 
 # Adding a kind
 
-`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase type written as the tag (`p`, `input`), so the `el` page's `span` tag is `span` and leaves `Span` to spans.
+`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase type written as the tag (`p`, `input`), so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
 
 A page agent writes the kinds of one page of the reference, with that page, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
 
@@ -39,22 +39,21 @@ Inside an extension of `Array`, `Sequence` or `Collection`, `Element` names the 
 
 ## Spans
 
-Text made of styled runs (`spec/elements/text.md`, "Spans") is written with `Span`, in `Spans.swift`:
+Text made of styled runs (`spec/elements/text.md`, "Spans") is written with `TextSpan`, in `Spans.swift`:
 
 ``` swift
-Text(Span("2 min", .muted), " ago")
-Text(Span("+12", .ins, .num), " lines")
-Text(Span("prod", .strong).link("https://example.com"), Span("fact").cite(Citation("https://a")))
-Card([Span("Notes", .strong), "  draft"], meta: "updated 5 min ago") { … }
+Text(TextSpan("2 min", .muted), " ago")
+Text(TextSpan("+12", .ins, .num), " lines")
+Text(TextSpan("prod", .strong).link("https://example.com"), TextSpan("fact").cite(Citation("https://a")))
+Card([TextSpan("Notes", .strong), "  draft"], meta: "updated 5 min ago") { … }
 Card(item.title, meta: item.notes) { … }
 ```
 
-- `Span(text, tokens…)` is a run with its style tokens (`SpanToken`, the reference's list as static members; any theme or program token as a string literal), written `{"t", "s"}` with the tokens space-separated in order. `.effect(_:)` sets `fx` (`SpanEffect`), `.link(_:)` sets `href`, `.cite(_:)` adds `Citation`s (one goes out as an object, more as a list). A span with no token, effect, link or citation is a plain run, sent as the bare string however its text is written: a literal (`" ago"`), an interpolation (`" of \(total)"`) or `Span(word)`.
-- A prop the reference types as "a string or spans" takes `some SpansConvertible`, declared once: `_ title: some SpansConvertible` in an initializer, `_ label: some SpansConvertible` in a modifier, and `(any SpansConvertible)? = nil` when it may be left out. `String`, `Substring`, `Span`, `[Span]` and `Spans` conform, so a literal, an interpolation, a `String` or `Substring` variable, one span, an array literal of spans and strings, and a `[Span]` variable all go in as written. The kind sets the prop with `anyElement.set("<prop>", label.spans)` (`label?.spans` for an optional one), which goes out as the string, or as the list. A value type with a spans field (a table cell, a `kv` value) takes `some SpansConvertible` in its initializer, stores `Spans` and writes its `json`.
+- `TextSpan(text, tokens…)` is a run with its style tokens (`SpanToken`, the reference's list as static members; any theme or program token as a string literal), written `{"t", "s"}` with the tokens space-separated in order. `.effect(_:)` sets `fx` (`SpanEffect`), `.link(_:)` sets `href`, `.cite(_:)` adds `Citation`s (one goes out as an object, more as a list). A span with no token, effect, link or citation is a plain run, sent as the bare string however its text is written: a literal (`" ago"`), an interpolation (`" of \(total)"`) or `TextSpan(word)`.
+- A prop the reference types as "a string or spans" takes `some SpansConvertible`, declared once: `_ title: some SpansConvertible` in an initializer, `_ label: some SpansConvertible` in a modifier, and `(any SpansConvertible)? = nil` when it may be left out. `String`, `Substring`, `TextSpan`, `[TextSpan]` and `Spans` conform, so a literal, an interpolation, a `String` or `Substring` variable, one span, an array literal of spans and strings, and a `[TextSpan]` variable all go in as written. The kind sets the prop with `anyElement.set("<prop>", label.spans)` (`label?.spans` for an optional one), which goes out as the string, or as the list. A value type with a spans field (a table cell, a `kv` value) takes `some SpansConvertible` in its initializer, stores `Spans` and writes its `json`.
 - `Spans` is the stored and lowered form, and the type a helper returns when its text is a string in one case and spans in another (`func head(_ build: Build) -> Spans`); it takes a string literal, an interpolation or an array literal of spans, and `Spans(_:)` takes a string or spans.
 - `Text` takes spans as arguments (`spans`), or any `SpansConvertible`: plain text as `text`, spans as `spans`.
-- A mistake in a span is reported where it is written, on Swift 6.3 and 6.4: a misspelled token as "type 'SpanToken' has no member", a number as text as a conversion of `Int` to `String` at the argument, a number where a spans prop belongs (`Card(42)`) as "requires that 'Int' conform to 'SpansConvertible'", spans where a kind takes only a string as a conversion of `Span` to `String`.
-- `Span` shadows the standard library's `Span<Element>` in a file that imports `TernSDK`: write `Swift.Span<UInt8>` there.
+- A mistake in a span is reported where it is written, on Swift 6.3 and 6.4: a misspelled token as "type 'SpanToken' has no member", a number as text as a conversion of `Int` to `String` at the argument, a number where a spans prop belongs (`Card(42)`) as "requires that 'Int' conform to 'SpansConvertible'", spans where a kind takes only a string as a conversion of `TextSpan` to `String`.
 
 ## Shared values
 
@@ -67,7 +66,7 @@ The value types more than one page takes are written once, in `PropValues.swift`
 | `Basis`, `Extent`                                                          | `basis`; `min`/`max` (`frame(minWidth:…)`) | all; also an `image`'s, `media`'s or `ansi`'s bounds, so no `Bounds` type exists |
 | `ButtonVariant`                                                            | a button's `variant`                       | input, lists (`menu` trigger), data (`table` buttons)                            |
 | `Chip`                                                                     | `{text, tone?, title?}`                    | work (`tool`, `agent` `badges`), lists (`picker` items)                          |
-| `Citation`, `Span`, `SpanEffect`, `SpanToken`, `Spans`, `SpansConvertible` | spans                                      | chrome, data, input, layout, lists, text, work                                   |
+| `Citation`, `TextSpan`, `SpanEffect`, `SpanToken`, `Spans`, `SpansConvertible` | spans                                      | chrome, data, input, layout, lists, text, work                                   |
 | `ControlSize`                                                              | a control's `size`, `sm` or `md`           | input, lists                                                                     |
 | `IconAct`                                                                  | `{act, icon?, title?}`                     | data (`attachment.actions`), work (`message.actions`)                            |
 | `IconName`                                                                 | `icon`                                     | all                                                                              |

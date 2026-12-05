@@ -141,9 +141,9 @@ struct LayoutPageTests {
         }
         .id("services")
         Card(
-          [Span("Notes", .strong), Span("  draft", .muted)],
+          [TextSpan("Notes", .strong), TextSpan("  draft", .muted)],
           meta: [
-            Span("updated 5 min ago", .muted)
+            TextSpan("updated 5 min ago", .muted)
           ]
         ) {
           Text("Body text sits beneath the head text.").id("body")
