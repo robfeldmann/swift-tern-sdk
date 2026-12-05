@@ -8,7 +8,7 @@ public struct Checklist<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// A checklist of `phases` in `mode` (``ChecklistMode/full`` when nil).
-  public init(mode: ChecklistMode? = nil, phases: [ChecklistPhase]) {
+  public init(mode: ChecklistMode? = nil, phases: [ChecklistPhase] = []) {
     anyElement = AnyElement(kind: "checklist")
     anyElement.set("mode", mode)
     anyElement.set("phases", phases)

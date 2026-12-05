@@ -79,16 +79,16 @@ public struct Tool<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// A tool `name` (which picks its icon: `bash`, `read`, `edit`, …) titled `title` (the
-  /// verb), in `status` (``WorkStatus/pending`` when nil), acting on `target` drawn as
+  /// verb; none when nil), in `status` (``WorkStatus/pending`` when nil), acting on `target` drawn as
   /// `targetKind` (``ToolTargetKind/text`` when nil), with its output `content`.
   public init(
-    _ name: String, title: some SpansConvertible, status: WorkStatus? = nil,
+    _ name: String, title: (any SpansConvertible)? = nil, status: WorkStatus? = nil,
     target: (any SpansConvertible)? = nil, targetKind: ToolTargetKind? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>] = { [] }
   ) {
     anyElement = AnyElement(kind: "tool", children: content())
     anyElement.set("name", name)
-    anyElement.set("title", title.spans)
+    anyElement.set("title", title?.spans)
     anyElement.set("target", target?.spans)
     anyElement.set("targetKind", targetKind)
     anyElement.set("status", status)
@@ -255,7 +255,8 @@ public struct Message<Action>: Element {
   }
 
   /// This message with icon buttons `actions` shown when `reveal` says (on hover by
-  /// default). A click runs the act, which an `onAction` of the act answers.
+  /// default). A click runs the act, which an `onAction` of the act answers. The common
+  /// `gestures(…)` writes the same `actions` prop, and the later call wins.
   public func actions(_ actions: [IconAct], reveal: MessageReveal? = nil) -> Self {
     setting("actions", actions.isEmpty ? nil : actions).setting("reveal", reveal)
   }
@@ -368,8 +369,8 @@ public struct Trace<Action>: Element {
 
   /// This trace's `summary` head text: derived from `status` and the time when unset
   /// ("Worked for 12s").
-  public func summary(_ summary: String) -> Self {
-    setting("summary", summary)
+  public func summary(_ summary: some SpansConvertible) -> Self {
+    setting("summary", summary.spans)
   }
 
   /// This trace's head glyph when it is not running or failed (`lightbulb` on `card`).
@@ -426,14 +427,14 @@ public struct Questions<Action>: Element {
   /// A questionnaire of `items` in `variant` (``QuestionsVariant/steps`` when nil), at
   /// question `step` (from 0; the first when nil), with `answers` by question id (none
   /// sent when empty), a `hint` line for `inline` (`""` hides it; derived when nil) and a
-  /// `submit` label for the last step (`"Submit"` when nil). The `inputs` are the Other
-  /// fields.
+  /// `submit` label for the last step (`"Submit"` when nil). The `content` holds the Other
+  /// input fields.
   public init(
     variant: QuestionsVariant? = nil, items: [Question] = [], step: Int? = nil,
     answers: [String: QuestionAnswer] = [:], hint: String? = nil, submit: String? = nil,
-    @ElementBuilder<Action> inputs: () -> [AnyElement<Action>] = { [] }
+    @ElementBuilder<Action> content: () -> [AnyElement<Action>] = { [] }
   ) {
-    anyElement = AnyElement(kind: "questions", children: inputs())
+    anyElement = AnyElement(kind: "questions", children: content())
     anyElement.set("variant", variant)
     anyElement.set("items", items.isEmpty ? nil : items)
     anyElement.set("step", step)
@@ -601,7 +602,8 @@ public struct Prefs<Action>: Element {
         .event(.change),
         .derive { event in
           guard case .change(let change) = event, let row = change.item,
-            let value = PrefsValue(json: change.value ?? .null)
+            let json = change.value,
+            let value = PrefsValue(json: json)
           else {
             return nil
           }

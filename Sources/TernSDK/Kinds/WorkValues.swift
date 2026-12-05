@@ -856,8 +856,8 @@ public struct TraceLine: Hashable, PropValue, Sendable {
   let id: String?
   var icon: IconName?
   let title: Spans?
-  let target: String?
-  var detail: String?
+  let target: Spans?
+  var detail: Spans?
   var status: WorkStatus?
   var age: Int?
   var took: Int?
@@ -882,11 +882,12 @@ public struct TraceLine: Hashable, PropValue, Sendable {
   /// A step identified by `id` (its index when nil, which is also the `toggle` event's
   /// `item`), described in words by `title`, and acting on `target`, in mono.
   public init(
-    id: String? = nil, title: (any SpansConvertible)? = nil, target: String? = nil
+    id: String? = nil, title: (any SpansConvertible)? = nil,
+    target: (any SpansConvertible)? = nil
   ) {
     self.id = id
     self.title = title?.spans
-    self.target = target
+    self.target = target?.spans
   }
 
   /// This step with the glyph `icon` (`clock`, `terminal`, `globe`, `search`, …), tinted by
@@ -898,9 +899,9 @@ public struct TraceLine: Hashable, PropValue, Sendable {
   }
 
   /// This step with a dim line `detail` under its row.
-  public func detail(_ detail: String) -> Self {
+  public func detail(_ detail: some SpansConvertible) -> Self {
     var copy = self
-    copy.detail = detail
+    copy.detail = detail.spans
     return copy
   }
 
@@ -1260,22 +1261,37 @@ public struct PrefsControl: Equatable, PropValue, Sendable {
   }
 
   /// A stepper at `value`, kept within `min` and `max` and moved by `step` (1 when nil),
-  /// showing `unit` after the number. `labels` name values by number and then replace the
-  /// step: the stepper goes to the next key.
+  /// showing `unit` after the number. A whole number goes out as an integer, any other as
+  /// a fraction. `labels` name values by number and then replace the step: the stepper
+  /// goes to the next key, which is written as JSON writes the number (`"2"`, `"0.5"`).
   public static func number(
-    value: Int, min: Int? = nil, max: Int? = nil, step: Int? = nil, unit: String? = nil,
-    labels: [Int: String] = [:]
+    value: Double, min: Double? = nil, max: Double? = nil, step: Double? = nil,
+    unit: String? = nil, labels: [Double: String] = [:]
   ) -> Self {
-    var fields: [String: JSONValue] = ["value": .integer(value)]
-    fields["min"] = min?.json
-    fields["max"] = max?.json
-    fields["step"] = step?.json
+    var fields: [String: JSONValue] = ["value": numberJSON(value)]
+    fields["min"] = min.map(numberJSON)
+    fields["max"] = max.map(numberJSON)
+    fields["step"] = step.map(numberJSON)
     fields["unit"] = unit?.json
     if !labels.isEmpty {
       fields["labels"] = .object(
-        Dictionary(uniqueKeysWithValues: labels.map { (String($0.key), $0.value.json) }))
+        Dictionary(
+          labels.map { (numberKey($0.key), $0.value.json) }
+        ) { _, last in last })
     }
     return Self("number", fields)
+  }
+
+  private static func isWhole(_ number: Double) -> Bool {
+    number.rounded() == number && abs(number) < 9_007_199_254_740_992
+  }
+
+  private static func numberJSON(_ number: Double) -> JSONValue {
+    isWhole(number) ? .integer(Int(number)) : .number(number)
+  }
+
+  private static func numberKey(_ number: Double) -> String {
+    isWhole(number) ? String(Int(number)) : "\(number)"
   }
 
   /// A text field look, not an input: a click sends `activate`, and the row's editing
@@ -1354,7 +1370,8 @@ public struct PrefsRow: Equatable, PropValue, Sendable {
   }
 
   /// A row `id`, which is also the `item` of its events, labeled `label` (the id when
-  /// nil), with `control`.
+  /// nil), with `control`. An id must not hold `=`: a `select` event whose item holds one
+  /// reads as an option (`row=value`, split at the first `=`), as omp splits it.
   public init(_ id: String, label: String? = nil, control: PrefsControl) {
     self.id = id
     self.label = label

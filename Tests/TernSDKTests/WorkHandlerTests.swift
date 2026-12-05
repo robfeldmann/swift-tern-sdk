@@ -73,6 +73,7 @@ import Testing
     #expect(Self.answer(tool, Self.act("allow")) == "allow -")
     #expect(Self.answer(tool, Self.act("deny", value: "once")) == "deny once")
     #expect(Self.answer(tool, Self.act("always", value: "project")) == "always project")
+    #expect(Self.answer(tool, Self.act("always")) == "always -")
     #expect(Self.answer(tool, Self.act("edit")) == "edit")
     #expect(Self.answer(tool, Self.act("other")) == nil)
   }
@@ -192,7 +193,7 @@ import Testing
       Self.answer(prefs, Self.change(["email", "slack"], item: "notify"))
         == "notify values([\"email\", \"slack\"])")
     #expect(Self.answer(prefs, Self.change(.null, item: "env")) == "env reset")
-    #expect(Self.answer(prefs, Self.change(nil, item: "env")) == "env reset")
+    #expect(Self.answer(prefs, Self.change(nil, item: "env")) == nil)
     #expect(Self.answer(prefs, Self.change(["x": 1], item: "env")) == nil)
     #expect(Self.answer(prefs, Self.change("prod")) == nil)
   }

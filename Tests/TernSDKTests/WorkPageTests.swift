@@ -1138,3 +1138,50 @@ struct Foreign<Action>: Element {
           .onActivate { "ask \($0)" }, lint) == "ask lint")
   }
 }
+
+extension WorkPageTests {
+  @Test func `a stepper writes whole numbers as integers and fractions as numbers`() {
+    let whole = PrefsControl.number(value: 2, min: 0, max: 3, step: 1)
+    let fractional = PrefsControl.number(
+      value: 0.7, min: 0, max: 2, step: 0.1,
+      labels: [0: "Off", 0.5: "Balanced", 2: "Hot"])
+
+    #expect(whole.json == ["k": "number", "value": 2, "min": 0, "max": 3, "step": 1])
+    #expect(
+      fractional.json == [
+        "k": "number", "value": .number(0.7), "min": 0, "max": 2, "step": .number(0.1),
+        "labels": ["0": "Off", "0.5": "Balanced", "2": "Hot"],
+      ])
+  }
+
+  @Test func `a trace's summary, target and detail take plain strings or spans`() {
+    let plain = Trace<String>().summary("Queued")
+    let styled = Trace<String>().summary([TextSpan("Worked ", .muted), TextSpan("4s")])
+    let line = TraceLine(id: "a", title: "Read", target: "a.swift").detail("12 lines")
+    let spans = TraceLine(target: TextSpan("a.swift", .muted))
+      .detail([TextSpan("12", .strong), TextSpan(" lines")])
+
+    #expect(plain.anyElement.props["summary"] == "Queued")
+    guard case .array(let runs)? = styled.anyElement.props["summary"] else {
+      Issue.record("spans are sent as a list")
+      return
+    }
+    #expect(runs.count == 2)
+    #expect(
+      line.json == [
+        "id": "a", "title": "Read", "target": "a.swift", "detail": "12 lines",
+      ])
+    guard case .object(let fields) = spans.json else {
+      Issue.record("a line is an object")
+      return
+    }
+    #expect(fields["target"] != "a.swift")
+    #expect(fields["detail"] != "12 lines")
+    #expect(fields["target"] != nil)
+  }
+
+  @Test func `a tool and a checklist need neither a title nor phases`() {
+    #expect(Tool<String>("bash").anyElement.props["title"] == nil)
+    #expect(Checklist<String>().anyElement.props["phases"] == .array([]))
+  }
+}
