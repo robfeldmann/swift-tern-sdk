@@ -33,7 +33,7 @@ go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	10	pe
 go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	10	pending
 go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	pending
 go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	pending
-go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	pending
+go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	ported	a click and a double click whose acts carry values answer those values
 go	go/tern/session_test.go	TestAsk	11	pending
 go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
 go	go/tern/session_test.go	TestCloseSequence	10	pending
@@ -55,7 +55,7 @@ go	go/tern/session_test.go	TestPrint	11	pending
 go	go/tern/session_test.go	TestPrintFallback	11	pending
 go	go/tern/session_test.go	TestProbe	10	pending
 go	go/tern/session_test.go	TestResizeAndGone	10	pending
-go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	pending
+go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	ported	an act written with a value answers that value only as a string
 go	go/tern/ui/ui_test.go	TestAgentStates	9	pending
 go	go/tern/ui/ui_test.go	TestCodeWashAndFolds	9	pending
 go	go/tern/ui/ui_test.go	TestControlKinds	9	pending
@@ -107,7 +107,7 @@ python	python/tests/test_regressions.py	test_incomplete_key_sequences_drop_on_fl
 python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	10	pending
 python	python/tests/test_regressions.py	test_kind_props_replace_common_meanings	9	pending
 python	python/tests/test_regressions.py	test_mode_setup_failure_resets_and_restores	10	pending
-python	python/tests/test_regressions.py	test_named_gesture_matches_action_and_value	8	pending
+python	python/tests/test_regressions.py	test_named_gesture_matches_action_and_value	8	ported	a click and a double click whose acts carry values answer those values
 python	python/tests/test_regressions.py	test_nested_props_are_snapshotted	5	ported	a nested prop that changes is set whole
 python	python/tests/test_regressions.py	test_nonblocking_poll_dispatches_available_ack	10	pending
 python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_thirty_ms	10	pending
@@ -143,7 +143,7 @@ python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	po
 python	python/tests/test_session.py	test_no_answer_times_out	10	pending
 python	python/tests/test_session.py	test_probe_follows_the_environment_and_the_tmux_option	10	pending
 python	python/tests/test_session.py	test_recording	10	pending
-python	python/tests/test_session.py	test_render_keyword_regions	8	pending
+python	python/tests/test_session.py	test_render_keyword_regions	8	ported	a page renders into frames whose nodes are its rendering's
 python	python/tests/test_session.py	test_surface_ids_count_up_and_open_says_mode	6	ported	surface ids count up and the open message says the mode
 python	python/tests/test_session.py	test_tmux_refusing_titles_off_means_no_tsp	10	pending
 python	python/tests/test_session.py	test_tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
@@ -209,14 +209,14 @@ rust	rust/src/plain.rs	meters_inline_pairs_and_blocked_items_read_as_text	11	pen
 rust	rust/src/plain.rs	navigation_people_and_groups_read_as_text	11	pending
 rust	rust/src/plain.rs	panels_buttons_stats_and_rich_cells_read_as_text	11	pending
 rust	rust/src/plain.rs	shell_presentations_leave_success_unmarked	11	pending
-rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	8	pending
+rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	8	ported	a render that throws keeps the last page's handlers
 rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	8	pending
 rust	rust/src/reconcile.rs	duplicate_child_errors_name_parent_and_key	5	ported	two siblings that derive one id refuse the view, naming the parent and the key
 rust	rust/src/reconcile.rs	integer_keys_derive_decimal_ids	5	ported	an integer key derives its id in decimal
 rust	rust/src/reconcile.rs	json_empty_luau_tables_are_empty_children	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	json_rejects_malformed_nodes_with_paths	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	json_rejects_unknown_regions_even_when_null	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
-rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	8	pending
+rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	8	ported	a click and a double click whose acts carry values answer those values
 rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	8	pending
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
 rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	pending
@@ -335,11 +335,11 @@ typescript	typescript/test/session.test.ts	helpers > print outside Tern writes t
 typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	pending
 typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	pending
 typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape after the idle flush	10	pending
-typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	pending
+typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	ported	an event no handler takes comes back as the program's session gives it
 typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	8	pending
 typescript	typescript/test/session.test.ts	input > handlers take their events; keys and other events reach the loop in order	8	pending
 typescript	typescript/test/session.test.ts	input > idle flushing waits for silence and preserves paste terminators	10	pending
-typescript	typescript/test/session.test.ts	input > named click and double-click match act plus value	8	pending
+typescript	typescript/test/session.test.ts	input > named click and double-click match act plus value	8	ported	a click and a double click whose acts carry values answer those values
 typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	10	pending
 typescript	typescript/test/session.test.ts	surfaces > a blocked focus drops the queued focus of a node never sent	6	ported	a blocked focus on a node that was never sent is dropped with its node
 typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	10	pending
