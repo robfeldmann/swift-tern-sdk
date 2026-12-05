@@ -37,7 +37,7 @@ public struct Section<Action>: Element {
   }
 
   /// This section sending what `action` makes of whether the user folded it (`true`) or
-  /// unfolded it (the `toggle` event's `collapsed`).
+  /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     modified { $0.handleFold(action) }
   }
@@ -76,19 +76,24 @@ public struct Split<Action>: Element {
     setting("active", handle)
   }
 
-  /// Every pane's least size along the split, whatever `sizes` asks (`min`).
+  /// Every pane's least size along the split, whatever `sizes` asks (`min`). The wire has
+  /// one `min`: the later of this, ``minimums(_:)`` and `frame(minWidth:minHeight:)`
+  /// replaces the earlier.
   public func minimum(_ minimum: Extent) -> Self {
     setting("min", minimum)
   }
 
-  /// Each pane's least size along the split in child order, `nil` for none (`min`).
+  /// Each pane's least size along the split in child order, `nil` for none (`min`). The
+  /// wire has one `min`: the later of this, ``minimum(_:)`` and
+  /// `frame(minWidth:minHeight:)` replaces the earlier. An empty list sends no `min`.
   public func minimums(_ minimums: [Extent?]) -> Self {
-    setting("min", JSONValue.array(minimums.map { $0?.json ?? .null }))
+    setting(
+      "min", minimums.isEmpty ? nil : JSONValue.array(minimums.map { $0?.json ?? .null }))
   }
 
   /// This split sending what `action` makes of every pane's share, summing to 1, when a
   /// handle that moved is released and when a double click puts the panes back to
-  /// `sizes` (the `change` event's `value`).
+  /// `sizes` (the `change` event's `value`). A later handler replaces this.
   public func onChange(_ action: @escaping ([Double]) -> Action) -> Self {
     modified { element in
       element.handle(

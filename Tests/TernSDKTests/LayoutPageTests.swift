@@ -1,3 +1,4 @@
+import TernCore
 import TernSDK
 import TernWire
 import Testing
@@ -58,6 +59,36 @@ struct LayoutPageTests {
   /// A `col` keyed `key` of one text keyed `a`.
   static func pane(_ key: String, _ text: String) -> Col<SampleAction> {
     Col(spacing: .none) { Text(text).id("a") }.id(key)
+  }
+
+  /// The `min` the wire carries for `split`, `nil` when it sends none.
+  static func min(of split: Split<String>) -> JSONValue? {
+    Page(main: split).render().regions.main?.props["min"]
+  }
+
+  /// The page whose handlers the next test asks: a section, a card and a split.
+  static func handlerPage() -> Page<String> {
+    Page(
+      main: Col {
+        Section("S") {}.onToggle { $0 ? "folded" : "unfolded" }.id("section")
+        Card("C") {}.onToggle { $0 ? "folded" : "unfolded" }.id("card")
+        Split(.row) {}.onChange { shares in
+          shares.map { String($0) }.joined(separator: ",")
+        }
+        .id("split")
+      })
+  }
+
+  /// A `toggle` event on `node` carrying `payload`.
+  static func toggle(on node: String, _ payload: ToggleEvent) -> RoutedEvent {
+    RoutedEvent(surface: nil, node: node, event: .toggle(payload))
+  }
+
+  /// A `change` event on the split carrying `value`.
+  static func change(_ value: JSONValue?) -> RoutedEvent {
+    RoutedEvent(
+      surface: nil, node: "main.split",
+      event: .change(ChangeEvent(surface: "s1", id: "main.split", value: value)))
   }
 
   @Test func `col and row`() {
@@ -268,8 +299,7 @@ struct LayoutPageTests {
     }
   }
 
-  /// The `card fold` screen: `preview`, which `Card` has no modifier for, is given by
-  /// `prop(_:_:)`.
+  /// The `card fold` screen.
   @Test func `card fold`() {
     page.expect(screen: "card fold") {
       Col(spacing: .md) {
@@ -289,13 +319,13 @@ struct LayoutPageTests {
           Text("step 5: skipped").id("l5")
         }
         .status(.error).tone(.error).collapsible().collapsed()
-        .prop("preview", ["lines": 2]).id("preview-lines")
+        .preview(.lines(2)).id("preview-lines")
         Card("Collapsed, preview auto") {
           Text("line one").id("l1")
           Text("line two").id("l2")
           Text("line three").id("l3")
         }
-        .collapsible().collapsed().prop("preview", "auto").id("preview-auto")
+        .collapsible().collapsed().preview(.auto).id("preview-auto")
       }
       .id("folds")
     }
@@ -557,5 +587,31 @@ struct LayoutPageTests {
       }
       .id("sizes")
     }
+  }
+
+  @Test func `an empty list of minimums sends no min`() {
+    let split = Split<String>(.row) {}
+    #expect(Self.min(of: split.minimums([])) == nil)
+    #expect(Self.min(of: split.minimums([.characters(8)]).minimums([])) == nil)
+    #expect(Self.min(of: split.minimums([.characters(8)])) == ["8ch"])
+  }
+
+  @Test func `each handler gives its action for its event`() {
+    let rendering = Self.handlerPage().render()
+
+    for node in ["main.section", "main.card"] {
+      let folded = ToggleEvent(surface: "s1", id: node, collapsed: true)
+      let unfolded = ToggleEvent(surface: "s1", id: node, collapsed: false)
+      let bare = ToggleEvent(surface: "s1", id: node)
+      #expect(rendering.action(for: Self.toggle(on: node, folded)) == "folded")
+      #expect(rendering.action(for: Self.toggle(on: node, unfolded)) == "unfolded")
+      #expect(rendering.action(for: Self.toggle(on: node, bare)) == nil)
+    }
+    #expect(rendering.action(for: Self.change([0.3, 0.7])) == "0.3,0.7")
+    #expect(rendering.action(for: Self.change([1, 0])) == "1.0,0.0")
+    #expect(rendering.action(for: Self.change([]))?.isEmpty == true)
+    #expect(rendering.action(for: Self.change([0.3, "x"])) == nil)
+    #expect(rendering.action(for: Self.change(0.5)) == nil)
+    #expect(rendering.action(for: Self.change(nil)) == nil)
   }
 }

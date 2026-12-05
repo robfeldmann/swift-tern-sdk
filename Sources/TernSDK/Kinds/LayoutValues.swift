@@ -1,3 +1,5 @@
+import TernWire
+
 /// A `card`'s look (`variant`). Any other name reads as the default.
 public struct CardVariant: NamedValue, PropValue {
   /// No ring, fill or rounding: the head a plain row, the body indented.
@@ -136,5 +138,19 @@ public struct RuleVariant: NamedValue, PropValue {
   /// The look named `rawValue`.
   public init(rawValue: String) {
     self.rawValue = rawValue
+  }
+}
+
+/// The lines a collapsed `card` shows (`preview`).
+public struct CardPreview: Equatable, PropValue, Sendable {
+  /// The terminal's own count, 10 lines (`"auto"`).
+  public static let auto = Self(json: "auto")
+
+  /// The value as the wire carries it.
+  let json: JSONValue
+
+  /// The first `count` lines (`{lines: count}`).
+  public static func lines(_ count: Int) -> Self {
+    Self(json: ["lines": .integer(count)])
   }
 }
