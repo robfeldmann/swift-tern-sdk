@@ -58,7 +58,7 @@ struct RenderTests {
                 "text": "Done",
               ]),
             Node(
-              id: "main.1.1", kind: "row", props: ["gap": "sm"],
+              id: "main.1.1", kind: "row",
               children: [
                 Node(
                   id: "main.1.1.0", kind: "button",
@@ -77,7 +77,7 @@ struct RenderTests {
           ]),
       ]),
     dock: Node(
-      id: "dock", kind: "row", props: ["gap": "sm"],
+      id: "dock", kind: "row",
       children: [
         Node(
           id: "dock.0", kind: "button",
@@ -96,7 +96,7 @@ struct RenderTests {
   /// A page of the real kinds, with a handler of each sort and a mapped child.
   static func page(showsCounter: Bool = true) -> Page<AppAction> {
     Page(
-      main: Col {
+      main: Col(spacing: .sm) {
         Tabs([Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
           .onSelect { .tab($0) }
         Card("Build", meta: "2 min") {
@@ -229,7 +229,7 @@ struct RenderTests {
           children: [
             Node(id: "main.0", kind: "text", props: ["text": "Done"]),
             Node(
-              id: "main.head", kind: "row", props: ["gap": "sm", "key": "head"],
+              id: "main.head", kind: "row", props: ["key": "head"],
               children: [
                 Node(id: "main.head.0", kind: "text", props: ["text": "Build"]),
                 Node(id: "main.head.1", kind: "text", props: ["text": "2 min"]),

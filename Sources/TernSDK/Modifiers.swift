@@ -47,8 +47,9 @@ extension Element {
     setting("role", role)
   }
 
-  /// This node with its chrome in `tone`'s color (`tone`).
-  public func tone(_ tone: Tone) -> Self {
+  /// This node with its chrome in `tone`'s color (`tone`), or the default's when `tone`
+  /// is nil.
+  public func tone(_ tone: Tone?) -> Self {
     setting("tone", tone)
   }
 

@@ -5,14 +5,23 @@ public struct Col<Action>: Element {
   /// This column, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
-  /// A column of `content`, lined up across it by `alignment`, `spacing` apart.
+  /// A column of `content`, lined up across it by `alignment`, the terminal's own gap
+  /// apart.
   public init(
-    alignment: Alignment? = nil, spacing: Spacing = .sm,
+    alignment: Alignment? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>]
   ) {
     anyElement = AnyElement(kind: .col, children: content())
-    anyElement.set("gap", spacing)
     anyElement.set("align", alignment)
+  }
+
+  /// A column of `content`, lined up across it by `alignment`, `spacing` apart.
+  public init(
+    alignment: Alignment? = nil, spacing: Spacing,
+    @ElementBuilder<Action> content: () -> [AnyElement<Action>]
+  ) {
+    self.init(alignment: alignment, content: content)
+    anyElement.set("gap", spacing)
   }
 
   /// This column with its children spread along it by `justification` (`justify`).
@@ -31,9 +40,17 @@ public struct Row<Action>: Element {
   /// This row, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
+  /// A row of `content`, lined up across it by `alignment`, the terminal's own gap apart.
+  public init(
+    alignment: Alignment? = nil,
+    @ElementBuilder<Action> content: () -> [AnyElement<Action>]
+  ) {
+    self.init(alignment: alignment, spacing: nil, content())
+  }
+
   /// A row of `content`, lined up across it by `alignment`, `spacing` apart.
   public init(
-    alignment: Alignment? = nil, spacing: Spacing = .sm,
+    alignment: Alignment? = nil, spacing: Spacing,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>]
   ) {
     self.init(alignment: alignment, spacing: spacing, content())
@@ -41,7 +58,7 @@ public struct Row<Action>: Element {
 
   /// A row of `children`, lined up across it by `alignment`, `spacing` apart.
   init(
-    alignment: Alignment? = nil, spacing: Spacing = .sm, _ children: [AnyElement<Action>]
+    alignment: Alignment? = nil, spacing: Spacing? = nil, _ children: [AnyElement<Action>]
   ) {
     anyElement = AnyElement(kind: "row", children: children)
     anyElement.set("gap", spacing)
@@ -69,7 +86,7 @@ public struct Card<Action>: Element {
   /// A card headed `title` after `icon`, then `meta` in muted text, holding `content`,
   /// with `end` at the head's right end.
   public init(
-    _ title: String, icon: IconName? = nil, meta: String? = nil,
+    _ title: Spans, icon: IconName? = nil, meta: Spans? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>],
     @ElementBuilder<Action> end: () -> [AnyElement<Action>] = { [] }
   ) {
@@ -82,7 +99,7 @@ public struct Card<Action>: Element {
   /// A card whose head holds `header` after `icon`, then `meta` in muted text, holding
   /// `content`, with `end` at the head's right end.
   public init(
-    icon: IconName? = nil, meta: String? = nil,
+    icon: IconName? = nil, meta: Spans? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>],
     @ElementBuilder<Action> header: () -> [AnyElement<Action>],
     @ElementBuilder<Action> end: () -> [AnyElement<Action>] = { [] }
@@ -119,8 +136,9 @@ public struct Card<Action>: Element {
     setting("inset", inset)
   }
 
-  /// This card's look: ``Variant/bare`` drops its ring, fill and rounding (`variant`).
-  public func variant(_ variant: Variant) -> Self {
+  /// This card's look: ``CardVariant/bare`` drops its ring, fill and rounding
+  /// (`variant`).
+  public func variant(_ variant: CardVariant) -> Self {
     setting("variant", variant)
   }
 }
