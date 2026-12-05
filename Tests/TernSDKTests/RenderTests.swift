@@ -271,6 +271,24 @@ struct RenderTests {
   }
 
   @Test
+  func `a map runs its transform only when a handler fires`() {
+    var calls = 0
+    let page = Page<CounterAction>(main: Self.counter(count: 0)).map { action in
+      calls += 1
+      return AppAction.counter(action)
+    }
+
+    _ = page.render()
+    let rendering = page.render()
+    #expect(calls == 0)
+
+    #expect(
+      rendering.action(for: Self.action(on: "main.plus", "click")) == .counter(.increment)
+    )
+    #expect(calls == 1)
+  }
+
+  @Test
   func `a string of any sort among the children is a text child`() {
     let name = "build.log"
     let page = Page<AppAction>(

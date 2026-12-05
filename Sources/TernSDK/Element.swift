@@ -24,7 +24,7 @@ public struct AnyElement<Action>: Element {
   /// add and without the ids its slots name.
   var props: [String: JSONValue]
   /// The node's children (`c`), in order, each slot's last.
-  var children: Children
+  var children: [Self]
   /// What the node's handlers send, in the order they were given.
   var handlers: [Handler<Action>]
   /// The props that name one of the node's children by its id: each the key of the child
@@ -58,13 +58,12 @@ public struct AnyElement<Action>: Element {
       all.append(child)
       filled.append(name)
     }
-    self.init(
-      kind: kind, props: [:], children: .elements(all), handlers: [], slots: filled)
+    self.init(kind: kind, props: [:], children: all, handlers: [], slots: filled)
   }
 
   /// A node of `kind` with all its parts given.
   private init(
-    kind: Kind, props: [String: JSONValue], children: Children,
+    kind: Kind, props: [String: JSONValue], children: [Self],
     handlers: [Handler<Action>], slots: [String]
   ) {
     self.kind = kind
@@ -84,42 +83,16 @@ public struct AnyElement<Action>: Element {
     handlers.append(Handler(trigger: trigger, reaction: reaction))
   }
 
-  /// This node with every handler's action passed through `transform`; its children's
-  /// are passed when the page is rendered, so a page that maps nothing pays nothing.
+  /// This node with every handler's action, and its children's, passed through
+  /// `transform` when the handler fires: mapping runs no transform.
   func map<Parent>(_ transform: @escaping (Action) -> Parent) -> AnyElement<Parent> {
-    let mapped: AnyElement<Parent>.Children
-    switch children {
-    case .elements(let elements) where elements.isEmpty:
-      mapped = .elements([])
-    case .elements(let elements):
-      mapped = .mapped { parent, emit in
-        Self.lower(elements, under: parent) { id, handlers in
-          emit(id, handlers.map(transform))
-        }
-      }
-    case .mapped(let lower):
-      mapped = .mapped { parent, emit in
-        lower(parent) { id, handlers in emit(id, handlers.map(transform)) }
-      }
-    }
-    return AnyElement<Parent>(
-      kind: kind, props: props, children: mapped,
+    AnyElement<Parent>(
+      kind: kind, props: props, children: children.map { $0.map(transform) },
       handlers: handlers.map { $0.map(transform) }, slots: slots)
   }
 }
 
 extension AnyElement {
-  /// A node's children: the elements given, or the elements of a node whose actions were
-  /// mapped, which are lowered with their handlers' actions mapped.
-  enum Children {
-    /// The children, as given.
-    case elements([AnyElement<Action>])
-    /// The children of a node whose actions are mapped: given the node's id and where its
-    /// handlers go, the wire's nodes, with their handlers sent there.
-    case mapped(
-      (_ parent: String, _ emit: (String, NodeHandlers<Action>) -> Void) -> [Node])
-  }
-
   /// `elements`, the children of the node whose id is `parent`, as the wire's nodes.
   static func lower(
     _ elements: [Self], under parent: String,
@@ -134,6 +107,7 @@ extension AnyElement {
     }
     return nodes
   }
+
   /// The node as the wire's node with the id `id`, its handlers sent to `emit` by the id
   /// of each node that has some.
   func lowered(id: String, emit: (String, NodeHandlers<Action>) -> Void) -> Node {
@@ -144,21 +118,17 @@ extension AnyElement {
     if !handlers.isEmpty {
       emit(id, NodeHandlers(handlers, mergingInto: &props))
     }
-    let lowered: [Node]
-    switch children {
-    case .elements(let elements):
-      lowered = Self.lower(elements, under: id, emit: emit)
-    case .mapped(let lower):
-      lowered = lower(id, emit)
-    }
-    return Node(id: id, kind: kind, props: props, children: lowered)
+    return Node(
+      id: id, kind: kind, props: props,
+      children: Self.lower(children, under: id, emit: emit))
   }
 }
 
 extension Element {
   /// This node with each action its handlers send, and its children's, passed through
   /// `transform`: a child feature's node, of the child's `Action`, becomes a node of its
-  /// parent's (`counter.map(AppAction.counter)`).
+  /// parent's (`counter.map(AppAction.counter)`). `transform` runs when a handler fires,
+  /// never when the node is mapped or its page rendered.
   public func map<Parent>(_ transform: @escaping (Action) -> Parent) -> AnyElement<Parent>
   {
     anyElement.map(transform)

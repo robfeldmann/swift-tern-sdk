@@ -63,10 +63,11 @@ enum Reaction<Action> {
     }
   }
 
-  /// This reaction with its action passed through `transform`.
+  /// This reaction with its action passed through `transform` when it is made, so a
+  /// handler that never fires never runs it.
   func map<Parent>(_ transform: @escaping (Action) -> Parent) -> Reaction<Parent> {
     switch self {
-    case .send(let action): .send(transform(action))
+    case .send(let action): .derive { _ in transform(action) }
     case .derive(let make): .derive { make($0).map(transform) }
     }
   }
@@ -148,11 +149,6 @@ struct NodeHandlers<Action> {
     }
   }
 
-  /// The entries given.
-  private init(entries: [(route: Route, reaction: Reaction<Action>)]) {
-    self.entries = entries
-  }
-
   /// The `act` the gesture `name` sends: the node's own, else `name`, which it sets.
   private static func gesture(_ name: String, in actions: inout [String: JSONValue])
     -> String
@@ -212,14 +208,6 @@ struct NodeHandlers<Action> {
       }
     }
     return nil
-  }
-
-  /// These handlers with the action each sends passed through `transform`.
-  func map<Parent>(_ transform: @escaping (Action) -> Parent) -> NodeHandlers<Parent> {
-    NodeHandlers<Parent>(
-      entries: entries.map { entry in
-        (entry.route, entry.reaction.map(transform))
-      })
   }
 }
 
