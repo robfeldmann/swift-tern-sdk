@@ -1,7 +1,7 @@
 port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
 go	go/tern/example_test.go	ExampleConnect	10	pending
-go	go/tern/example_test.go	ExampleHandlers	8	pending
+go	go/tern/example_test.go	ExampleHandlers	9	pending
 go	go/tern/example_test.go	ExampleParser	10	pending
 go	go/tern/example_test.go	ExamplePlain	11	pending
 go	go/tern/example_test.go	ExamplePrint	11	pending
@@ -46,11 +46,11 @@ go	go/tern/session_test.go	TestConnectOptOuts	10	pending
 go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	10	pending
 go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	ported	four renders under two credits go out as two frames and one coalesced
 go	go/tern/session_test.go	TestEventsCarryNewKindsPayloads	4	ported	the events of the new kinds carry their payloads
-go	go/tern/session_test.go	TestHandlersRouteEvents	8	pending
+go	go/tern/session_test.go	TestHandlersRouteEvents	9	pending
 go	go/tern/session_test.go	TestHelloHour12	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	ported	a surface that does not listen sends every render at once and closes kept
-go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	pending
-go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	pending
+go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
+go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
 go	go/tern/session_test.go	TestPrint	11	pending
 go	go/tern/session_test.go	TestPrintFallback	11	pending
 go	go/tern/session_test.go	TestProbe	10	pending
@@ -61,21 +61,21 @@ go	go/tern/ui/ui_test.go	TestCodeWashAndFolds	9	pending
 go	go/tern/ui/ui_test.go	TestControlKinds	9	pending
 go	go/tern/ui/ui_test.go	TestDataAndLayoutKinds	9	pending
 go	go/tern/ui/ui_test.go	TestElControls	9	pending
-go	go/tern/ui/ui_test.go	TestHandlersReachTheNode	8	pending
+go	go/tern/ui/ui_test.go	TestHandlersReachTheNode	8	ported	a button with a click handler asks for the click action
 go	go/tern/ui/ui_test.go	TestJSONCarriesValueAndOpen	9	pending
 go	go/tern/ui/ui_test.go	TestMeterCellsWrapAndRender	9	pending
 go	go/tern/ui/ui_test.go	TestNavigationKinds	9	pending
 go	go/tern/ui/ui_test.go	TestNewKindsAndCells	9	pending
-go	go/tern/ui/ui_test.go	TestNewSlotsHoistAsKeyedChildren	8	pending
+go	go/tern/ui/ui_test.go	TestNewSlotsHoistAsKeyedChildren	9	pending
 go	go/tern/ui/ui_test.go	TestNullableHeatmapCells	9	pending
 go	go/tern/ui/ui_test.go	TestPickerActionsAndOrder	9	pending
 go	go/tern/ui/ui_test.go	TestPointersSayZero	9	pending
 go	go/tern/ui/ui_test.go	TestPrefsControlsCarryTheirKind	9	pending
 go	go/tern/ui/ui_test.go	TestRichAndValueTypes	9	pending
-go	go/tern/ui/ui_test.go	TestSlotsHoistAsKeyedChildren	8	pending
-go	go/tern/ui/ui_test.go	TestSpecializedCommonPropsAndHandlers	8	pending
+go	go/tern/ui/ui_test.go	TestSlotsHoistAsKeyedChildren	9	pending
+go	go/tern/ui/ui_test.go	TestSpecializedCommonPropsAndHandlers	9	pending
 go	go/tern/ui/ui_test.go	TestToastSendsActionAndLabel	9	pending
-go	go/tern/ui/ui_test.go	TestUntypedPropsOverride	8	pending
+go	go/tern/ui/ui_test.go	TestUntypedPropsOverride	8	ported	a prop given by name is added beside the modifiers' and wins when given later
 go	go/tern/ui/ui_test.go	TestWorkKinds	9	pending
 go	go/tern/ui/ui_test.go	TestZeroPropsStayAbsent	9	pending
 python	python/tests/test_design_kinds.py	test_action_events_carry_the_row_item	4	ported	an action event carries the row item it names
@@ -84,7 +84,7 @@ python	python/tests/test_design_kinds.py	test_kinds_keep_terns_order_with_stats_
 python	python/tests/test_design_kinds.py	test_open_sends_font_only_when_given	6	ported	sans font goes out in the open message
 python	python/tests/test_design_kinds.py	test_plain_covers_the_wave_two_kinds	11	pending
 python	python/tests/test_design_kinds.py	test_plain_fallbacks_for_new_kinds_and_cells	11	pending
-python	python/tests/test_design_kinds.py	test_slot_nodes_become_children_named_by_derived_id	8	pending
+python	python/tests/test_design_kinds.py	test_slot_nodes_become_children_named_by_derived_id	9	pending
 python	python/tests/test_helpers.py	test_ask_is_dismissed_by_escape_and_ctrl_c_or_d	11	pending
 python	python/tests/test_helpers.py	test_ask_returns_the_submitting_action	11	pending
 python	python/tests/test_helpers.py	test_ask_without_tsp_is_unsupported	11	pending
@@ -132,7 +132,7 @@ python	python/tests/test_session.py	test_da1_first_means_no_tsp	6	ported	a DA1 a
 python	python/tests/test_session.py	test_end_of_input_ends_the_loop	10	pending
 python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	10	pending
 python	python/tests/test_session.py	test_gone_closes_the_surface	10	pending
-python	python/tests/test_session.py	test_handlers_consume_their_events	8	pending
+python	python/tests/test_session.py	test_handlers_consume_their_events	9	pending
 python	python/tests/test_session.py	test_handshake_without_modes	10	pending
 python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	10	pending
 python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
@@ -148,30 +148,30 @@ python	python/tests/test_session.py	test_surface_ids_count_up_and_open_says_mode
 python	python/tests/test_session.py	test_tmux_refusing_titles_off_means_no_tsp	10	pending
 python	python/tests/test_session.py	test_tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
 python	python/tests/test_session.py	test_tmux_without_a_reply_restores_titles	10	pending
-python	python/tests/test_ui.py	test_action_and_event_handlers_route_by_event	8	pending
-python	python/tests/test_ui.py	test_click_handler_names_the_click_action_unless_the_node_does	8	pending
+python	python/tests/test_ui.py	test_action_and_event_handlers_route_by_event	9	pending
+python	python/tests/test_ui.py	test_click_handler_names_the_click_action_unless_the_node_does	8	ported	a click, a double click and a menu row name their acts in the node's actions
 python	python/tests/test_ui.py	test_code_bars_folds_and_overview	9	pending
-python	python/tests/test_ui.py	test_common_props_and_untyped_extras	8	pending
+python	python/tests/test_ui.py	test_common_props_and_untyped_extras	8	ported	a prop given by name is added beside the modifiers' and wins when given later
 python	python/tests/test_ui.py	test_doc_props_and_handlers	9	pending
 python	python/tests/test_ui.py	test_el_builders	9	pending
 python	python/tests/test_ui.py	test_extended_kinds_take_their_new_props	9	pending
-python	python/tests/test_ui.py	test_handlers_follow_derived_ids	8	pending
-python	python/tests/test_ui.py	test_hold_handlers_add_their_names_once	8	pending
+python	python/tests/test_ui.py	test_handlers_follow_derived_ids	8	ported	the table holds the id of each node with a handler
+python	python/tests/test_ui.py	test_hold_handlers_add_their_names_once	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
 python	python/tests/test_ui.py	test_input_and_editor_addons	9	pending
 python	python/tests/test_ui.py	test_input_kinds_map_their_props	9	pending
 python	python/tests/test_ui.py	test_json_value_and_open	9	pending
 python	python/tests/test_ui.py	test_layout_and_data_kinds	9	pending
 python	python/tests/test_ui.py	test_layout_transition_props_use_wire_names	9	pending
-python	python/tests/test_ui.py	test_menu_handlers_add_their_names_once	8	pending
+python	python/tests/test_ui.py	test_menu_handlers_add_their_names_once	8	ported	a menu row is added once, beside the rows the node lists
 python	python/tests/test_ui.py	test_navigation_kinds	9	pending
-python	python/tests/test_ui.py	test_non_json_props_are_refused	8	pending
-python	python/tests/test_ui.py	test_none_props_and_children_are_dropped	8	pending
-python	python/tests/test_ui.py	test_rich_menu_entries_keep_handlers_once	8	pending
-python	python/tests/test_ui.py	test_snake_case_keywords_map_to_wire_names	8	pending
+python	python/tests/test_ui.py	test_non_json_props_are_refused	8	not applicable	props are typed JSONValue, so a value that is not JSON cannot be written, and the compiler refuses it
+python	python/tests/test_ui.py	test_none_props_and_children_are_dropped	8	ported	a nil prop is removed and a child that is not there is left out
+python	python/tests/test_ui.py	test_rich_menu_entries_keep_handlers_once	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
+python	python/tests/test_ui.py	test_snake_case_keywords_map_to_wire_names	8	not applicable	modifiers take SwiftUI's camelCase names, so no snake-case keyword exists to map
 python	python/tests/test_ui.py	test_text_as_string_or_spans	9	pending
 python	python/tests/test_ui.py	test_toast_sends_its_action_and_label	9	pending
 python	python/tests/test_ui.py	test_tuples_become_lists_and_kv_pairs	9	pending
-python	python/tests/test_ui.py	test_untyped_node	8	pending
+python	python/tests/test_ui.py	test_untyped_node	8	not applicable	a node's kind is a type, not a string, and prop(_:_:) sets a prop of a kind the SDK has, so no untyped node exists
 python	python/tests/test_ui.py	test_work_kinds_and_slots	9	pending
 python	python/tests/test_wire.py	test_absent_fields_are_omitted_and_null_kept_where_it_means_something	4	ported	absent fields are omitted and null is kept where it means something
 python	python/tests/test_wire.py	test_chunk_ids_are_base36_and_drawn_only_when_chunking	4	ported	an encoder numbers chunked messages in base 36 and short ones not at all
@@ -210,17 +210,17 @@ rust	rust/src/plain.rs	navigation_people_and_groups_read_as_text	11	pending
 rust	rust/src/plain.rs	panels_buttons_stats_and_rich_cells_read_as_text	11	pending
 rust	rust/src/plain.rs	shell_presentations_leave_success_unmarked	11	pending
 rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	8	ported	a render that throws keeps the last page's handlers
-rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	8	pending
+rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	8	ported	a page of many entries with one edited reconciles to that edit, its handlers following
 rust	rust/src/reconcile.rs	duplicate_child_errors_name_parent_and_key	5	ported	two siblings that derive one id refuse the view, naming the parent and the key
 rust	rust/src/reconcile.rs	integer_keys_derive_decimal_ids	5	ported	an integer key derives its id in decimal
 rust	rust/src/reconcile.rs	json_empty_luau_tables_are_empty_children	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	json_rejects_malformed_nodes_with_paths	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	json_rejects_unknown_regions_even_when_null	5	not applicable	the reconciler is given typed nodes and never reads a view from JSON
 rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	8	ported	a click and a double click whose acts carry values answer those values
-rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	8	pending
+rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	8	ported	reordered and inserted entries give what pages rendered afresh give
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
-rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	pending
-rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	pending
+rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	ported	a card's slotted nodes become keyed children, named by their ids
+rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	not applicable	a card's head is a title or a header closure, never both, and a prop named like a slot is replaced by the slot's id
 rust	rust/src/session.rs	doctest (module)	10	pending
 rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	pending
 rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	pending
@@ -263,7 +263,7 @@ rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restor
 rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	10	pending
 rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	ported	default surface listens and is kept
 rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	ported	duplicate ids reject the view and send nothing
-rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	8	pending
+rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	9	pending
 rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	ported	failed frame preserves view ops sequence and credit
 rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	pending
 rust	rust/tests/session.rs	gone_closes_the_surface	6	ported	gone closes the surface
@@ -276,34 +276,34 @@ rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	
 rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans font goes out in the open message
 rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	pending
 rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	pending
-rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	8	pending
+rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	9	pending
 typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
 typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
 typescript	typescript/test/jsx.test.tsx	TSX > <span> inside <text> builds styled spans	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > TSX and the ui builders build the same nodes	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > a fragment renders into main	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > a toast sends its action and label	9	pending
-typescript	typescript/test/jsx.test.tsx	TSX > click, double-click and menu handlers name their actions	8	pending
+typescript	typescript/test/jsx.test.tsx	TSX > click, double-click and menu handlers name their actions	8	ported	a click, a double click and a menu row name their acts in the node's actions
 typescript	typescript/test/jsx.test.tsx	TSX > code bars, folds and their hover cards go on the wire as given	9	pending
-typescript	typescript/test/jsx.test.tsx	TSX > components, fragments, arrays and skipped children	8	pending
-typescript	typescript/test/jsx.test.tsx	TSX > hold handlers add their names to actions.hold beside the menu	8	pending
+typescript	typescript/test/jsx.test.tsx	TSX > components, fragments, arrays and skipped children	8	not applicable	the result builder takes for, if and function calls where JSX takes components, fragments and arrays
+typescript	typescript/test/jsx.test.tsx	TSX > hold handlers add their names to actions.hold beside the menu	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
 typescript	typescript/test/jsx.test.tsx	TSX > html elements, handlers and derived ids make the protocol book form	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > intrinsic kinds take typed props; string children become text	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > json carries its value and open levels and prints pretty	9	pending
-typescript	typescript/test/jsx.test.tsx	TSX > keyed fragment components retain their children and text parts	8	pending
+typescript	typescript/test/jsx.test.tsx	TSX > keyed fragment components retain their children and text parts	8	not applicable	no JSX components exist, and a node keyed by id(_:) keeps its children by that key
 typescript	typescript/test/jsx.test.tsx	TSX > kind-specific props, agent statuses and picker reasons survive the builders	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their wire names	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	9	pending
-typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	8	pending
+typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	9	pending
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds and extended props go on the wire as typed	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	pending
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rich actions.menu rows keep their shape and onMenu adds only missing ids	8	pending
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rule ends and message avatars are slots	8	pending
-typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > a button with onClick asks for the click action	8	pending
-typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	8	pending
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rich actions.menu rows keep their shape and onMenu adds only missing ids	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rule ends and message avatars are slots	9	pending
+typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > a button with onClick asks for the click action	8	ported	a button with a click handler asks for the click action
+typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	9	pending
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > stats and rich table cells have plain fallbacks	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	pending
@@ -333,11 +333,11 @@ typescript	typescript/test/session.test.ts	helpers > ask returns the submit acti
 typescript	typescript/test/session.test.ts	helpers > ask without TSP is unsupported	11	pending
 typescript	typescript/test/session.test.ts	helpers > print outside Tern writes the plain text, or the fallback	11	pending
 typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	pending
-typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	pending
+typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	not applicable	a handler is data, an action, and cannot throw, so no handler error can reject a read
 typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape after the idle flush	10	pending
 typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	ported	an event no handler takes comes back as the program's session gives it
-typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	8	pending
-typescript	typescript/test/session.test.ts	input > handlers take their events; keys and other events reach the loop in order	8	pending
+typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	9	pending
+typescript	typescript/test/session.test.ts	input > handlers take their events; keys and other events reach the loop in order	8	ported	handlers take their events while keys and other events reach the loop in order
 typescript	typescript/test/session.test.ts	input > idle flushing waits for silence and preserves paste terminators	10	pending
 typescript	typescript/test/session.test.ts	input > named click and double-click match act plus value	8	ported	a click and a double click whose acts carry values answer those values
 typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	10	pending
