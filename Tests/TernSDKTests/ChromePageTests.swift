@@ -295,4 +295,26 @@ struct ChromePageTests {
     #expect(rendering.action(for: press("undo")) == "undone")
     #expect(rendering.action(for: press("redo")) == nil)
   }
+
+  @Test func `a toast's closure form sets its button and hands the press's value on`()
+    throws
+  {
+    let rendering = Page(
+      main: Toast<SampleAction>("Deleted").onAction("undo=3", label: "Undo") { event in
+        guard case .string(let value)? = event.value else { return "none" }
+        return SampleAction(stringLiteral: "undone-" + value)
+      }
+    ).render()
+    let bare = Page(main: Toast<SampleAction>("D").onAction("undo") { _ in "x" }).render()
+    let node = try #require(try ReconciledDocument(rendering.regions).regions.main)
+    let bareNode = try #require(try ReconciledDocument(bare.regions).regions.main)
+    #expect(node.props["action"] == .string("undo=3"))
+    #expect(node.props["label"] == .string("Undo"))
+    #expect(bareNode.props["action"] == .string("undo"))
+    #expect(bareNode.props["label"] == nil)
+    let press = RoutedEvent(
+      surface: nil, node: node.id,
+      event: .action(ActionEvent(surface: "s1", id: node.id, act: "undo", value: "3")))
+    #expect(rendering.action(for: press) == "undone-3")
+  }
 }

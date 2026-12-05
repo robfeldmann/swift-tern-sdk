@@ -1,4 +1,4 @@
-import TernWire
+public import TernWire
 
 /// A 24 px strip of `seg` children along an edge, usually in the dock (`status`).
 /// Children keep their order within a group: each goes in the left group, except a
@@ -92,6 +92,28 @@ public struct Toast<Action>: Element {
       element.set("action", act.rawValue)
       element.set("label", label)
       element.handle(.act(act), .send(action))
+    }
+  }
+
+  /// This toast with one button after its text, as the value form
+  /// sets it, which sends what `action` makes of the `action` event of `act` a press
+  /// sends: its value (a toast whose act is written `undo=3` sends `undo` with the value
+  /// `"3"`). It replaces the common `onAction(_:action:)` on a toast, which sets no
+  /// button.
+  public func onAction(
+    _ act: Act, label: String? = nil, action: @escaping (ActionEvent) -> Action
+  ) -> Self {
+    modified { element in
+      element.set("action", act.rawValue)
+      element.set("label", label)
+      element.handle(
+        .act(act),
+        .derive { event in
+          guard case .action(let payload) = event else {
+            return nil
+          }
+          return action(payload)
+        })
     }
   }
 }
