@@ -153,7 +153,13 @@ enum IdentityDerivation {
   /// The key of `node`, the child at `index`: its `key` prop, a string as it is and a
   /// number in decimal, or else the index.
   static func key(of node: Node, at index: Int) -> String {
-    switch node.props["key"] {
+    key(node.props["key"], at: index)
+  }
+
+  /// The key of the child at `index` whose `key` prop is `prop`: a string as it is and a
+  /// number in decimal, or else the index.
+  static func key(_ prop: JSONValue?, at index: Int) -> String {
+    switch prop {
     case .string(let key): key
     case .integer(let key): String(key)
     case .number(let key): decimal(key)
