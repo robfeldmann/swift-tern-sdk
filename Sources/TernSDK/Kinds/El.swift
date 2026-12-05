@@ -1,9 +1,5 @@
 import TernWire
 
-/// A node of the `el` kind, an HTML element: what ``El`` and ``ElInput`` share, its
-/// classes (`class`) and its attributes (`attrs`).
-public protocol HTMLElement: Element {}
-
 /// An HTML element of an allowed tag (`el`): its `tag`, the plain `text` drawn before
 /// its children, then its children, of any kinds.
 ///
@@ -14,7 +10,7 @@ public protocol HTMLElement: Element {}
 /// `text`, and a string after a child is a `span` of its own, so `p { "Runs: "; b { "b" } }`
 /// is a `p` whose text is `Runs: ` with a `b` after it. An element takes no spans: a
 /// styled run is a ``Text`` among its children (`p { Text(TextSpan("prod", .strong)) }`).
-public struct El<Action>: HTMLElement {
+public struct El<Action>: Element {
   /// This element, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
@@ -72,7 +68,7 @@ public struct El<Action>: HTMLElement {
 /// A checkbox or a radio (`el` of tag `input`): a control that flips when clicked, or when
 /// its `label` is, and sends `change`. It takes no focus and no keys, and holds no
 /// children and no text: put its label beside it inside a `label`.
-public struct ElInput<Action>: HTMLElement {
+public struct ElInput<Action>: Element {
   /// This control, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
@@ -122,7 +118,98 @@ public struct ElInput<Action>: HTMLElement {
   }
 }
 
-extension HTMLElement {
+extension El {
+  /// This element with the classes `names`, space-separated, for the program's style
+  /// sheets (`class`). Names starting `sf` are the terminal's, and it drops them.
+  public func `class`(_ names: String?) -> Self {
+    setting("class", names)
+  }
+
+  /// This element with the attribute `data-<name>` set to `value`, or removed when
+  /// `value` is nil (`attrs`). The terminal keeps it when `name` is lowercase ASCII
+  /// letters, digits, `-` or `_`, and owns `data-id`, `data-role`, `data-tone`,
+  /// `data-mark`, `data-href` and `data-scope`, which it never takes from here.
+  public func data(_ name: String, _ value: ElAttr?) -> Self {
+    modified { $0.setAttribute("data-" + name, value) }
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: String) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: Int) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: Double) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: Bool) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value`, or removed when
+  /// `value` is nil (`attrs`): `aria("live", "polite")`. The terminal owns `aria-label`,
+  /// which ``Element/accessibilityLabel(_:)`` sets, and `aria-checked`.
+  public func aria(_ name: String, _ value: ElAttr?) -> Self {
+    modified { $0.setAttribute("aria-" + name, value) }
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: String) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: Int) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: Double) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: Bool) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value`, or removed when `value` is
+  /// nil (`attrs`), for an attribute this SDK has no modifier for. The terminal sets only
+  /// the names its allowlist holds, `data-*`, `aria-*`, `role`, `colspan` and `rowspan`,
+  /// and ignores the rest.
+  public func attribute(_ name: String, _ value: ElAttr?) -> Self {
+    modified { $0.setAttribute(name, value) }
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: String) -> Self {
+    attribute(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: Int) -> Self {
+    attribute(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: Double) -> Self {
+    attribute(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: Bool) -> Self {
+    attribute(name, ElAttr(value))
+  }
+}
+
+extension ElInput {
   /// This element with the classes `names`, space-separated, for the program's style
   /// sheets (`class`). Names starting `sf` are the terminal's, and it drops them.
   public func `class`(_ names: String?) -> Self {
