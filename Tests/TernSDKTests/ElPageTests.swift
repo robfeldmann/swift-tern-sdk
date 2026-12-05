@@ -41,8 +41,8 @@ struct ElPageTests {
     (
       note.id("note"),
       div { "attributes from the allowlist" }
-        .data("count", ElAttr(count))
-        .data("open", ElAttr(open))
+        .data("count", count)
+        .data("open", open)
         .ariaRole("note")
         .aria("live", "polite")
         .id("attrs")
@@ -312,6 +312,34 @@ struct ElPageTests {
           surface: nil, node: "main.loose",
           event: .change(ChangeEvent(surface: "s1", id: "main.loose", checked: false))))
         == .loose(false))
+  }
+
+  @Test func `a flip without its checked state and a submit's other events send nothing`()
+  {
+    let element: El<FormAction> = form {
+      input(type: .checkbox).onChange { .loose($0) }.id("loose")
+      button { "Order" }.onSubmit { .order($0) }.id("go")
+    }
+    let rendering = Page(main: element).render()
+
+    #expect(
+      rendering.action(
+        for: RoutedEvent(
+          surface: nil, node: "main.loose",
+          event: .change(ChangeEvent(surface: "s1", id: "main.loose", checked: nil))))
+        == nil)
+    #expect(
+      rendering.action(
+        for: RoutedEvent(
+          surface: nil, node: "main.go",
+          event: .action(ActionEvent(surface: "s1", id: "main.go", act: "menu"))))
+        == nil)
+    #expect(
+      rendering.action(
+        for: RoutedEvent(
+          surface: nil, node: "main.go",
+          event: .select(ItemEvent(surface: "s1", id: "main.go", item: "x"))))
+        == nil)
   }
 
   @Test func `form values read a radio's pick, a lone box and a group of boxes`() {
