@@ -699,29 +699,32 @@ struct InputPageTests {
 
 /// What the handlers of the input page's kinds answer.
 private enum Reply: Equatable {
-  case flipped(Bool)
-  case moved(Double)
-  case spanned(ClosedRange<Double>)
-  case picked(String)
-  case opened(Bool)
   case cell(Int)
-  case focused
-  case edited(from: Int, to: Int, text: String, cursor: Int)
-  case undone
-  case sent(String)
   case cleared
-  case incremented
-  case decremented
   case day(DaySelection)
+  case decremented
+  case edited(from: Int, to: Int, text: String, cursor: Int)
+  case flipped(Bool)
+  case focused
+  case incremented
   case month(String)
+  case moved(Double)
+  case opened(Bool)
+  case picked(String)
   case preset(String)
+  case sent(String)
+  case spanned(ClosedRange<Double>)
   case tapped
+  case undone
 }
 
 /// Each handler of the input page's kinds gives its action for the event the reference
 /// says the terminal sends, and none for one it does not read.
 @Suite(.timeLimit(.minutes(1)))
 struct InputHandlerTests {
+  /// A `toggle` event with no field set.
+  private static let bare = ToggleEvent(surface: "s", id: "main")
+
   /// The action `element`'s handler gives for `event` on the page's root, if any.
   private static func reply(_ element: some Element<Reply>, _ event: Event) -> Reply? {
     Page(main: element).render().action(
@@ -732,8 +735,16 @@ struct InputHandlerTests {
     .change(ChangeEvent(surface: "s", id: "main", value: value))
   }
 
-  private static func toggle(collapsed: Bool? = nil, open: Bool? = nil) -> Event {
-    .toggle(ToggleEvent(surface: "s", id: "main", collapsed: collapsed, open: open))
+  private static func toggle(_ fields: ToggleEvent = bare) -> Event {
+    .toggle(fields)
+  }
+
+  private static func opened(_ isOpen: Bool) -> Event {
+    .toggle(ToggleEvent(surface: "s", id: "main", open: isOpen))
+  }
+
+  private static func collapsed(_ isCollapsed: Bool) -> Event {
+    .toggle(ToggleEvent(surface: "s", id: "main", collapsed: isCollapsed))
   }
 
   private static func act(_ act: String, _ value: JSONValue? = nil) -> Event {
@@ -746,7 +757,7 @@ struct InputHandlerTests {
     #expect(Self.reply(element, Self.change(.bool(false))) == .flipped(false))
     #expect(Self.reply(element, Self.change(.string("true"))) == nil)
     #expect(Self.reply(element, Self.change(nil)) == nil)
-    #expect(Self.reply(element, Self.toggle(open: true)) == nil)
+    #expect(Self.reply(element, Self.opened(true)) == nil)
   }
 
   @Test func `a slider gives its one value, whole or not`() {
@@ -779,9 +790,9 @@ struct InputHandlerTests {
       .onChange(Reply.picked).onToggle(Reply.opened)
     #expect(Self.reply(element, Self.change(.string("haiku"))) == .picked("haiku"))
     #expect(Self.reply(element, Self.change(.integer(3))) == nil)
-    #expect(Self.reply(element, Self.toggle(open: true)) == .opened(true))
-    #expect(Self.reply(element, Self.toggle(open: false)) == .opened(false))
-    #expect(Self.reply(element, Self.toggle(collapsed: true)) == nil)
+    #expect(Self.reply(element, Self.opened(true)) == .opened(true))
+    #expect(Self.reply(element, Self.opened(false)) == .opened(false))
+    #expect(Self.reply(element, Self.collapsed(true)) == nil)
     #expect(Self.reply(element, Self.toggle()) == nil)
   }
 
@@ -857,9 +868,9 @@ struct InputHandlerTests {
       Self.reply(element, Self.change(.string("2026-10-30"))) == .day(.day("2026-10-30")))
     #expect(
       Self.reply(element, Self.act("month", .string("2026-09"))) == .month("2026-09"))
-    #expect(Self.reply(element, Self.toggle(collapsed: false)) == .opened(true))
-    #expect(Self.reply(element, Self.toggle(collapsed: true)) == .opened(false))
-    #expect(Self.reply(element, Self.toggle(open: true)) == nil)
+    #expect(Self.reply(element, Self.collapsed(false)) == .opened(true))
+    #expect(Self.reply(element, Self.collapsed(true)) == .opened(false))
+    #expect(Self.reply(element, Self.opened(true)) == nil)
     #expect(Self.reply(element, Self.toggle()) == nil)
   }
 
