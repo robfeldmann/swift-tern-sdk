@@ -171,8 +171,9 @@ struct DataPageTests {
     let row = TableRow(
       "r",
       cells: [
-        "a": "literal", "b": "\(cpu)m", "c": pod, "d": pod[...], "e": [styled],
-        "f": styled, "g": Spans([styled]), "h": .badge("up"),
+        "a": "literal", "b": "\(cpu)m", "c": TableCell(pod), "d": TableCell(pod[...]),
+        "e": [styled],
+        "f": TableCell(styled), "g": TableCell(Spans([styled])), "h": .badge("up"),
         "i": .text("t", dot: .success),
       ])
 
