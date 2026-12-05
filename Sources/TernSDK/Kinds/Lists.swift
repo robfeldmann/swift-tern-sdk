@@ -423,25 +423,3 @@ public struct Menubar<Action>: Element {
     }
   }
 }
-
-extension Item {
-  /// Never available: the handler takes a value of the page's action type, not a closure.
-  @available(
-    *, unavailable,
-    message:
-      "a handler takes a value of the page's action type, not a closure, such as .onSelect(.open)"
-  )
-  public func onSelect(_ action: @escaping () -> Void) -> Self {
-    fatalError("unavailable: a closure is not a handler")
-  }
-
-  /// Never available: the handler takes a value of the page's action type, not a closure.
-  @available(
-    *, unavailable,
-    message:
-      "a handler takes a value of the page's action type, not a closure, such as .onActivate(.open)"
-  )
-  public func onActivate(_ action: @escaping () -> Void) -> Self {
-    fatalError("unavailable: a closure is not a handler")
-  }
-}
