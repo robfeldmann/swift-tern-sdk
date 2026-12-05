@@ -20,41 +20,7 @@ struct RenderTests {
     case refresh
     case rename
     case tab(String)
-    case wrap(Bool?)
-  }
-
-  /// The counter, a child feature's view.
-  static func counter(count: Int) -> some Element<CounterAction> {
-    Row {
-      Button("−", action: .decrement)
-      "\(count)"
-      Button("+", action: .increment).id("plus")
-    }
-  }
-
-  /// A page of the real kinds, with a handler of each sort and a mapped child.
-  static func page(showsCounter: Bool = true) -> Page<AppAction> {
-    Page(
-      main: Col {
-        Tabs([Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
-          .onSelect { .tab($0) }
-        Card("Build", meta: "2 min") {
-          Text("Done")
-            .onDoubleClick(.open("log"))
-            .onMenu("rename", label: "Rename", action: .rename)
-          if showsCounter {
-            counter(count: 3).map(AppAction.counter)
-          }
-        } end: {
-          Button("Refresh", action: .refresh).variant(.quiet).controlSize(.sm)
-        }
-        .status(.done)
-      },
-      dock: Row {
-        Button("Wrap")
-          .gestures(click: "wrap")
-          .onAction("wrap") { .wrap($0.checked) }
-      })
+    case wrap(checked: Bool)
   }
 
   /// The page's nodes as the wire carries them, written by hand.
@@ -66,11 +32,15 @@ struct RenderTests {
           id: "main.0", kind: "tabs",
           props: [
             "active": "files",
-            "items": [["id": "files", "label": "Files"], ["id": "logs", "label": "Logs"]],
+            "items": [
+              ["id": "files", "label": "Files"], ["id": "logs", "label": "Logs"],
+            ],
           ]),
         Node(
           id: "main.1", kind: "card",
-          props: ["end": "main.1.end", "head": "Build", "meta": "2 min", "status": "done"],
+          props: [
+            "end": "main.1.end", "head": "Build", "meta": "2 min", "status": "done",
+          ],
           children: [
             Node(
               id: "main.1.0", kind: "text",
@@ -103,8 +73,43 @@ struct RenderTests {
       id: "dock", kind: "row", props: ["gap": "sm"],
       children: [
         Node(
-          id: "dock.0", kind: "button", props: ["actions": ["click": "wrap"], "text": "Wrap"])
+          id: "dock.0", kind: "button",
+          props: ["actions": ["click": "wrap"], "text": "Wrap"])
       ]))
+
+  /// The counter, a child feature's view.
+  static func counter(count: Int) -> some Element<CounterAction> {
+    Row {
+      Button("−", action: .decrement)
+      "\(count)"
+      Button("+", action: .increment).id("plus")
+    }
+  }
+
+  /// A page of the real kinds, with a handler of each sort and a mapped child.
+  static func page(showsCounter: Bool = true) -> Page<AppAction> {
+    Page(
+      main: Col {
+        Tabs([Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
+          .onSelect { .tab($0) }
+        Card("Build", meta: "2 min") {
+          Text("Done")
+            .onDoubleClick(.open("log"))
+            .onMenu("rename", label: "Rename", action: .rename)
+          if showsCounter {
+            counter(count: 3).map(AppAction.counter)
+          }
+        } end: {
+          Button("Refresh", action: .refresh).variant(.quiet).controlSize(.sm)
+        }
+        .status(.done)
+      },
+      dock: Row {
+        Button("Wrap")
+          .gestures(click: "wrap")
+          .onAction("wrap") { .wrap(checked: $0.checked == true) }
+      })
+  }
 
   /// An event on the node `node`, as a session routes it.
   static func event(on node: String, _ event: Event) -> RoutedEvent {
@@ -112,8 +117,10 @@ struct RenderTests {
   }
 
   /// An `action` event of `act` on the node `node`.
-  static func action(on node: String, _ act: String, checked: Bool? = nil) -> RoutedEvent {
-    event(on: node, .action(ActionEvent(surface: "s1", id: node, act: act, checked: checked)))
+  static func action(on node: String, _ act: String, checked: Bool = false) -> RoutedEvent
+  {
+    event(
+      on: node, .action(ActionEvent(surface: "s1", id: node, act: act, checked: checked)))
   }
 
   @Test
@@ -133,7 +140,8 @@ struct RenderTests {
   }
 
   @Test
-  func `two renders of a page give the same regions, which reconcile to nothing`() throws {
+  func `two renders of a page give the same regions, which reconcile to nothing`() throws
+  {
     var reconciler = Reconciler(surface: "s1")
     _ = try reconciler.reconcile(Self.page().render().regions)
 
@@ -148,12 +156,15 @@ struct RenderTests {
     let rendering = Self.page().render()
     let item = ItemEvent(surface: "s1", id: "main.0", item: "logs")
 
-    #expect(rendering.action(for: Self.event(on: "main.0", .select(item))) == .tab("logs"))
-    #expect(rendering.action(for: Self.action(on: "main.1.0", "dblclick")) == .open("log"))
+    #expect(
+      rendering.action(for: Self.event(on: "main.0", .select(item))) == .tab("logs"))
+    #expect(
+      rendering.action(for: Self.action(on: "main.1.0", "dblclick")) == .open("log"))
     #expect(rendering.action(for: Self.action(on: "main.1.0", "rename")) == .rename)
     #expect(rendering.action(for: Self.action(on: "main.1.end", "click")) == .refresh)
     #expect(
-      rendering.action(for: Self.action(on: "dock.0", "wrap", checked: true)) == .wrap(true))
+      rendering.action(for: Self.action(on: "dock.0", "wrap", checked: true))
+        == .wrap(checked: true))
   }
 
   @Test
@@ -255,6 +266,21 @@ struct RenderTests {
     let page = Page<CounterAction>(main: Self.counter(count: 0)).map(AppAction.counter)
 
     #expect(
-      page.render().action(for: Self.action(on: "main.0", "click")) == .counter(.decrement))
+      page.render().action(for: Self.action(on: "main.0", "click"))
+        == .counter(.decrement))
+  }
+
+  @Test
+  func `a string of any sort among the children is a text child`() {
+    let name = "build.log"
+    let page = Page<AppAction>(
+      main: Row {
+        name
+        name.dropLast(4)
+      })
+
+    expectNoDifference(
+      page.render().regions.main?.children.map { $0.props["text"] },
+      ["build.log", "build"])
   }
 }
