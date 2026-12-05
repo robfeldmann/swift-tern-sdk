@@ -60,26 +60,22 @@ struct SpansTests {
       ["head": [["t": "Deploy", "s": "strong"], " 3 files"]])
   }
 
-  @Test func `one plain run in a spans prop is the bare string, and more stay a list`() {
+  @Test func `a spans prop goes out in the form it was written`() {
     let word = "Files"
-    let tabs = Tabs<SampleAction>(
-      [
-        Tab(word, id: "string"), Tab(TextSpan(word), id: "span"),
-        Tab([TextSpan(word)], id: "array"), Tab(Spans(TextSpan(word)), id: "spans"),
-        Tab([TextSpan(word), " list"], id: "runs"),
-        Tab([TextSpan(word, .strong)], id: "styled"),
-      ], selection: nil)
+    let count = 3
 
     expectNoDifference(
-      Self.props(tabs),
-      [
-        "items": [
-          ["id": "string", "label": "Files"], ["id": "span", "label": "Files"],
-          ["id": "array", "label": "Files"], ["id": "spans", "label": "Files"],
-          ["id": "runs", "label": ["Files", " list"]],
-          ["id": "styled", "label": [["t": "Files", "s": "strong"]]],
-        ]
-      ])
+      Self.props(Card(word, meta: "\(count) files") {}),
+      ["head": "Files", "meta": "3 files"])
+    expectNoDifference(
+      Self.props(Card(TextSpan(word), meta: ["+8 −1"]) {}),
+      ["head": ["Files"], "meta": ["+8 −1"]])
+    expectNoDifference(
+      Self.props(Card(Spans(TextSpan(word)), meta: [TextSpan(word)]) {}),
+      ["head": ["Files"], "meta": ["Files"]])
+    expectNoDifference(
+      Self.props(Card(TextSpan(word, .strong)) {}),
+      ["head": [["t": "Files", "s": "strong"]]])
   }
 
   @Test func `one citation is an object, more are a list`() {

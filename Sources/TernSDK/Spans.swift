@@ -5,8 +5,9 @@ import TernWire
 /// whose type is ``Spans``.
 ///
 /// `TextSpan("2 min", .muted)` is a span the wire carries as `{"t": "2 min", "s": "muted"}`;
-/// a span with no token, effect, link or citation is a plain run the wire carries as the
-/// string itself, however it is written: `" ago"`, `" of \(total)"` or `TextSpan(word)`.
+/// a span with no token, effect, link or citation is a plain run the wire carries, in a
+/// list of spans, as the string itself, however it is written: `" ago"`, `" of \(total)"` or
+/// `TextSpan(word)`.
 public struct TextSpan: ExpressibleByStringInterpolation, Hashable, PropValue, Sendable {
   /// The text (`t`).
   let text: String
@@ -198,9 +199,10 @@ public struct Citation: Hashable, PropValue, Sendable {
 }
 
 /// Text a prop takes as a string or as spans: `"Deploy"`, `"\(count) files"`, or
-/// `["Deploy ", TextSpan("prod", .strong)]`. The wire carries a string, or a list of strings
-/// and span objects. A kind takes it as `some SpansConvertible`, so a `String` or a
-/// `[TextSpan]` goes in as itself.
+/// `["Deploy ", TextSpan("prod", .strong)]`. It goes out in the form it was written: plain
+/// text as the string, and anything made of spans as a list of strings and span objects,
+/// even one plain run (`TextSpan("Files")` goes out as `["Files"]`). A kind takes it as
+/// `some SpansConvertible`, so a `String` or a `[TextSpan]` goes in as itself.
 public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation,
   Hashable, PropValue, Sendable, SpansConvertible
 {
@@ -209,16 +211,8 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
   /// The runs, when it is not.
   let runs: [TextSpan]
 
-  /// The string when it is plain text or one plain run, as `"Files"` and
-  /// `TextSpan("Files")` both go out; the list otherwise, however many plain runs it holds.
   var json: JSONValue {
-    if let plain {
-      return .string(plain)
-    }
-    if runs.count == 1, case .string(let text) = runs[0].json {
-      return .string(text)
-    }
-    return runs.json
+    plain.map(JSONValue.string) ?? runs.json
   }
 
   /// These spans.

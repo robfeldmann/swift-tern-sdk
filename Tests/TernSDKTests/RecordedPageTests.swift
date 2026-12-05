@@ -53,6 +53,26 @@ struct RecordedPageTests {
     }
   }
 
+  @Test
+  func `one plain run matches a recorded list of one string, and a string does not`()
+    throws
+  {
+    let page = try RecordedPage("text")
+
+    page.expect(node: "main.math.intro") { Text(TextSpan("Some formulas:")).id("intro") }
+    page.expect(node: "main.math.intro") {
+      Text([TextSpan("Some formulas:")]).id("intro")
+    }
+    #expect(!RecordedPage.same(["Some formulas:"], "Some formulas:"))
+    withKnownIssue {
+      page.expect(node: "main.math.intro") { Text("Some formulas:").id("intro") }
+    } matching: { issue in
+      let said = String(describing: issue)
+      return said.contains("main.math.intro: prop spans")
+        || said.contains("prop text is absent")
+    }
+  }
+
   @Test func `an object holding only its text is that text's string, and nothing wider`()
   {
     let plain: JSONValue = ["t": "Commits "]
