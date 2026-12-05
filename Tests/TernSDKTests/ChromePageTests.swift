@@ -7,10 +7,10 @@ extension KindCoverage {
   /// The chrome page's kinds: each written kind's sample, and the kinds not written yet.
   static var chrome: PageKinds {
     PageKinds(unwritten: []) {
-      Status {}
-      Seg("main")
-      Toast("Saved")
-      Overlay {}
+      Status { Seg("main") }.transparent()
+      Seg("main", icon: "branch", priority: 3)
+      Toast("Saved").ttl(2_000)
+      Overlay("Inspector", side: .right, size: .fraction(0.4)) {}
     }
   }
 }
@@ -47,6 +47,9 @@ struct ChromePageTests {
   }
 
   @Test func `a transparent status with an accessible name`() {
+    page.expect(screen: "status transparent") {
+      Text("The strip shows the view behind it.").id("body")
+    }
     page.expect(dock: "status transparent") {
       Status {
         Seg("main", icon: "branch", priority: 3).id("branch")
@@ -95,6 +98,7 @@ struct ChromePageTests {
   }
 
   @Test func `a modal centered overlay with an end and a foot`() {
+    page.expect(screen: "overlay center") { Text("Notes: 3 selected").id("body") }
     page.expect(layer: "overlay center") {
       Overlay(
         TextSpan("Remove 3 notes?", .strong), icon: "trash", meta: "in acme-api",
@@ -117,6 +121,11 @@ struct ChromePageTests {
   }
 
   @Test func `an overlay of each size`() {
+    for state in 0..<4 {
+      page.expect(screen: "overlay size", state: state) {
+        Text("The overlay size changes in turn.").id("body")
+      }
+    }
     let sizes: [(OverlaySize, String, String)] = [
       (.sm, "Small", "320 px wide"), (.md, "Medium", "480 px wide"),
       (.lg, "Large", "600 px wide"), (.full, "Full", "a panel covering the layer"),
@@ -129,6 +138,12 @@ struct ChromePageTests {
   }
 
   @Test func `an overlay at the top, the bottom and beside a node`() {
+    for state in 0..<5 {
+      page.expect(screen: "overlay anchor", state: state) {
+        Text("Anchors place the card in turn.").id("body")
+        Button("Target").variant(.quiet).id("target")
+      }
+    }
     page.expect(layer: "overlay anchor", state: 0) {
       Overlay("Top", anchor: .top, size: .sm) { Text("24 px from the top").id("body") }
         .id("top")
@@ -166,6 +181,11 @@ struct ChromePageTests {
   }
 
   @Test func `a modal sheet on the right`() {
+    for state in 0..<5 {
+      page.expect(screen: "overlay sheet", state: state) {
+        Text("Deployments: api-gateway, billing, search").id("body")
+      }
+    }
     page.expect(layer: "overlay sheet", state: 0) {
       Overlay("Inspector", side: .right, size: .lg) {
         Text("service: api-gateway").id("service")
@@ -236,5 +256,43 @@ struct ChromePageTests {
       }
       .modal().id("restart")
     }
+  }
+
+  @Test
+  func `a seg with no text and no icon holds children, and a priority may be a fraction`()
+    throws
+  {
+    let rendered = Page(
+      dock: Status<SampleAction> {
+        Seg { Text("m") }.id("bare")
+        Seg("a", priority: 2).id("whole")
+        Seg("b", priority: 2.5).id("half")
+      }
+    )
+    let strip = try #require(
+      ReconciledDocument(rendered.render().regions).regions.dock)
+    #expect(strip.children[0].props["priority"] == nil)
+    #expect(strip.children[0].children.count == 1)
+    #expect(strip.children[1].props["priority"] == .number(2))
+    #expect(strip.children[2].props["priority"] == .number(2.5))
+  }
+
+  @Test func `a toast sends its action and label`() throws {
+    let toast = Toast<SampleAction>("Deleted").ttl(3_000)
+      .onAction("undo", label: "Undo it", action: "undone")
+      .id("notice")
+    let rendering = Page(main: toast).render()
+    let node = try #require(try ReconciledDocument(rendering.regions).regions.main)
+    #expect(node.props["action"] == .string("undo"))
+    #expect(node.props["label"] == .string("Undo it"))
+    #expect(node.props["text"] == .string("Deleted"))
+    #expect(node.props["ttl"] == .integer(3_000))
+    func press(_ act: String) -> RoutedEvent {
+      RoutedEvent(
+        surface: nil, node: node.id,
+        event: .action(ActionEvent(surface: "s1", id: node.id, act: act)))
+    }
+    #expect(rendering.action(for: press("undo")) == "undone")
+    #expect(rendering.action(for: press("redo")) == nil)
   }
 }

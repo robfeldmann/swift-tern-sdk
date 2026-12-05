@@ -29,11 +29,12 @@ public struct Seg<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// A segment of `text` after `icon`, in group `side`, dropped before segments of
-  /// higher `priority` when the strip is narrow, with `content` between the icon and
-  /// the text. Plain text goes out as `text`, anything made of spans as `spans`.
+  /// higher `priority` (a number, `0` by default) when the strip is narrow, with
+  /// `content` between the icon and the text. Plain text goes out as `text`, anything
+  /// made of spans as `spans`.
   public init(
     _ text: some SpansConvertible, icon: IconName? = nil, side: SegSide? = nil,
-    priority: Int? = nil,
+    priority: Double? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>] = { [] }
   ) {
     self.init(icon: icon, side: side, priority: priority, content: content)
@@ -48,7 +49,7 @@ public struct Seg<Action>: Element {
   /// A segment of `icon` alone, in group `side`, dropped before segments of higher
   /// `priority` when the strip is narrow, with `content` after the icon.
   public init(
-    icon: IconName?, side: SegSide? = nil, priority: Int? = nil,
+    icon: IconName? = nil, side: SegSide? = nil, priority: Double? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>] = { [] }
   ) {
     anyElement = AnyElement(kind: "seg", children: content())
@@ -66,8 +67,8 @@ public struct Toast<Action>: Element {
   /// This toast, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
-  /// A notice saying `text`, with `sub` in mono after it: its first line only, at most 120
-  /// characters.
+  /// A notice saying `text`, with `sub` in mono after it: its first line only, at most
+  /// 120 characters.
   public init(_ text: String, sub: String? = nil) {
     anyElement = AnyElement(kind: "toast")
     anyElement.set("text", text)
@@ -78,6 +79,20 @@ public struct Toast<Action>: Element {
   /// which is 2.2 s for a success and 5.2 s for an info or an error.
   public func ttl(_ milliseconds: Int?) -> Self {
     setting("ttl", milliseconds)
+  }
+
+  /// This toast with one button after its text, which sends `action` when pressed
+  /// (`action` names `act`, `label` the button's text, else the act's name, labeled). The
+  /// toast then stays 6 s, and a press takes it down and sends an `action` event of `act`
+  /// on the toast, which this answers. The reference's page does not list this prop pair
+  /// or its event; Stencil's four SDKs send both. Of two handlers for one act, the later
+  /// wins; the props are the later call's.
+  public func onAction(_ act: Act, label: String? = nil, action: Action) -> Self {
+    modified { element in
+      element.set("action", act.rawValue)
+      element.set("label", label)
+      element.handle(.act(act), .send(action))
+    }
   }
 }
 
@@ -93,8 +108,8 @@ public struct Overlay<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// An overlay titled `head` after `icon`, then `meta` in muted text, at `anchor`
-  /// or docked to `side`, `size` wide (a docked one's width or height), holding `content` with `end` at the title row's right end and
-  /// `foot` in a footer bar.
+  /// or docked to `side`, `size` wide (a docked one's width or height), holding
+  /// `content` with `end` at the title row's right end and `foot` in a footer bar.
   public init(
     _ head: (any SpansConvertible)? = nil, icon: IconName? = nil,
     meta: (any SpansConvertible)? = nil, anchor: OverlayAnchor? = nil,
@@ -115,8 +130,8 @@ public struct Overlay<Action>: Element {
   }
 
   /// This overlay blocking the view under it, with a dim backdrop that takes the
-  /// pointer, when `modal` is true (`modal`). A modal overlay is closed by the program: it
-  /// never takes the keyboard.
+  /// pointer, when `modal` is true (`modal`). A modal overlay is closed by the program:
+  /// it never takes the keyboard.
   public func modal(_ modal: Bool = true) -> Self {
     setting("modal", modal)
   }

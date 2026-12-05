@@ -99,18 +99,19 @@ public struct OverlayVariant: NamedValue, PropValue {
   }
 }
 
-/// How large an `overlay` is (`size`): the card's width, or a sheet's width or a
-/// drawer's height.
+/// How large an `overlay` is (`size`): the card's width, or with a `side` a sheet's width
+/// or a drawer's height, each given below as the card's, the sheet's and the drawer's.
 public enum OverlaySize: Hashable, PropValue, Sendable {
   /// This fraction of the layer, in (0, 1], which only a docked overlay honors.
   case fraction(Double)
   /// A sheet filling the layer.
   case full
-  /// 720 px wide.
+  /// 720 px wide; a sheet 560 px wide, a drawer 75 % of the layer tall.
   case lg
-  /// 480 px wide, the default of an overlay not anchored to a node or caret.
+  /// 480 px wide, the default of an overlay not anchored to a node or caret; a sheet
+  /// 400 px wide, a drawer half the layer tall.
   case md
-  /// 320 px wide.
+  /// 320 px wide; a sheet 320 px wide, a drawer 33 % of the layer tall.
   case sm
 
   var json: JSONValue {
