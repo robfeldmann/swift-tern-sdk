@@ -94,6 +94,8 @@ What a handler sends is the program's `Action`. A handler is never stored in a n
 
 - A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so a closure handler added later is a new overload of the modifier and not a second trailing closure beside `content`.
 
+- A closure given where an action belongs (`.onClick { … }`, `Button("Save") { … }`) is a build error that says so, until closures arrive: `ClosureHandlers.swift` declares an unavailable closure overload of each handler that takes an action and has no other overload. A new handler of that kind adds one, with a case in `Tests/BuildFailures/`.
+
 - Every kind already takes `onClick`, `onDoubleClick`, `onMenu(_:label:action:)`, `onHold(_:label:action:)` and `onAction(_:action:)` (`Modifiers.swift`). A kind adds a modifier for each event of its own the reference lists: `on<Event>` named as SwiftUI names it where it has one (`onSelect`, `onChange`, `onToggle`, `onSubmit`).
 
 - An event that carries a value takes a function from that value to an action, built with `.derive`: the closure gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other. `Tabs.onSelect` is the pattern:
