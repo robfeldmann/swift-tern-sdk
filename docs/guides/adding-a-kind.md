@@ -10,10 +10,11 @@ description: How a kind of the reference becomes a type of TernSDK, its props mo
 ## The type
 
 1. Declare `public struct <Kind><Action>: Element` with one stored property, `public var anyElement: AnyElement<Action>`. Nothing else is stored: every prop, child and handler lives in `anyElement`.
-2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id (`Card`'s `head` and `end`). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out.
+2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id (`Card`'s `head` and `end`). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out. A slot's child is keyed by its slot's name, so the slot names are keys the kind's children may not take, and the type's documentation comment lists them (`Card`: `end` and `head`; see [Ids](#ids)).
 3. Give the initializer the prop the kind cannot go without (a button's label, a text's string) as an unlabeled first argument, and every other prop a label SwiftUI uses for the same thing (`alignment:`, `spacing:`) or the reference's name.
 4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `hidden`, `frame`) is already a modifier on `Element` in `Modifiers.swift`.
-5. A prop whose values are a closed list of names is a `NamedValue` in `PropValues.swift`, with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A set of values several kinds share is one type, and a kind added later adds the values its page lists to it (`WorkStatus` serves `card`, `tool`, `agent` and `trace`).
+5. A prop takes a type that conforms to `PropValue`, the module's internal protocol of a value as the wire carries it (`json`): `Bool`, `Double`, `Int`, `String`, `JSONValue` and an array of these already do. A prop whose values are a closed list of names is a `NamedValue` in `PropValues.swift` that also conforms to `PropValue` (`struct Tone: NamedValue, PropValue`), with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A set of values several kinds share is one type, and a kind added later adds the values its page lists to it (`WorkStatus` serves `card`, `tool`, `agent` and `trace`).
+6. A prop value is plain data: every public prop-value type is `Hashable` and `Sendable` (`NamedValue` refines both; `Basis`, `Extent`, `MenuItem` and `Tab` declare them), so a program can compare, keep and send the values it builds a view from. Only nodes, pages, the rendering and the handler table promise nothing ([What no kind promises](#what-no-kind-promises)).
 
 Every public declaration has a documentation comment that names the prop or kind it sets in backticks, in the protocol's terms.
 
@@ -28,6 +29,7 @@ What a handler sends is the program's `Action`. A handler is never stored in a n
 - An event that carries a value takes a function from that value to an action (`Tabs.onSelect { .tab($0) }`), written with `modified { $0.handle(.event(<event>), .derive { … }) }`.
 - Of two handlers on one node for the same event, the later wins: a kind's own `action:` is a handler given first, so a modifier after it replaces it. Each handler modifier says so in its documentation comment.
 - The acts the terminal runs itself never reach a handler of the `action` event: `copy`, `open` and `zoom` send no event, and `toggle`, `select` and `activate` send events of their own names (the table in `protocol/input.md`). A modifier that answers one of these names answers its own event, as `Tabs.onSelect` answers `select`.
+- Some events name another node than the one a reader expects, and a handler answers the event on the node it names. A `list`'s `select` and `activate` carry the list's id, with the item in `item` (`protocol/input.md`, "Pointer actions"), as a `table`'s carry the table's, so their handler is a modifier of `List` or `Table`, never of an item or a row. A kind whose events work this way says so in the documentation comment of its handler modifier.
 
 ## Ids
 
@@ -46,6 +48,8 @@ No kind conforms to `Codable`, `Equatable`, `Hashable` or `Sendable`, and nothin
 ## Text among children
 
 A string among a node's children is a `text` child. `ElementBuilder` takes it as `some StringProtocol`, never as `String`: with a concrete `String` overload, a misspelled action in a container's handler modifier is reported on a correct node higher in the page, as a conversion to `String`, on Swift 6.3 and 6.4.
+
+Text made of styled spans (the `text` kind's `spans`) is not written yet: this release has no `Span` type, and `Text` takes a plain string (`text`). The pick writes it as the sketch did, a `Text` of `Span` values (`Text(Span("2 min", .muted), Span(" ago"))`), and a kind that holds spans (a `kv` item's value, a table cell) takes them the same way.
 
 ## Its test
 
