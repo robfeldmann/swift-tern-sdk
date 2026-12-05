@@ -36,11 +36,13 @@ No fixture holds a real program's chunked message: the elements recordings are s
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6     |
 | `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3 |
-| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                                                          |
-| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                                                     |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` and `TernCore` for x86_64 and aarch64 musl, no test                                           |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` and `TernCore` for WASI and for Embedded Swift, then `scripts/embedded-client` linked, no test        |
 | `iOS`              | `scripts/build-ios.sh`: `TernWire` and `TernCore` for an iOS device and the iOS Simulator, on macOS with Xcode 26.6, no test              |
 
 `scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
+
+`scripts/build-wasm.sh` builds both modules with the WebAssembly SDK, then with the embedded SDK of the same bundle (its id is the bundle's with `-embedded` after it), then `scripts/embedded-client` for the embedded SDK in release. A library build links nothing, and Embedded Swift compiles generic code in the program that uses it, so only a program shows what must be linked: the client parses JSON, reads a message, reconciles a view and runs a `ProgramSession` through its `hello`, and links `swiftUnicodeDataTables`, without which `String`'s comparison and hashing leave symbols undefined. The client is a package of its own, outside the root package, and is never run. Embedded Swift takes no key path, so `TernWire` and `TernCore` pass none, which `ImportBoundaryTests` holds on every platform.
 
 `scripts/build-ios.sh` builds with `swift build --triple arm64-apple-ios26.0` (and `arm64-apple-ios26.0-simulator`) against the SDK that `xcrun` names, in a scratch folder for each, so it needs no signing identity and no simulator runtime. The macOS 26 runner image holds the iOS 26.5 SDKs and Simulator SDKs of Xcode 26.6 ([the image's software list](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)). `mise run build-ios` runs the script on a Mac and does nothing elsewhere, so `mise run check` still passes in the Linux guest. `Examples/core-example` is not built for iOS: it starts `stty` through `Process`, which iOS lacks.
 
@@ -62,5 +64,5 @@ A suite's `.timeLimit` counts a test's wait behind the other tests as well as it
 ## What nothing proves
 
 - iOS: no test runs there. Three tests use exit tests (`#expect(processExitsWith:)` in `JSONValueTests`, `ReconcilerDepthTests` and `ProgramSessionDepthTests`), which iOS does not offer, so the test targets do not compile for it; the builds prove that the library targets compile.
-- The static Linux SDK and WebAssembly builds run no test: they prove that `TernWire` compiles.
+- The static Linux SDK and WebAssembly builds run no test: they prove that `TernWire` and `TernCore` compile, and for Embedded Swift that a program using them links. Nothing runs the linked program, and no Embedded target but WebAssembly is built.
 - Swift 6.4 on Windows: the guest and the runner both use the floor's Swift 6.3.3.

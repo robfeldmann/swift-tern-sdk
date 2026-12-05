@@ -24,7 +24,7 @@ build() {
     echo "error: this Xcode has no $sdk_name SDK (install its iOS platform): $sdk" >&2
     return 1
   fi
-  # TernCore depends on TernWire, so one build of it compiles both.
+  # Each target is named, so a failure says which one it is in.
   for target in TernWire TernCore; do
     echo "▶ $target for $label ($triple)"
     swift build --triple "$triple" --sdk "$sdk" --scratch-path "$scratch" \

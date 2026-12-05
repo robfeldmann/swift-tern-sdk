@@ -147,8 +147,9 @@ jobs:
         with:
           swift-version: ${{ env.SWIFT_VERSION }}
 
-      # No test runs: the build proves that the wire and the reconciler compile for WASI.
-      - name: Build TernWire and TernCore for WebAssembly
+      # No test runs: the build proves that the wire and the reconciler compile for WASI
+      # and for Embedded Swift, and that a program using them links for Embedded Swift.
+      - name: Build TernWire and TernCore for WebAssembly and Embedded Swift
         run: scripts/build-wasm.sh "$SWIFT_VERSION"
 
   ios:
