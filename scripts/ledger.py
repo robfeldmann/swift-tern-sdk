@@ -94,6 +94,7 @@ RUST_TEST_SLICES = {
     ("rust/tests/session.rs", "recording_logs_both_directions"): 10,  # asserts the recording file
     ("rust/tests/session.rs", "short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks"): 10,  # asserts polls with deadlines and a key
     ("rust/tests/session.rs", "silence_times_out_and_restores_the_tty"): 10,  # asserts a timer and the tty restored
+    ("rust/tests/session.rs", "table_row_actions_route_with_the_row_as_item"): 8,  # maps a row's item to a message
 }
 
 RUST_ROOTS = ["rust/src", "rust/tests", "rust/examples"]

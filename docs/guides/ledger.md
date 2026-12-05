@@ -75,7 +75,7 @@ A Rust test that pins two layers takes the later one, the one its Swift test nee
 | `slotted_nodes_become_keyed_children_sent_by_id`            | `a view already arranged comes through with its ids`                     |
 | `text_after_a_slotted_head_drops_the_child`                 | `a string prop with no child to name stays as the view gave it`          |
 
-Every test of the Rust session that waits for a later slice, either because the value does not decide it or because it also asserts the tty, the environment, a key, a timer or the recording file (slice 10):
+Every test of the Rust session that waits for a later slice, either because the value does not decide it or because it also asserts the tty, the environment, a key, a timer or the recording file (slice 10), or because it needs the core of a view (slice 8):
 
 | Rust test                                                             | Slice | Why                                                                                  |
 | --------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------ |
@@ -96,6 +96,7 @@ Every test of the Rust session that waits for a later slice, either because the 
 | `recording_logs_both_directions`                                      | 10    | it asserts the recording file                                                        |
 | `short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks`   | 10    | it asserts polls with deadlines and a key                                            |
 | `silence_times_out_and_restores_the_tty`                              | 10    | it asserts a timer and the tty restored                                              |
+| `table_row_actions_route_with_the_row_as_item`                        | 8     | it maps a row's item to a message, through `PageSession`, `Page` and `onAction`      |
 
 For every port, the value's half of a session test that waits for a later slice is a Swift test of `ProgramSession`'s suites whose documentation comment names the port test, and it closes no line.
 

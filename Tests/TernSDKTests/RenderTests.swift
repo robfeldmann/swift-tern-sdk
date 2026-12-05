@@ -710,24 +710,27 @@ struct RenderTests {
     #expect(named.action(for: Self.action(on: "main", "retry")) == .retry)
   }
 
-  /// Follows the Rust SDK, whose later handler of an act wins the route: the later of two
-  /// handlers that give a row for one act to one menu wins whole, its row with its
-  /// action, and a row of the other menu is its own.
+  /// Follows the Rust SDK, whose later handler of an act wins the route and which never
+  /// moves a row: of handlers that give a row for one act to one menu, the last one's row
+  /// replaces the first's in its place, with its action, and the other menu's rows are
+  /// its own.
   @Test
   func `of two handlers for one act the later wins, row and action`() {
     let rendering = Page<AppAction>(
       main: Text("x")
         .onMenu("go", label: "First", action: .refresh)
+        .onMenu("stay", action: .retry)
         .onMenu("go", label: "Second", action: .rename)
         .onHold("go", label: "Held", action: .retry)
+        .onHold("stay", action: .retry)
         .onHold("go", label: "Holding", action: .open("held"))
     ).render()
 
     expectNoDifference(
       rendering.regions.main?.props["actions"],
       [
-        "hold": [["id": "go", "label": "Holding"]],
-        "menu": [["id": "go", "label": "Second"]],
+        "hold": [["id": "go", "label": "Holding"], "stay"],
+        "menu": [["id": "go", "label": "Second"], "stay"],
       ])
     #expect(rendering.action(for: Self.action(on: "main", "go")) == .open("held"))
   }

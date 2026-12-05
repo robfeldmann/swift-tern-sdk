@@ -276,7 +276,7 @@ rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	
 rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans font goes out in the open message
 rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	pending
 rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	pending
-rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	6	ported	an action event's item reaches the action its handler makes
+rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	8	ported	an action event's item reaches the action its handler makes
 typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
 typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
 typescript	typescript/test/jsx.test.tsx	TSX > <span> inside <text> builds styled spans	9	pending
