@@ -1,6 +1,6 @@
 ---
 type: guide
-description: How a kind of the reference becomes a type of TernSDK, where each page's kinds live, the spans and shared values they take, their handlers kept beside the nodes, and the test that compares a page with its recording
+description: How a kind of the reference becomes a type of TernSDK, where each page's kinds live, the spans, keys and shared values they take, their handlers kept beside the nodes, and the test that compares a page with its recording
 ---
 
 # Adding a kind
