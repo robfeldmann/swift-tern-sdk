@@ -115,10 +115,12 @@ extension Element {
   }
 
   /// This node's pointer actions (`actions`): the act a click sends, the act a double
-  /// click sends, and the rows of its right-click menu, which the terminal follows with
-  /// Copy. A handler adds what it needs to these, and what is given here wins.
+  /// click sends, the rows of its right-click menu, which the terminal follows with Copy,
+  /// and the rows of its hold menu, which a long press on a touch screen offers and a
+  /// desktop ignores. A handler adds what it needs to these, and what is given here wins.
   public func gestures(
-    click: Act? = nil, doubleClick: Act? = nil, menu: [MenuItem] = []
+    click: Act? = nil, doubleClick: Act? = nil, menu: [MenuItem] = [],
+    hold: [MenuItem] = []
   ) -> Self {
     modified { element in
       var actions: [String: JSONValue] = [:]
@@ -130,6 +132,9 @@ extension Element {
         doubleClick.map { .string($0.rawValue) } ?? actions["dblclick"]
       if !menu.isEmpty {
         actions["menu"] = .array(menu.map { $0.json })
+      }
+      if !hold.isEmpty {
+        actions["hold"] = .array(hold.map { $0.json })
       }
       element.props["actions"] = actions.isEmpty ? nil : .object(actions)
     }
@@ -170,6 +175,17 @@ extension Element {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
     return modified { $0.handle(.menu(act, row), .send(action)) }
+  }
+
+  /// This node sending `action` when the row of its hold menu that runs `act` is chosen,
+  /// the menu a long press on a touch screen offers (`actions.hold`); the row, labeled
+  /// `label` or else with the act, is added to `actions.hold` unless a row runs it
+  /// already, and `actions.menu` is left as it is. Of two handlers on one node for the
+  /// same act, the later wins, whether given by `onMenu`, `onAction` or this.
+  public func onHold(_ act: Act, label: String? = nil, action: Action) -> Self {
+    let row =
+      label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
+    return modified { $0.handle(.hold(act, row), .send(action)) }
   }
 
   /// This node sending `action` when the terminal sends an `action` event of `act` on it,

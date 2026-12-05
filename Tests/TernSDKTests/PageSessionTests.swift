@@ -22,6 +22,7 @@ struct PageSessionTests {
     case rename
     case retry
     case tab(String)
+    case values([String: JSONValue])
     case wrap(checked: Bool)
   }
 
@@ -182,6 +183,60 @@ struct PageSessionTests {
         .action(.refresh, node: "main.1.end"),
         .action(.retry, node: "dock.0"),
         .action(.wrap(checked: true), node: "dock.1"),
+      ])
+  }
+
+  /// Follows the TypeScript SDK's test that handlers take their events and that keys and
+  /// other events reach the loop in order: a click, a menu row and a hold row, and a form's
+  /// values, between the bytes of two keys and an event no handler takes.
+  @Test
+  func `handlers take their events while keys and other events reach the loop in order`()
+    throws
+  {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    let page = Page<AppAction>(
+      main: Col {
+        Button("Go")
+          .onClick(.log("go"))
+          .onMenu("rerun", action: .rename)
+          .onHold("copy", action: .retry)
+        Button("Pick")
+          .gestures(click: "pick")
+          .onAction("pick") { .values($0.values) }
+      })
+
+    let frame = Self.frames(try session.render(page, on: surface))
+    let added = frame.flatMap(\.operations).compactMap { operation -> Node? in
+      if case .add(_, _, _, let node) = operation { node } else { nil }
+    }
+    expectNoDifference(
+      added.first?.children.first?.props["actions"],
+      ["click": "click", "hold": ["copy"], "menu": ["rerun"]])
+
+    let response = session.read(
+      Array("a".utf8)
+        + Self.act("click", on: "main.0", #","values":{"size":"l"}"#)
+        + Self.act("rerun", on: "main.0")
+        + Self.act("copy", on: "main.0")
+        + Self.act("other", on: "main.0")
+        + Self.act("pick", on: "main.1", #","values":{"size":"l","n":2}"#)
+        + Array("b".utf8))
+
+    expectNoDifference(
+      Self.seen(response),
+      [
+        .input(.bytes(Array("a".utf8))),
+        .action(.log("go"), node: "main.0"),
+        .action(.rename, node: "main.0"),
+        .action(.retry, node: "main.0"),
+        .input(
+          .event(
+            RoutedEvent(
+              surface: surface, node: "main.0",
+              event: .action(ActionEvent(surface: "s1", id: "main.0", act: "other"))))),
+        .action(.values(["size": "l", "n": 2]), node: "main.1"),
+        .input(.bytes(Array("b".utf8))),
       ])
   }
 
