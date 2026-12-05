@@ -194,7 +194,8 @@ public struct ControlSize: NamedValue, PropValue {
 }
 
 /// The state of a piece of work (`status`), drawn as a `card`'s chip and as the glyph and
-/// tint of a `tool`, `agent` or `trace`; each kind's page lists the states it draws.
+/// tint of a `tool` or a `trace`; each kind's page lists the states it draws. An `agent`'s
+/// states are its own.
 public struct WorkStatus: NamedValue, PropValue {
   /// Waiting for the person's approval: a `tool` draws its approval panel; a `card`
   /// shows no chip.
