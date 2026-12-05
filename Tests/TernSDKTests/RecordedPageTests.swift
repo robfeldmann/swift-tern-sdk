@@ -1,3 +1,4 @@
+import TernCore
 import TernSDK
 import TernWire
 import Testing
@@ -83,6 +84,28 @@ struct RecordedPageTests {
     #expect(!RecordedPage.same(["t": "Commits ", "s": "muted"], "Commits "))
     #expect(!RecordedPage.same("Commits ", ["t": "Commits ", "s": "muted"]))
     #expect(!RecordedPage.same(["text": "Commits "], "Commits "))
+  }
+
+  @Test(arguments: [
+    "chrome", "data", "el", "input", "layout", "lists", "motion", "text", "work",
+  ])
+  func `a prop a later frame sets to null is gone from the replayed node`(
+    page name: String
+  ) throws {
+    let page = try RecordedPage(name)
+
+    var nulls: Set<String> = []
+    for state in page.states {
+      let regions = state.regions
+      var pending = [regions.main, regions.dock, regions.layer].compactMap(\.self)
+      while let node = pending.popLast() {
+        for (prop, value) in node.props where value == .null {
+          nulls.insert("\(node.id).\(prop)")
+        }
+        pending.append(contentsOf: node.children)
+      }
+    }
+    #expect(nulls.isEmpty, "\(nulls.sorted().prefix(5))")
   }
 
   @Test func `a screen the recording lacks names its screens, a node its neighbours`()

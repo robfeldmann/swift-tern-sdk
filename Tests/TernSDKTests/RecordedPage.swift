@@ -427,7 +427,12 @@ extension RecordedPage {
     case .set(let id, let props):
       try change(id, in: &regions) { node in
         for (name, value) in props {
-          node.props[name] = value == .null ? nil : value
+          // `JSONValue` takes a nil literal as `null`, so the removal is written out.
+          if value == .null {
+            node.props[name] = nil
+          } else {
+            node.props[name] = value
+          }
         }
       }
     case .text(let id, let mode, let text):
