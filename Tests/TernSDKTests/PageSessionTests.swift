@@ -16,6 +16,7 @@ struct PageSessionTests {
   /// What the page sends.
   enum AppAction: Equatable {
     case counter(CounterAction)
+    case item(String)
     case log(String)
     case open
     case refresh
@@ -150,6 +151,30 @@ struct PageSessionTests {
     expectNoDifference(added.map(\.1), [regions.main, regions.dock].compactMap(\.self))
   }
 
+  /// A `null` prop is never sent, so a prop a page sent and the next one drops is deleted
+  /// by a `set` of it to `null`, which the protocol reads as a deletion.
+  @Test
+  func `a prop a page sent and the next drops is deleted by a null in the next frame`()
+    throws
+  {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+
+    let first = Self.frames(
+      try session.render(Page(main: Text("x").tone(.accent).prop("hint", 1)), on: surface)
+    )
+    let second = Self.frames(
+      try session.render(Page(main: Text("x").prop("hint", nil)), on: surface))
+    let sent = first.flatMap(\.operations).compactMap { operation -> Node? in
+      if case .add(_, _, _, let node) = operation { node } else { nil }
+    }
+
+    expectNoDifference(sent.first?.props, ["text": "x", "tone": "accent", "hint": 1])
+    expectNoDifference(
+      second.flatMap(\.operations),
+      [.set(id: "main", props: ["tone": .null, "hint": .null])])
+  }
+
   // MARK: Handled events
 
   @Test
@@ -188,7 +213,8 @@ struct PageSessionTests {
 
   /// Follows the TypeScript SDK's test that handlers take their events and that keys and
   /// other events reach the loop in order: a click, a menu row and a hold row, and a form's
-  /// values, between the bytes of two keys and an event no handler takes.
+  /// values, between the bytes of two keys and an event no handler takes. The bytes are
+  /// asserted as they come; the keys' names wait for slice 10.
   @Test
   func `handlers take their events while keys and other events reach the loop in order`()
     throws
@@ -316,6 +342,27 @@ struct PageSessionTests {
         + Self.act("sort", on: "main.0", #","value":{"col":"name"}"#))
 
     #expect(Self.actions(response) == [.log("name"), nil])
+  }
+
+  /// Follows the Rust test that table row actions route with the row as the item, on a
+  /// `Text` keyed `jobs`, since no `Table` is built yet: the event's `item` reaches the
+  /// action, and an event without one leaves it to the closure.
+  @Test
+  func `an action event's item reaches the action its handler makes`() throws {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(
+      Page(
+        main: Col {
+          Text("jobs").id("jobs").onAction("retry") { .item($0.item ?? "") }
+        }),
+      on: surface)
+
+    let response = session.read(
+      Self.act("retry", on: "main.jobs", #","item":"r7""#)
+        + Self.act("retry", on: "main.jobs"))
+
+    #expect(Self.actions(response) == [.item("r7"), .item("")])
   }
 
   // MARK: Unhandled events

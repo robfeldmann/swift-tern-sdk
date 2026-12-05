@@ -117,8 +117,9 @@ struct NodeHandlers<Action> {
 
   /// The handlers of a node whose props are `props`, adding to its `actions` what they
   /// need: `click` and `dblclick` set to their own names when the node names none, and
-  /// each menu and hold row not listed. A node's own `actions` win, and an `actions`
-  /// that is not an object is left as it is.
+  /// each menu and hold row not listed, of the later handler when two give a row for one
+  /// act to the same menu, as the later one's action is the one sent. A node's own
+  /// `actions` win, and an `actions` that is not an object is left as it is.
   init(_ handlers: [Handler<Action>], mergingInto props: inout [String: JSONValue]) {
     var actions: [String: JSONValue]
     var merges = true
@@ -131,7 +132,7 @@ struct NodeHandlers<Action> {
     }
     entries = []
     entries.reserveCapacity(handlers.count)
-    for handler in handlers {
+    for (index, handler) in handlers.enumerated() {
       let route: Route
       switch handler.trigger {
       case .click:
@@ -139,10 +140,26 @@ struct NodeHandlers<Action> {
       case .doubleClick:
         route = .act(Self.gesture("dblclick", in: &actions))
       case .menu(let act, let row):
-        Self.list(row, running: act.rawValue, under: "menu", in: &actions)
+        let later = handlers[(index + 1)...].contains {
+          guard case .menu(let other, _) = $0.trigger else {
+            return false
+          }
+          return other.rawValue.utf8.elementsEqual(act.rawValue.utf8)
+        }
+        if !later {
+          Self.list(row, running: act.rawValue, under: "menu", in: &actions)
+        }
         route = .act(act.rawValue)
       case .hold(let act, let row):
-        Self.list(row, running: act.rawValue, under: "hold", in: &actions)
+        let later = handlers[(index + 1)...].contains {
+          guard case .hold(let other, _) = $0.trigger else {
+            return false
+          }
+          return other.rawValue.utf8.elementsEqual(act.rawValue.utf8)
+        }
+        if !later {
+          Self.list(row, running: act.rawValue, under: "hold", in: &actions)
+        }
         route = .act(act.rawValue)
       case .act(let act):
         route = .act(act.rawValue)

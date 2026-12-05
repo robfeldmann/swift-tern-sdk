@@ -617,7 +617,9 @@ struct RenderTests {
   /// Follows Go's `TestOnMenuKeepsRichEntries`, the Python test that rich menu entries
   /// keep their handlers once and the TypeScript SDK's test that rich `actions.menu` rows
   /// keep their shape. A row of the shape `MenuItem` writes (an id, a label, an icon) is
-  /// all the Swift side gives; the others' `keys` has no member of `MenuItem`.
+  /// one shape; the ports' own rows, given by `prop(_:_:)` (the TypeScript and Python
+  /// SDKs' `id`, `icon` and `keys`, Go's `id` and `icon` with no label), are others, and
+  /// each stays as given when a handler names its act.
   @Test
   func `a menu row of its own shape is kept, and a handler adds only the acts it lacks`()
   {
@@ -628,12 +630,37 @@ struct RenderTests {
         .onMenu("open", action: .open("log"))
         .onMenu("trash", action: .rename)
     ).render()
+    let ports = Page<AppAction>(
+      main: Text("deploy.log")
+        .prop(
+          "actions",
+          [
+            "menu": [
+              ["id": "open", "icon": "file", "keys": "ctrl+o"],
+              ["id": "copy", "icon": "copy"],
+            ]
+          ]
+        )
+        .onMenu("open", action: .open("log"))
+        .onMenu("copy", label: "Copy", action: .refresh)
+        .onMenu("trash", action: .rename)
+    ).render()
 
     expectNoDifference(
       rendering.regions.main?.props["actions"],
       ["menu": [["icon": "file", "id": "open", "label": "Open"], "-", "trash"]])
+    expectNoDifference(
+      ports.regions.main?.props["actions"],
+      [
+        "menu": [
+          ["id": "open", "icon": "file", "keys": "ctrl+o"],
+          ["id": "copy", "icon": "copy"],
+          "trash",
+        ]
+      ])
     #expect(rendering.action(for: Self.action(on: "main", "trash")) == .rename)
     #expect(rendering.action(for: Self.action(on: "main", "open")) == .open("log"))
+    #expect(ports.action(for: Self.action(on: "main", "copy")) == .refresh)
   }
 
   /// Follows Go's `TestOnHoldAddsNamesBesideMenu`, the Python test that hold handlers
@@ -654,6 +681,12 @@ struct RenderTests {
         .onHold("copy", action: .refresh)
         .onHold("retry", action: .retry)
     ).render()
+    let ports = Page<AppAction>(
+      main: Text("x")
+        .prop("actions", ["hold": [["id": "copy", "icon": "copy", "keys": "c"]]])
+        .onHold("copy", action: .refresh)
+        .onHold("retry", action: .retry)
+    ).render()
     let alone = Page<AppAction>(
       main: Text("x").onHold("retry", label: "Retry", action: .retry)
     )
@@ -671,7 +704,32 @@ struct RenderTests {
     expectNoDifference(
       alone.regions.main?.props["actions"],
       ["hold": [["id": "retry", "label": "Retry"]]])
+    expectNoDifference(
+      ports.regions.main?.props["actions"],
+      ["hold": [["id": "copy", "icon": "copy", "keys": "c"], "retry"]])
     #expect(named.action(for: Self.action(on: "main", "retry")) == .retry)
+  }
+
+  /// Follows the Rust SDK, whose later handler of an act wins the route: the later of two
+  /// handlers that give a row for one act to one menu wins whole, its row with its
+  /// action, and a row of the other menu is its own.
+  @Test
+  func `of two handlers for one act the later wins, row and action`() {
+    let rendering = Page<AppAction>(
+      main: Text("x")
+        .onMenu("go", label: "First", action: .refresh)
+        .onMenu("go", label: "Second", action: .rename)
+        .onHold("go", label: "Held", action: .retry)
+        .onHold("go", label: "Holding", action: .open("held"))
+    ).render()
+
+    expectNoDifference(
+      rendering.regions.main?.props["actions"],
+      [
+        "hold": [["id": "go", "label": "Holding"]],
+        "menu": [["id": "go", "label": "Second"]],
+      ])
+    #expect(rendering.action(for: Self.action(on: "main", "go")) == .open("held"))
   }
 
   // MARK: Props given by name
@@ -679,7 +737,7 @@ struct RenderTests {
   /// Follows the Python test of common props and untyped extras and Go's
   /// `TestUntypedPropsOverride`, on a `Text`, since no `Badge` is built yet: a prop given
   /// by `prop(_:_:)` is added beside the modifiers', one given again wins, and a `null`
-  /// one is dropped by the terminal as if absent (`protocol/documents.md`).
+  /// one is never sent, as the reference reads it as absent (`protocol/documents.md`).
   @Test
   func `a prop given by name is added beside the modifiers' and wins when given later`() {
     let page = Page<AppAction>(
@@ -696,7 +754,7 @@ struct RenderTests {
         "min": ["w": "9ch"], "future": [1, 2],
       ])
     expectNoDifference(
-      override.render().regions.main?.props, ["text": "x", "tone": .null, "future": 1])
+      override.render().regions.main?.props, ["text": "x", "future": 1])
   }
 
   /// Follows the Python test that `None` props and children are dropped, on a `Text`,
@@ -824,12 +882,10 @@ struct RenderTests {
       rendering.action(for: Self.action(on: "main.panel.end", "click")) == .refresh)
   }
 
-  /// What Swift has in place of the Rust test that text given after a slotted head drops
-  /// the child: a card's head is a title or a `header` closure, never both, and a prop of
-  /// the slot's name given by hand is replaced by the slot's id when the page renders, so
-  /// the slotted child stays and the head still names it.
+  /// Follows the Rust test that text given after a slotted head drops the child: a prop
+  /// given later wins over the slot's node, which is dropped.
   @Test
-  func `a prop named like a slot does not replace the slot's node`() {
+  func `a prop given after a slot's node replaces it`() {
     let page = Page<AppAction>(
       main: Card {
       } header: {
@@ -839,7 +895,7 @@ struct RenderTests {
 
     let card = page.render().regions.main
 
-    #expect(card?.props["head"] == "main.head")
-    expectNoDifference(card?.children.map(\.id), ["main.head"])
+    #expect(card?.props["head"] == "Plain")
+    #expect(card?.children.isEmpty == true)
   }
 }

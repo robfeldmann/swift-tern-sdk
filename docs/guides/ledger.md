@@ -75,7 +75,7 @@ A Rust test that pins two layers takes the later one, the one its Swift test nee
 | `slotted_nodes_become_keyed_children_sent_by_id`            | `a view already arranged comes through with its ids`                     |
 | `text_after_a_slotted_head_drops_the_child`                 | `a string prop with no child to name stays as the view gave it`          |
 
-Every test of the Rust session that waits for a later slice, either because the value does not decide it or because it also asserts the tty, the environment, a key, a timer or the recording file (slice 10), or a kind not built yet (slice 9):
+Every test of the Rust session that waits for a later slice, either because the value does not decide it or because it also asserts the tty, the environment, a key, a timer or the recording file (slice 10):
 
 | Rust test                                                             | Slice | Why                                                                                  |
 | --------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------ |
@@ -89,18 +89,19 @@ Every test of the Rust session that waits for a later slice, either because the 
 | `close_attempts_x_and_restores_even_when_final_frame_and_resets_fail` | 10    | it asserts the tty restored and the error `close` returns                            |
 | `close_flushes_closes_surfaces_undoes_modes_and_restores`             | 10    | it asserts the modes undone and the tty restored                                     |
 | `da1_first_means_no_tsp_and_restores_the_tty`                         | 10    | it asserts the tty restored                                                          |
+| `events_route_to_handlers_and_the_rest_reach_the_loop`                | 10    | it asserts a `Key` by name, and `on_change` is a checkbox's handler                  |
 | `failed_mode_setup_resets_attempted_modes_and_restores`               | 10    | the modes are the tty's                                                              |
 | `handshake_keeps_trailing_input_and_obeys_same_read_order`            | 10    | it asserts the keys `next` hands out and the tty restored                            |
 | `handshake_reads_the_reply_and_enables_modes`                         | 10    | it asserts the modes written to the tty                                              |
 | `recording_logs_both_directions`                                      | 10    | it asserts the recording file                                                        |
 | `short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks`   | 10    | it asserts polls with deadlines and a key                                            |
 | `silence_times_out_and_restores_the_tty`                              | 10    | it asserts a timer and the tty restored                                              |
-| `events_route_to_handlers_and_the_rest_reach_the_loop`                | 9     | `on_change` is a checkbox's handler, and the kind is slice 9's                       |
-| `table_row_actions_route_with_the_row_as_item`                        | 9     | the row is a table's, and the kind is slice 9's                                      |
 
 For every port, the value's half of a session test that waits for a later slice is a Swift test of `ProgramSession`'s suites whose documentation comment names the port test, and it closes no line.
 
 A Python, Go or TypeScript test has the slice of the layer whose behaviour its assertions pin, which only the body tells (a file holds tests of the session, the keys and the terminal together); a test of a port's example program is slice 13 in every port. A test that pins two layers takes the one whose behaviour it is named for. A new test of these ports lands as `?` and the check fails until its slice is set.
+
+The TypeScript test `slot nodes become children keyed by slot, sent as their ids` is slice 11, not 9, because it also asserts `plain()`'s output, which slice 11 holds.
 
 ## Porting a test
 

@@ -87,14 +87,13 @@ RUST_TEST_SLICES = {
     ("rust/tests/session.rs", "close_attempts_x_and_restores_even_when_final_frame_and_resets_fail"): 10,  # asserts the tty's restoring and the error `close` returns
     ("rust/tests/session.rs", "close_flushes_closes_surfaces_undoes_modes_and_restores"): 10,  # asserts the tty's modes undone and restored
     ("rust/tests/session.rs", "da1_first_means_no_tsp_and_restores_the_tty"): 10,  # asserts the tty restored
-    ("rust/tests/session.rs", "events_route_to_handlers_and_the_rest_reach_the_loop"): 9,  # `on_change` is a checkbox's handler, and the kind is slice 9's
+    ("rust/tests/session.rs", "events_route_to_handlers_and_the_rest_reach_the_loop"): 10,  # asserts a `Key` by name, and `on_change` is a checkbox's handler
     ("rust/tests/session.rs", "failed_mode_setup_resets_attempted_modes_and_restores"): 10,  # the modes are the tty's
     ("rust/tests/session.rs", "handshake_keeps_trailing_input_and_obeys_same_read_order"): 10,  # asserts the keys `next` hands out and the tty restored
     ("rust/tests/session.rs", "handshake_reads_the_reply_and_enables_modes"): 10,  # asserts the modes written to the tty
     ("rust/tests/session.rs", "recording_logs_both_directions"): 10,  # asserts the recording file
     ("rust/tests/session.rs", "short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks"): 10,  # asserts polls with deadlines and a key
     ("rust/tests/session.rs", "silence_times_out_and_restores_the_tty"): 10,  # asserts a timer and the tty restored
-    ("rust/tests/session.rs", "table_row_actions_route_with_the_row_as_item"): 9,  # the row is a table's, and the kind is slice 9's
 }
 
 RUST_ROOTS = ["rust/src", "rust/tests", "rust/examples"]

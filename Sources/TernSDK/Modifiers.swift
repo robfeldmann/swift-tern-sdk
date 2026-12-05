@@ -141,7 +141,11 @@ extension Element {
   }
 
   /// This node with prop `name` set to `value` as the wire carries it, for a prop this
-  /// SDK has no modifier for yet; a modifier of the same prop given later wins.
+  /// SDK has no modifier for yet; a modifier of the same prop given later wins. A `nil`
+  /// value removes the prop, as does JSON `null`, which the protocol reads as absent: no
+  /// `null` prop is ever sent, and a prop the page sent before is deleted by the next
+  /// frame. A prop named like a slot of the node (`head` on a ``Card``) given after the
+  /// slot's node replaces it: the node is dropped and the prop is sent as given.
   public func prop(_ name: String, _ value: JSONValue) -> Self {
     setting(name, value)
   }
@@ -170,7 +174,7 @@ extension Element {
   /// This node sending `action` when the row of its right-click menu that runs `act` is
   /// chosen; the row, labeled `label` or else with the act, is added to `actions.menu`
   /// unless a row runs it already. Of two handlers on one node for the same act, the
-  /// later wins.
+  /// later wins, with its row if the node lists none of its own.
   public func onMenu(_ act: Act, label: String? = nil, action: Action) -> Self {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
@@ -181,7 +185,8 @@ extension Element {
   /// the menu a long press on a touch screen offers (`actions.hold`); the row, labeled
   /// `label` or else with the act, is added to `actions.hold` unless a row runs it
   /// already, and `actions.menu` is left as it is. Of two handlers on one node for the
-  /// same act, the later wins, whether given by `onMenu`, `onAction` or this.
+  /// same act, the later wins, with its row if the node lists none of its own, whether
+  /// the other is given by `onMenu`, `onAction` or this.
   public func onHold(_ act: Act, label: String? = nil, action: Action) -> Self {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
@@ -189,9 +194,10 @@ extension Element {
   }
 
   /// This node sending `action` when the terminal sends an `action` event of `act` on it,
-  /// from whatever runs it: a pointer action, a menu row, a control. An act written
-  /// `name=value` answers that value alone, and wins over `name`. Of two handlers on one
-  /// node for the same act, the later wins, whether given by `onClick`, `onMenu` or this.
+  /// from whatever runs it: a pointer action, a menu or hold row, a control. An act
+  /// written `name=value` answers that value alone, and wins over `name`. Of two
+  /// handlers on one node for the same act, the later wins, whether given by `onClick`,
+  /// `onMenu`, `onHold` or this.
   ///
   /// The acts the terminal runs itself send no `action` event, so a handler of one never
   /// fires: `copy`, `open` and `zoom` send nothing, and `toggle`, `select` and

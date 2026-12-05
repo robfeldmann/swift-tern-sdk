@@ -220,7 +220,7 @@ rust	rust/src/reconcile.rs	pointer_actions_match_both_name_and_value	8	ported	a 
 rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_afresh	8	ported	reordered and inserted entries give what pages rendered afresh give
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
 rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	ported	a card's slotted nodes become keyed children, named by their ids
-rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	not applicable	a card's head is a title or a header closure, never both, and a prop named like a slot is replaced by the slot's id
+rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	ported	a prop given after a slot's node replaces it
 rust	rust/src/session.rs	doctest (module)	10	pending
 rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	pending
 rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	pending
@@ -263,7 +263,7 @@ rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restor
 rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	10	pending
 rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	ported	default surface listens and is kept
 rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	ported	duplicate ids reject the view and send nothing
-rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	9	pending
+rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	10	pending
 rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	ported	failed frame preserves view ops sequence and credit
 rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	pending
 rust	rust/tests/session.rs	gone_closes_the_surface	6	ported	gone closes the surface
@@ -276,7 +276,7 @@ rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	
 rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans font goes out in the open message
 rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	pending
 rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	pending
-rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	9	pending
+rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	6	ported	an action event's item reaches the action its handler makes
 typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
 typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
 typescript	typescript/test/jsx.test.tsx	TSX > <span> inside <text> builds styled spans	9	pending
@@ -303,7 +303,7 @@ typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kind
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rich actions.menu rows keep their shape and onMenu adds only missing ids	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rule ends and message avatars are slots	9	pending
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > a button with onClick asks for the click action	8	ported	a button with a click handler asks for the click action
-typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	9	pending
+typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	11	pending
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > stats and rich table cells have plain fallbacks	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	pending
@@ -333,7 +333,7 @@ typescript	typescript/test/session.test.ts	helpers > ask returns the submit acti
 typescript	typescript/test/session.test.ts	helpers > ask without TSP is unsupported	11	pending
 typescript	typescript/test/session.test.ts	helpers > print outside Tern writes the plain text, or the fallback	11	pending
 typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	pending
-typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	not applicable	a handler is data, an action, and cannot throw, so no handler error can reject a read
+typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	not applicable	a handler gives an action, and its closure, if it has one, cannot throw, so no handler error can reject a read
 typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape after the idle flush	10	pending
 typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	ported	an event no handler takes comes back as the program's session gives it
 typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	9	pending
