@@ -432,6 +432,9 @@ public struct ToolFrame: NamedValue, PropValue {
 
 /// How a `tool` clamps its body while folded (`preview`).
 public struct ToolPreview: Equatable, PropValue, Sendable {
+  /// The whole body, its children clamping themselves.
+  public static let children = Self(json: "children")
+
   /// The value as the wire carries it.
   let json: JSONValue
 
@@ -444,9 +447,6 @@ public struct ToolPreview: Equatable, PropValue, Sendable {
   public static func tail(_ count: Int) -> Self {
     Self(json: ["tail": .integer(count)])
   }
-
-  /// The whole body, its children clamping themselves.
-  public static let children = Self(json: "children")
 }
 
 /// A hover button of a `tool` (`tools`). A click runs its `id` as an action on the tool:
@@ -748,13 +748,9 @@ public struct StackCode: Hashable, PropValue, Sendable {
   var json: JSONValue {
     var fields = WorkFields()
     fields.set("start", start)
-    storageLines(&fields)
+    fields.storage["lines"] = .array(lines.map(JSONValue.string))
     fields.set("line", line)
     return fields.json
-  }
-
-  private func storageLines(_ fields: inout WorkFields) {
-    fields.storage["lines"] = .array(lines.map(JSONValue.string))
   }
 
   /// The `lines` of source whose first is line `start` (1 when nil), with `line` marked
@@ -866,7 +862,7 @@ public struct TraceLine: Hashable, PropValue, Sendable {
   var age: Int?
   var took: Int?
   var open: Bool?  // swiftlint:disable:this discouraged_optional_boolean
-  var sources: [TraceSource]?
+  var sources: [TraceSource]?  // swiftlint:disable:this discouraged_optional_collection
 
   var json: JSONValue {
     var fields = WorkFields()
@@ -1011,6 +1007,9 @@ public struct QuestionChoice: Hashable, PropValue, ExpressibleByStringLiteral, S
 /// A question's free-text answer (`items[].other`), taken from the `input` child keyed
 /// `<question id>.other`.
 public struct QuestionOther: Hashable, PropValue, Sendable {
+  /// A free-text answer with no placeholder, sent as `true`.
+  public static let enabled = Self(placeholder: nil)
+
   let placeholder: String?
 
   var json: JSONValue {
@@ -1019,9 +1018,6 @@ public struct QuestionOther: Hashable, PropValue, Sendable {
     }
     return .object(["placeholder": .string(placeholder)])
   }
-
-  /// A free-text answer with no placeholder, sent as `true`.
-  public static let enabled = Self(placeholder: nil)
 
   /// A free-text answer whose field says `placeholder`, sent as `{ placeholder }`.
   public static func placeholder(_ placeholder: String) -> Self {
@@ -1032,10 +1028,10 @@ public struct QuestionOther: Hashable, PropValue, Sendable {
 /// A question's answer (`answers`): a choice value or text, or an array of values for a
 /// `multi` question.
 public enum QuestionAnswer: Hashable, PropValue, Sendable {
-  /// A choice's value, or the text of an Other answer.
-  case one(String)
   /// The values of a `multi` question's picks.
   case many([String])
+  /// A choice's value, or the text of an Other answer.
+  case one(String)
 
   var json: JSONValue {
     switch self {
@@ -1136,4 +1132,375 @@ public struct Question: Hashable, PropValue, Sendable {
     copy.required = required
     return copy
   }
+}
+
+// MARK: - prefs
+
+/// A page of a `prefs` node's navigation (`pages`).
+public struct PrefsPage: Hashable, PropValue, Sendable {
+  let id: String
+  let label: String?
+  let group: String?
+  let icon: IconName?
+  var disabled: String?
+  var changed: Int?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("label", label)
+    fields.set("group", group)
+    fields.set("icon", icon)
+    fields.set("disabled", disabled)
+    fields.set("changed", changed)
+    return fields.json
+  }
+
+  /// A page `id` named `label` (the id when nil) in the nav group `group` (consecutive
+  /// pages of one group share its heading) with `icon` (`sliders` when nil).
+  public init(
+    _ id: String, label: String? = nil, group: String? = nil, icon: IconName? = nil
+  ) {
+    self.id = id
+    self.label = label
+    self.group = group
+    self.icon = icon
+  }
+
+  /// This page dimmed, with `reason` as its tooltip: it can't be opened (`disabled`).
+  public func disabled(_ reason: String) -> Self {
+    var copy = self
+    copy.disabled = reason
+    return copy
+  }
+
+  /// This page showing `count` settings changed from their default (`changed`; hidden
+  /// at 0).
+  public func changed(_ count: Int) -> Self {
+    var copy = self
+    copy.changed = count
+    return copy
+  }
+}
+
+/// How a choice control draws its options (`style`). Any other name reads as ``auto``.
+public struct PrefsChoiceStyle: NamedValue, PropValue {
+  /// Segments for 2 to 4 options whose labels total 28 characters or fewer, else a popup
+  /// button: the default.
+  public static let auto = Self(rawValue: "auto")
+  /// Segments that select at once.
+  public static let segmented = Self(rawValue: "segmented")
+  /// A popup button showing the current label.
+  public static let menu = Self(rawValue: "menu")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The style named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// An option of a choice or multi control (`options`).
+public struct PrefsOption: Hashable, PropValue, Sendable {
+  let value: String
+  let label: String?
+  let detail: String?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("value", value)
+    fields.set("label", label)
+    fields.set("detail", detail)
+    return fields.json
+  }
+
+  /// An option whose value is `value`, drawn as `label` (the value when nil), with
+  /// `detail` as a segment's tooltip or a menu option's second line.
+  public init(_ value: String, label: String? = nil, detail: String? = nil) {
+    self.value = value
+    self.label = label
+    self.detail = detail
+  }
+}
+
+/// The control of a `prefs` row (`control`): one of seven kinds, each made by its own
+/// factory.
+public struct PrefsControl: Equatable, PropValue, Sendable {
+  let kind: String
+  var fields: [String: JSONValue]
+
+  var json: JSONValue {
+    var all = fields
+    all["k"] = .string(kind)
+    return .object(all)
+  }
+
+  private init(_ kind: String, _ fields: [String: JSONValue] = [:]) {
+    self.kind = kind
+    self.fields = fields
+  }
+
+  /// A toggle, on or off; a click flips it and sends `change` with a boolean.
+  public static func `switch`(on: Bool) -> Self {
+    Self("switch", ["on": .bool(on)])
+  }
+
+  /// A choice of `options` with `value` picked, as segments or a popup per `style`
+  /// (``PrefsChoiceStyle/auto`` when nil).
+  public static func choice(
+    value: String, options: [PrefsOption], style: PrefsChoiceStyle? = nil
+  ) -> Self {
+    var fields: [String: JSONValue] = [
+      "value": .string(value), "options": options.json,
+    ]
+    fields["style"] = style?.json
+    return Self("choice", fields)
+  }
+
+  /// A stepper at `value`, kept within `min` and `max` and moved by `step` (1 when nil),
+  /// showing `unit` after the number. `labels` name values by number and then replace the
+  /// step: the stepper goes to the next key.
+  public static func number(
+    value: Int, min: Int? = nil, max: Int? = nil, step: Int? = nil, unit: String? = nil,
+    labels: [Int: String] = [:]
+  ) -> Self {
+    var fields: [String: JSONValue] = ["value": .integer(value)]
+    fields["min"] = min?.json
+    fields["max"] = max?.json
+    fields["step"] = step?.json
+    fields["unit"] = unit?.json
+    if !labels.isEmpty {
+      fields["labels"] = .object(
+        Dictionary(uniqueKeysWithValues: labels.map { (String($0.key), $0.value.json) }))
+    }
+    return Self("number", fields)
+  }
+
+  /// A text field look, not an input: a click sends `activate`, and the row's editing
+  /// shows its draft. It shows `value` and, when that is empty, `placeholder` ("Not set"
+  /// when nil).
+  public static func text(value: String, placeholder: String? = nil) -> Self {
+    var fields: [String: JSONValue] = ["value": .string(value)]
+    fields["placeholder"] = placeholder?.json
+    return Self("text", fields)
+  }
+
+  /// Keycap groups, one per chord, each an array of key names; they do nothing on click.
+  public static func keys(_ chords: [[String]]) -> Self {
+    Self("keys", ["keys": chords.json])
+  }
+
+  /// Toggle chips of `options`, those named in `values` on, which send `change` with the
+  /// enabled values in order.
+  public static func multi(values: [String], options: [PrefsOption]) -> Self {
+    Self("multi", ["values": values.json, "options": options.json])
+  }
+
+  /// A small button that sends `action` with `act` ("edit" when nil) and the row, labeled
+  /// `label` ("Edit…" when nil).
+  public static func action(act: String? = nil, label: String? = nil) -> Self {
+    var fields: [String: JSONValue] = [:]
+    fields["act"] = act?.json
+    fields["label"] = label?.json
+    return Self("action", fields)
+  }
+
+  /// This control drawn in mono (`mono`), as a choice's or a text's.
+  public func mono(_ mono: Bool = true) -> Self {
+    var copy = self
+    copy.fields["mono"] = .bool(mono)
+    return copy
+  }
+
+  /// This text control showing dots in place of its value (`secret`).
+  public func secret(_ secret: Bool = true) -> Self {
+    var copy = self
+    copy.fields["secret"] = .bool(secret)
+    return copy
+  }
+
+  /// This multi control as a reorderable list, enabled ones first (`ordered`).
+  public func ordered(_ ordered: Bool = true) -> Self {
+    var copy = self
+    copy.fields["ordered"] = .bool(ordered)
+    return copy
+  }
+}
+
+/// A row of a `prefs` section (`rows`).
+public struct PrefsRow: Equatable, PropValue, Sendable {
+  let id: String
+  let label: String?
+  var hint: String?
+  var warning: String?
+  var disabled: String?
+  var changed: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+  var defaultLabel: String?
+  let control: PrefsControl
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("label", label)
+    fields.set("hint", hint)
+    fields.set("warning", warning)
+    fields.set("disabled", disabled)
+    fields.set("changed", changed)
+    fields.set("defaultLabel", defaultLabel)
+    fields.set("control", control)
+    return fields.json
+  }
+
+  /// A row `id`, which is also the `item` of its events, labeled `label` (the id when
+  /// nil), with `control`.
+  public init(_ id: String, label: String? = nil, control: PrefsControl) {
+    self.id = id
+    self.label = label
+    self.control = control
+  }
+
+  /// This row with a line `hint` under its label.
+  public func hint(_ hint: String) -> Self {
+    var copy = self
+    copy.hint = hint
+    return copy
+  }
+
+  /// This row with a warning icon before its label and `warning` under it.
+  public func warning(_ warning: String) -> Self {
+    var copy = self
+    copy.warning = warning
+    return copy
+  }
+
+  /// This row dimmed, its controls doing nothing, with `reason` under its label and as
+  /// its tooltip.
+  public func disabled(_ reason: String) -> Self {
+    var copy = self
+    copy.disabled = reason
+    return copy
+  }
+
+  /// This row marked changed from its default (`changed`): an accent dot and a Reset
+  /// button, which sends `change` with a null value.
+  public func changed(_ changed: Bool = true) -> Self {
+    var copy = self
+    copy.changed = changed
+    return copy
+  }
+
+  /// This row naming `defaultLabel` as the default in its changed dot's tooltip.
+  public func defaultLabel(_ defaultLabel: String) -> Self {
+    var copy = self
+    copy.defaultLabel = defaultLabel
+    return copy
+  }
+}
+
+/// A section of a `prefs` document (`sections`). A section with no rows is skipped.
+public struct PrefsSection: Equatable, PropValue, Sendable {
+  let id: String?
+  let title: String?
+  let page: String?
+  let rows: [PrefsRow]
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("title", title)
+    fields.set("page", page)
+    fields.storage["rows"] = rows.json
+    return fields.json
+  }
+
+  /// A section `id` titled `title` of `page` (which groups search results) holding
+  /// `rows`.
+  public init(
+    id: String? = nil, title: String? = nil, page: String? = nil, rows: [PrefsRow]
+  ) {
+    self.id = id
+    self.title = title
+    self.page = page
+    self.rows = rows
+  }
+}
+
+/// The row a `prefs` node is being edited at with the keyboard (`editing`).
+public struct PrefsEditing: Hashable, PropValue, Sendable {
+  let row: String
+  let option: String?
+  let draft: String?
+  let cursor: Int?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("row", row)
+    fields.set("option", option)
+    fields.set("draft", draft)
+    fields.set("cursor", cursor)
+    return fields.json
+  }
+
+  /// Editing `row`: a choice row's menu opens with `option` highlighted (the current
+  /// value when nil), a multi row's highlight goes on `option`, and a text row shows
+  /// `draft` with a caret at UTF-16 offset `cursor`.
+  public init(
+    row: String, option: String? = nil, draft: String? = nil, cursor: Int? = nil
+  ) {
+    self.row = row
+    self.option = option
+    self.draft = draft
+    self.cursor = cursor
+  }
+}
+
+/// What a user did to a `prefs` row's control, from its `change` event.
+public enum PrefsValue: Hashable, Sendable {
+  /// A choice's new value.
+  case choice(String)
+  /// A stepper's new number.
+  case number(Double)
+  /// A switch's new state.
+  case on(Bool)
+  /// Reset was pressed: the row goes back to its default.
+  case reset
+  /// A multi control's enabled values, in order.
+  case values([String])
+
+  /// The value `json` holds, or nil for a shape no control sends.
+  init?(json: JSONValue) {
+    switch json {
+    case .bool(let on):
+      self = .on(on)
+    case .string(let value):
+      self = .choice(value)
+    case .integer(let number):
+      self = .number(Double(number))
+    case .number(let number):
+      self = .number(number)
+    case .null:
+      self = .reset
+    case .array(let items):
+      var values: [String] = []
+      for case .string(let value) in items {
+        values.append(value)
+      }
+      guard values.count == items.count else {
+        return nil
+      }
+      self = .values(values)
+    case .object:
+      return nil
+    }
+  }
+}
+
+/// What a click or a pointer on a `prefs` row selected, from its `select` event.
+public enum PrefsSelection: Hashable, Sendable {
+  /// The pointer on an option of an open menu, once per option, for a live preview.
+  case option(row: String, value: String)
+  /// A click on the row off its control.
+  case row(String)
 }

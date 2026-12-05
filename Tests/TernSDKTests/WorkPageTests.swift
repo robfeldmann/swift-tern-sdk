@@ -8,7 +8,7 @@ extension KindCoverage {
   /// The work page's kinds: each written kind's sample, and the kinds not written yet.
   static var work: PageKinds {
     PageKinds(
-      unwritten: ["prefs"]
+      unwritten: []
     ) {
       Checklist(phases: [])
       Suggestions([])
@@ -18,6 +18,7 @@ extension KindCoverage {
       Stacktrace()
       Trace()
       Questions()
+      Prefs()
       Tool("bash", title: "Run")
     }
   }
@@ -36,6 +37,30 @@ struct Foreign<Action>: Element {
 }
 
 @Suite struct WorkPageTests {
+  static let typeError = StackError(
+    type: "TypeError", message: "Cannot read properties of undefined (reading 'id')")
+
+  static let pnpm = TraceSource(
+    title: "pnpm CLI reference", href: "https://pnpm.io/cli/install", site: "pnpm.io")
+
+  static let direction = Question(
+    id: "dir", prompt: "Direction",
+    choices: [
+      QuestionChoice(value: "deleg", label: "Delegation"),
+      QuestionChoice(value: "ask", label: "Typed answer"),
+    ])
+
+  static let general = PrefsPage(
+    "general", label: "General", group: "Deploy", icon: "sliders")
+  static let targets = PrefsPage(
+    "targets", label: "Targets", group: "Deploy", icon: "server")
+
+  /// The action the first child of a column holding `element` sends for `event`.
+  static func action(_ element: some Element<String>, _ event: Event) -> String? {
+    Page(main: Col { element }).render().action(
+      for: RoutedEvent(surface: nil, node: "main.0", event: event))
+  }
+
   @Test func `a checklist in its three modes`() throws {
     let page = try RecordedPage("work")
 
@@ -541,9 +566,6 @@ struct Foreign<Action>: Element {
     #expect(Self.action(message, flipped) == "♥ false")
   }
 
-  static let typeError = StackError(
-    type: "TypeError", message: "Cannot read properties of undefined (reading 'id')")
-
   @Test func `stack traces as frames, selected, with library runs`() throws {
     let page = try RecordedPage("work")
     let layer = StackFrame(
@@ -646,9 +668,6 @@ struct Foreign<Action>: Element {
     #expect(Self.action(trace, open) == "open 3")
   }
 
-  static let pnpm = TraceSource(
-    title: "pnpm CLI reference", href: "https://pnpm.io/cli/install", site: "pnpm.io")
-
   @Test func `a trace on a rail, with content under a line`() throws {
     let page = try RecordedPage("work")
 
@@ -745,13 +764,6 @@ struct Foreign<Action>: Element {
     #expect(Self.action(trace, line) == "diff true")
     #expect(Self.action(trace, head) == "head false")
   }
-
-  static let direction = Question(
-    id: "dir", prompt: "Direction",
-    choices: [
-      QuestionChoice(value: "deleg", label: "Delegation"),
-      QuestionChoice(value: "ask", label: "Typed answer"),
-    ])
 
   @Test func `questions as steps, mid-way and on the last step`() throws {
     let page = try RecordedPage("work")
@@ -909,10 +921,210 @@ struct Foreign<Action>: Element {
       Self.action(questions, submit) == "submit true true")
   }
 
-  /// The action the first child of a column holding `element` sends for `event`.
-  static func action(_ element: some Element<String>, _ event: Event) -> String? {
-    Page(main: Col { element }).render().action(
-      for: RoutedEvent(surface: nil, node: "main.0", event: event))
+  @Test func `a settings page with every kind of control, then another page`() throws {
+    let page = try RecordedPage("work")
+    let environments = [
+      PrefsOption("dev", label: "Dev", detail: "Local targets"),
+      PrefsOption("staging", label: "Staging"), PrefsOption("prod", label: "Prod"),
+    ]
+
+    page.expect(screen: "prefs", state: 0) {
+      Prefs(
+        title: "Release settings",
+        pages: [
+          Self.general, Self.targets.changed(2),
+          PrefsPage("keys", label: "Shortcuts", group: "Help", icon: "keyboard")
+            .disabled("Needs a plan"),
+        ], page: "general", lead: "Pick the target for each push.",
+        sections: [
+          PrefsSection(
+            id: "run", title: "Runs", page: "general",
+            rows: [
+              PrefsRow("auto", label: "Release on merge", control: .switch(on: true))
+                .hint("Each merge to main starts a release."),
+              PrefsRow(
+                "env", label: "Environment",
+                control: .choice(value: "prod", options: environments, style: .segmented)
+              ).changed().defaultLabel("Dev"),
+              PrefsRow(
+                "region", label: "Region",
+                control: .choice(
+                  value: "eu-west-1",
+                  options: [
+                    PrefsOption("eu-west-1", label: "eu-west-1", detail: "Ireland"),
+                    PrefsOption("us-east-1", label: "us-east-1", detail: "Virginia"),
+                  ], style: .menu
+                ).mono()
+              ).warning("eu-west-1 is nearly at capacity"),
+              PrefsRow(
+                "theme", label: "Theme",
+                control: .choice(
+                  value: "dark",
+                  options: [
+                    PrefsOption("dark", label: "Dark"),
+                    PrefsOption("light", label: "Light"),
+                  ], style: .auto)),
+              PrefsRow(
+                "jobs", label: "Concurrent jobs",
+                control: .number(value: 4, min: 1, max: 8, step: 1)),
+              PrefsRow(
+                "retention", label: "Keep logs",
+                control: .number(
+                  value: 2, min: 0, max: 3, step: 1,
+                  labels: [0: "Never", 1: "One week", 2: "One month", 3: "Forever"])),
+              PrefsRow(
+                "bytes", label: "Cache size",
+                control: .number(value: 512, min: 0, max: 4_096, step: 128, unit: "MB")
+              ).disabled("Managed by your admin"),
+              PrefsRow(
+                "token", label: "API token",
+                control: .text(value: "sk-live-4f9a2c", placeholder: "Not set").secret()),
+              PrefsRow(
+                "host", label: "Host",
+                control: .text(value: "deploy.example.com").mono()),
+              PrefsRow(
+                "notify", label: "Notify",
+                control: .multi(
+                  values: ["slack", "email"],
+                  options: [
+                    PrefsOption("slack", label: "Slack"),
+                    PrefsOption("email", label: "Email"),
+                    PrefsOption("pager", label: "Pager"),
+                  ])),
+              PrefsRow(
+                "order", label: "Check order",
+                control: .multi(
+                  values: ["lint", "test"],
+                  options: [
+                    PrefsOption("lint", label: "Lint"),
+                    PrefsOption("test", label: "Test"),
+                    PrefsOption("build", label: "Build"),
+                  ]
+                ).ordered()
+              ).hint("Drag to reorder."),
+              PrefsRow(
+                "shortcut", label: "Open settings",
+                control: .keys([["cmd", ","], ["shift", "p"]])),
+              PrefsRow(
+                "logs", label: "Purge logs",
+                control: .action(act: "clear-logs", label: "Clear")
+              ).hint("Removes the logs of completed runs."),
+            ])
+        ], focus: "env"
+      ) {
+        Text("Saved 14:02").role("omp.prefs.preview.status").id("status")
+        Text("Editor placeholder").role("omp.prefs.editor").id("editor")
+      }.id("settings")
+    }
+    page.expect(screen: "prefs", state: 1) {
+      Prefs(
+        title: "Release settings", pages: [Self.general, Self.targets.changed(2)],
+        page: "targets",
+        sections: [
+          PrefsSection(
+            id: "targets", title: "Targets",
+            rows: [
+              PrefsRow(
+                "env", label: "Environment",
+                control: .choice(
+                  value: "prod",
+                  options: [
+                    PrefsOption("dev", label: "Dev"), PrefsOption("prod", label: "Prod"),
+                  ],
+                  style: .menu)
+              ).changed().defaultLabel("Dev")
+            ])
+        ]
+      ).id("settings")
+    }
+  }
+
+  @Test func `a settings page showing search results`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "prefs search") {
+      Prefs(
+        title: "Settings", pages: [Self.general],
+        sections: [
+          PrefsSection(
+            id: "auth", title: "Credentials", page: "general",
+            rows: [
+              PrefsRow(
+                "token", label: "API token",
+                control: .text(value: "", placeholder: "Not set").secret()
+              ).hint("Stored in the keychain.")
+            ])
+        ], query: "token", cursor: 5
+      ).id("search")
+    }
+  }
+
+  @Test func `a settings page editing a text row, then a choice row`() throws {
+    let page = try RecordedPage("work")
+    let general = PrefsPage("general", label: "General", icon: "sliders")
+    let region = PrefsRow(
+      "region", label: "Region",
+      control: .choice(
+        value: "us-east-1",
+        options: [
+          PrefsOption("eu-west-1", label: "eu-west-1"),
+          PrefsOption("us-east-1", label: "us-east-1"),
+        ], style: .menu))
+
+    page.expect(screen: "prefs editing", state: 0) {
+      Prefs(
+        title: "Settings", pages: [general], page: "general",
+        sections: [
+          PrefsSection(
+            id: "net", title: "Network",
+            rows: [
+              PrefsRow(
+                "host", label: "Host", control: .text(value: "deploy.example.com").mono()),
+              region,
+            ])
+        ], editing: PrefsEditing(row: "host", draft: "deploy.acme.io", cursor: 4)
+      ).id("editing")
+    }
+    page.expect(screen: "prefs editing", state: 1) {
+      Prefs(
+        title: "Settings", pages: [general], page: "general",
+        sections: [PrefsSection(id: "net", title: "Network", rows: [region])],
+        editing: PrefsEditing(row: "region", option: "eu-west-1")
+      ).id("editing")
+    }
+  }
+
+  @Test func `a settings page sends pages, closes, changes, clicks and previews`() {
+    func act(_ name: String, value: JSONValue? = nil) -> Event {
+      .action(ActionEvent(surface: "s1", id: "main.0", act: name, value: value))
+    }
+    func change(_ value: JSONValue) -> Event {
+      .change(ChangeEvent(surface: "s1", id: "main.0", value: value, item: "row"))
+    }
+    func pointer(_ item: String) -> Event {
+      .select(ItemEvent(surface: "s1", id: "main.0", item: .string(item)))
+    }
+    let prefs = Prefs<String>()
+      .onPage { "page \($0)" }.onClose { "close \($0 ?? "-")" }
+      .onChange { "\($0) \($1)" }
+      .onActivate { "activate \($0)" }
+      .onSelect { "\($0)" }
+
+    #expect(Self.action(prefs, act("page", value: "targets")) == "page targets")
+    #expect(Self.action(prefs, act("close")) == "close -")
+    #expect(Self.action(prefs, act("close", value: "region")) == "close region")
+    #expect(Self.action(prefs, change(.null)) == "row reset")
+    #expect(Self.action(prefs, change(true)) == "row on(true)")
+    #expect(Self.action(prefs, change(["a", "b"])) == "row values([\"a\", \"b\"])")
+    #expect(Self.action(prefs, change(3)) == "row number(3.0)")
+    #expect(
+      Self.action(
+        prefs, Event.activate(ItemEvent(surface: "s1", id: "main.0", item: "host")))
+        == "activate host")
+    #expect(Self.action(prefs, pointer("env")) == "row(\"env\")")
+    #expect(
+      Self.action(prefs, pointer("region=eu-west-1"))
+        == "option(row: \"region\", value: \"eu-west-1\")")
   }
 
   @Test func `a checklist's hud pill sends its action, and a suggestion its id`() {

@@ -524,3 +524,130 @@ public struct Questions<Action>: Element {
     }
   }
 }
+
+/// A settings page (`prefs`) drawn from data: a nav of pages, a search field and a
+/// document of sections of rows, each with a control. The program owns every setting: the
+/// page sends each pointer action as an event, and the program answers with new props. A
+/// child's `role` places it: `omp.prefs.preview.status` goes after the `status-line`
+/// section, `omp.prefs.editor` (or any `picker`) into the editor card over the page, and
+/// the rest after the sections.
+public struct Prefs<Action>: Element {
+  /// This settings page, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A settings page titled `title` ("Settings" when nil) of the nav `pages` (none sent
+  /// when empty), showing `page` with a paragraph `lead` under its title and the document
+  /// `sections` (none sent when empty). A non-empty `query` shows search results: send
+  /// only the matching sections, each with its page, and `cursor` the UTF-16 caret of the
+  /// search field. `focus` is the row or section id with the focus ring, and `editing`
+  /// the row being edited with the keyboard.
+  public init(
+    title: String? = nil, pages: [PrefsPage] = [], page: String? = nil,
+    lead: String? = nil, sections: [PrefsSection] = [], query: String? = nil,
+    cursor: Int? = nil, focus: String? = nil, editing: PrefsEditing? = nil,
+    @ElementBuilder<Action> content: () -> [AnyElement<Action>] = { [] }
+  ) {
+    anyElement = AnyElement(kind: "prefs", children: content())
+    anyElement.set("title", title)
+    anyElement.set("pages", pages.isEmpty ? nil : pages)
+    anyElement.set("page", page)
+    anyElement.set("lead", lead)
+    anyElement.set("sections", sections.isEmpty ? nil : sections)
+    anyElement.set("query", query)
+    anyElement.set("cursor", cursor)
+    anyElement.set("focus", focus)
+    anyElement.set("editing", editing)
+  }
+
+  /// This settings page sending what `action` makes of the id of the page the user opened
+  /// from the nav or a search result heading, never a disabled one.
+  public func onPage(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .act(Act(rawValue: "page")),
+        .derive { event in
+          guard case .action(let page) = event, case .string(let id)? = page.value else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+
+  /// This settings page sending what `action` makes of the row whose popup the user
+  /// closed, nil for the Close button or the sheet's x (the `close` act).
+  public func onClose(_ action: @escaping (String?) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .act(Act(rawValue: "close")),
+        .derive { event in
+          guard case .action(let close) = event else {
+            return nil
+          }
+          if case .string(let row)? = close.value {
+            return action(row)
+          }
+          return action(nil)
+        })
+    }
+  }
+
+  /// This settings page sending what `action` makes of the row whose control the user
+  /// changed and the new value, a Reset included (the `change` event's `item` and
+  /// `value`).
+  public func onChange(_ action: @escaping (String, PrefsValue) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.change),
+        .derive { event in
+          guard case .change(let change) = event, let row = change.item,
+            let value = PrefsValue(json: change.value ?? .null)
+          else {
+            return nil
+          }
+          return action(row, value)
+        })
+    }
+  }
+
+  /// This settings page sending what `action` makes of the row whose popup button or text
+  /// field the user clicked (the `activate` event's `item`).
+  public func onActivate(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.activate),
+        .derive { event in
+          guard case .activate(let activation) = event,
+            case .string(let row) = activation.item
+          else {
+            return nil
+          }
+          return action(row)
+        })
+    }
+  }
+
+  /// This settings page sending what `action` makes of a click on a row off its control,
+  /// or of the pointer on an option of an open menu (the `select` event's `item`, split
+  /// at its first `=` into the row and the option).
+  public func onSelect(_ action: @escaping (PrefsSelection) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.select),
+        .derive { event in
+          guard case .select(let selection) = event,
+            case .string(let item) = selection.item
+          else {
+            return nil
+          }
+          guard let split = item.firstIndex(of: "=") else {
+            return action(.row(item))
+          }
+          return action(
+            .option(
+              row: String(item[..<split]),
+              value: String(item[item.index(after: split)...])))
+        })
+    }
+  }
+}
