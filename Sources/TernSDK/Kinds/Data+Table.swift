@@ -1,0 +1,157 @@
+import TernWire
+
+/// Rows of cells under column headers (`table`): rows that can be picked, sorted and
+/// acted on. Cells are keyed by column, so a row whose cells change patches in place.
+///
+/// A click on a selectable row sends `select` and a double click `activate`, with the
+/// table as the event's node and the row as its `item`, so a handler is the table's
+/// (`onSelect`, `onActivate`), and so are those of a row's menu, a button cell and the
+/// selection bar (`onAction`, whose event carries the row as `item`). The table keeps no
+/// selection, picks or sort of its own: the program sends them back (`selected`,
+/// `picked`, `sort`), and a value wins over the user's last click only when it changes
+/// from what the program sent last.
+public struct Table<Action>: Element {
+  /// This table, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A table of `rows`, top to bottom (`rows`: an id already used is skipped), under
+  /// `columns`, left to right (`cols`). The header row exists only when some column has
+  /// a `head`.
+  public init(columns: [TableColumn], rows: [TableRow]) {
+    anyElement = AnyElement(kind: "table")
+    anyElement.set("cols", columns)
+    anyElement.set("rows", rows)
+  }
+
+  /// This table whose rows take clicks when `selectable` is true (`selectable`): a hover
+  /// tint, a pointer, `select` on a click and `activate` on a double click.
+  public func selectable(_ selectable: Bool = true) -> Self {
+    setting("selectable", selectable)
+  }
+
+  /// This table with the row whose id is `id` drawn selected (`selected`), and brought
+  /// into view when it changes while the table is on screen. It draws without
+  /// `selectable` too, for a selection moved only by keys.
+  public func selected(_ id: String?) -> Self {
+    setting("selected", id)
+  }
+
+  /// This table with `text` shown, muted and centered, when it has no rows (`empty`).
+  public func empty(_ text: some SpansConvertible) -> Self {
+    modified { $0.set("empty", text.spans) }
+  }
+
+  /// This table sorted by `sort` (`sort`), the column's header drawn with its arrow.
+  public func sort(_ sort: TableSort?) -> Self {
+    setting("sort", sort)
+  }
+
+  /// This table whose rows are picked several at a time when `multi` is true (`multi`):
+  /// a click toggles one, a shift-click picks a range, and each change sends `change`
+  /// (`onChange`).
+  public func multi(_ multi: Bool = true) -> Self {
+    setting("multi", multi)
+  }
+
+  /// This table with the rows whose ids are `ids` picked (`picked`), counting ids the
+  /// rows don't hold.
+  public func picked(_ ids: [String]) -> Self {
+    setting("picked", ids)
+  }
+
+  /// This table's look of picks and sort (`variant`), by default
+  /// ``TableVariant/check``.
+  public func variant(_ variant: TableVariant) -> Self {
+    setting("variant", variant)
+  }
+
+  /// This table with `buttons` in its selection bar, left to right (`bar`), each sending
+  /// an `action` event of its act while rows are picked.
+  public func bar(_ buttons: [TableButton]) -> Self {
+    setting("bar", buttons)
+  }
+
+  /// This table with `hint` after the count in its selection bar (`hint`), muted: the
+  /// keys the program takes, say.
+  public func hint(_ hint: some SpansConvertible) -> Self {
+    modified { $0.set("hint", hint.spans) }
+  }
+
+  /// This table sending what `action` makes of the id of the row the user clicks (the
+  /// `select` event's `item`). The event's node is the table, so the handler is the
+  /// table's. A table picked with `multi` that is also selectable sends it after
+  /// `change`.
+  public func onSelect(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.select),
+        .derive { event in
+          guard case .select(let selection) = event,
+            case .string(let id) = selection.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+
+  /// This table sending what `action` makes of the id of the row the user double-clicks
+  /// (the `activate` event's `item`). The event's node is the table, so the handler is
+  /// the table's.
+  public func onActivate(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.activate),
+        .derive { event in
+          guard case .activate(let activation) = event,
+            case .string(let id) = activation.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+
+  /// This table sending what `action` makes of the ids of the picked rows when the
+  /// picks change (the `change` event's `value`, a list).
+  public func onChange(_ action: @escaping ([String]) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.change),
+        .derive { event in
+          guard case .change(let change) = event, case .array(let values) = change.value
+          else {
+            return nil
+          }
+          return action(
+            values.compactMap { value in
+              guard case .string(let id) = value else {
+                return nil
+              }
+              return id
+            })
+        })
+    }
+  }
+
+  /// This table sending what `action` makes of the sort a click on the header of a
+  /// `sortable` column asks for (the `sort` action's `value`, `{col, dir}`). The program
+  /// sorts the rows and sends the sort back with ``sort(_:)``. Of two handlers for the
+  /// same act, the later wins.
+  public func onSort(_ action: @escaping (TableSort) -> Action) -> Self {
+    onAction("sort") { event in
+      var sort = TableSort("")
+      if case .object(let fields) = event.value {
+        if case .string(let column) = fields["col"] {
+          sort = TableSort(column)
+        }
+        if case .string(let direction) = fields["dir"] {
+          sort = TableSort(sort.column, TableSortDirection(rawValue: direction))
+        }
+      }
+      return action(sort)
+    }
+  }
+}
