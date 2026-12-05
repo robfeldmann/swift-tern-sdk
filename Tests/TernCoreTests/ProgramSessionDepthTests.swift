@@ -82,36 +82,40 @@ struct ProgramSessionDepthTests {
       frames.first?.1 == ["add"], "the whole view, as if the refused one never came")
   }
 
-  @Test
-  func `a view nested 100,000 deep is refused by a session on a stack of 512 KiB`() async
-  {
-    await #expect(processExitsWith: .success) {
-      let passed = await DeepViews.onThread(stackKiB: 512) {
-        var session = Self.answered(credits: 2)
-        guard let (surface, _) = try? session.openSurface(.init(mode: .flow)) else {
-          return false
+  // An exit test starts a process of its own, which iOS does not allow.
+  #if !os(iOS)
+    @Test
+    func `a view nested 100,000 deep is refused by a session on a stack of 512 KiB`()
+      async
+    {
+      await #expect(processExitsWith: .success) {
+        let passed = await DeepViews.onThread(stackKiB: 512) {
+          var session = Self.answered(credits: 2)
+          guard let (surface, _) = try? session.openSurface(.init(mode: .flow)) else {
+            return false
+          }
+          var view = SurfaceRegions(dock: DeepViews.chain(levels: 100_000))
+          var refused = false
+          do throws(ProgramSessionError) {
+            _ = try session.render(view, on: surface)
+          } catch {
+            refused =
+              error
+              == .view(
+                .tooDeep(
+                  limit: TSPProtocol.depthLimit,
+                  parent: DeepViews.id("dock", level: TSPProtocol.depthLimit), key: "0"))
+          }
+          DeepViews.dismantle(&view)
+          guard let next = try? session.render(Self.shallow("ok"), on: surface) else {
+            return false
+          }
+          return refused && Self.frames(next).map(\.0) == [1]
         }
-        var view = SurfaceRegions(dock: DeepViews.chain(levels: 100_000))
-        var refused = false
-        do throws(ProgramSessionError) {
-          _ = try session.render(view, on: surface)
-        } catch {
-          refused =
-            error
-            == .view(
-              .tooDeep(
-                limit: TSPProtocol.depthLimit,
-                parent: DeepViews.id("dock", level: TSPProtocol.depthLimit), key: "0"))
+        if !passed {
+          exit(EXIT_FAILURE)
         }
-        DeepViews.dismantle(&view)
-        guard let next = try? session.render(Self.shallow("ok"), on: surface) else {
-          return false
-        }
-        return refused && Self.frames(next).map(\.0) == [1]
-      }
-      if !passed {
-        exit(EXIT_FAILURE)
       }
     }
-  }
+  #endif
 }
