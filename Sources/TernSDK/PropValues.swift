@@ -311,9 +311,10 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
     return .object(row)
   }
 
-  /// A row labeled with its act.
+  /// A row labeled with its act, or the separator when written `"-"`, as the wire
+  /// writes one.
   public init(stringLiteral value: String) {
-    self.init(act: Act(rawValue: value), label: nil, icon: nil)
+    self.init(act: value == "-" ? nil : Act(rawValue: value), label: nil, icon: nil)
   }
 
   /// A row labeled `label` that runs `act`, led by `icon`.

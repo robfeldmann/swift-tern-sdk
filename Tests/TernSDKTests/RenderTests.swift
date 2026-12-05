@@ -284,6 +284,11 @@ struct RenderTests {
   }
 
   @Test
+  func `a menu row written as a dash is the separator`() {
+    #expect(MenuItem.separator == "-")
+  }
+
+  @Test
   func `the later of two handlers for one event wins`() {
     let page = Page<AppAction>(
       main: Row {
