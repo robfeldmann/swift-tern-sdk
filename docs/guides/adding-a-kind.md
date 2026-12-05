@@ -134,7 +134,7 @@ A handler answers an event on the node whose id the event carries, so where that
 
 ## Slots
 
-A prop that holds a child's id is a slot: the child is passed to `AnyElement(…, slots: ["<prop>": nodes])`, keyed by the slot's name, and the prop is set to its id. A kind with slots takes each as a trailing `@ElementBuilder` closure after `content`, named as the prop (`Card { … } end: { … }`), and lists its slot names in its type's documentation comment, as keys its children may not take ([Ids](#ids)). A prop given later under a slot's name (`.prop("head", "Plain")`) replaces the slot's node, and its child is dropped. The reference has seven:
+A prop that holds a child's id is a slot: the child is passed to `AnyElement(…, slots: ["<prop>": nodes])`, keyed by the slot's name, and the prop is set to its id. A kind with slots takes each as a trailing `@ElementBuilder` closure after `content`, named as the prop (`Card { … } end: { … }`), and lists its slot names in its type's documentation comment, as keys its children may not take ([Ids](#ids)). Several nodes in one slot go out as one `row` with no gap, keyed by the slot's name; a page that wants a gap writes its own `Row(spacing:)` in the slot. A prop given later under a slot's name (`.prop("head", "Plain")`) replaces the slot's node, and its child is dropped. The reference has seven:
 
 | Kind      | Slot          | Also takes                                                                                    |
 | --------- | ------------- | --------------------------------------------------------------------------------------------- |
