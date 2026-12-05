@@ -1,3 +1,4 @@
+import TernCore
 import TernSDK
 import TernWire
 import Testing
@@ -302,8 +303,6 @@ struct InputPageTests {
 
   @Test func `select states`() {
     let long = "feature/very-long-branch-name-for-the-release-train"
-    // The recorded `branch-pick` holds the value `main`, which `RecordedPage` moves like
-    // the id `main` of the page's root, so that one select is not compared.
     let node = "main.select-states.states"
     page.expect(node: "\(node).branch", screen: "select states") {
       Select([SelectOption(long), "main"], selection: long).label("Branch")
@@ -312,6 +311,15 @@ struct InputPageTests {
     page.expect(node: "\(node).quiet-off", screen: "select states") {
       Select(["low", "high"], selection: "high").variant(.quiet).label("Effort")
         .controlSize(.sm).disabled(reason: "Locked by the plan").id("quiet-off")
+    }
+    page.expect(node: "\(node).branch-pick", screen: "select states") {
+      Select(
+        [
+          SelectOption("main", label: "main", icon: "branch"),
+          SelectOption("dev", label: "dev", icon: "branch"),
+        ], selection: "main"
+      )
+      .variant(.quiet).controlSize(.sm).id("branch-pick")
     }
     page.expect(node: "\(node).run-where", screen: "select states") {
       Select([]).variant(.quiet).placeholder("Pick a host").id("run-where")
@@ -685,6 +693,183 @@ struct InputPageTests {
     }
     page.expect(screen: "field validate", state: 2) {
       Field("Port") { Input("").id("port") }.error().id("port-field")
+    }
+  }
+}
+
+/// What the handlers of the input page's kinds answer.
+private enum Reply: Equatable {
+  case flipped(Bool)
+  case moved(Double)
+  case spanned(ClosedRange<Double>)
+  case picked(String)
+  case opened(Bool)
+  case cell(Int)
+  case focused
+  case edited(from: Int, to: Int, text: String, cursor: Int)
+  case undone
+  case sent(String)
+  case cleared
+  case incremented
+  case decremented
+  case day(DaySelection)
+  case month(String)
+  case preset(String)
+  case tapped
+}
+
+/// Each handler of the input page's kinds gives its action for the event the reference
+/// says the terminal sends, and none for one it does not read.
+@Suite(.timeLimit(.minutes(1)))
+struct InputHandlerTests {
+  /// The action `element`'s handler gives for `event` on the page's root, if any.
+  private static func reply(_ element: some Element<Reply>, _ event: Event) -> Reply? {
+    Page(main: element).render().action(
+      for: RoutedEvent(surface: nil, node: "main", event: event))
+  }
+
+  private static func change(_ value: JSONValue?) -> Event {
+    .change(ChangeEvent(surface: "s", id: "main", value: value))
+  }
+
+  private static func toggle(collapsed: Bool? = nil, open: Bool? = nil) -> Event {
+    .toggle(ToggleEvent(surface: "s", id: "main", collapsed: collapsed, open: open))
+  }
+
+  private static func act(_ act: String, _ value: JSONValue? = nil) -> Event {
+    .action(ActionEvent(surface: "s", id: "main", act: act, value: value))
+  }
+
+  @Test func `a switch gives its new state`() {
+    let element = Switch("Wrap", isOn: false).onChange(Reply.flipped)
+    #expect(Self.reply(element, Self.change(.bool(true))) == .flipped(true))
+    #expect(Self.reply(element, Self.change(.bool(false))) == .flipped(false))
+    #expect(Self.reply(element, Self.change(.string("true"))) == nil)
+    #expect(Self.reply(element, Self.change(nil)) == nil)
+    #expect(Self.reply(element, Self.toggle(open: true)) == nil)
+  }
+
+  @Test func `a slider gives its one value, whole or not`() {
+    let element = Slider("Temperature", value: 0.6, in: 0...1).onChange(Reply.moved)
+    #expect(Self.reply(element, Self.change(.number(0.7))) == .moved(0.7))
+    #expect(Self.reply(element, Self.change(.integer(1))) == .moved(1))
+    #expect(Self.reply(element, Self.change(.array([.integer(1), .integer(2)]))) == nil)
+    #expect(Self.reply(element, Self.change(.string("0.7"))) == nil)
+  }
+
+  @Test func `a range slider gives its two values, low to high`() {
+    let element = Slider("Latency", values: 200...1_200, in: 0...2_000)
+      .onRangeChange(Reply.spanned)
+    #expect(
+      Self.reply(element, Self.change(.array([.integer(200), .integer(1_200)])))
+        == .spanned(200...1_200))
+    #expect(
+      Self.reply(element, Self.change(.array([.number(0.25), .number(0.5)])))
+        == .spanned(0.25...0.5))
+    #expect(
+      Self.reply(element, Self.change(.array([.integer(1_200), .integer(200)]))) == nil)
+    #expect(Self.reply(element, Self.change(.array([.integer(1)]))) == nil)
+    #expect(
+      Self.reply(element, Self.change(.array([.integer(1), .string("2")]))) == nil)
+    #expect(Self.reply(element, Self.change(.number(0.5))) == nil)
+  }
+
+  @Test func `a select gives the option picked and whether its menu is open`() {
+    let element = Select(["a", "b"], selection: "a")
+      .onChange(Reply.picked).onToggle(Reply.opened)
+    #expect(Self.reply(element, Self.change(.string("haiku"))) == .picked("haiku"))
+    #expect(Self.reply(element, Self.change(.integer(3))) == nil)
+    #expect(Self.reply(element, Self.toggle(open: true)) == .opened(true))
+    #expect(Self.reply(element, Self.toggle(open: false)) == .opened(false))
+    #expect(Self.reply(element, Self.toggle(collapsed: true)) == nil)
+    #expect(Self.reply(element, Self.toggle()) == nil)
+  }
+
+  @Test func `an otp gives the cell a click put the caret in`() {
+    let element = Otp("48").onFocus(Reply.cell)
+    #expect(Self.reply(element, Self.act("focus", .integer(2))) == .cell(2))
+    #expect(Self.reply(element, Self.act("focus", .string("2"))) == nil)
+    #expect(Self.reply(element, Self.act("focus")) == nil)
+    #expect(Self.reply(element, Self.act("click", .integer(2))) == nil)
+  }
+
+  @Test func `a text field gives its focus, edits, undo and sends`() {
+    let editor = Editor("Draft")
+      .onFocus(Reply.focused)
+      .onEdit { Reply.edited(from: $0.from, to: $0.to, text: $0.text, cursor: $0.cursor) }
+      .onUndo(Reply.undone).onSend(Reply.sent)
+    let edit = EditEvent(
+      surface: "s", id: "main", from: 5, to: 5, text: "!", cursor: 6, length: 5)
+    #expect(Self.reply(editor, .focus(NodeEvent(surface: "s", id: "main"))) == .focused)
+    #expect(
+      Self.reply(editor, .edit(edit)) == .edited(from: 5, to: 5, text: "!", cursor: 6))
+    #expect(Self.reply(editor, .undo(NodeEvent(surface: "s", id: "main"))) == .undone)
+    #expect(
+      Self.reply(editor, .send(SendEvent(surface: "s", id: "main", text: "go")))
+        == .sent("go"))
+    #expect(Self.reply(editor, Self.change(.string("x"))) == nil)
+    let input = Input("a").onSend(Reply.sent).onUndo(Reply.undone)
+    #expect(
+      Self.reply(input, .send(SendEvent(surface: "s", id: "main", text: "q")))
+        == .sent("q"))
+    #expect(Self.reply(input, .edit(edit)) == nil)
+  }
+
+  @Test func `an input gives its clear and stepper clicks`() {
+    let element = Input("4096").clear().stepper()
+      .onClear(Reply.cleared).onIncrement(Reply.incremented).onDecrement(
+        Reply.decremented)
+    #expect(Self.reply(element, Self.act("clear")) == .cleared)
+    #expect(Self.reply(element, Self.act("inc")) == .incremented)
+    #expect(Self.reply(element, Self.act("dec")) == .decremented)
+    #expect(Self.reply(element, Self.act("copy")) == nil)
+    #expect(Self.reply(element, Self.change(.string("x"))) == nil)
+  }
+
+  @Test func `a calendar gives a day, a range, a month and a preset`() {
+    let element = CalendarView(.day("2026-10-21"))
+      .onChange(Reply.day).onMonthChange(Reply.month).onSelect(Reply.preset)
+    #expect(
+      Self.reply(element, Self.change(.string("2026-10-22"))) == .day(.day("2026-10-22")))
+    #expect(
+      Self.reply(
+        element, Self.change(.array([.string("2026-10-12"), .string("2026-10-16")])))
+        == .day(.range("2026-10-12", "2026-10-16")))
+    #expect(
+      Self.reply(element, Self.change(.array([.string("2026-10-12"), .null])))
+        == .day(.range("2026-10-12", nil)))
+    #expect(Self.reply(element, Self.change(.array([.string("2026-10-12")]))) == nil)
+    #expect(Self.reply(element, Self.change(.integer(20_261_012))) == nil)
+    #expect(
+      Self.reply(element, Self.act("month", .string("2026-11"))) == .month("2026-11"))
+    #expect(Self.reply(element, Self.act("month", .integer(11))) == nil)
+    #expect(Self.reply(element, Self.act("month")) == nil)
+    let item = ItemEvent(surface: "s", id: "main", item: .string("7d"))
+    #expect(Self.reply(element, .select(item)) == .preset("7d"))
+    let number = ItemEvent(surface: "s", id: "main", item: .integer(7))
+    #expect(Self.reply(element, .select(number)) == nil)
+  }
+
+  @Test func `a date field gives its day, month and whether its popover is open`() {
+    let element = DateView().onChange(Reply.day).onMonthChange(Reply.month)
+      .onToggle(Reply.opened)
+    #expect(
+      Self.reply(element, Self.change(.string("2026-10-30"))) == .day(.day("2026-10-30")))
+    #expect(
+      Self.reply(element, Self.act("month", .string("2026-09"))) == .month("2026-09"))
+    #expect(Self.reply(element, Self.toggle(collapsed: false)) == .opened(true))
+    #expect(Self.reply(element, Self.toggle(collapsed: true)) == .opened(false))
+    #expect(Self.reply(element, Self.toggle(open: true)) == nil)
+    #expect(Self.reply(element, Self.toggle()) == nil)
+  }
+
+  @Test func `a button gives its action for a click`() {
+    let titled = Button("Deploy", icon: "rocket", action: Reply.tapped)
+    let iconOnly = Button(icon: "more", action: Reply.tapped)
+    for element in [titled, iconOnly] {
+      #expect(Self.reply(element, Self.act("click")) == .tapped)
+      #expect(Self.reply(element, Self.act("dblclick")) == nil)
+      #expect(Self.reply(element, Self.change(.bool(true))) == nil)
     }
   }
 }
