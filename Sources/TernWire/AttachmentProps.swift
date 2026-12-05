@@ -59,7 +59,7 @@ public struct AttachmentProps: JSONRepresentable {
     writer.set("progress", progress)
     writer.set("error", error)
     writer.set("removable", removable)
-    writer.set("actions", collection: actions.map(\.json))
+    writer.set("actions", collection: actions.map { $0.json })
     return writer.json
   }
 
