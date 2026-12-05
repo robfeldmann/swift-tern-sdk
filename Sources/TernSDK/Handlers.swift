@@ -177,7 +177,9 @@ struct NodeHandlers<Action> {
       switch entry {
       case .string(let name): name.utf8.elementsEqual(act.utf8)
       case .object(let fields):
-        if case .string(let id) = fields["id"] { id.utf8.elementsEqual(act.utf8) } else {
+        if case .string(let id) = fields["id"] {
+          id.utf8.elementsEqual(act.utf8)
+        } else {
           false
         }
       default: false

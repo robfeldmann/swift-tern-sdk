@@ -45,7 +45,8 @@ let package = Package(
       ],
       swiftSettings: settings
     ),
-    .target(name: "TernSDK", dependencies: ["TernCore", "TernWire"], swiftSettings: settings),
+    .target(
+      name: "TernSDK", dependencies: ["TernCore", "TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernSDKTests",
       dependencies: [

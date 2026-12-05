@@ -93,12 +93,15 @@ public struct Tabs<Action>: Element {
   /// `select` event's `item`).
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     modified { element in
-      element.handle(.event(.select), .derive { event in
-        guard case .select(let selection) = event, case .string(let id) = selection.item else {
-          return nil
-        }
-        return action(id)
-      })
+      element.handle(
+        .event(.select),
+        .derive { event in
+          guard case .select(let selection) = event, case .string(let id) = selection.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
     }
   }
 }

@@ -115,7 +115,8 @@ extension Element {
         actions = fields
       }
       actions["click"] = click.map { .string($0.rawValue) } ?? actions["click"]
-      actions["dblclick"] = doubleClick.map { .string($0.rawValue) } ?? actions["dblclick"]
+      actions["dblclick"] =
+        doubleClick.map { .string($0.rawValue) } ?? actions["dblclick"]
       if !menu.isEmpty {
         actions["menu"] = .array(menu.map { $0.json })
       }
@@ -149,7 +150,8 @@ extension Element {
   /// chosen; the row, labeled `label` or else with the act, is added to `actions.menu`
   /// unless a row runs it already.
   public func onMenu(_ act: Act, label: String? = nil, action: Action) -> Self {
-    let row = label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
+    let row =
+      label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
     return modified { $0.handle(.menu(act, row), .send(action)) }
   }
 
@@ -164,12 +166,14 @@ extension Element {
   /// sends on it: its value, its checked state, the form's values.
   public func onAction(_ act: Act, action: @escaping (ActionEvent) -> Action) -> Self {
     modified { element in
-      element.handle(.act(act), .derive { event in
-        guard case .action(let payload) = event else {
-          return nil
-        }
-        return action(payload)
-      })
+      element.handle(
+        .act(act),
+        .derive { event in
+          guard case .action(let payload) = event else {
+            return nil
+          }
+          return action(payload)
+        })
     }
   }
 }

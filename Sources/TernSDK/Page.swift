@@ -33,7 +33,9 @@ public struct Page<Action> {
   }
 
   /// The roots given.
-  private init(main: AnyElement<Action>?, dock: AnyElement<Action>?, layer: AnyElement<Action>?) {
+  private init(
+    main: AnyElement<Action>?, dock: AnyElement<Action>?, layer: AnyElement<Action>?
+  ) {
     self.main = main
     self.dock = dock
     self.layer = layer
@@ -58,7 +60,8 @@ public struct Page<Action> {
   /// feature's page becomes its parent's.
   public func map<Parent>(_ transform: @escaping (Action) -> Parent) -> Page<Parent> {
     Page<Parent>(
-      main: main?.map(transform), dock: dock?.map(transform), layer: layer?.map(transform))
+      main: main?.map(transform), dock: dock?.map(transform), layer: layer?.map(transform)
+    )
   }
 }
 

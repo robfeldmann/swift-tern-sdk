@@ -50,14 +50,16 @@ public struct AnyElement<Action>: Element {
     var all = children
     var filled: [String] = []
     for (name, elements) in slots {
-      guard var child = elements.count > 1 ? Row(elements).anyElement : elements.first else {
+      guard var child = elements.count > 1 ? Row(elements).anyElement : elements.first
+      else {
         continue
       }
       child.props["key"] = .string(name)
       all.append(child)
       filled.append(name)
     }
-    self.init(kind: kind, props: [:], children: .elements(all), handlers: [], slots: filled)
+    self.init(
+      kind: kind, props: [:], children: .elements(all), handlers: [], slots: filled)
   }
 
   /// A node of `kind` with all its parts given.
@@ -118,7 +120,6 @@ extension AnyElement {
       (_ parent: String, _ emit: (String, NodeHandlers<Action>) -> Void) -> [Node])
   }
 
-
   /// `elements`, the children of the node whose id is `parent`, as the wire's nodes.
   static func lower(
     _ elements: [Self], under parent: String,
@@ -158,7 +159,8 @@ extension Element {
   /// This node with each action its handlers send, and its children's, passed through
   /// `transform`: a child feature's node, of the child's `Action`, becomes a node of its
   /// parent's (`counter.map(AppAction.counter)`).
-  public func map<Parent>(_ transform: @escaping (Action) -> Parent) -> AnyElement<Parent> {
+  public func map<Parent>(_ transform: @escaping (Action) -> Parent) -> AnyElement<Parent>
+  {
     anyElement.map(transform)
   }
 }

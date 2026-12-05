@@ -40,7 +40,9 @@ public struct Row<Action>: Element {
   }
 
   /// A row of `children`, lined up across it by `alignment`, `spacing` apart.
-  init(alignment: Alignment? = nil, spacing: Spacing = .sm, _ children: [AnyElement<Action>]) {
+  init(
+    alignment: Alignment? = nil, spacing: Spacing = .sm, _ children: [AnyElement<Action>]
+  ) {
     anyElement = AnyElement(kind: "row", children: children)
     anyElement.set("gap", spacing)
     anyElement.set("align", alignment)
