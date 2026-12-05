@@ -301,7 +301,9 @@ struct ChromePageTests {
   {
     let rendering = Page(
       main: Toast<SampleAction>("Deleted").onAction("undo=3", label: "Undo") { event in
-        guard case .string(let value)? = event.value else { return "none" }
+        guard case .string(let value)? = event.value else {
+          return "none"
+        }
         return SampleAction(stringLiteral: "undone-" + value)
       }
     ).render()
