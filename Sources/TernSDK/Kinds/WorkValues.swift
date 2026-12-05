@@ -243,3 +243,373 @@ public struct BlockState: NamedValue, PropValue {
     self.rawValue = rawValue
   }
 }
+
+// MARK: - agent
+
+/// An `agent`'s state (`status`), its own vocabulary: the `tool` statuses do not apply.
+/// Any other name reads as ``pending``.
+public struct AgentStatus: NamedValue, PropValue {
+  /// Stopped by the user or the program: a slash.
+  public static let aborted = Self(rawValue: "aborted")
+  /// Finished: a check.
+  public static let done = Self(rawValue: "done")
+  /// Failed: an x.
+  public static let failed = Self(rawValue: "failed")
+  /// Standing by: a hollow ring.
+  public static let idle = Self(rawValue: "idle")
+  /// Paused: a hollow ring.
+  public static let parked = Self(rawValue: "parked")
+  /// Waiting to start, the default: a hollow ring.
+  public static let pending = Self(rawValue: "pending")
+  /// Working: a live pulse.
+  public static let running = Self(rawValue: "running")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The state named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// What an `agent` reports about its work (`stats`): each part shows only when given. The
+/// timer counts on from `age` while the agent runs or waits, and shows `took` once it is
+/// settled. Without stats the row has no timer.
+public struct AgentStats: Hashable, PropValue, Sendable {
+  /// The tool calls made, shown when above 0.
+  var tools: Int?
+  /// The requests made, shown when above 0.
+  var requests: Int?
+  /// The share done, 0 to 1, drawn as a ring while the agent runs.
+  var done: Double?
+  /// The context used: a fraction from 0 to 1, or a percent above 1.
+  var context: Double?
+  /// The meter's tooltip and label, else "N% context".
+  var contextLabel: String?
+  /// The tokens used, shown when `context` is absent.
+  var tokens: Int?
+  /// The cost in dollars, shown when above 0.
+  var cost: Double?
+  /// The milliseconds already elapsed when sent.
+  var age: Int?
+  /// The final duration in milliseconds.
+  var took: Int?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("tools", tools)
+    fields.set("requests", requests)
+    fields.set("done", done)
+    fields.set("context", context)
+    fields.set("contextLabel", contextLabel)
+    fields.set("tokens", tokens)
+    fields.set("cost", cost)
+    fields.set("age", age)
+    fields.set("took", took)
+    return fields.json
+  }
+
+  /// Stats with the parts given.
+  public init(
+    tools: Int? = nil, requests: Int? = nil, done: Double? = nil, context: Double? = nil,
+    contextLabel: String? = nil, tokens: Int? = nil, cost: Double? = nil, age: Int? = nil,
+    took: Int? = nil
+  ) {
+    self.tools = tools
+    self.requests = requests
+    self.done = done
+    self.context = context
+    self.contextLabel = contextLabel
+    self.tokens = tokens
+    self.cost = cost
+    self.age = age
+    self.took = took
+  }
+}
+
+/// The tool an `agent` runs now (`tool`), shown on its second line while it runs.
+public struct AgentTool: Hashable, PropValue, Sendable {
+  /// The tool's name, which picks its icon.
+  let name: String
+  /// What it is doing, shimmering.
+  let intent: Spans?
+  /// The milliseconds elapsed when sent.
+  let age: Int?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("name", name)
+    fields.set("intent", intent)
+    fields.set("age", age)
+    return fields.json
+  }
+
+  /// The tool `name` doing `intent`, `age` milliseconds in.
+  public init(_ name: String, intent: (any SpansConvertible)? = nil, age: Int? = nil) {
+    self.name = name
+    self.intent = intent?.spans
+    self.age = age
+  }
+}
+
+/// An `agent`'s retry countdown (`retry`), which wins over its tool on the second line.
+public struct AgentRetry: Hashable, PropValue, Sendable {
+  /// The attempt (1 when absent).
+  var attempt: Int?
+  /// The attempts allowed (1 when absent).
+  var max: Int?
+  /// The wait before the next attempt, in milliseconds.
+  var delay: Int?
+  /// The milliseconds of the wait already gone when sent.
+  var age: Int?
+  /// The error, shown as the line's tooltip.
+  var error: String?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("attempt", attempt)
+    fields.set("max", max)
+    fields.set("delay", delay)
+    fields.set("age", age)
+    fields.set("error", error)
+    return fields.json
+  }
+
+  /// A countdown with the parts given.
+  public init(
+    attempt: Int? = nil, max: Int? = nil, delay: Int? = nil, age: Int? = nil,
+    error: String? = nil
+  ) {
+    self.attempt = attempt
+    self.max = max
+    self.delay = delay
+    self.age = age
+    self.error = error
+  }
+}
+
+// MARK: - tool
+
+/// How a `tool`'s string `target` is drawn (`targetKind`). Any other name reads as
+/// ``text``.
+public struct ToolTargetKind: NamedValue, PropValue {
+  /// One shell line split into runs: programs, flags, strings, variables and operators.
+  public static let command = Self(rawValue: "command")
+  /// A path: the directory dim, the file strong, a `:12` or `:13-36` suffix quiet.
+  public static let path = Self(rawValue: "path")
+  /// The text between two curly quotes.
+  public static let pattern = Self(rawValue: "pattern")
+  /// The text between two curly quotes.
+  public static let query = Self(rawValue: "query")
+  /// The text as given, the default.
+  public static let text = Self(rawValue: "text")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The kind named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A `tool`'s frame (`frame`). Any other name reads as ``card``.
+public struct ToolFrame: NamedValue, PropValue {
+  /// One ring, warning-toned while it waits for approval and red on an error, the default.
+  public static let card = Self(rawValue: "card")
+  /// No ring, tint or status bar: a head line and an indented body.
+  public static let inline = Self(rawValue: "inline")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The frame named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// How a `tool` clamps its body while folded (`preview`).
+public struct ToolPreview: Equatable, PropValue, Sendable {
+  /// The value as the wire carries it.
+  let json: JSONValue
+
+  /// The body's first `count` lines, under a fade.
+  public static func lines(_ count: Int) -> Self {
+    Self(json: ["lines": .integer(count)])
+  }
+
+  /// The body's last `count` lines, under a fade; this wins over ``lines(_:)``.
+  public static func tail(_ count: Int) -> Self {
+    Self(json: ["tail": .integer(count)])
+  }
+
+  /// The whole body, its children clamping themselves.
+  public static let children = Self(json: "children")
+}
+
+/// A hover button of a `tool` (`tools`). A click runs its `id` as an action on the tool:
+/// `copy`, `open` and `toggle` do what they do on any node, any other id sends `action`.
+public struct ToolButton: Hashable, PropValue, Sendable {
+  /// The action's id.
+  let id: String
+  /// The button's label, else the id.
+  let label: String?
+  /// The keycaps it shows.
+  var keys: WorkKeys?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("label", label)
+    fields.set("keys", keys?.json)
+    return fields.json
+  }
+
+  /// A button running `id`, labeled `label`.
+  public init(_ id: String, label: String? = nil) {
+    self.id = id
+    self.label = label
+  }
+
+  /// This button showing `key` as its keycap (`keys`, one string). Display only.
+  public func keyboardShortcut(_ key: String) -> Self {
+    var copy = self
+    copy.keys = .one(key)
+    return copy
+  }
+
+  /// This button showing `keys` as keycaps (`keys`, a list, even of one key). Display
+  /// only.
+  public func keyboardShortcut(_ keys: [String]) -> Self {
+    var copy = self
+    copy.keys = .several(keys)
+    return copy
+  }
+
+  /// This button showing the keys `first`, `second` and `more` as keycaps (`keys`, a
+  /// list): `"cmd", "c"`. Display only.
+  public func keyboardShortcut(_ first: String, _ second: String, _ more: String...)
+    -> Self
+  {
+    var copy = self
+    copy.keys = .several([first, second] + more)
+    return copy
+  }
+}
+
+/// The approval look of a `tool` while its status is `ask` (`confirm`). Any other name
+/// reads as ``card``.
+public struct ToolConfirm: NamedValue, PropValue {
+  /// A warning-toned frame, a pulsing chip and Deny and Allow buttons in a foot, the
+  /// default.
+  public static let card = Self(rawValue: "card")
+  /// A radio list of scopes (how long the yes lasts), then the buttons.
+  public static let scopes = Self(rawValue: "scopes")
+  /// One compact warning strip under the head.
+  public static let strip = Self(rawValue: "strip")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// One scope of a `tool`'s approval (`ask.scopes`): how long a yes lasts.
+public struct ToolScope: Hashable, PropValue, Sendable {
+  /// The scope's id, sent as the buttons' `value`.
+  let id: String
+  /// Its label, else the id.
+  let label: String?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("label", label)
+    return fields.json
+  }
+
+  /// The scope `id`, labeled `label`.
+  public init(_ id: String, label: String? = nil) {
+    self.id = id
+    self.label = label
+  }
+}
+
+/// A `tool`'s approval panel (`ask`): its question and buttons' labels, and for the
+/// `scopes` look its scopes.
+public struct ToolAsk: Equatable, PropValue, Sendable {
+  /// The question.
+  var text: String?
+  /// The Allow button's label.
+  var allow: String?
+  /// The Deny button's label.
+  var deny: String?
+  /// The Always button's label, or whether it is hidden.
+  var always: JSONValue?
+  /// The radios of the `scopes` look.
+  var scopes: [ToolScope]
+  /// The selected scope.
+  var scope: String?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("text", text)
+    fields.set("allow", allow)
+    fields.set("deny", deny)
+    fields.set("always", always)
+    if !scopes.isEmpty {
+      fields.set("scopes", scopes)
+    }
+    fields.set("scope", scope)
+    return fields.json
+  }
+
+  /// An approval panel asking `text`, with the labels given (`Allow`, `Deny` and
+  /// `Always` by default). `scopes` are the radios of the `scopes` look (once, session
+  /// and always when empty), `scope` the selected one, which wins over the person's
+  /// pick.
+  public init(
+    _ text: String? = nil, allow: String? = nil, deny: String? = nil,
+    always: String? = nil, scopes: [ToolScope] = [], scope: String? = nil
+  ) {
+    self.text = text
+    self.allow = allow
+    self.deny = deny
+    self.always = always.map(JSONValue.string)
+    self.scopes = scopes
+    self.scope = scope
+  }
+
+  /// This panel without its Always button (`always` false) in the `card` look.
+  public func withoutAlways() -> Self {
+    var copy = self
+    copy.always = .bool(false)
+    return copy
+  }
+}
+
+/// How a person answered a `tool`'s approval (`approved`), shown as a head chip under any
+/// status.
+public struct ToolApproval: NamedValue, PropValue {
+  /// Allowed every time.
+  public static let always = Self(rawValue: "always")
+  /// Denied.
+  public static let denied = Self(rawValue: "denied")
+  /// Allowed this once.
+  public static let once = Self(rawValue: "once")
+  /// Allowed for the session.
+  public static let session = Self(rawValue: "session")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The answer named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}

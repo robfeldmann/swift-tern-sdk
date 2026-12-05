@@ -8,13 +8,13 @@ extension KindCoverage {
   /// The work page's kinds: each written kind's sample, and the kinds not written yet.
   static var work: PageKinds {
     PageKinds(
-      unwritten: [
-        "agent", "message", "prefs", "questions", "stacktrace", "tool", "trace",
-      ]
+      unwritten: ["message", "prefs", "questions", "stacktrace", "trace"]
     ) {
       Checklist(phases: [])
       Suggestions([])
       Block("ls") {}
+      Agent("runner")
+      Tool("bash", title: "Run")
     }
   }
 }
@@ -170,6 +170,269 @@ struct Foreign<Action>: Element {
       ) {
         Foreign("ansi", ["text": "acme  api-1  1/1"]).id("raw")
       }.id("kubectl")
+    }
+  }
+
+  @Test func `tools in each status, with output`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "tool statuses") {
+      Col(spacing: .sm) {
+        Tool(
+          "bash", title: "Deploy", status: .pending,
+          target: "kubectl apply -f k8s/acme-api.yaml", targetKind: .command
+        )
+        .badges([Chip("prod", tone: .info, help: "Production cluster")]).age(0)
+        .id("pending")
+        Tool(
+          "bash", title: "Build", status: .running,
+          target: "cargo build --release 2>&1 | tee acme-build.log", targetKind: .command
+        ) {
+          Foreign("ansi", ["text": "Compiling acme-api v0.4.2\n…"]).id("log")
+        }.age(4_200).id("running")
+        Tool(
+          "edit", title: "Edit", status: .done, target: "src/deploy/plan.rs:13-36",
+          targetKind: .path
+        ).took(640).meta(["+8 −1"]).id("done")
+        Tool(
+          "bash", title: "Test", status: .error, target: "cargo test -p acme-api",
+          targetKind: .command
+        ) {
+          Foreign(
+            "ansi", ["text": "test plan::rollback ... \u{1b}[31mFAILED\u{1b}[0m\n…"]
+          )
+          .id("out")
+        }.took(3_100).exit(101).note("2 failed").id("error")
+        Tool(
+          "web", title: "Fetch", status: .cancelled,
+          target: "https://example.com/changelog", targetKind: .text
+        ).href("https://example.com/changelog").note("stopped").id("cancelled")
+        Tool(
+          "ls", title: "List", status: .done, target: "src/deploy", targetKind: .path
+        ) {
+          Text("plan.rs  rollback.rs  mod.rs").id("list")
+        }.framed(.inline).took(120).id("inline")
+      }.id("steps")
+    }
+  }
+
+  @Test func `tool targets drawn as a command, a path, a pattern, a query and spans`()
+    throws
+  {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "tool targets") {
+      Col(spacing: .sm) {
+        Tool(
+          "bash", title: "Run", status: .done,
+          target: "git log --oneline -n 5 | grep \"fix\"", targetKind: .command
+        ).took(900).command("git log --oneline -n 5")
+          .intent("Show the last five commits")
+          .tools([ToolButton("copy", label: "Copy").keyboardShortcut("cmd", "c")])
+          .id("cmd")
+        Tool(
+          "read", title: "Read", status: .done, target: "src/deploy/plan.rs:12",
+          targetKind: .path
+        ).took(40).href("file:///home/dev/acme/src/deploy/plan.rs").id("path")
+        Tool(
+          "grep", title: "Search", status: .done, target: "rollback", targetKind: .pattern
+        ).took(75).meta(["12 matches", "3 files"]).id("pattern")
+        Tool(
+          "web", title: "Query", status: .running, target: "release notes",
+          targetKind: .query
+        ).age(1_500).id("query")
+        Tool(
+          "task", title: "Task", status: .pending,
+          target: [TextSpan("Fix ", .strong), TextSpan("the build file", .accent)],
+          targetKind: .text
+        ).note("queued").id("text")
+        Tool(
+          "edit", title: "Edit", status: .done, target: "package.json", targetKind: .path
+        ).took(300).meta(["+1 −1", "json"]).framed(.inline).id("meta")
+      }.id("targets")
+    }
+  }
+
+  @Test func `a tool waiting for approval in each look, and once answered`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "tool approval") {
+      Col(spacing: .sm) {
+        Tool(
+          "bash", title: "Deploy", status: .ask, target: "kubectl delete ns staging",
+          targetKind: .command
+        ).confirm(.card)
+          .ask(
+            ToolAsk(
+              "Delete the staging namespace?", allow: "Allow", deny: "Deny",
+              always: "Always")
+          ).id("card")
+        Tool(
+          "bash", title: "Push", status: .ask, target: "git push --force origin main",
+          targetKind: .command
+        ).confirm(.card)
+          .ask(ToolAsk("Force push to main?", deny: "Deny").withoutAlways())
+          .id("card-no-always")
+        Tool(
+          "bash", title: "Run", status: .ask, target: "npm publish", targetKind: .command
+        ).confirm(.strip)
+          .ask(ToolAsk("Run this command?", allow: "Allow", deny: "Deny")).id("strip")
+        Tool(
+          "bash", title: "Run", status: .ask, target: "rm -rf dist coverage",
+          targetKind: .command
+        ).confirm(.scopes)
+          .ask(
+            ToolAsk(
+              "Let bash clear build output?",
+              scopes: [
+                ToolScope("once", label: "Just this once"),
+                ToolScope("session", label: "Until the session ends"),
+                ToolScope("repo", label: "Every time, in this repo"),
+              ], scope: "session")
+          ).id("scopes")
+      }.id("asks")
+    }
+    page.expect(screen: "tool answers", state: 0) {
+      Col(spacing: .sm) {
+        Tool(
+          "bash", title: "Run", status: .done, target: "rm -rf dist coverage",
+          targetKind: .command
+        ).approved(.once).took(840).id("once")
+        Tool(
+          "bash", title: "Run", status: .running, target: "npm test", targetKind: .command
+        ).approved(.session).age(900).id("session")
+        Tool(
+          "bash", title: "Run", status: .done, target: "pnpm lint", targetKind: .command
+        ).approved(.always).took(2_100).id("always")
+        Tool(
+          "bash", title: "Run", status: .cancelled, target: "rm -rf /",
+          targetKind: .command
+        ).approved(.denied).id("denied")
+      }.id("answers")
+    }
+    page.expect(screen: "tool answers", state: 1) {
+      Tool(
+        "bash", title: "Deploy", status: .done, target: "kubectl delete ns staging",
+        targetKind: .command
+      ).approved(.once).took(5_400).id("card")
+    }
+  }
+
+  @Test func `tools that fold, with their previews`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "tool collapse") {
+      Col(spacing: .sm) {
+        Tool(
+          "bash", title: "Logs", status: .done, target: "kubectl logs deploy/web",
+          targetKind: .command
+        ) {
+          Foreign("ansi", ["text": "line 1\nline 2\nline 3\nline 4\nline 5"]).id("log")
+        }.took(12_400).collapsible().collapsed().preview(.lines(2))
+          .tools([ToolButton("rerun", label: "Rerun")]).id("lines")
+        Tool(
+          "bash", title: "Rollout", status: .done,
+          target: "kubectl rollout status deploy/api", targetKind: .command
+        ) {
+          Foreign("ansi", ["text": "waiting 1\nwaiting 2\nwaiting 3\nwaiting 4\nready"])
+            .id("log")
+        }.took(12_400).collapsible().collapsed().preview(.tail(3))
+          .tools([ToolButton("copy", label: "Copy"), ToolButton("rerun", label: "Rerun")])
+          .id("tail")
+        Tool(
+          "read", title: "Read", status: .done, target: "src/deploy/plan.rs",
+          targetKind: .path
+        ) {
+          Foreign(
+            "code",
+            ["lang": "rust", "numbers": true, "text": "fn plan() {}\nfn run() {}"]
+          ).id("src")
+        }.took(300).collapsible().preview(.children).id("children")
+        Tool(
+          "bash", title: "Check", status: .done, target: "true", targetKind: .command
+        ) {
+          Text("no output").id("quiet")
+        }.took(200).collapsible().collapsed().id("hidden")
+      }.id("folds")
+    }
+  }
+
+  @Test func `a tool sends its fold and the scope its buttons name`() {
+    let fold = Event.toggle(ToggleEvent(surface: "s1", id: "main.0", collapsed: true))
+    let allow = Event.action(
+      ActionEvent(surface: "s1", id: "main.0", act: "allow", value: "session"))
+    let deny = Event.action(ActionEvent(surface: "s1", id: "main.0", act: "deny"))
+    let tool = Tool<String>("bash", title: "Run")
+      .onToggle { "folded \($0)" }
+      .onAllow { "allow \($0 ?? "-")" }
+      .onDeny { "deny \($0 ?? "-")" }
+
+    #expect(Self.action(tool, fold) == "folded true")
+    #expect(Self.action(tool, allow) == "allow session")
+    #expect(Self.action(tool, deny) == "deny -")
+  }
+
+  @Test func `agents in each status`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "agent statuses") {
+      Col(spacing: .xs) {
+        Agent("runner-1", task: "Wait for a slot", status: .pending).id("pending")
+        Agent(
+          "runner-2", agent: "linux", task: "Build and test the api", status: .running
+        ) {
+          Foreign("md", ["text": "Runs the unit tests first."]).id("summary")
+        }.model("anthropic/opus", thinking: "thinkingHigh")
+          .stats(AgentStats(tools: 14, done: 0.4, context: 0.78, cost: 0.42, age: 72_000))
+          .tool(AgentTool("bash", intent: "Running the integration suite", age: 8_000))
+          .id("running")
+        Agent("runner-3", task: "Lint the api package", status: .done)
+          .stats(AgentStats(tools: 6, tokens: 19_400, cost: 0.08, took: 41_000))
+          .id("done")
+        Agent(
+          "runner-4", agent: "macos", task: "Sign the release binary", status: .failed
+        )
+        .badges([Chip("flaky", tone: .warning)])
+        .stats(AgentStats(tools: 3, took: 12_000)).id("failed")
+        Agent("runner-5", task: "Sync the mirror", status: .aborted)
+          .stats(AgentStats(took: 3_000)).id("aborted")
+        Agent("runner-6", task: "Standing by", status: .idle).id("idle")
+        Agent("runner-7", task: "Paused by the user", status: .parked).id("parked")
+      }.id("workers")
+    }
+  }
+
+  @Test func `agents with a context meter, a retry, a depth and a fold`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "agent stats") {
+      Col(spacing: .xs) {
+        Agent("runner-8", task: "Summarize the logs", status: .running)
+          .stats(
+            AgentStats(
+              requests: 9, context: 0.78, contextLabel: "78% of 200k", age: 30_000)
+          ).id("context")
+        Agent("runner-9", task: "Index the docs", status: .done)
+          .stats(AgentStats(tokens: 1_200_000, cost: 0.004, took: 9_000)).id("tokens")
+        Agent("runner-10", task: "Rewrite the spec", status: .running)
+          .stats(AgentStats(context: 0.93, cost: 0.001, age: 2_000)).id("context-warn")
+        Agent("crawler-1", task: "Fetch the status page", status: .running)
+          .depth(1).stats(AgentStats(requests: 2, age: 5_000))
+          .retry(
+            AgentRetry(
+              attempt: 2, max: 5, delay: 30_000, age: 12_000,
+              error: "503 Service Unavailable")
+          ).id("retry")
+        Agent("crawler-2", task: "Follow links", status: .running)
+          .depth(6).stats(AgentStats(requests: 1)).id("deep")
+        Agent("runner-11", task: "Assignment with a log", status: .done) {
+          Foreign("md", ["text": "Summarized **twelve** pull requests."]).id("log")
+        }.collapsible().collapsed().badges([Chip("queue-a", tone: .accent)])
+          .hovercard(
+            Foreign<Never>(
+              "md", ["text": "Build the release notes from the merged pull requests."])
+          ).id("fold")
+      }.id("stats")
     }
   }
 
