@@ -3,7 +3,8 @@ import TernWire
 
 /// A surface's content as a program describes it: the root of each region it fills, whose
 /// handlers send `Action`. `main` is the body; `dock` is pinned to the window's bottom, and
-/// `layer` floats over both.
+/// `layer` floats over both. A page fills any of the three without the others, and a
+/// region it leaves out is left out of the surface.
 public struct Page<Action> {
   /// The body's root.
   var main: AnyElement<Action>?
@@ -14,13 +15,32 @@ public struct Page<Action> {
 
   /// A page whose body is `main`.
   public init(main: some Element<Action>) {
-    self.main = main.anyElement
+    self.init(main: main.anyElement, dock: nil, layer: nil)
+  }
+
+  /// A page with no body, of `dock` alone.
+  public init(dock: some Element<Action>) {
+    self.init(main: nil, dock: dock.anyElement, layer: nil)
+  }
+
+  /// A page with no body, of `layer` alone.
+  public init(layer: some Element<Action>) {
+    self.init(main: nil, dock: nil, layer: layer.anyElement)
   }
 
   /// A page whose body is `main`, over `dock`.
   public init(main: some Element<Action>, dock: some Element<Action>) {
-    self.main = main.anyElement
-    self.dock = dock.anyElement
+    self.init(main: main.anyElement, dock: dock.anyElement, layer: nil)
+  }
+
+  /// A page whose body is `main`, under `layer`.
+  public init(main: some Element<Action>, layer: some Element<Action>) {
+    self.init(main: main.anyElement, dock: nil, layer: layer.anyElement)
+  }
+
+  /// A page with no body, of `dock` under `layer`.
+  public init(dock: some Element<Action>, layer: some Element<Action>) {
+    self.init(main: nil, dock: dock.anyElement, layer: layer.anyElement)
   }
 
   /// A page whose body is `main`, over `dock`, under `layer`.

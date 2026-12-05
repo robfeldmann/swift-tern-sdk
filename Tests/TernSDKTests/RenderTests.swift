@@ -231,6 +231,35 @@ struct RenderTests {
   }
 
   @Test
+  func `a page fills only the regions it is given`() throws {
+    let overlay = Page<AppAction>(
+      main: Text("Body"),
+      layer: Card("Confirm") {
+        Button("OK", action: .refresh)
+      })
+    let rendering = overlay.render()
+    var reconciler = Reconciler(surface: "s1")
+
+    expectNoDifference(
+      rendering.regions,
+      SurfaceRegions(
+        main: Node(id: "main", kind: "text", props: ["text": "Body"]),
+        layer: Node(
+          id: "layer", kind: "card", props: ["head": "Confirm"],
+          children: [
+            Node(
+              id: "layer.0", kind: "button",
+              props: ["actions": ["click": "click"], "text": "OK"])
+          ])))
+    #expect(rendering.action(for: Self.action(on: "layer.0", "click")) == .refresh)
+    _ = try reconciler.reconcile(rendering.regions)
+    expectNoDifference(reconciler.document.regions, rendering.regions)
+    expectNoDifference(
+      Page<AppAction>(layer: Text("Only")).render().regions,
+      SurfaceRegions(layer: Node(id: "layer", kind: "text", props: ["text": "Only"])))
+  }
+
+  @Test
   func `a node's own actions win over what its handlers add`() {
     let page = Page<AppAction>(
       main: Text("Done")
