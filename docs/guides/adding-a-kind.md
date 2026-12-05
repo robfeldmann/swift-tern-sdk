@@ -1,0 +1,38 @@
+---
+type: guide
+description: How a kind of the reference becomes a type of TernSDK, its props modifiers, its handlers kept beside the nodes, and the rules a later closure handler depends on
+---
+
+# Adding a kind
+
+`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View`; an HTML tag is a lowercase type written as the tag (`p`, `input`). The kinds live in `Sources/TernSDK/Kinds/`, one file for each group of the reference.
+
+## The type
+
+1. Declare `public struct <Kind><Action>: Element` with one stored property, `public var anyElement: AnyElement<Action>`. Nothing else is stored: every prop, child and handler lives in `anyElement`.
+2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id (`Card`'s `head` and `end`). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out.
+3. Give the initializer the prop the kind cannot go without (a button's label, a text's string) as an unlabeled first argument, and every other prop a label SwiftUI uses for the same thing (`alignment:`, `spacing:`) or the reference's name.
+4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `hidden`, `frame`) is already a modifier on `Element` in `Modifiers.swift`.
+5. A prop whose values are a closed list of names is a `NamedValue` in `PropValues.swift`, with a static property for each name the reference lists, so a new name from the terminal is still a value.
+
+Every public declaration has a documentation comment that names the prop or kind it sets in backticks, in the protocol's terms.
+
+## Handlers
+
+What a handler sends is the program's `Action`. A handler is never stored in a node's props: `anyElement.handle(trigger, reaction)` records it beside the node, and `Page.render()` returns the nodes and a table of handlers keyed by the reconciler's ids.
+
+- A kind without children may take `action:` in its initializer (`Button("Refresh", action: .refresh)`), as `.click` with `.send(action)`.
+- A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so a closure handler added later is a new overload of the modifier and not a second trailing closure beside `content`.
+- An event that carries a value takes a function from that value to an action (`Tabs.onSelect { .tab($0) }`), written with `modified { $0.handle(.event(<event>), .derive { … }) }`.
+
+## What no kind promises
+
+No kind conforms to `Codable`, `Equatable`, `Hashable` or `Sendable`, and nothing asks any of these of `Action`: a closure handler, which a later release adds, holds a closure, and none of these conformances survives one. A test compares the lowered nodes (`Page.render().regions`) and the action a handler gives for an event (`Rendering.action(for:)`), never two kinds.
+
+## Text among children
+
+A string among a node's children is a `text` child. `ElementBuilder` takes it as `some StringProtocol`, never as `String`: with a concrete `String` overload, a misspelled action in a container's handler modifier is reported on a correct node higher in the page, as a conversion to `String`, on Swift 6.3 and 6.4.
+
+## Its test
+
+`Tests/TernSDKTests/RenderTests.swift` writes a page of the kinds and compares what it lowers to with the nodes written by hand, and the action each handler gives for its event. A new kind joins that page, or a test of its own when it has a handler of a sort the page holds none of.

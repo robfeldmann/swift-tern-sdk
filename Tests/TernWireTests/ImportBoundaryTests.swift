@@ -7,6 +7,8 @@ import Testing
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
 /// `#if canImport(CryptoKit)`. `TernCore` is held as `TernWire` is: it imports
 /// `TernWire` and nothing else. Neither passes a key path, which Embedded Swift refuses.
+/// `TernSDK` imports `TernCore` and `TernWire` and nothing else, so that a program that
+/// describes its interface brings no framework with it.
 struct ImportBoundaryTests {
   /// What one import of a source is: its line, its module, the conditions of the
   /// `#if` blocks it sits in, outermost first, and the attributes and access level
@@ -35,6 +37,9 @@ struct ImportBoundaryTests {
 
   /// The modules `Sources/TernCore` may import everywhere: `TernWire` alone.
   private static let coreAllowedModules: Set<String> = ["TernWire"]
+
+  /// The modules `Sources/TernSDK` may import everywhere: `TernCore` and `TernWire`.
+  private static let sdkAllowedModules: Set<String> = ["TernCore", "TernWire"]
 
   /// The words that may come between an import's attributes and `import`.
   private static let accessLevels: Set<Substring> = [
@@ -312,6 +317,15 @@ struct ImportBoundaryTests {
     #expect(
       offenders.isEmpty,
       "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
+  }
+
+  @Test func `TernSDK imports nothing but TernCore and TernWire`() throws {
+    let offenders = try Self.offenders(
+      inTarget: "TernSDK", allowed: Self.sdkAllowedModules, exceptions: [:])
+    #expect(
+      offenders.isEmpty,
+      "TernSDK imports nothing but TernCore and TernWire, but:\n\(offenders.joined(separator: "\n"))"
+    )
   }
 
   @Test func `TernWire and TernCore pass no key path, which Embedded Swift refuses`()
