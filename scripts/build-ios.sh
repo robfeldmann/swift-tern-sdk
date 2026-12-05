@@ -2,8 +2,9 @@
 # Builds TernWire and TernCore for an iOS device (arm64) and for the iOS Simulator
 # (arm64) with the Xcode that DEVELOPER_DIR selects, at the iOS 26 the manifest declares
 # as the minimum. It runs no test and needs neither a signing identity nor a simulator
-# runtime, only the iOS platform's SDKs. Only a Mac has them: CI's `iOS` job runs this
-# script, and `mise run build-ios` skips it elsewhere.
+# runtime, only the iOS platform's SDKs; scripts/test-ios.sh runs the tests on a
+# simulator. Only a Mac has them: CI's `iOS` job runs this script, and `mise run
+# build-ios` skips it elsewhere.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests of TernWire and TernCore on an iOS Simulator that this task creates, boots with no window and deletes (on a Mac only; elsewhere it says so and does nothing); inside `mise run focus:watch --` on this Mac"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "Running tests on an iOS Simulator needs a Mac with Xcode; skipping."
+  exit 0
+fi
+scripts/test-ios.sh

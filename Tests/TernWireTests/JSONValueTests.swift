@@ -178,47 +178,50 @@ struct JSONValueTests {
       try ProgramMessage(verb: "f", parameters: [], body: frame.encodedBody()) == frame)
   }
 
-  @Test
-  func `a body as deep as the limit is read, walked and freed on a quarter of a stack`()
-    async
-  {
-    // The smallest stack a secondary thread, or a Swift concurrency thread, gets by
-    // default is Apple's, 512 KiB (`Thread.stackSize`'s documentation); Windows's is
-    // 1 MiB, what an executable reserves unless it asks for more, and glibc's is 8 MiB,
-    // the `RLIMIT_STACK` soft limit. 128 KiB is a quarter of Apple's.
-    //
-    // A stack too small ends the process, on every platform, so the work runs in a
-    // process of its own: an overflow fails this test, and the run goes on.
-    await #expect(processExitsWith: .success) {
-      let passed = await Self.onThread(stackKiB: 128) {
-        let limit = JSONValue.nestingLimit
-        let arrays = Array(
-          (String(repeating: "[", count: limit) + String(repeating: "]", count: limit))
-            .utf8)
-        // Each node nests two levels; a frame's object, its ops and the op take three.
-        var tree = Node(id: "leaf", kind: .text)
-        for level in 0..<((limit - 3) / 2 - 1) {
-          tree = Node(id: "n\(level)", kind: .col, children: [tree])
-        }
-        let frame = ProgramMessage.frame(
-          Frame(
-            surface: "s1", sequence: 1,
-            operations: [.add(id: tree.id, parent: "main", before: nil, node: tree)]))
-        let body = frame.encodedBody()
+  // An exit test starts a process of its own, which iOS does not allow.
+  #if !os(iOS)
+    @Test
+    func `a body as deep as the limit is read, walked and freed on a quarter of a stack`()
+      async
+    {
+      // The smallest stack a secondary thread, or a Swift concurrency thread, gets by
+      // default is Apple's, 512 KiB (`Thread.stackSize`'s documentation); Windows's is
+      // 1 MiB, what an executable reserves unless it asks for more, and glibc's is 8 MiB,
+      // the `RLIMIT_STACK` soft limit. 128 KiB is a quarter of Apple's.
+      //
+      // A stack too small ends the process, on every platform, so the work runs in a
+      // process of its own: an overflow fails this test, and the run goes on.
+      await #expect(processExitsWith: .success) {
+        let passed = await Self.onThread(stackKiB: 128) {
+          let limit = JSONValue.nestingLimit
+          let arrays = Array(
+            (String(repeating: "[", count: limit) + String(repeating: "]", count: limit))
+              .utf8)
+          // Each node nests two levels; a frame's object, its ops and the op take three.
+          var tree = Node(id: "leaf", kind: .text)
+          for level in 0..<((limit - 3) / 2 - 1) {
+            tree = Node(id: "n\(level)", kind: .col, children: [tree])
+          }
+          let frame = ProgramMessage.frame(
+            Frame(
+              surface: "s1", sequence: 1,
+              operations: [.add(id: tree.id, parent: "main", before: nil, node: tree)]))
+          let body = frame.encodedBody()
 
-        guard let value = try? JSONValue(parsing: arrays),
-          let again = try? JSONValue(parsing: value.encoded()),
-          let read = try? ProgramMessage(verb: "f", parameters: [], body: body)
-        else {
-          return false
+          guard let value = try? JSONValue(parsing: arrays),
+            let again = try? JSONValue(parsing: value.encoded()),
+            let read = try? ProgramMessage(verb: "f", parameters: [], body: body)
+          else {
+            return false
+          }
+          return value == again && read == frame && read.encodedBody() == body
         }
-        return value == again && read == frame && read.encodedBody() == body
-      }
-      if !passed {
-        exit(EXIT_FAILURE)
+        if !passed {
+          exit(EXIT_FAILURE)
+        }
       }
     }
-  }
+  #endif
 
   @Test
   func `of two keys alike the last wins`() throws {

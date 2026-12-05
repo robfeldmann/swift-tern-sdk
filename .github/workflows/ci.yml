@@ -154,8 +154,8 @@ jobs:
 
   ios:
     name: iOS
-    # The floor's Xcode, whose iOS 26.5 SDKs and Simulator SDKs the macos-26 image holds
-    # without a simulator being booted.
+    # The floor's Xcode, whose iOS 26.5 SDKs and Simulator SDKs the macos-26 image holds,
+    # and the iOS 26.5 simulator runtime that the tests run on.
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -167,6 +167,12 @@ jobs:
       - name: Set up Swift
         uses: ./.github/actions/setup-swift
 
-      # No test runs: the build proves that the wire and the reconciler compile for iOS.
+      # The build proves that the wire and the reconciler compile for an iOS device and
+      # for the Simulator.
       - name: Build TernWire and TernCore for an iOS device and the iOS Simulator
         run: scripts/build-ios.sh
+
+      # The tests run on a simulator that the script creates, boots with no window and
+      # deletes.
+      - name: Test TernWire and TernCore on an iOS Simulator
+        run: scripts/test-ios.sh

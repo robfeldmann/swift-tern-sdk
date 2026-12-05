@@ -83,7 +83,7 @@ What has been proved, and what has not ([the toolchains and CI guide](docs/guide
 - The tests pass on macOS with Swift 6.3.3 and 6.4.2, on Linux with Swift 6.3.3 and 6.4.3, and on Windows with Swift 6.3.3, in CI on every push and in virtual machines on a Mac.
 - `TernWire` and `TernCore` build for the static Linux SDK and for WebAssembly (WASI), in CI, with no test run there.
 - `TernWire` and `TernCore` build for Embedded Swift on WebAssembly, the one Embedded target tried, and a small program that uses both links there, in CI, with no test run and nothing promised beyond that build. An Embedded Swift program that uses them links `swiftUnicodeDataTables`, as `scripts/embedded-client` does: `String`'s comparison and hashing need its Unicode data.
-- `TernWire` and `TernCore` build for an iOS device and for the iOS Simulator, in CI and on a Mac, with no test run there: three tests use exit tests, which iOS does not offer. `Examples/core-example`, which starts `stty` through `Process`, is not built for iOS.
+- `TernWire` and `TernCore` build for an iOS device and for the iOS Simulator, and their tests run on an iOS Simulator (`mise run test-ios`, and CI's `iOS` job): 421 of the 424, since three use exit tests, which iOS does not offer, and run on macOS and Linux. `Examples/core-example`, which starts `stty` through `Process`, builds for iOS as a program that only says it needs a POSIX terminal.
 - `ProgramSession`, `ProgramStreamDecoder`, `Reconciler` and `TerminalStreamDecoder`, which cannot be copied, are `Equatable` only with Swift 6.4 or later, since Swift 6.3 has no such conformance for a noncopyable type.
 
 ## Development

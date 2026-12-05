@@ -88,30 +88,33 @@ struct ReconcilerDepthTests {
     #expect(next.count == 1, "a text edit, not the whole region added again")
   }
 
-  @Test
-  func `a view nested 100,000 deep is refused on a stack of 512 KiB`() async {
-    // A stack too small ends the process, on every platform, so the work runs in a
-    // process of its own: an overflow fails this test, and the run goes on.
-    await #expect(processExitsWith: .success) {
-      let passed = await DeepViews.onThread(stackKiB: 512) {
-        var view = DeepViews.view("main", DeepViews.chain(levels: 100_000))
-        var reconciler = Reconciler(surface: "s1")
-        var thrown: ReconciliationError?
-        do throws(ReconciliationError) {
-          _ = try reconciler.reconcile(view)
-        } catch {
-          thrown = error
+  // An exit test starts a process of its own, which iOS does not allow.
+  #if !os(iOS)
+    @Test
+    func `a view nested 100,000 deep is refused on a stack of 512 KiB`() async {
+      // A stack too small ends the process, on every platform, so the work runs in a
+      // process of its own: an overflow fails this test, and the run goes on.
+      await #expect(processExitsWith: .success) {
+        let passed = await DeepViews.onThread(stackKiB: 512) {
+          var view = DeepViews.view("main", DeepViews.chain(levels: 100_000))
+          var reconciler = Reconciler(surface: "s1")
+          var thrown: ReconciliationError?
+          do throws(ReconciliationError) {
+            _ = try reconciler.reconcile(view)
+          } catch {
+            thrown = error
+          }
+          let named = ReconciliationError.tooDeep(
+            limit: TSPProtocol.depthLimit,
+            parent: DeepViews.id("main", level: TSPProtocol.depthLimit), key: "0")
+          let kept = reconciler.document == ReconciledDocument()
+          DeepViews.dismantle(&view)
+          return thrown == named && kept
         }
-        let named = ReconciliationError.tooDeep(
-          limit: TSPProtocol.depthLimit,
-          parent: DeepViews.id("main", level: TSPProtocol.depthLimit), key: "0")
-        let kept = reconciler.document == ReconciledDocument()
-        DeepViews.dismantle(&view)
-        return thrown == named && kept
-      }
-      if !passed {
-        exit(EXIT_FAILURE)
+        if !passed {
+          exit(EXIT_FAILURE)
+        }
       }
     }
-  }
+  #endif
 }
