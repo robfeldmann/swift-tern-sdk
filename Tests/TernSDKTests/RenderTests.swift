@@ -1,0 +1,260 @@
+import CustomDump
+import TernCore
+import TernSDK
+import TernWire
+import Testing
+
+/// What a page of the SDK's kinds lowers to, and which action each event its handlers
+/// answer gives.
+struct RenderTests {
+  /// What the counter, a child feature, sends.
+  enum CounterAction: Equatable {
+    case decrement
+    case increment
+  }
+
+  /// What the page sends.
+  enum AppAction: Equatable {
+    case counter(CounterAction)
+    case open(String)
+    case refresh
+    case rename
+    case tab(String)
+    case wrap(Bool?)
+  }
+
+  /// The counter, a child feature's view.
+  static func counter(count: Int) -> some Element<CounterAction> {
+    Row {
+      Button("−", action: .decrement)
+      "\(count)"
+      Button("+", action: .increment).id("plus")
+    }
+  }
+
+  /// A page of the real kinds, with a handler of each sort and a mapped child.
+  static func page(showsCounter: Bool = true) -> Page<AppAction> {
+    Page(
+      main: Col {
+        Tabs([Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
+          .onSelect { .tab($0) }
+        Card("Build", meta: "2 min") {
+          Text("Done")
+            .onDoubleClick(.open("log"))
+            .onMenu("rename", label: "Rename", action: .rename)
+          if showsCounter {
+            counter(count: 3).map(AppAction.counter)
+          }
+        } end: {
+          Button("Refresh", action: .refresh).variant(.quiet).controlSize(.sm)
+        }
+        .status(.done)
+      },
+      dock: Row {
+        Button("Wrap")
+          .gestures(click: "wrap")
+          .onAction("wrap") { .wrap($0.checked) }
+      })
+  }
+
+  /// The page's nodes as the wire carries them, written by hand.
+  static let pageRegions = SurfaceRegions(
+    main: Node(
+      id: "main", kind: "col", props: ["gap": "sm"],
+      children: [
+        Node(
+          id: "main.0", kind: "tabs",
+          props: [
+            "active": "files",
+            "items": [["id": "files", "label": "Files"], ["id": "logs", "label": "Logs"]],
+          ]),
+        Node(
+          id: "main.1", kind: "card",
+          props: ["end": "main.1.end", "head": "Build", "meta": "2 min", "status": "done"],
+          children: [
+            Node(
+              id: "main.1.0", kind: "text",
+              props: [
+                "actions": [
+                  "dblclick": "dblclick", "menu": [["id": "rename", "label": "Rename"]],
+                ],
+                "text": "Done",
+              ]),
+            Node(
+              id: "main.1.1", kind: "row", props: ["gap": "sm"],
+              children: [
+                Node(
+                  id: "main.1.1.0", kind: "button",
+                  props: ["actions": ["click": "click"], "text": "−"]),
+                Node(id: "main.1.1.1", kind: "text", props: ["text": "3"]),
+                Node(
+                  id: "main.1.1.plus", kind: "button",
+                  props: ["actions": ["click": "click"], "key": "plus", "text": "+"]),
+              ]),
+            Node(
+              id: "main.1.end", kind: "button",
+              props: [
+                "actions": ["click": "click"], "key": "end", "size": "sm",
+                "text": "Refresh", "variant": "quiet",
+              ]),
+          ]),
+      ]),
+    dock: Node(
+      id: "dock", kind: "row", props: ["gap": "sm"],
+      children: [
+        Node(
+          id: "dock.0", kind: "button", props: ["actions": ["click": "wrap"], "text": "Wrap"])
+      ]))
+
+  /// An event on the node `node`, as a session routes it.
+  static func event(on node: String, _ event: Event) -> RoutedEvent {
+    RoutedEvent(surface: nil, node: node, event: event)
+  }
+
+  /// An `action` event of `act` on the node `node`.
+  static func action(on node: String, _ act: String, checked: Bool? = nil) -> RoutedEvent {
+    event(on: node, .action(ActionEvent(surface: "s1", id: node, act: act, checked: checked)))
+  }
+
+  @Test
+  func `a page lowers to the nodes written by hand`() {
+    expectNoDifference(Self.page().render().regions, Self.pageRegions)
+  }
+
+  @Test
+  func `the reconciler derives the ids the page lowers with`() throws {
+    let regions = Self.page().render().regions
+    var reconciler = Reconciler(surface: "s1")
+
+    let operations = try reconciler.reconcile(regions)
+
+    expectNoDifference(reconciler.document.regions, regions)
+    #expect(operations.count == 2)
+  }
+
+  @Test
+  func `two renders of a page give the same regions, which reconcile to nothing`() throws {
+    var reconciler = Reconciler(surface: "s1")
+    _ = try reconciler.reconcile(Self.page().render().regions)
+
+    let again = Self.page().render().regions
+
+    expectNoDifference(again, Self.page().render().regions)
+    #expect(try reconciler.reconcile(again).isEmpty)
+  }
+
+  @Test
+  func `each handler gives its action for its event`() {
+    let rendering = Self.page().render()
+    let item = ItemEvent(surface: "s1", id: "main.0", item: "logs")
+
+    #expect(rendering.action(for: Self.event(on: "main.0", .select(item))) == .tab("logs"))
+    #expect(rendering.action(for: Self.action(on: "main.1.0", "dblclick")) == .open("log"))
+    #expect(rendering.action(for: Self.action(on: "main.1.0", "rename")) == .rename)
+    #expect(rendering.action(for: Self.action(on: "main.1.end", "click")) == .refresh)
+    #expect(
+      rendering.action(for: Self.action(on: "dock.0", "wrap", checked: true)) == .wrap(true))
+  }
+
+  @Test
+  func `a mapped child's handlers give the parent's action`() {
+    let rendering = Self.page().render()
+
+    #expect(
+      rendering.action(for: Self.action(on: "main.1.1.0", "click"))
+        == .counter(.decrement))
+    #expect(
+      rendering.action(for: Self.action(on: "main.1.1.plus", "click"))
+        == .counter(.increment))
+  }
+
+  @Test
+  func `an event no handler answers gives no action`() {
+    let rendering = Self.page().render()
+    let item = ItemEvent(surface: "s1", id: "main.1.0", item: "x")
+
+    #expect(rendering.action(for: Self.action(on: "main.1.1.1", "click")) == nil)
+    #expect(rendering.action(for: Self.action(on: "main.1.0", "click")) == nil)
+    #expect(rendering.action(for: Self.event(on: "main.1.0", .select(item))) == nil)
+    #expect(
+      rendering.action(
+        for: RoutedEvent(surface: nil, node: nil, event: .theme(ThemeEvent(dark: true))))
+        == nil)
+  }
+
+  @Test
+  func `the table holds the id of each node with a handler`() {
+    let ids = Self.page().render().handlers.ids.sorted()
+
+    expectNoDifference(
+      ids, ["dock.0", "main.0", "main.1.0", "main.1.1.0", "main.1.1.plus", "main.1.end"])
+  }
+
+  @Test
+  func `a page that names no handler has an empty table`() {
+    let page = Page<AppAction>(
+      main: Card {
+        "Done"
+      } header: {
+        Text("Build")
+        Text("2 min")
+      })
+
+    let rendering = page.render()
+
+    #expect(rendering.handlers.isEmpty)
+    expectNoDifference(
+      rendering.regions,
+      SurfaceRegions(
+        main: Node(
+          id: "main", kind: "card", props: ["head": "main.head"],
+          children: [
+            Node(id: "main.0", kind: "text", props: ["text": "Done"]),
+            Node(
+              id: "main.head", kind: "row", props: ["gap": "sm", "key": "head"],
+              children: [
+                Node(id: "main.head.0", kind: "text", props: ["text": "Build"]),
+                Node(id: "main.head.1", kind: "text", props: ["text": "2 min"]),
+              ]),
+          ])))
+  }
+
+  @Test
+  func `a node's own actions win over what its handlers add`() {
+    let page = Page<AppAction>(
+      main: Text("Done")
+        .gestures(click: "open", menu: ["rename", .separator])
+        .onClick(.open("log"))
+        .onMenu("rename", label: "Rename", action: .rename))
+
+    let rendering = page.render()
+
+    expectNoDifference(
+      rendering.regions.main?.props["actions"],
+      ["click": "open", "menu": ["rename", "-"]])
+    #expect(rendering.action(for: Self.action(on: "main", "open")) == .open("log"))
+    #expect(rendering.action(for: Self.action(on: "main", "click")) == nil)
+  }
+
+  @Test
+  func `an act with a value answers that value before the act alone`() {
+    let page = Page<AppAction>(
+      main: Text("Sort")
+        .onAction("sort", action: .refresh)
+        .onAction("sort=name", action: .rename))
+    let rendering = page.render()
+    let byName = ActionEvent(surface: "s1", id: "main", act: "sort", value: "name")
+    let byAge = ActionEvent(surface: "s1", id: "main", act: "sort", value: "age")
+
+    #expect(rendering.action(for: Self.event(on: "main", .action(byName))) == .rename)
+    #expect(rendering.action(for: Self.event(on: "main", .action(byAge))) == .refresh)
+  }
+
+  @Test
+  func `a mapped page sends the parent's actions`() {
+    let page = Page<CounterAction>(main: Self.counter(count: 0)).map(AppAction.counter)
+
+    #expect(
+      page.render().action(for: Self.action(on: "main.0", "click")) == .counter(.decrement))
+  }
+}

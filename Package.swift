@@ -22,6 +22,7 @@ let package = Package(
   ],
   products: [
     .library(name: "TernCore", targets: ["TernCore"]),
+    .library(name: "TernSDK", targets: ["TernSDK"]),
     .library(name: "TernWire", targets: ["TernWire"]),
   ],
   dependencies: [
@@ -39,6 +40,17 @@ let package = Package(
       name: "TernCoreTests",
       dependencies: [
         "TernCore",
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ],
+      swiftSettings: settings
+    ),
+    .target(name: "TernSDK", dependencies: ["TernCore", "TernWire"], swiftSettings: settings),
+    .testTarget(
+      name: "TernSDKTests",
+      dependencies: [
+        "TernCore",
+        "TernSDK",
         "TernWire",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ],
