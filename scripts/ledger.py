@@ -87,7 +87,7 @@ RUST_TEST_SLICES = {
     ("rust/tests/session.rs", "close_attempts_x_and_restores_even_when_final_frame_and_resets_fail"): 10,  # asserts the tty's restoring and the error `close` returns
     ("rust/tests/session.rs", "close_flushes_closes_surfaces_undoes_modes_and_restores"): 10,  # asserts the tty's modes undone and restored
     ("rust/tests/session.rs", "da1_first_means_no_tsp_and_restores_the_tty"): 10,  # asserts the tty restored
-    ("rust/tests/session.rs", "events_route_to_handlers_and_the_rest_reach_the_loop"): 8,  # builds handler props and maps events to messages
+    ("rust/tests/session.rs", "events_route_to_handlers_and_the_rest_reach_the_loop"): 10,  # asserts a `Key` by name, and `on_change` is a checkbox's handler
     ("rust/tests/session.rs", "failed_mode_setup_resets_attempted_modes_and_restores"): 10,  # the modes are the tty's
     ("rust/tests/session.rs", "handshake_keeps_trailing_input_and_obeys_same_read_order"): 10,  # asserts the keys `next` hands out and the tty restored
     ("rust/tests/session.rs", "handshake_reads_the_reply_and_enables_modes"): 10,  # asserts the modes written to the tty

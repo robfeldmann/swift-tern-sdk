@@ -286,7 +286,8 @@ public enum Extent: Hashable, PropValue, Sendable {
   }
 }
 
-/// A row of a node's right-click menu (`actions.menu`), which runs an act.
+/// A row of a node's right-click menu (`actions.menu`) or its hold menu (`actions.hold`),
+/// which runs an act.
 public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
   /// A line between groups of rows.
   public static let separator = Self(act: nil, label: nil, icon: nil)
