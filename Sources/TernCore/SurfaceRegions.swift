@@ -33,6 +33,16 @@ public struct SurfaceRegions: Equatable, Sendable {
 }
 
 extension SurfaceRegions {
+  /// The id the reconciler derives for a child of the node whose id is `parent`: the
+  /// parent's id, a dot, and the child's key, which is `key`, the child's `key` prop, a
+  /// string as it is and a number in decimal, or else `index`, its place among its
+  /// siblings. A region's root takes the region's name, `main`, `dock` or `layer`.
+  public static func childID(parent: String, key: JSONValue?, index: Int) -> String {
+    parent + "." + IdentityDerivation.key(key, at: index)
+  }
+}
+
+extension SurfaceRegions {
   /// The regions' names, in the order a frame adds them, which is also their order in
   /// ``subscript(region:)``.
   static let names = ["main", "dock", "layer"]
