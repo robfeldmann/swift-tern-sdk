@@ -130,6 +130,7 @@ included:
   - Sources
   - Tests
   - Package.swift
+  - scripts/embedded-client
 
 excluded:
   - .build
