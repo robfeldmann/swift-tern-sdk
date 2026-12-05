@@ -324,6 +324,20 @@ struct InputPageTests {
 
   // MARK: calendar and date
 
+  @Test func `a day picker's bounds are days in either order`() {
+    let calendar = CalendarView<Never>().earliest("2026-10-06").latest("2026-10-27")
+    let reversed = CalendarView<Never>().latest("2026-10-27").earliest("2026-10-06")
+    let date = DateView<Never>().latest("2026-10-27").earliest("2026-10-06")
+    for element in [calendar, reversed] {
+      let props = Page(main: element).render().regions.main?.props
+      #expect(props?["min"] == "2026-10-06")
+      #expect(props?["max"] == "2026-10-27")
+    }
+    let props = Page(main: date).render().regions.main?.props
+    #expect(props?["min"] == "2026-10-06")
+    #expect(props?["max"] == "2026-10-27")
+  }
+
   @Test func calendar() {
     page.expect(screen: "calendar", state: 0) {
       Row(spacing: .lg) {

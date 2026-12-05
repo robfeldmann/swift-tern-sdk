@@ -56,9 +56,8 @@ public struct CalendarView<Action>: Element {
     setting("today", day)
   }
 
-  /// This calendar refusing days before `day` (`min`), which it dims. The prop is the
-  /// days, not a size: ``Element/frame(minWidth:minHeight:maxWidth:maxHeight:)`` writes
-  /// the same `min` and `max` as sizes, so do not call it on a day picker.
+  /// This calendar refusing days before `day` (`min`), which it dims.
+  /// A day picker takes no size bounds: its `min` and `max` are always days.
   public func earliest(_ day: String?) -> Self {
     setting("min", day)
   }
@@ -111,6 +110,21 @@ public struct CalendarView<Action>: Element {
       return action(month)
     }
   }
+
+  /// Not for a day picker: its `min` and `max` are the days it accepts, which
+  /// ``earliest(_:)`` and ``latest(_:)`` set, so it takes no size bounds. This overload
+  /// is deprecated to say so at the call, and writes nothing; code generic over
+  /// `some Element` still reaches the common `frame`.
+  @available(
+    *, deprecated,
+    message: "a day picker's min and max are days: use earliest(_:) and latest(_:)"
+  )
+  public func frame(
+    minWidth: Extent? = nil, minHeight: Extent? = nil,
+    maxWidth: Extent? = nil, maxHeight: Extent? = nil
+  ) -> Self {
+    self
+  }
 }
 
 /// A field that opens a calendar to pick a day or a range from (`date`). A pick sends a
@@ -162,9 +176,8 @@ public struct DateView<Action>: Element {
     setting("today", day)
   }
 
-  /// This date field refusing days before `day` (`min`), which it dims. The prop is the
-  /// days, not a size: ``Element/frame(minWidth:minHeight:maxWidth:maxHeight:)`` writes
-  /// the same `min` and `max` as sizes, so do not call it on a day picker.
+  /// This date field refusing days before `day` (`min`), which it dims.
+  /// A day picker takes no size bounds: its `min` and `max` are always days.
   public func earliest(_ day: String?) -> Self {
     setting("min", day)
   }
@@ -216,5 +229,20 @@ public struct DateView<Action>: Element {
       }
       return action(month)
     }
+  }
+
+  /// Not for a day picker: its `min` and `max` are the days it accepts, which
+  /// ``earliest(_:)`` and ``latest(_:)`` set, so it takes no size bounds. This overload
+  /// is deprecated to say so at the call, and writes nothing; code generic over
+  /// `some Element` still reaches the common `frame`.
+  @available(
+    *, deprecated,
+    message: "a day picker's min and max are days: use earliest(_:) and latest(_:)"
+  )
+  public func frame(
+    minWidth: Extent? = nil, minHeight: Extent? = nil,
+    maxWidth: Extent? = nil, maxHeight: Extent? = nil
+  ) -> Self {
+    self
   }
 }
