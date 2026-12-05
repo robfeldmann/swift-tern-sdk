@@ -613,3 +613,88 @@ public struct ToolApproval: NamedValue, PropValue {
     self.rawValue = rawValue
   }
 }
+
+// MARK: - message
+
+/// A `message`'s look (`variant`). Any other name reads as ``auto``.
+public struct MessageVariant: NamedValue, PropValue {
+  /// The agent chat look, the default: an accent bubble for the end side, plain prose
+  /// under a small avatar and the name for the start side.
+  public static let auto = Self(rawValue: "auto")
+  /// Bubbles on both sides, the start side soft gray beside an avatar.
+  public static let bubble = Self(rawValue: "bubble")
+  /// Rows from the left with an avatar, a name and a time, the body under them.
+  public static let flat = Self(rawValue: "flat")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// Which side a `message` is on (`side`). Any other name reads as ``start``.
+public struct MessageSide: NamedValue, PropValue {
+  /// The local user: the right side, and the accent bubble in `auto` and `bubble`.
+  public static let end = Self(rawValue: "end")
+  /// Someone else, the default.
+  public static let start = Self(rawValue: "start")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The side named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// When a `message`'s actions show (`reveal`). Any other name reads as ``hover``.
+public struct MessageReveal: NamedValue, PropValue {
+  /// Kept up, for the latest answer.
+  public static let always = Self(rawValue: "always")
+  /// On the pointer, the default.
+  public static let hover = Self(rawValue: "hover")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The moment named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A reaction chip under a `message` (`reactions`).
+public struct MessageReaction: Hashable, PropValue, Sendable {
+  /// The emoji or glyph, which is the reaction's identity.
+  let text: String
+  /// How many reacted, hidden at 0.
+  let count: Int?
+  /// Whether the local user reacted.
+  var on: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("text", text)
+    fields.set("count", count)
+    fields.set("on", on)
+    return fields.json
+  }
+
+  /// A chip of `text` that `count` have reacted with (0 when nil).
+  public init(_ text: String, count: Int? = nil) {
+    self.text = text
+    self.count = count
+    self.on = nil
+  }
+
+  /// This reaction drawn as the local user's own when `on` is true (`on`).
+  public func on(_ on: Bool = true) -> Self {
+    var copy = self
+    copy.on = on
+    return copy
+  }
+}

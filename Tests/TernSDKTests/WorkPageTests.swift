@@ -8,12 +8,13 @@ extension KindCoverage {
   /// The work page's kinds: each written kind's sample, and the kinds not written yet.
   static var work: PageKinds {
     PageKinds(
-      unwritten: ["message", "prefs", "questions", "stacktrace", "trace"]
+      unwritten: ["prefs", "questions", "stacktrace", "trace"]
     ) {
       Checklist(phases: [])
       Suggestions([])
       Block("ls") {}
       Agent("runner")
+      Message {}
       Tool("bash", title: "Run")
     }
   }
@@ -434,6 +435,107 @@ struct Foreign<Action>: Element {
           ).id("fold")
       }.id("stats")
     }
+  }
+
+  @Test func `messages in the auto look`() throws {
+    let page = try RecordedPage("work")
+    let omp = Foreign<SampleAction>(
+      "avatar", ["text": "omp", "size": "sm", "variant": "square"])
+
+    page.expect(screen: "message auto") {
+      Col(spacing: .none) {
+        Message(variant: .auto, side: .end, author: "Ada", time: "14:01") {
+          Foreign("md", ["text": "Why does the deploy fail on staging?"]).id("q-body")
+        }.status("Read 14:02").actions([], reveal: .hover).id("question")
+        Message(variant: .auto, side: .start, author: "omp", time: "14:02") {
+          Foreign("md", ["text": "The rollout needs the **staging** secret."]).id(
+            "a-body")
+          Foreign("code", ["lang": "bash", "text": "kubectl get secret -n staging"])
+            .id("a-code")
+        } avatar: {
+          omp
+        }.reactions([MessageReaction("♥", count: 2).on()])
+          .actions(
+            [
+              IconAct(.copy), IconAct("retry", help: "Regenerate"),
+              IconAct("edit", icon: "pen"),
+            ], reveal: .always
+          ).id("answer")
+        Message(variant: .auto, side: .start, author: "omp", time: "14:03") {
+          Text("Then re-run the apply.").id("c-body")
+        } avatar: {
+          omp
+        }.continued().actions([IconAct("more", icon: "more", help: "More")])
+          .id("continued")
+        Message(variant: .auto, side: .end, author: "Ada", time: "14:04") {
+          Text("Thanks, trying it now.").id("s-body")
+        }.pending().status("Sending…").id("sending")
+      }.id("chat")
+    }
+  }
+
+  @Test func `messages in the bubble look`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "message bubbles") {
+      Col(spacing: .none) {
+        Message(variant: .bubble, side: .start, author: "Omar", time: "14:01") {
+          Text("Ship it after the review?").id("b1-body")
+        } avatar: {
+          Foreign("avatar", ["text": "Omar", "size": "md", "status": "success"])
+        }.reactions([MessageReaction("♥", count: 2)]).id("omar-1")
+        Message(variant: .bubble, side: .start, author: "Omar", time: "14:01") {
+          Text("Also add the changelog.").id("b2-body")
+        }.continued()
+          .reactions([
+            MessageReaction("👍", count: 1), MessageReaction("🎉", count: 1).on(),
+          ]).id("omar-2")
+        Message(variant: .bubble, side: .end, author: "Ada", time: "14:03") {
+          Text("Yes, after the review.").id("m1-body")
+        }.status("Read 14:05").id("me-1")
+        Message(variant: .bubble, side: .end, author: "Ada", time: "14:04") {
+          Text("Merging now.").id("m2-body")
+        }.continued().pending()
+          .actions([IconAct("edit", icon: "pen", help: "Edit")], reveal: .always)
+          .id("me-2")
+      }.id("messenger")
+    }
+  }
+
+  @Test func `messages in the flat look`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "message flat") {
+      Col(spacing: .none) {
+        Message(variant: .flat, side: .start, author: "Lin", time: "09:12") {
+          Text("The lockfile is out of date.").id("f1-body")
+        } avatar: {
+          Foreign("avatar", ["text": "Lin", "size": "lg"])
+        }.actions([
+          IconAct("reply", icon: "corner-down-right", help: "Reply"), IconAct(.copy),
+        ]).id("flat-1")
+        Message(variant: .flat, side: .start, author: "omp", time: "09:14") {
+          Foreign("md", ["text": "Regenerated `pnpm-lock.yaml`."]).id("f2-body")
+          Foreign("code", ["lang": "bash", "text": "pnpm install --lockfile-only"])
+            .id("f2-code")
+        } avatar: {
+          Foreign(
+            "avatar", ["text": "omp", "variant": "square", "size": "lg", "icon": "tern"])
+        }.reactions([MessageReaction("✅", count: 1).on(), MessageReaction("👀", count: 0)])
+          .actions([], reveal: .hover).id("flat-2")
+        Message(variant: .flat, side: .end, author: "Ada", time: "09:20") {
+          Text("Thanks, merging.").id("f3-body")
+        }.continued().status("Edited").id("flat-3")
+      }.id("thread")
+    }
+  }
+
+  @Test func `a message sends the reaction the user flipped`() {
+    let flipped = Event.change(
+      ChangeEvent(surface: "s1", id: "main.0", value: "♥", on: false))
+    let message = Message<String> {}.onChange { "\($0) \($1)" }
+
+    #expect(Self.action(message, flipped) == "♥ false")
   }
 
   /// The action the first child of a column holding `element` sends for `event`.

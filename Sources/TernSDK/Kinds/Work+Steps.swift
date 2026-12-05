@@ -217,3 +217,75 @@ public struct Tool<Action>: Element {
     }
   }
 }
+
+/// One message of a conversation (`message`): in `auto`, `bubble` or `flat` look, with an
+/// author, a time, reactions and hover actions. Its children are the body; its slot
+/// `avatar` holds the avatar (an `avatar`, `icon` or `image`), so no child's key may be
+/// `avatar`.
+public struct Message<Action>: Element {
+  /// This message, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A message in `variant` (``MessageVariant/auto`` when nil) on `side`
+  /// (``MessageSide/start`` when nil) by `author` at `time`, whose body is `content` and
+  /// whose avatar is `avatar`: nothing draws no avatar.
+  public init(
+    variant: MessageVariant? = nil, side: MessageSide? = nil, author: String? = nil,
+    time: String? = nil,
+    @ElementBuilder<Action> content: () -> [AnyElement<Action>],
+    @ElementBuilder<Action> avatar: () -> [AnyElement<Action>] = { [] }
+  ) {
+    anyElement = AnyElement(
+      kind: "message", children: content(), slots: ["avatar": avatar()])
+    anyElement.set("variant", variant)
+    anyElement.set("side", side)
+    anyElement.set("author", author)
+    anyElement.set("time", time)
+  }
+
+  /// This message by the same author as the one before: no header or avatar, 2px from it
+  /// (`continued`).
+  public func continued(_ continued: Bool = true) -> Self {
+    setting("continued", continued)
+  }
+
+  /// This message with reaction chips `reactions`.
+  public func reactions(_ reactions: [MessageReaction]) -> Self {
+    setting("reactions", reactions.isEmpty ? nil : reactions)
+  }
+
+  /// This message with icon buttons `actions` shown when `reveal` says (on hover by
+  /// default). A click runs the act, which an `onAction` of the act answers.
+  public func actions(_ actions: [IconAct], reveal: MessageReveal? = nil) -> Self {
+    setting("actions", actions.isEmpty ? nil : actions).setting("reveal", reveal)
+  }
+
+  /// This message with a quiet line under it (`status`): "Read 14:03".
+  public func status(_ status: String) -> Self {
+    setting("status", status)
+  }
+
+  /// This message still on its way: its status shimmers and an end-side bubble dims
+  /// (`pending`).
+  public func pending(_ pending: Bool = true) -> Self {
+    setting("pending", pending)
+  }
+
+  /// This message sending what `action` makes of the reaction's `text` and whether the
+  /// local user's reaction is now on, when the user flips a reaction chip (the `change`
+  /// event's `value` and `on`). A later handler replaces this.
+  public func onChange(_ action: @escaping (String, Bool) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.change),
+        .derive { event in
+          guard case .change(let change) = event, case .string(let text)? = change.value,
+            let on = change.on
+          else {
+            return nil
+          }
+          return action(text, on)
+        })
+    }
+  }
+}
