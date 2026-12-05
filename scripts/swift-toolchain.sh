@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Sourced by a task that must run with a compiler of its own, never run: it defines
-# functions and a variable and does nothing else. Each function prints `swift --version` and exits the task, with
-# an error, when it cannot give the compiler.
+# Sourced by a task that must run with a compiler of its own, never run: it defines two
+# functions and a variable and does nothing else. Each function prints `swift --version`
+# and exits the task, with an error, when it cannot give the compiler.
 
 # The build folder of the Swift 6.4 runs, beside the floor's own, so that neither compiler
 # rebuilds what the other built.
