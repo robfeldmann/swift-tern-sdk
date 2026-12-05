@@ -184,3 +184,132 @@ public struct Nav<Action>: Element {
     }
   }
 }
+
+/// A vertical listbox of `item` children (`list`). The program owns the selection and the
+/// filtering: the list marks the filter's matches and draws the selection it is given.
+///
+/// Clicking an item sends `select` with this list's id, and double-clicking it sends
+/// `activate`, each naming the item (`item`): answer them here, not on the item.
+public struct List<Action>: Element {
+  /// This list, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A list of `content`, the item whose full id is `selection` selected (`selected`).
+  public init(
+    selection: String? = nil, @ElementBuilder<Action> content: () -> [AnyElement<Action>]
+  ) {
+    anyElement = AnyElement(kind: "list", children: content())
+    anyElement.set("selected", selection)
+  }
+
+  /// This list marking the matches of `query` in each item's label (`filter`). It hides
+  /// nothing: give it the items already filtered.
+  public func filter(_ query: String?) -> Self {
+    setting("filter", query)
+  }
+
+  /// This list reading `text` when it has no items (`empty`).
+  public func empty(_ text: some SpansConvertible) -> Self {
+    setting("empty", text.spans)
+  }
+
+  /// This list capped at `height`, scrolling inside itself (`max`).
+  public func max(_ height: ListMax?) -> Self {
+    setting("max", height)
+  }
+
+  /// This list mounting only the rows in view, even under 200 items (`virtual`).
+  public func virtual(_ virtual: Bool = true) -> Self {
+    setting("virtual", virtual)
+  }
+
+  /// This list sending what `action` makes of the id of the item the user clicks (the
+  /// `select` event's `item`).
+  public func onSelect(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.select),
+        .derive { event in
+          guard case .select(let selection) = event, case .string(let id) = selection.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+
+  /// This list sending what `action` makes of the id of the item the user double-clicks
+  /// (the `activate` event's `item`).
+  public func onActivate(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.activate),
+        .derive { event in
+          guard case .activate(let selection) = event,
+            case .string(let id) = selection.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+}
+
+/// One row: an icon, a label, a dim detail, a value and keycaps (`item`). In a ``List`` it
+/// is an option of the listbox, and the list answers its events.
+public struct Item<Action>: Element {
+  /// This item, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// An item reading `label`.
+  public init(_ label: some SpansConvertible) {
+    anyElement = AnyElement(kind: "item")
+    anyElement.set("label", label.spans)
+  }
+
+  /// This item with `detail` after its label, dim, which truncates first (`detail`).
+  public func detail(_ detail: (any SpansConvertible)?) -> Self {
+    setting("detail", detail?.spans)
+  }
+
+  /// This item with `value` at its right (`value`).
+  public func value(_ value: (any SpansConvertible)?) -> Self {
+    setting("value", value?.spans)
+  }
+
+  /// This item drawn after `icon` (`icon`).
+  public func icon(_ icon: IconName?) -> Self {
+    setting("icon", icon)
+  }
+
+  /// This item showing the keys `first` and `more` as keycaps at its end (`hint`, a list,
+  /// even of one key): `"cmd", "enter"`. Display only: it binds nothing.
+  public func hint(_ first: String, _ more: String...) -> Self {
+    setting("hint", [first] + more)
+  }
+
+  /// This item showing `keys` as keycaps at its end (`hint`, a list). Display only: it
+  /// binds nothing.
+  public func hint(_ keys: [String]) -> Self {
+    setting("hint", keys)
+  }
+
+  /// This item dimmed and inert, sending no `select` or `activate` (`disabled`).
+  public func disabled(_ disabled: Bool = true) -> Self {
+    setting("disabled", disabled)
+  }
+
+  /// This item, outside a list, sending `action` when the user clicks it (`select`, whose
+  /// `id` is then this item's own). In a list the list answers: use ``List/onSelect(_:)``.
+  public func onSelect(_ action: Action) -> Self {
+    modified { $0.handle(.event(.select), .send(action)) }
+  }
+
+  /// This item, outside a list, sending `action` when the user double-clicks it
+  /// (`activate`). In a list the list answers: use ``List/onActivate(_:)``.
+  public func onActivate(_ action: Action) -> Self {
+    modified { $0.handle(.event(.activate), .send(action)) }
+  }
+}

@@ -270,3 +270,91 @@ public struct NavSubitem: Hashable, PropValue, Sendable {
     return copy
   }
 }
+
+/// A `list`'s height cap (`max`): a number of lines, or a fraction of the window.
+public enum ListMax: Hashable, PropValue, Sendable {
+  /// This fraction of the window's height (`0.5` is half).
+  case fraction(Double)
+  /// This many lines of rows.
+  case lines(Int)
+
+  var json: JSONValue {
+    switch self {
+    case .fraction(let fraction): .number(fraction)
+    case .lines(let count): .object(["lines": .integer(count)])
+    }
+  }
+}
+
+/// A `menu`'s look (`variant`). Any other name reads as ``default``.
+public struct MenuVariant: NamedValue, PropValue {
+  /// Roomy rows, the default.
+  public static let `default` = Self(rawValue: "default")
+  /// Compact rows.
+  public static let dense = Self(rawValue: "dense")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// The edge of its trigger a `menu`'s popover lines up with (`align`). Any other name reads
+/// as ``start``.
+public struct MenuAlign: NamedValue, PropValue {
+  /// The trigger's left edge, the default.
+  public static let start = Self(rawValue: "start")
+  /// The trigger's right edge.
+  public static let end = Self(rawValue: "end")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The edge named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A `menubar` look (`variant`). Any other name reads as ``strip``.
+public struct MenubarVariant: NamedValue, PropValue {
+  /// A hairline strip across the width, the default; in the dock its menus open upward.
+  public static let strip = Self(rawValue: "strip")
+  /// A frosted capsule floating over an app, with an accent mark.
+  public static let pill = Self(rawValue: "pill")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A menu of a `menubar` (`menus`).
+public struct MenubarMenu: PropValue, Sendable {
+  /// The menu's id, which `open`, a `toggle` event and an `action` event's `item` name.
+  let id: String
+  /// Its title, else its id.
+  let label: String?
+  /// Its rows.
+  let items: [MenuItem]
+
+  var json: JSONValue {
+    var fields: [String: JSONValue] = ["id": .string(id)]
+    fields["label"] = label.map(JSONValue.string)
+    fields["items"] = .array(items.map(\.json))
+    return .object(fields)
+  }
+
+  /// A menu titled `label` (the id when nil), whose id is `id`, of `items`.
+  public init(_ label: String?, id: String, items: [MenuItem]) {
+    self.id = id
+    self.label = label
+    self.items = items
+  }
+}

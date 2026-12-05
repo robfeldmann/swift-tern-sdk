@@ -8,13 +8,16 @@ extension KindCoverage {
   static var lists: PageKinds {
     PageKinds(
       unwritten: [
-        "item", "list", "menu", "menubar", "picker",
+        "menu", "menubar", "picker",
       ]
     ) {
       Tabs([TabsItem("Logs", id: "logs")], selection: "logs")
       Breadcrumb([BreadcrumbItem("acme", id: "acme")])
       Pager(page: 1, total: 30, size: 10)
       Nav([NavItem("Overview", id: "overview")], active: "overview")
+      List {
+        Item("Logs")
+      }
     }
   }
 }
@@ -217,5 +220,98 @@ struct ListsPageTests {
     let event = Event.select(
       ItemEvent(surface: "s1", id: "main.node", item: .string("history")))
     #expect(Self.action(of: element, on: event) == "go history")
+  }
+
+  /// The files screen's five items.
+  static var files: [Item<SampleAction>] {
+    [
+      Item("session-log").detail("logs/session.log").value("2.1k").icon("file").id("f1"),
+      Item("fix-login").detail("origin/fix-login").value("↑2").icon("git-branch")
+        .tone(.warning).id("f2"),
+      Item("catalog").detail("no remote").icon("folder").disabled().id("f3"),
+      Item("release-log").detail("tags/v2.3.1").icon("history").hint("cmd", "enter")
+        .gestures(click: "open", doubleClick: "run").id("f4"),
+      Item("deploy-notes").detail("docs/deploy.md").icon("file")
+        .gestures(menu: [
+          MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
+          MenuItem("reveal", label: "Open folder", icon: "folder")
+            .keyboardShortcut("cmd", "alt", "R"),
+          .separator,
+          MenuItem("trash", label: "Delete file", icon: "trash").danger(),
+        ])
+        .id("f5"),
+    ]
+  }
+
+  @Test func `list`() {
+    func files(selected: String) -> List<SampleAction> {
+      List(selection: "main.list.files.\(selected)") {
+        for file in Self.files { file }
+      }
+      .filter("log").max(.lines(4)).id("files")
+    }
+    page.expect(screen: "list", state: 0) {
+      files(selected: "f2")
+      List {}.empty(TextSpan("No results for “zzz”", .muted)).id("none")
+    }
+    page.expect(screen: "list", state: 1) {
+      files(selected: "f5")
+    }
+  }
+
+  @Test func `list virtual`() {
+    let steps = [
+      "step 1 · checkout", "step 2 · install", "step 3 · tests failed",
+      "step 4 · retry tests", "step 5 · lint", "step 6 · package", "step 7 · upload",
+      "step 8 · notify",
+    ]
+    func log(selected: String) -> List<SampleAction> {
+      List(selection: "main.list-virtual.log.\(selected)") {
+        for (index, step) in steps.enumerated() {
+          Item(step).id("l\(index + 1)")
+        }
+      }
+      .virtual().max(.fraction(0.5)).filter("fail").id("log")
+    }
+    page.expect(screen: "list virtual", state: 0) { log(selected: "l3") }
+    page.expect(screen: "list virtual", state: 1) { log(selected: "l7") }
+  }
+
+  @Test func `item tones`() {
+    let tones: [Tone] = [
+      .neutral, .accent, .info, .success, .warning, .error, .pending, .muted, .user,
+    ]
+    page.expect(screen: "item tones") {
+      List {
+        for tone in tones {
+          Item(tone.rawValue).icon("file").tone(tone).id(tone.rawValue)
+        }
+        Item(Spans("deploy ", TextSpan("staging", .strong)))
+          .detail(TextSpan("3 hosts", .muted)).value(TextSpan("↓5", .warning)).id("spans")
+      }
+      .id("tones")
+      Item("Deploy").detail("production").icon("jobs").hint("cmd", "enter").tone(.accent)
+        .id("deploy")
+      Item("Stop").icon("trash").hint("cmd", ".").disabled().id("stop")
+      Item("Roll back").value(TextSpan("v2.2.0", .muted)).hint("cmd", "shift", "R")
+        .id("rollback")
+    }
+  }
+
+  @Test func `a list's select and activate events name the item`() {
+    let element = List<String> {
+      Item("fix-login").id("f2")
+    }
+    .onSelect { "select \($0)" }
+    .onActivate { "activate \($0)" }
+    let item = JSONValue.string("main.node.f2")
+    #expect(
+      Self.action(
+        of: element, on: .select(ItemEvent(surface: "s1", id: "main.node", item: item)))
+        == "select main.node.f2")
+    #expect(
+      Self.action(
+        of: element, on: .activate(ItemEvent(surface: "s1", id: "main.node", item: item)))
+        == "activate main.node.f2")
   }
 }
