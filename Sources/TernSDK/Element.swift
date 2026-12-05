@@ -79,7 +79,9 @@ public struct AnyElement<Action>: Element {
 
   /// Sets prop `name` to `value`, or removes it when `value` is nil or JSON `null`, which
   /// the protocol reads as absent. A prop named like a slot (`head`) given after the slot's
-  /// node replaces the node: the later one wins, and the slot's child is dropped.
+  /// node replaces the node: the later one wins, and the slot's child is dropped. A prop
+  /// already set under a name that `String` finds equal (`"ide\u{E9}"` for `"idee\u{301}"`)
+  /// goes whole, name included, so the name sent is the later one's.
   mutating func set(_ name: String, _ value: (some PropValue)?) {
     if let slot = slots.firstIndex(of: name),
       let child = children.lastIndex(where: { $0.props["key"] == .string(name) })
@@ -87,8 +89,10 @@ public struct AnyElement<Action>: Element {
       slots.remove(at: slot)
       children.remove(at: child)
     }
-    let json = value?.json
-    props[name] = json == .null ? nil : json
+    props[name] = nil
+    if let json = value?.json, json != .null {
+      props[name] = json
+    }
   }
 
   /// Adds a handler that sends what `reaction` makes when `trigger` happens.
