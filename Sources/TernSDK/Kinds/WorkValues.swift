@@ -698,3 +698,115 @@ public struct MessageReaction: Hashable, PropValue, Sendable {
     return copy
   }
 }
+
+// MARK: - stacktrace
+
+/// A `stacktrace`'s look (`variant`). Any other name reads as ``frames``.
+public struct StacktraceVariant: NamedValue, PropValue {
+  /// An error card with app frames and folded library runs, the default.
+  public static let frames = Self(rawValue: "frames")
+  /// The frame list beside the selected frame's highlighted code.
+  public static let split = Self(rawValue: "split")
+  /// A mono well of `at fn (file:line:col)` lines with Copy at the foot.
+  public static let mono = Self(rawValue: "mono")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// The error a `stacktrace` heads with (`error`).
+public struct StackError: Hashable, PropValue, Sendable {
+  let type: String?
+  let message: String?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("type", type)
+    fields.set("message", message)
+    return fields.json
+  }
+
+  /// An error of `type` with `message`; either may be left out.
+  public init(type: String? = nil, message: String? = nil) {
+    self.type = type
+    self.message = message
+  }
+}
+
+/// A source excerpt for a `stacktrace` frame, shown by the `split` look
+/// (`frames[].code`).
+public struct StackCode: Hashable, PropValue, Sendable {
+  let start: Int?
+  let lines: [String]
+  let line: Int?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("start", start)
+    storageLines(&fields)
+    fields.set("line", line)
+    return fields.json
+  }
+
+  private func storageLines(_ fields: inout WorkFields) {
+    fields.storage["lines"] = .array(lines.map(JSONValue.string))
+  }
+
+  /// The `lines` of source whose first is line `start` (1 when nil), with `line` marked
+  /// (the frame's own line when nil).
+  public init(start: Int? = nil, lines: [String], line: Int? = nil) {
+    self.start = start
+    self.lines = lines
+    self.line = line
+  }
+}
+
+/// One frame of a `stacktrace`, innermost first (`frames`).
+public struct StackFrame: Hashable, PropValue, Sendable {
+  let fn: String?
+  let file: String?
+  let line: Int?
+  let col: Int?
+  var app: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+  var code: StackCode?
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("fn", fn)
+    fields.set("file", file)
+    fields.set("line", line)
+    fields.set("col", col)
+    fields.set("app", app)
+    fields.set("code", code)
+    return fields.json
+  }
+
+  /// A frame in function `fn` (`<anonymous>` when empty or nil) at `file`, 1-based `line`
+  /// and `col`.
+  public init(fn: String? = nil, file: String? = nil, line: Int? = nil, col: Int? = nil) {
+    self.fn = fn
+    self.file = file
+    self.line = line
+    self.col = col
+  }
+
+  /// This frame as the program's own code (`true`) or a library's (`false`: folded in
+  /// `frames`, dim elsewhere), sent as written; unset it is the program's.
+  public func app(_ app: Bool) -> Self {
+    var copy = self
+    copy.app = app
+    return copy
+  }
+
+  /// This frame with the source excerpt `code`, for `split`.
+  public func code(_ code: StackCode) -> Self {
+    var copy = self
+    copy.code = code
+    return copy
+  }
+}

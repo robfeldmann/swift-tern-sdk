@@ -8,13 +8,14 @@ extension KindCoverage {
   /// The work page's kinds: each written kind's sample, and the kinds not written yet.
   static var work: PageKinds {
     PageKinds(
-      unwritten: ["prefs", "questions", "stacktrace", "trace"]
+      unwritten: ["prefs", "questions", "trace"]
     ) {
       Checklist(phases: [])
       Suggestions([])
       Block("ls") {}
       Agent("runner")
       Message {}
+      Stacktrace()
       Tool("bash", title: "Run")
     }
   }
@@ -536,6 +537,111 @@ struct Foreign<Action>: Element {
     let message = Message<String> {}.onChange { "\($0) \($1)" }
 
     #expect(Self.action(message, flipped) == "♥ false")
+  }
+
+  static let typeError = StackError(
+    type: "TypeError", message: "Cannot read properties of undefined (reading 'id')")
+
+  @Test func `stack traces as frames, selected, with library runs`() throws {
+    let page = try RecordedPage("work")
+    let layer = StackFrame(
+      fn: "Layer.handle", file: "node_modules/express/lib/router/layer.js", line: 95,
+      col: 5
+    ).app(false)
+    let resolve = StackFrame(
+      fn: "resolveUser", file: "src/auth/session.ts", line: 42, col: 13
+    ).app(true)
+    let main = StackFrame(fn: "main", file: "src/index.ts", line: 8, col: 3).app(true)
+
+    page.expect(screen: "stacktrace frames", state: 0) {
+      Stacktrace(
+        variant: .frames, error: Self.typeError,
+        frames: [
+          resolve, layer,
+          StackFrame(
+            fn: "dispatch", file: "node_modules/express/lib/router/route.js", line: 137,
+            col: 3
+          ).app(false),
+          main, StackFrame(file: "src/anon.ts", line: 1),
+        ], selected: 0
+      ).id("crash")
+    }
+    page.expect(screen: "stacktrace frames", state: 1) {
+      Stacktrace(
+        variant: .frames, error: Self.typeError, frames: [resolve, layer, main],
+        selected: 3
+      ).id("crash")
+    }
+  }
+
+  @Test func `stack traces beside their code`() throws {
+    let page = try RecordedPage("work")
+    let error = StackError(type: "TypeError", message: "Cannot read properties of null")
+
+    page.expect(screen: "stacktrace split") {
+      Stacktrace(
+        variant: .split, error: error,
+        frames: [
+          StackFrame(fn: "resolveUser", file: "src/auth/session.ts", line: 42, col: 13)
+            .code(
+              StackCode(
+                start: 40,
+                lines: [
+                  "  const session = await load(token);",
+                  "  if (!session) return null;",
+                  "  return cache.get(session.account.id);", "}",
+                ], line: 42)),
+          StackFrame(
+            fn: "Layer.handle", file: "node_modules/express/lib/router/layer.js",
+            line: 95,
+            col: 5
+          ).app(false),
+          StackFrame(fn: "main", file: "src/index.ts", line: 8, col: 3).app(true),
+        ], selected: 0, lang: "typescript"
+      ).id("split")
+      Stacktrace(
+        variant: .split, error: StackError(type: "panic", message: "index out of bounds"),
+        frames: [
+          StackFrame(fn: "rollback", file: "src/deploy/plan.rs", line: 21, col: 9)
+            .code(StackCode(start: 20, lines: ["let x = steps[i];", "x.undo();"]))
+        ], lang: "rust"
+      ).id("split-numbered")
+    }
+  }
+
+  @Test func `stack traces as a mono well`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "stacktrace mono") {
+      Stacktrace(
+        variant: .mono,
+        error: StackError(type: "TypeError", message: "Cannot read properties of null"),
+        frames: [
+          StackFrame(fn: "resolveUser", file: "src/auth/session.ts", line: 42, col: 13)
+            .app(true),
+          StackFrame(
+            fn: "Layer.handle", file: "node_modules/express/lib/router/layer.js",
+            line: 95,
+            col: 5
+          ).app(false),
+        ], selected: 0
+      ).id("mono")
+      Stacktrace(
+        variant: .mono,
+        frames: [StackFrame(fn: "", file: "src/index.ts", line: 3).app(true)]
+      ).id("mono-no-error")
+    }
+  }
+
+  @Test func `a stack trace sends the index of the frame clicked or opened`() {
+    let click = Event.select(ItemEvent(surface: "s1", id: "main.0", item: .integer(2)))
+    let open = Event.activate(ItemEvent(surface: "s1", id: "main.0", item: .integer(3)))
+    let trace = Stacktrace<String>().onSelect { "select \($0)" }.onActivate {
+      "open \($0)"
+    }
+
+    #expect(Self.action(trace, click) == "select 2")
+    #expect(Self.action(trace, open) == "open 3")
   }
 
   /// The action the first child of a column holding `element` sends for `event`.

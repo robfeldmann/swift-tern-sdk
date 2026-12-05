@@ -289,3 +289,57 @@ public struct Message<Action>: Element {
     }
   }
 }
+
+/// A stack trace (`stacktrace`): an error and its frames, innermost first, drawn as a
+/// card, beside the selected frame's code, or as a mono well. It has no children.
+public struct Stacktrace<Action>: Element {
+  /// This stack trace, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A stack trace of `frames` under `error`, in `variant` (``StacktraceVariant/frames``
+  /// when nil), with frame `selected` lit (the first app frame when nil; a change wins
+  /// over the user's last pick) and `lang` highlighting the excerpts (by the first
+  /// excerpt's file name when nil). No frames sends none.
+  public init(
+    variant: StacktraceVariant? = nil, error: StackError? = nil,
+    frames: [StackFrame] = [],
+    selected: Int? = nil, lang: String? = nil
+  ) {
+    anyElement = AnyElement(kind: "stacktrace")
+    anyElement.set("variant", variant)
+    anyElement.set("error", error)
+    anyElement.set("frames", frames.isEmpty ? nil : frames)
+    anyElement.set("selected", selected)
+    anyElement.set("lang", lang)
+  }
+
+  /// This stack trace sending what `action` makes of the index of the frame the user
+  /// clicks (the `select` event's `item`), which shows selected at once.
+  public func onSelect(_ action: @escaping (Int) -> Action) -> Self {
+    onFrame(.select, action)
+  }
+
+  /// This stack trace sending what `action` makes of the index of the frame the user
+  /// double clicks (the `activate` event's `item`), as Tern opens its file at its line.
+  public func onActivate(_ action: @escaping (Int) -> Action) -> Self {
+    onFrame(.activate, action)
+  }
+
+  private func onFrame(_ event: EventName, _ action: @escaping (Int) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(event),
+        .derive { event in
+          let item: JSONValue
+          switch event {
+          case .select(let found), .activate(let found): item = found.item
+          default: return nil
+          }
+          guard case .integer(let index) = item else {
+            return nil
+          }
+          return action(index)
+        })
+    }
+  }
+}
