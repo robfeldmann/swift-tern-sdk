@@ -5,6 +5,7 @@
 
 # The build folder of the Swift 6.4 runs, beside the floor's own, so that neither compiler
 # rebuilds what the other built.
+# shellcheck disable=SC2034 # read by the task that sources this file
 swift_6_4_scratch_path=.build/swift-6.4
 
 # The floor: the compiler .swift-version names, major and minor. A run with another one
