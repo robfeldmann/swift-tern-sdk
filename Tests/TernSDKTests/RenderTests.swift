@@ -819,6 +819,13 @@ struct RenderTests {
       Page(main: unmarked).render().regions.main?.props, ["text": "x"])
   }
 
+  @Test
+  func `a later tone of nil removes an earlier tone`() {
+    let text = Text<AppAction>("Deploy").tone(.error).tone(nil)
+
+    expectNoDifference(Page(main: text).render().regions.main?.props, ["text": "Deploy"])
+  }
+
   // MARK: Slots and long lists, through the reconciler
 
   /// Follows the Rust test that a render builds and diffs only what changed, without
