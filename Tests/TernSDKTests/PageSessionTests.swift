@@ -53,12 +53,12 @@ struct PageSessionTests {
 
   // MARK: Helpers of this suite
 
-  /// A session whose `hello` reply granted eight credits.
-  private static func connected() -> PageSession<AppAction> {
+  /// A session whose `hello` reply granted `credits` credits.
+  private static func connected(credits: Int = 8) -> PageSession<AppAction> {
     var session = PageSession<AppAction>(
       ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "test")))
     _ = session.start()
-    _ = session.read(hello(credits: 8))
+    _ = session.read(hello(credits: credits))
     return session
   }
 
@@ -85,7 +85,7 @@ struct PageSessionTests {
             Button("+", action: CounterAction.increment)
           }
           .map(AppAction.counter)
-          Text("Log").onClick(.log(log))
+          Text("Log: \(log)").onClick(.log(log))
           Text("Plain")
         } end: {
           Button("Refresh", action: .refresh)
@@ -272,28 +272,115 @@ struct PageSessionTests {
   }
 
   @Test
-  func `a surface the program closed drops its handlers`() throws {
+  func `a refused close leaves the page answering and its mark in place`() throws {
     var session = Self.connected()
     let (surface, _) = try session.openSurface()
     _ = try session.render(Self.page(), on: surface)
+    session.markStale(surface)
 
-    _ = try session.closeSurface(surface)
-    let response = session.read(Self.act("click", on: "main.1.end"))
+    let closed = try session.closeSurface(surface)
+    let whileClosed = session.staleSurfaces
+    _ = session.writeRefused(try #require(closed.writes.first).id)
+    let response = session.read(Self.act("click", on: "main.1.2"))
 
-    #expect(Self.actions(response) == [nil])
+    #expect(whileClosed.isEmpty)
+    #expect(Self.actions(response) == [.log("first")])
+    #expect(session.staleSurfaces == [surface])
   }
 
   @Test
-  func `a surface the terminal closed drops its handlers`() throws {
+  func `a close kept past the next call drops its mark for good`() throws {
     var session = Self.connected()
     let (surface, _) = try session.openSurface()
     _ = try session.render(Self.page(), on: surface)
+    session.markStale(surface)
 
-    let gone = session.read(Self.event(#"{"ev":"gone","sf":"s1","ids":["s1"]}"#))
-    let response = session.read(Self.act("click", on: "main.1.end"))
+    let closed = try session.closeSurface(surface, keep: true)
+    let response = session.read(Self.act("click", on: "main.1.2"))
+    _ = session.writeRefused(try #require(closed.writes.first).id)
 
-    #expect(Self.seen(gone).first == .input(.surfaceGone(surface)))
     #expect(Self.actions(response) == [nil])
+    let open = session.program.isOpen(surface)
+    #expect(!open)
+    #expect(session.staleSurfaces.isEmpty)
+    #expect(session.takeStaleSurfaces().isEmpty)
+  }
+
+  @Test
+  func `a surface that adopts a kept one answers nothing until its first render`() throws
+  {
+    var session = Self.connected()
+    let (kept, _) = try session.openSurface(.init(id: "s1", keep: true))
+    _ = try session.render(Self.page(), on: kept)
+    _ = try session.closeSurface(kept)
+
+    let (adopted, _) = try session.openSurface(.init(id: "s1", adopt: true))
+    let before = session.read(Self.act("click", on: "main.1.2"))
+    _ = try session.render(Self.page(log: "adopted"), on: adopted)
+    let after = session.read(Self.act("click", on: "main.1.2"))
+
+    #expect(adopted != kept)
+    #expect(Self.actions(before) == [nil])
+    #expect(Self.actions(after) == [.log("adopted")])
+  }
+
+  @Test
+  func `a gone surface answers the events read before it and not those after`() throws {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.page(), on: surface)
+    session.markStale(surface)
+
+    let response = session.read(
+      Self.act("click", on: "main.1.2")
+        + Self.event(#"{"ev":"gone","sf":"s1","ids":["s1"]}"#)
+        + Self.act("click", on: "main.1.2"))
+
+    let seen = Self.seen(response)
+    #expect(
+      Array(seen.prefix(2)) == [
+        .action(.log("first"), node: "main.1.2"), .input(.surfaceGone(surface)),
+      ])
+    guard case .input(.event(let after)) = seen.last, seen.count == 4 else {
+      Issue.record("expected the gone event, then the last event unanswered: \(seen)")
+      return
+    }
+    #expect(after.node == "main.1.2" && after.surface == nil)
+    #expect(session.staleSurfaces.isEmpty)
+  }
+
+  @Test
+  func `a session that assumed Tern and is not keeps no mark of its surfaces`() throws {
+    let assumed = TerminalCapabilities(
+      HelloReply(version: 1, terminal: "tern", kinds: nil, credits: 8))
+    var session = PageSession<AppAction>(
+      ProgramSession.Configuration(
+        hello: HelloQuery(versions: [1], app: "test"),
+        start: .assuming(assumed, timeout: .seconds(1))))
+    _ = session.start()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.page(), on: surface)
+    session.markStale(surface)
+
+    let failed = session.timeOut(.helloReply)
+
+    #expect(Self.seen(failed).contains(.input(.handshake(.notTern(.unanswered)))))
+    #expect(session.staleSurfaces.isEmpty)
+    #expect(session.takeStaleSurfaces().isEmpty)
+  }
+
+  @Test
+  func `an event split across two reads is answered on the second`() throws {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.page(), on: surface)
+    let bytes = Self.act("click", on: "main.1.2")
+
+    let first = session.read(Array(bytes[..<20]))
+    let second = session.read(Array(bytes[20...]))
+
+    #expect(first.inputs.isEmpty)
+    #expect(Self.actions(second) == [.log("first")])
   }
 
   // MARK: Tables
@@ -310,6 +397,34 @@ struct PageSessionTests {
         + Self.act("click", on: "main.1.2"))
 
     #expect(Self.actions(response) == [nil, .log("second")])
+  }
+
+  @Test
+  func `a render held for credit answers with the new page before it goes out`() throws {
+    var session = Self.connected(credits: 1)
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.page(), on: surface)
+
+    let held = try session.render(Self.page(log: "second"), on: surface)
+    let response = session.read(Self.act("click", on: "main.1.2"))
+
+    let blocked = session.program.isBlocked(surface)
+    #expect(blocked)
+    #expect(Self.frames(held).isEmpty)
+    #expect(Self.actions(response) == [.log("second")])
+  }
+
+  @Test
+  func `a refused frame keeps the new page's handlers`() throws {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(Self.page(), on: surface)
+
+    let sent = try session.render(Self.page(log: "second"), on: surface)
+    _ = session.writeRefused(try #require(sent.writes.first).id)
+    let response = session.read(Self.act("click", on: "main.1.2"))
+
+    #expect(Self.actions(response) == [.log("second")])
   }
 
   @Test
