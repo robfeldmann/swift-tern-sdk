@@ -415,3 +415,112 @@ public struct Trace<Action>: Element {
     }
   }
 }
+
+/// A questionnaire (`questions`): questions with choices, answered one step at a time, as
+/// cards (`steps`), as chips in the flow (`inline`) or as a list. Its children are only
+/// the `input`s keyed `<question id>.other` of the questions that take free text.
+public struct Questions<Action>: Element {
+  /// This questionnaire, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A questionnaire of `items` in `variant` (``QuestionsVariant/steps`` when nil), at
+  /// question `step` (from 0; the first when nil), with `answers` by question id (none
+  /// sent when empty), a `hint` line for `inline` (`""` hides it; derived when nil) and a
+  /// `submit` label for the last step (`"Submit"` when nil). The `inputs` are the Other
+  /// fields.
+  public init(
+    variant: QuestionsVariant? = nil, items: [Question] = [], step: Int? = nil,
+    answers: [String: QuestionAnswer] = [:], hint: String? = nil, submit: String? = nil,
+    @ElementBuilder<Action> inputs: () -> [AnyElement<Action>] = { [] }
+  ) {
+    anyElement = AnyElement(kind: "questions", children: inputs())
+    anyElement.set("variant", variant)
+    anyElement.set("items", items.isEmpty ? nil : items)
+    anyElement.set("step", step)
+    anyElement.set(
+      "answers", answers.isEmpty ? nil : JSONValue.object(answers.mapValues(\.json)))
+    anyElement.set("hint", hint)
+    anyElement.set("submit", submit)
+  }
+
+  /// This questionnaire sending what `action` makes of the id of the question the user
+  /// answered and its new answer (the `change` event's `item` and `value`), when a choice
+  /// is picked or flipped.
+  public func onChange(_ action: @escaping (String, QuestionAnswer) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.change),
+        .derive { event in
+          guard case .change(let change) = event, let item = change.item,
+            let value = change.value, let answer = QuestionAnswer(json: value)
+          else {
+            return nil
+          }
+          return action(item, answer)
+        })
+    }
+  }
+
+  /// This questionnaire sending what `action` makes of the id of the question the user
+  /// left, when Next is clicked.
+  public func onNext(_ action: @escaping (String) -> Action) -> Self {
+    onStep("next", action)
+  }
+
+  /// This questionnaire sending what `action` makes of the id of the question the user
+  /// left, when Back is clicked.
+  public func onBack(_ action: @escaping (String) -> Action) -> Self {
+    onStep("back", action)
+  }
+
+  /// This questionnaire sending what `action` makes of the id of the question the user
+  /// left, when Skip is clicked.
+  public func onSkip(_ action: @escaping (String) -> Action) -> Self {
+    onStep("skip", action)
+  }
+
+  /// This questionnaire sending what `action` makes of every answer, the user's over the
+  /// `answers` prop, when Submit is clicked with every required question answered.
+  public func onSubmit(_ action: @escaping ([String: QuestionAnswer]) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .act(Act(rawValue: "submit")),
+        .derive { event in
+          guard case .action(let submit) = event, case .object(let fields)? = submit.value
+          else {
+            return nil
+          }
+          return action(fields.compactMapValues(QuestionAnswer.init(json:)))
+        })
+    }
+  }
+
+  /// This questionnaire sending what `action` makes of the id of the question the user
+  /// clicked, a folded one of a `list` (the `select` event's `item`).
+  public func onSelect(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.select),
+        .derive { event in
+          guard case .select(let selection) = event, case .string(let id) = selection.item
+          else {
+            return nil
+          }
+          return action(id)
+        })
+    }
+  }
+
+  private func onStep(_ act: String, _ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .act(Act(rawValue: act)),
+        .derive { event in
+          guard case .action(let step) = event, let item = step.item else {
+            return nil
+          }
+          return action(item)
+        })
+    }
+  }
+}

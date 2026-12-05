@@ -8,7 +8,7 @@ extension KindCoverage {
   /// The work page's kinds: each written kind's sample, and the kinds not written yet.
   static var work: PageKinds {
     PageKinds(
-      unwritten: ["prefs", "questions"]
+      unwritten: ["prefs"]
     ) {
       Checklist(phases: [])
       Suggestions([])
@@ -17,6 +17,7 @@ extension KindCoverage {
       Message {}
       Stacktrace()
       Trace()
+      Questions()
       Tool("bash", title: "Run")
     }
   }
@@ -743,6 +744,169 @@ struct Foreign<Action>: Element {
 
     #expect(Self.action(trace, line) == "diff true")
     #expect(Self.action(trace, head) == "head false")
+  }
+
+  static let direction = Question(
+    id: "dir", prompt: "Direction",
+    choices: [
+      QuestionChoice(value: "deleg", label: "Delegation"),
+      QuestionChoice(value: "ask", label: "Typed answer"),
+    ])
+
+  @Test func `questions as steps, mid-way and on the last step`() throws {
+    let page = try RecordedPage("work")
+    let environments: [QuestionChoice] = [
+      QuestionChoice(value: "deleg", label: "Delegation"),
+      QuestionChoice(value: "ask", label: "Typed answer"),
+    ]
+
+    page.expect(screen: "questions steps", state: 0) {
+      Questions(
+        variant: .steps,
+        items: [
+          Self.direction.required(),
+          Question(
+            id: "detail", prompt: "What should we try first?",
+            choices: [
+              QuestionChoice(
+                value: "deleg", label: "Delegation", detail: "Hand it to a specialist"),
+              QuestionChoice(
+                value: "ask", label: "Typed answer", detail: "Shown while the agent waits"
+              ),
+            ]
+          ).description("Choose one, or type your own.")
+            .other(.placeholder("Something else…")),
+          Question(
+            id: "scope", prompt: "Scope",
+            choices: [
+              QuestionChoice(value: "sdk", label: "SDK API", detail: "Typed builders"),
+              QuestionChoice(value: "book", label: "Book page", detail: "Reference docs"),
+              "Lua helpers",
+            ]
+          ).multi().other(.enabled),
+        ], step: 1, answers: ["dir": "deleg"], submit: "Submit"
+      ) {
+        Foreign("input", ["placeholder": "Something else…"]).id("detail.other")
+      }.id("plan")
+    }
+    page.expect(screen: "questions steps", state: 1) {
+      Questions(
+        variant: .steps,
+        items: [
+          Self.direction.required(),
+          Question(
+            id: "detail", prompt: "What should we try first?", choices: environments
+          ).other(.placeholder("Something else…")),
+          Question(
+            id: "scope", prompt: "Scope",
+            choices: [
+              QuestionChoice(value: "sdk", label: "SDK API"),
+              QuestionChoice(value: "book", label: "Book page"), "Lua helpers",
+            ]
+          ).multi().required(),
+        ], step: 2,
+        answers: ["dir": "deleg", "detail": "Sidebar mockup", "scope": ["sdk", "book"]],
+        submit: "Submit"
+      ) {
+        Foreign("input", ["text": "Sidebar mockup", "cursor": 14]).id("detail.other")
+      }.id("plan")
+    }
+  }
+
+  @Test func `questions inline, a pick and a required multi pick`() throws {
+    let page = try RecordedPage("work")
+    let pick = Question(
+      id: "pick", prompt: "Which environment?",
+      choices: [
+        QuestionChoice(value: "dev", label: "Dev"),
+        QuestionChoice(value: "prod", label: "Prod"),
+      ]
+    ).other(.placeholder("Other…"))
+
+    page.expect(screen: "questions inline", state: 0) {
+      Questions(
+        variant: .inline, items: [pick], answers: ["pick": "dev"],
+        hint: "Pick one, or type an answer"
+      ) {
+        Foreign("input", ["placeholder": "Other…"]).id("pick.other")
+      }.id("quick")
+      Questions(
+        variant: .inline,
+        items: [
+          Question(
+            id: "checks", prompt: "Which checks?", choices: ["lint", "test", "build"]
+          )
+          .multi().required()
+        ], answers: ["checks": ["lint", "build"]]
+      ).id("multi")
+    }
+    page.expect(screen: "questions inline", state: 1) {
+      Questions(variant: .inline, items: [pick], answers: ["pick": "prod"]) {
+        Foreign("input", ["placeholder": "Other…"]).id("pick.other")
+      }.id("quick")
+    }
+  }
+
+  @Test func `questions as a list, answered ones folded`() throws {
+    let page = try RecordedPage("work")
+
+    page.expect(screen: "questions list") {
+      Questions(
+        variant: .list,
+        items: [
+          Question(
+            id: "direction", prompt: "Direction",
+            choices: [
+              QuestionChoice(value: "deleg", label: "Delegation"),
+              QuestionChoice(value: "ask", label: "Typed answer"),
+            ]),
+          Question(
+            id: "detail", prompt: "How long should it be?",
+            choices: [
+              QuestionChoice(value: "flow", label: "Full walkthrough"),
+              QuestionChoice(value: "sketch", label: "Sketch"),
+            ]
+          ).description("Choose one, or type your own.")
+            .other(.placeholder("Describe it…")),
+          Question(id: "scope", prompt: "Scope", choices: ["SDK", "Book", "Tests"])
+            .multi(),
+          Question(
+            id: "deadline", prompt: "Deadline",
+            choices: [QuestionChoice(value: "week", label: "This week")]
+          ).required().other(.enabled),
+        ], step: 1, answers: ["direction": "deleg", "detail": "Full walkthrough"],
+        submit: "Submit"
+      ) {
+        Foreign("input", ["placeholder": "Describe it…"]).id("detail.other")
+      }.id("survey")
+    }
+  }
+
+  @Test func `a questionnaire sends answers, steps, submits and list picks`() {
+    let change = Event.change(
+      ChangeEvent(
+        surface: "s1", id: "main.0", value: ["lint", "build"], item: "checks"))
+    let next = Event.action(
+      ActionEvent(surface: "s1", id: "main.0", act: "next", item: "dir"))
+    let skip = Event.action(
+      ActionEvent(surface: "s1", id: "main.0", act: "skip", item: "q2"))
+    let submit = Event.action(
+      ActionEvent(
+        surface: "s1", id: "main.0", act: "submit",
+        value: ["dir": "deleg", "scope": ["sdk"]]))
+    let pick = Event.select(ItemEvent(surface: "s1", id: "main.0", item: "scope"))
+    let questions = Questions<String>()
+      .onChange { "\($0) \($1)" }.onNext { "next \($0)" }.onSkip { "skip \($0)" }
+      .onBack { "back \($0)" }
+      .onSubmit { "submit \($0["dir"] == "deleg") \($0["scope"] == ["sdk"])" }
+      .onSelect { "open \($0)" }
+
+    #expect(Self.action(questions, change) == "checks many([\"lint\", \"build\"])")
+    #expect(Self.action(questions, next) == "next dir")
+    #expect(Self.action(questions, skip) == "skip q2")
+    #expect(Self.action(questions, pick) == "open scope")
+    #expect(
+      Self.action(questions, submit) == "submit true true")
   }
 
   /// The action the first child of a column holding `element` sends for `event`.

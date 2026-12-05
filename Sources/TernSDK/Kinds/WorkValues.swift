@@ -945,3 +945,195 @@ public struct TraceLine: Hashable, PropValue, Sendable {
     return copy
   }
 }
+
+// MARK: - questions
+
+/// A `questions` node's look (`variant`). Any other name reads as ``steps``.
+public struct QuestionsVariant: NamedValue, PropValue {
+  /// Prompt, keyed chips and a hint in the flow: one quick question mid-transcript.
+  public static let inline = Self(rawValue: "inline")
+  /// Every question in order; answered ones fold to one line.
+  public static let list = Self(rawValue: "list")
+  /// One card per question with progress and Back, Skip and Next, the default.
+  public static let steps = Self(rawValue: "steps")
+
+  /// The name.
+  public let rawValue: String
+
+  /// The look named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
+  }
+}
+
+/// A choice of a question (`items[].choices`): a bare string as value and label, or a
+/// value with its own label and a second line.
+public struct QuestionChoice: Hashable, PropValue, ExpressibleByStringLiteral, Sendable {
+  let value: String
+  let label: String?
+  let detail: String?
+  let bare: Bool
+
+  var json: JSONValue {
+    if bare {
+      return .string(value)
+    }
+    var fields = WorkFields()
+    fields.set("value", value)
+    fields.set("label", label)
+    fields.set("detail", detail)
+    return fields.json
+  }
+
+  /// A choice sent as the bare string `value`, which is also its label.
+  public init(_ value: String) {
+    self.value = value
+    self.label = nil
+    self.detail = nil
+    self.bare = true
+  }
+
+  /// A choice sent as the bare string `value`, which is also its label.
+  public init(stringLiteral value: String) {
+    self.init(value)
+  }
+
+  /// A choice whose answer is `value`, drawn as `label` (the value when nil) with a
+  /// second line `detail` on a card (`steps` only).
+  public init(value: String, label: String? = nil, detail: String? = nil) {
+    self.value = value
+    self.label = label
+    self.detail = detail
+    self.bare = false
+  }
+}
+
+/// A question's free-text answer (`items[].other`), taken from the `input` child keyed
+/// `<question id>.other`.
+public struct QuestionOther: Hashable, PropValue, Sendable {
+  let placeholder: String?
+
+  var json: JSONValue {
+    guard let placeholder else {
+      return .bool(true)
+    }
+    return .object(["placeholder": .string(placeholder)])
+  }
+
+  /// A free-text answer with no placeholder, sent as `true`.
+  public static let enabled = Self(placeholder: nil)
+
+  /// A free-text answer whose field says `placeholder`, sent as `{ placeholder }`.
+  public static func placeholder(_ placeholder: String) -> Self {
+    Self(placeholder: placeholder)
+  }
+}
+
+/// A question's answer (`answers`): a choice value or text, or an array of values for a
+/// `multi` question.
+public enum QuestionAnswer: Hashable, PropValue, Sendable {
+  /// A choice's value, or the text of an Other answer.
+  case one(String)
+  /// The values of a `multi` question's picks.
+  case many([String])
+
+  var json: JSONValue {
+    switch self {
+    case .one(let value): .string(value)
+    case .many(let values): .array(values.map(JSONValue.string))
+    }
+  }
+
+  /// The answer `json` holds, or nil for anything but a string or an array of strings.
+  init?(json: JSONValue) {
+    switch json {
+    case .string(let value):
+      self = .one(value)
+    case .array(let items):
+      var values: [String] = []
+      for case .string(let value) in items {
+        values.append(value)
+      }
+      guard values.count == items.count else {
+        return nil
+      }
+      self = .many(values)
+    default:
+      return nil
+    }
+  }
+}
+
+extension QuestionAnswer: ExpressibleByStringLiteral, ExpressibleByArrayLiteral {
+  /// The answer `value`.
+  public init(stringLiteral value: String) {
+    self = .one(value)
+  }
+
+  /// The picks `values` of a `multi` question.
+  public init(arrayLiteral values: String...) {
+    self = .many(values)
+  }
+}
+
+/// One question of a `questions` node (`items`).
+public struct Question: Hashable, PropValue, Sendable {
+  let id: String
+  let prompt: String?
+  var description: String?
+  let choices: [QuestionChoice]
+  var multi: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+  var other: QuestionOther?
+  var required: Bool?  // swiftlint:disable:this discouraged_optional_boolean
+
+  var json: JSONValue {
+    var fields = WorkFields()
+    fields.set("id", id)
+    fields.set("prompt", prompt)
+    fields.set("description", description)
+    fields.set("choices", choices.isEmpty ? nil : choices)
+    fields.set("multi", multi)
+    fields.set("other", other)
+    fields.set("required", required)
+    return fields.json
+  }
+
+  /// A question identified by `id` (the `item` of its events and its key in `answers`),
+  /// asking `prompt`, with `choices`. A question with no `id` would be skipped, so this
+  /// one has one; none sent when `choices` is empty.
+  public init(id: String, prompt: String? = nil, choices: [QuestionChoice] = []) {
+    self.id = id
+    self.prompt = prompt
+    self.choices = choices
+  }
+
+  /// This question with a line `description` under the prompt.
+  public func description(_ description: String) -> Self {
+    var copy = self
+    copy.description = description
+    return copy
+  }
+
+  /// This question taking several picks: its answer is an array of values (`multi`).
+  public func multi(_ multi: Bool = true) -> Self {
+    var copy = self
+    copy.multi = multi
+    return copy
+  }
+
+  /// This question taking a free-text answer from the `input` child keyed
+  /// `<id>.other` (`other`).
+  public func other(_ other: QuestionOther) -> Self {
+    var copy = self
+    copy.other = other
+    return copy
+  }
+
+  /// This question with no Skip: Next waits for its answer, Submit for every required one
+  /// (`required`).
+  public func required(_ required: Bool = true) -> Self {
+    var copy = self
+    copy.required = required
+    return copy
+  }
+}
