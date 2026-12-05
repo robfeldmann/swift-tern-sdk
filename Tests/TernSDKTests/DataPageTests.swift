@@ -164,6 +164,34 @@ struct DataPageTests {
     }
   }
 
+  @Test func `a cell takes a literal, an interpolation, a variable and spans`() {
+    let cpu = 250
+    let pod = "api"
+    let styled = TextSpan("x", .strong)
+    let row = TableRow(
+      "r",
+      cells: [
+        "a": "literal", "b": "\(cpu)m", "c": pod, "d": pod[...], "e": [styled],
+        "f": styled, "g": Spans([styled]), "h": .badge("up"),
+        "i": .text("t", dot: .success),
+      ])
+
+    guard case .object(let fields) = row.json, case .object(let cells) = fields["cells"]
+    else {
+      Issue.record("the row has no cells")
+      return
+    }
+    #expect(cells["a"] == .string("literal"))
+    #expect(cells["b"] == .string("250m"))
+    #expect(cells["c"] == .string("api"))
+    #expect(cells["d"] == .string("api"))
+    #expect(cells["e"] == TableCell([styled]).json)
+    #expect(cells["f"] == cells["e"])
+    #expect(cells["g"] == cells["e"])
+    #expect(cells["h"] == TableCell.badge("up").json)
+    #expect(cells["i"] == TableCell.text("t", dot: .success).json)
+  }
+
   @Test func `a table of cells`() {
     page.expect(screen: "table text") {
       Table(
@@ -657,8 +685,8 @@ struct DataPageTests {
     page.expect(screen: "media") {
       Media("shots/home.png").frame(maxHeight: .lines(10)).id("shot")
       row("pair") {
-        Media("assets/logo.png", rev: "HEAD", link: "logo").id("before")
-        Media("assets/logo.png", link: "logo").id("after")
+        Media("assets/logo.png", rev: "HEAD", compare: "logo").id("before")
+        Media("assets/logo.png", compare: "logo").id("after")
       }
       Media("/home/dev/acme/docs/spec.pdf")
         .frame(maxWidth: .characters(60), maxHeight: .lines(8)).id("doc")

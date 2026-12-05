@@ -122,7 +122,9 @@ struct DataHandlerTests {
       rendering.action(for: Self.event(on: "main.services", .activate(number))) == nil)
   }
 
-  @Test func `a table gives the ids of the rows picked`() {
+  @Test
+  func `a table gives the ids of the rows picked, and none for an empty list or object`()
+  {
     let rendering = Self.rendering()
     let picks = ChangeEvent(
       surface: "s1", id: "main.services", value: ["billing", "web"])
@@ -154,6 +156,24 @@ struct DataHandlerTests {
       rendering.action(for: Self.action(on: "main.services", "sort", value: descending))
         == .sorted("age", .descending))
     #expect(rendering.action(for: Self.action(on: "main.services", "other")) == nil)
+  }
+
+  @Test func `a sort without a column is declined and a direction but desc is ascending`()
+  {
+    let rendering = Self.rendering()
+    let noColumn = JSONValue.object(["dir": "asc"])
+    let sideways = JSONValue.object(["col": "age", "dir": "sideways"])
+
+    #expect(rendering.action(for: Self.action(on: "main.services", "sort")) == nil)
+    #expect(
+      rendering.action(for: Self.action(on: "main.services", "sort", value: "name"))
+        == nil)
+    #expect(
+      rendering.action(for: Self.action(on: "main.services", "sort", value: noColumn))
+        == nil)
+    #expect(
+      rendering.action(for: Self.action(on: "main.services", "sort", value: sideways))
+        == .sorted("age", .ascending))
   }
 
   @Test func `a button cell gives its act with the row`() {

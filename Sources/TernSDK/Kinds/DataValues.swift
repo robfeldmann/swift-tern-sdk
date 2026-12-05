@@ -540,7 +540,7 @@ public struct TableCell: ExpressibleByStringLiteral, Hashable, PropValue, Sendab
     wire
   }
 
-  private init(wire: JSONValue) {
+  fileprivate init(wire: JSONValue) {
     self.wire = wire
   }
 
@@ -552,73 +552,6 @@ public struct TableCell: ExpressibleByStringLiteral, Hashable, PropValue, Sendab
   /// A cell of the plain text `value`.
   public init(stringLiteral value: String) {
     wire = .string(value)
-  }
-
-  /// A cell of `text` after a status dot in `dot`'s color, or after `icon` in `tone`'s
-  /// color (the icon's own color is the muted one without a tone), with `help` as its
-  /// tooltip (`title`).
-  public static func text(
-    _ text: some SpansConvertible, dot: Tone? = nil, icon: IconName? = nil,
-    tone: Tone? = nil, help: String? = nil
-  ) -> Self {
-    var fields: [String: JSONValue] = ["text": text.spans.json]
-    fields["dot"] = dot?.json
-    fields["icon"] = icon?.json
-    fields["tone"] = tone?.json
-    fields["title"] = help.map(JSONValue.string)
-    return Self(wire: .object(fields))
-  }
-
-  /// A cell holding a badge reading `text` in `tone`, with `help` as its tooltip
-  /// (`{badge: {text, tone?, title?}}`).
-  public static func badge(_ text: String, tone: Tone? = nil, help: String? = nil)
-    -> Self
-  {
-    var fields: [String: JSONValue] = ["text": .string(text)]
-    fields["tone"] = tone?.json
-    fields["title"] = help.map(JSONValue.string)
-    return Self(wire: .object(["badge": .object(fields)]))
-  }
-
-  /// A cell holding the small button `button` (`{button: {…}}`); its click sends an
-  /// `action` event of its act with the row as `item`, and does not select the row. Its
-  /// tooltip is not read.
-  public static func button(_ button: TableButton) -> Self {
-    Self(wire: .object(["button": button.cellJSON]))
-  }
-
-  /// A cell holding a sparkline of `values`, oldest first, in `tone` (by default the
-  /// accent), over the domain `min` to `max` (by default the values' range, so give both
-  /// to make rows share a scale), with `help` as its tooltip (`{spark: {…}}`).
-  public static func spark(
-    _ values: [Double], tone: Tone? = nil, min: Double? = nil, max: Double? = nil,
-    help: String? = nil
-  ) -> Self {
-    var fields: [String: JSONValue] = ["values": values.json]
-    fields["tone"] = tone?.json
-    fields["min"] = min.map(JSONValue.number)
-    fields["max"] = max.map(JSONValue.number)
-    fields["title"] = help.map(JSONValue.string)
-    return Self(wire: .object(["spark": .object(fields)]))
-  }
-
-  /// A cell holding a thin meter (`{meter: {…}}`) filled to `value` (0 to 1; by default
-  /// the sum of `parts`), or stacked from `parts`, tinted by `tone` and, at or above
-  /// `thresholds`' levels, by them, with `help` as its tooltip. With neither `value` nor
-  /// `parts` the bar is empty and marked unknown.
-  public static func meter(
-    _ value: Double? = nil, parts: [MeterPart] = [], tone: Tone? = nil,
-    thresholds: Thresholds? = nil, help: String? = nil
-  ) -> Self {
-    var fields: [String: JSONValue] = [:]
-    fields["value"] = value.map(JSONValue.number)
-    if !parts.isEmpty {
-      fields["parts"] = parts.json
-    }
-    fields["thresholds"] = thresholds?.json
-    fields["tone"] = tone?.json
-    fields["title"] = help.map(JSONValue.string)
-    return Self(wire: .object(["meter": .object(fields)]))
   }
 
   /// Whether the two cells are the same wire value.
@@ -662,6 +595,126 @@ public struct TableCell: ExpressibleByStringLiteral, Hashable, PropValue, Sendab
   }
 }
 
+/// A value a `table` cell reads from: a string, a substring, spans or a ``TableCell``.
+/// A row's `cells:` takes any of them, so a literal, an interpolation, a `String` variable
+/// and a `[TextSpan]` read as written; a badge, button, sparkline or meter is a
+/// ``TableCell``, built with `.badge(…)`, `.button(…)`, `.spark(…)` or `.meter(…)`.
+public protocol TableCellConvertible {
+  /// The value as a table cell.
+  var cell: TableCell { get }
+}
+
+extension TableCell: TableCellConvertible {
+  /// The cell itself.
+  public var cell: TableCell {
+    self
+  }
+}
+
+extension String: TableCellConvertible {
+  /// The string as a plain text cell.
+  public var cell: TableCell {
+    TableCell(self)
+  }
+}
+
+extension Substring: TableCellConvertible {
+  /// The substring as a plain text cell.
+  public var cell: TableCell {
+    TableCell(self)
+  }
+}
+
+extension TextSpan: TableCellConvertible {
+  /// The span as a text cell.
+  public var cell: TableCell {
+    TableCell(self)
+  }
+}
+
+extension Array: TableCellConvertible where Element == TextSpan {
+  /// The spans as a text cell.
+  public var cell: TableCell {
+    TableCell(self)
+  }
+}
+
+extension Spans: TableCellConvertible {
+  /// The spans as a text cell.
+  public var cell: TableCell {
+    TableCell(self)
+  }
+}
+
+extension TableCellConvertible where Self == TableCell {
+  /// A cell of `text` after a status dot in `dot`'s color, or after `icon` in `tone`'s
+  /// color (the icon's own color is the muted one without a tone), with `help` as its
+  /// tooltip (`title`).
+  public static func text(
+    _ text: some SpansConvertible, dot: Tone? = nil, icon: IconName? = nil,
+    tone: Tone? = nil, help: String? = nil
+  ) -> TableCell {
+    var fields: [String: JSONValue] = ["text": text.spans.json]
+    fields["dot"] = dot?.json
+    fields["icon"] = icon?.json
+    fields["tone"] = tone?.json
+    fields["title"] = help.map(JSONValue.string)
+    return TableCell(wire: .object(fields))
+  }
+
+  /// A cell holding a badge reading `text` in `tone`, with `help` as its tooltip
+  /// (`{badge: {text, tone?, title?}}`).
+  public static func badge(_ text: String, tone: Tone? = nil, help: String? = nil)
+    -> TableCell
+  {
+    var fields: [String: JSONValue] = ["text": .string(text)]
+    fields["tone"] = tone?.json
+    fields["title"] = help.map(JSONValue.string)
+    return TableCell(wire: .object(["badge": .object(fields)]))
+  }
+
+  /// A cell holding the small button `button` (`{button: {…}}`); its click sends an
+  /// `action` event of its act with the row as `item`, and does not select the row. Its
+  /// tooltip is not read.
+  public static func button(_ button: TableButton) -> TableCell {
+    TableCell(wire: .object(["button": button.cellJSON]))
+  }
+
+  /// A cell holding a sparkline of `values`, oldest first, in `tone` (by default the
+  /// accent), over the domain `min` to `max` (by default the values' range, so give both
+  /// to make rows share a scale), with `help` as its tooltip (`{spark: {…}}`).
+  public static func spark(
+    _ values: [Double], tone: Tone? = nil, min: Double? = nil, max: Double? = nil,
+    help: String? = nil
+  ) -> TableCell {
+    var fields: [String: JSONValue] = ["values": values.json]
+    fields["tone"] = tone?.json
+    fields["min"] = min.map(JSONValue.number)
+    fields["max"] = max.map(JSONValue.number)
+    fields["title"] = help.map(JSONValue.string)
+    return TableCell(wire: .object(["spark": .object(fields)]))
+  }
+
+  /// A cell holding a thin meter (`{meter: {…}}`) filled to `value` (0 to 1; by default
+  /// the sum of `parts`), or stacked from `parts`, tinted by `tone` and, at or above
+  /// `thresholds`' levels, by them, with `help` as its tooltip. With neither `value` nor
+  /// `parts` the bar is empty and marked unknown.
+  public static func meter(
+    _ value: Double? = nil, parts: [MeterPart] = [], tone: Tone? = nil,
+    thresholds: Thresholds? = nil, help: String? = nil
+  ) -> TableCell {
+    var fields: [String: JSONValue] = [:]
+    fields["value"] = value.map(JSONValue.number)
+    if !parts.isEmpty {
+      fields["parts"] = parts.json
+    }
+    fields["thresholds"] = thresholds?.json
+    fields["tone"] = tone?.json
+    fields["title"] = help.map(JSONValue.string)
+    return TableCell(wire: .object(["meter": .object(fields)]))
+  }
+}
+
 /// A row of a `table` (`rows`).
 public struct TableRow: Hashable, PropValue, Sendable {
   /// The row's identity (`id`), which its events name as `item`.
@@ -696,15 +749,16 @@ public struct TableRow: Hashable, PropValue, Sendable {
 
   /// A row whose id is `id` (unique in the table) holding `cells`, each keyed by the id
   /// of its column (a column with no cell is empty; a key that matches no column is
-  /// ignored). `help` is its tooltip (`title`), and `menu` its right-click actions, each
+  /// ignored; a cell is a string, an interpolation, spans or a ``TableCell``). `help` is its tooltip (`title`), and `menu` its right-click actions, each
   /// sent as an `action` event with the row as `item`, which Copy row follows. A key
   /// given twice keeps its last cell.
   public init(
-    _ id: String, cells: KeyValuePairs<String, TableCell> = [:], help: String? = nil,
+    _ id: String, cells: KeyValuePairs<String, any TableCellConvertible> = [:],
+    help: String? = nil,
     menu: [Act] = []
   ) {
     self.id = id
-    self.cells = Dictionary(cells.map { ($0.key, $0.value) }) { _, last in last }
+    self.cells = Dictionary(cells.map { ($0.key, $0.value.cell) }) { _, last in last }
     self.help = help
     self.menu = menu
   }

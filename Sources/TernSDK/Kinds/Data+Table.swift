@@ -124,8 +124,9 @@ public struct Table<Action>: Element {
           guard case .change(let change) = event else {
             return nil
           }
-          // Clear sends the empty table of the program's language, which the wire may
-          // carry as an empty object.
+          // The reference writes events in Lua, where an empty list and an empty table
+          // are one `{}`; swift-tsp's table sends `[]` after Clear. An empty object is
+          // taken so a terminal that encodes an empty Lua table as an object is read.
           if case .object(let fields) = change.value, fields.isEmpty {
             return action([])
           }
@@ -146,19 +147,25 @@ public struct Table<Action>: Element {
   /// This table sending what `action` makes of the sort a click on the header of a
   /// `sortable` column asks for (the `sort` action's `value`, `{col, dir}`). The program
   /// sorts the rows and sends the sort back with ``sort(_:)``. Of two handlers for the
-  /// same act, the later wins.
+  /// same act, the later wins. A `sort` without a string `col` is declined, and any `dir` but
+  /// `desc` reads as ascending.
   public func onSort(_ action: @escaping (TableSort) -> Action) -> Self {
-    onAction("sort") { event in
-      var sort = TableSort("")
-      if case .object(let fields) = event.value {
-        if case .string(let column) = fields["col"] {
-          sort = TableSort(column)
-        }
-        if case .string(let direction) = fields["dir"] {
-          sort = TableSort(sort.column, TableSortDirection(rawValue: direction))
-        }
-      }
-      return action(sort)
+    modified { element in
+      element.handle(
+        .act("sort"),
+        .derive { event in
+          guard case .action(let payload) = event,
+            case .object(let fields) = payload.value,
+            case .string(let column) = fields["col"]
+          else {
+            return nil
+          }
+          var direction = TableSortDirection.ascending
+          if case .string("desc") = fields["dir"] {
+            direction = .descending
+          }
+          return action(TableSort(column, direction))
+        })
     }
   }
 }

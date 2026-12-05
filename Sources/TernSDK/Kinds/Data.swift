@@ -220,14 +220,14 @@ public struct Media<Action>: Element {
 
   /// The file at `path` (`path`): absolute, or relative to the pane's working directory.
   /// With `rev` (`rev`: a commit-ish, or `:0` for the index) it shows the version git
-  /// stores instead of the file on disk. Media of one surface with the same `link`
-  /// (`link`, an id of the program's own, not the common `link` modifier's address) pan
-  /// and zoom together, as a before and after pair does.
-  public init(_ path: String, rev: String? = nil, link: String? = nil) {
+  /// stores instead of the file on disk. `compare` sets the prop `link`, an id of the
+  /// program's own (not the `link` modifier's address): media of one surface with the same
+  /// one pan and zoom together, as a before and after pair does.
+  public init(_ path: String, rev: String? = nil, compare: String? = nil) {
     anyElement = AnyElement(kind: "media")
     anyElement.set("path", path)
     anyElement.set("rev", rev)
-    anyElement.set("link", link)
+    anyElement.set("link", compare)
   }
 }
 
