@@ -164,7 +164,7 @@ public struct HelloReply: JSONRepresentable {
     writer.set("v", version)
     writer.set("term", terminal)
     if let kinds {
-      writer.set("kinds", .strings(kinds.map(\.rawValue)))
+      writer.set("kinds", .strings(kinds.map { $0.rawValue }))
     }
     writer.set("ver", terminalVersion)
     writer.set("features", collection: features.map { .string($0.rawValue) })

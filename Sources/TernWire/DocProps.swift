@@ -31,7 +31,7 @@ public struct DocProps: JSONRepresentable {
     writer.set("text", text)
     writer.set("edit", edit)
     writer.set("comment", comment)
-    writer.set("comments", collection: comments.map(\.json))
+    writer.set("comments", collection: comments.map { $0.json })
     writer.set("jump", jump)
     return writer.json
   }

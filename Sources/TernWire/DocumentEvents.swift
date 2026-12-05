@@ -152,6 +152,6 @@ public struct FeaturesEvent: Equatable, EventPayload, Sendable {
   }
 
   func write(_ writer: inout FieldWriter) {
-    writer.set("features", .strings(features.map(\.rawValue)))
+    writer.set("features", .strings(features.map { $0.rawValue }))
   }
 }

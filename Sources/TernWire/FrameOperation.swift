@@ -18,7 +18,7 @@ public struct Frame: JSONRepresentable {
     var writer = FieldWriter(others: otherFields)
     writer.set("sf", surface)
     writer.set("s", sequence)
-    writer.set("ops", .array(operations.map(\.json)))
+    writer.set("ops", .array(operations.map { $0.json }))
     return writer.json
   }
 

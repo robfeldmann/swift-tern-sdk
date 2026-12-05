@@ -11,7 +11,7 @@ public struct ProgramSessionResponse: Equatable, Sendable {
   public var waits: [ProgramSessionWait]
 
   /// The writes' bytes, one after another.
-  public var bytes: [UInt8] { writes.flatMap(\.bytes) }
+  public var bytes: [UInt8] { writes.flatMap { $0.bytes } }
 
   /// A response of `writes`, `inputs` and `waits`.
   public init(

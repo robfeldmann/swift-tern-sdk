@@ -6,7 +6,7 @@ import Testing
 /// on every platform the package builds for. The one exception is CryptoKit, which
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
 /// `#if canImport(CryptoKit)`. `TernCore` is held as `TernWire` is: it imports
-/// `TernWire` and nothing else.
+/// `TernWire` and nothing else. Neither passes a key path, which Embedded Swift refuses.
 struct ImportBoundaryTests {
   /// What one import of a source is: its line, its module, the conditions of the
   /// `#if` blocks it sits in, outermost first, and the attributes and access level
@@ -88,23 +88,30 @@ struct ImportBoundaryTests {
   }
 
   /// Each line of `source` with its comments and its string literals' contents blanked,
-  /// so an import written inside one is not read; a line keeps its place. A line ends at
-  /// any newline, `\r\n` included, which is one `Character`.
+  /// so an import written inside one is not read; a line keeps its place. What an
+  /// interpolation holds, `\(…)`, is code: it stays, with the strings, comments and
+  /// parentheses inside it read as anywhere else. A line ends at any newline, `\r\n`
+  /// included, which is one `Character`.
   private static func code(of source: String) -> [String] {
+    /// What the scanner is inside of, the innermost last.
+    enum Frame {
+      /// A string literal: how many `#`s open it and close it, and whether it spans lines.
+      case string(hashes: Int, multiline: Bool)
+      /// An interpolation, with the parentheses opened in it and not yet closed.
+      case interpolation(parentheses: Int)
+    }
     var lines: [String] = []
     var line = ""
     var inBlockComment = 0
-    // The string literal being read: how many `#`s open it and close it, and whether it
-    // spans lines.
-    var string: (hashes: Int, multiline: Bool)?
+    var frames: [Frame] = []
     var characters = Array(source)[...]
     while let character = characters.popFirst() {
       let next = characters.first
       if character.isNewline {
         lines.append(line)
         line = ""
-        if string?.multiline != true {
-          string = nil
+        if case .string(_, false)? = frames.last {
+          frames.removeLast()
         }
         continue
       }
@@ -118,21 +125,25 @@ struct ImportBoundaryTests {
         }
         continue
       }
-      if let open = string {
-        let hashes = Array(repeating: Character("#"), count: open.hashes)
-        let quotes = Array(repeating: Character("\""), count: open.multiline ? 3 : 1)
+      if case .string(let count, let multiline)? = frames.last {
+        let hashes = Array(repeating: Character("#"), count: count)
+        let quotes = Array(repeating: Character("\""), count: multiline ? 3 : 1)
         if character == "\\", characters.starts(with: hashes) {
-          // An escape: a backslash and as many `#`s as opened the string. The escaped
-          // character is skipped, unless it ends the line.
+          // An escape: a backslash and as many `#`s as opened the string. `(` after
+          // them opens an interpolation; any other escaped character is skipped, unless
+          // it ends the line.
           characters.removeFirst(hashes.count)
-          if let escaped = characters.first, !escaped.isNewline {
+          if characters.first == "(" {
+            characters.removeFirst()
+            frames.append(.interpolation(parentheses: 0))
+          } else if let escaped = characters.first, !escaped.isNewline {
             characters.removeFirst()
           }
         } else if character == quotes[0],
           characters.starts(with: quotes.dropFirst() + hashes)
         {
           characters.removeFirst(quotes.count - 1 + hashes.count)
-          string = nil
+          frames.removeLast()
         }
         continue
       }
@@ -146,6 +157,16 @@ struct ImportBoundaryTests {
         inBlockComment = 1
         characters.removeFirst()
       default:
+        if case .interpolation(let open)? = frames.last {
+          if character == "(" {
+            frames[frames.count - 1] = .interpolation(parentheses: open + 1)
+          } else if character == ")" && open == 0 {
+            frames.removeLast()
+            continue
+          } else if character == ")" {
+            frames[frames.count - 1] = .interpolation(parentheses: open - 1)
+          }
+        }
         // A string literal opens with any number of `#`s, then `"` or `"""`.
         let hashes = character == "#" ? 1 + characters.prefix { $0 == "#" }.count : 0
         let quote = hashes == 0 ? character : characters.dropFirst(hashes - 1).first
@@ -156,7 +177,7 @@ struct ImportBoundaryTests {
         characters.removeFirst(hashes)
         let multiline = characters.prefix(2) == ["\"", "\""]
         characters.removeFirst(multiline ? 2 : 0)
-        string = (hashes, multiline)
+        frames.append(.string(hashes: hashes, multiline: multiline))
       }
     }
     lines.append(line)
@@ -231,28 +252,47 @@ struct ImportBoundaryTests {
       in: source, file: file, allowed: Self.allowedModules, exceptions: Self.exceptions)
   }
 
+  /// The Swift files of `Sources/<target>` with their names and their text; the
+  /// expectation that there are some fails a folder that moved or emptied.
+  private static func sources(of target: String) throws -> [(file: String, text: String)]
+  {
+    let folder = sourceFolder(target)
+    let files = try #require(
+      FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil),
+      "No sources at \(folder.path)")
+    var sources: [(file: String, text: String)] = []
+    for case let file as URL in files where file.pathExtension == "swift" {
+      sources.append(
+        (file.lastPathComponent, try String(contentsOf: file, encoding: .utf8)))
+    }
+    #expect(!sources.isEmpty, "No Swift sources in \(folder.path)")
+    return sources
+  }
+
   /// The imports of the sources of `target` that `allowed` and `exceptions` do not
   /// allow, as `file:line: module`.
   private static func offenders(
     inTarget target: String, allowed: Set<String>, exceptions: [String: Exception]
   ) throws -> [String] {
-    let folder = sourceFolder(target)
-    let files = try #require(
-      FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil),
-      "No sources at \(folder.path)")
-    var count = 0
-    var offenders: [String] = []
-    for case let file as URL in files where file.pathExtension == "swift" {
-      count += 1
-      let source = try String(contentsOf: file, encoding: .utf8)
-      offenders +=
-        Self.offenders(
-          in: source, file: file.lastPathComponent, allowed: allowed,
-          exceptions: exceptions
-        ).map { "\(file.lastPathComponent):\($0)" }
+    try sources(of: target).flatMap { source in
+      Self.offenders(
+        in: source.text, file: source.file, allowed: allowed, exceptions: exceptions
+      ).map { "\(source.file):\($0)" }
     }
-    #expect(count > 0, "No Swift sources in \(folder.path)")
-    return offenders
+  }
+
+  /// The lines of `source` that hold a backslash outside a comment or a string, as
+  /// `line: text`. There a backslash begins a key path, which Embedded Swift refuses,
+  /// or sits in a regex literal, `/\d+/` or `#/\d+/#`, which it refuses too: it has no
+  /// `Regex`, though WebAssembly's WASI SDK builds one and no import is needed to write
+  /// one. The scanner does not tell a regex literal from a division, so it reports the
+  /// backslash and not the literal. The sources hold no regex literal, and a backslash
+  /// that is not a key path would need telling apart here.
+  private static func keyPaths(in source: String) -> [String] {
+    code(of: source).enumerated().compactMap { number, line in
+      line.contains("\\")
+        ? "\(number + 1): \(line.trimmingCharacters(in: .whitespaces))" : nil
+    }
   }
 
   @Test func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
@@ -272,6 +312,52 @@ struct ImportBoundaryTests {
     #expect(
       offenders.isEmpty,
       "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
+  }
+
+  @Test func `TernWire and TernCore pass no key path, which Embedded Swift refuses`()
+    throws
+  {
+    var offenders: [String] = []
+    for target in ["TernWire", "TernCore"] {
+      for source in try Self.sources(of: target) {
+        offenders += Self.keyPaths(in: source.text).map { "\(source.file):\($0)" }
+      }
+    }
+    #expect(
+      offenders.isEmpty,
+      "TernWire and TernCore pass no key path, but:\n\(offenders.joined(separator: "\n"))"
+    )
+  }
+
+  @Test func `a key path is found in code and in an interpolation, and none in a string`()
+  {
+    let source = ##"""
+      let names = items.map(\.name)
+      let path = \Item.name
+      let nested = items.sorted(by: \.owner.name)
+      // items.map(\.name)
+      /* items.map(\.name) */
+      let text = "items.map(\.name) and \(value)"
+      let raw = #"items.map(\.name) and \#(value)"#
+      let multiline = """
+        items.map(\.name)
+        """
+      let closure = items.map { $0.name }
+      let interpolated = "\(items.map(\.name)) and \(count)"
+      let inner = "a \(format("b \(items.map(\.id))")) c"
+      let block = """
+        \(items.map(\.name))
+        """
+      let harmless = "\(items.map { $0.name }) and \\ (\(count)"
+      let digits = /\d+/
+      let rawDigits = #/\d+/#
+      """##
+    // The regex literals are reported: a backslash is, and the scanner reads no literal.
+    #expect(
+      Self.keyPaths(in: source).map { $0.prefix { $0 != ":" } }
+        == ["1", "2", "3", "12", "13", "15", "18", "19"])
+    #expect(
+      Self.keyPaths(in: source).first == "1: let names = items.map(\\.name)")
   }
 
   @Test func `an import is found whatever its attributes, access and kind`() {

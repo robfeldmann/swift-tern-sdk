@@ -35,7 +35,7 @@ public struct ScatterChartProps: JSONRepresentable {
   /// The props as JSON.
   public var json: JSONValue {
     var writer = FieldWriter(others: otherFields)
-    writer.set("points", collection: points.map(\.json))
+    writer.set("points", collection: points.map { $0.json })
     writer.set("frontier", frontier?.rawValue)
     writer.set("xLog", xLog)
     writer.set("xUnit", xUnit)

@@ -142,7 +142,7 @@ public struct PickerStripProps: JSONRepresentable {
   public var json: JSONValue {
     var writer = FieldWriter(others: otherFields)
     writer.set("label", label)
-    writer.set("items", collection: items.map(\.json))
+    writer.set("items", collection: items.map { $0.json })
     writer.set("selected", selected)
     return writer.json
   }
