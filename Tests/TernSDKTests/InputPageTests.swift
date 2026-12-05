@@ -338,6 +338,32 @@ struct InputPageTests {
     #expect(props?["max"] == "2026-10-27")
   }
 
+  /// Marked deprecated so that it may call the day pickers' deprecated `frame` under
+  /// warnings as errors: a deprecated declaration's body warns of no deprecated call.
+  @available(*, deprecated)
+  @Test func `a size bound on a day picker is never written as min or max`() {
+    let size = Extent.characters(30)
+    let wide = Extent.characters(80)
+    let calendar = CalendarView<Never>().earliest("2026-10-06")
+      .frame(minWidth: size, maxWidth: wide)
+    let reversed = CalendarView<Never>().frame(minWidth: size, maxWidth: wide)
+      .earliest("2026-10-06")
+    let date = DateView<Never>().latest("2026-10-27")
+      .frame(minHeight: .lines(2), maxWidth: wide)
+    let reversedDate = DateView<Never>().frame(minHeight: .lines(2), maxWidth: wide)
+      .latest("2026-10-27")
+    for element in [calendar, reversed] {
+      let props = Page(main: element).render().regions.main?.props
+      #expect(props?["min"] == "2026-10-06")
+      #expect(props?["max"] == nil)
+    }
+    for element in [date, reversedDate] {
+      let props = Page(main: element).render().regions.main?.props
+      #expect(props?["min"] == nil)
+      #expect(props?["max"] == "2026-10-27")
+    }
+  }
+
   @Test func calendar() {
     page.expect(screen: "calendar", state: 0) {
       Row(spacing: .lg) {
