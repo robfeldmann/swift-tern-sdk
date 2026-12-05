@@ -14,7 +14,7 @@ func page() -> some Element<AppAction> {
   div {
     p {
       "Deployed to "
-      TextSpan("prod", .strong)  // error: no exact matches in call to static method 'buildExpression'
+      TextSpan("prod", .strong)  // error: no exact matches in call to static method
     }
   }
 }

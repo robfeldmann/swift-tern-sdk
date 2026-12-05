@@ -6,7 +6,9 @@ enum AppAction {
   case save
 }
 
-/// An `input`'s type is one of `ElType`'s cases; any other is a missing member of `ElType`.
+/// An `input`'s type written as a member is one `ElType` names, `.checkbox` or `.radio`;
+/// any other is a missing member of `ElType`. A type the SDK does not name yet is written
+/// as its name, `input(type: "range")`.
 func page() -> some Element<AppAction> {
   form {
     label {

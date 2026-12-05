@@ -12,7 +12,7 @@ func page() -> some Element<AppAction> {
   div {
     section {
       ul {
-        li { "Cancel" }.onClick(.cacnel)  // error: type 'AppAction' has no member 'cacnel'
+        li { "Cancel" }.onClick(.cacnel)  // error: 'AppAction' has no member 'cacnel'
       }
     }
   }

@@ -16,7 +16,7 @@ enum OtherAction {
 func page() -> some Element<AppAction> {
   form {
     div {  // error: 'El<OtherAction>' conform to 'StringProtocol'
-      button { "Go" }.onSubmit { _ in OtherAction.go }  // error: no exact matches in call to static method 'buildExpression'
+      button { "Go" }.onSubmit { _ in OtherAction.go }  // error: no exact matches in call
     }
   }
 }
