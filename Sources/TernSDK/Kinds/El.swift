@@ -137,11 +137,51 @@ extension HTMLElement {
     modified { $0.setAttribute("data-" + name, value) }
   }
 
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: String) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: Int) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: Double) -> Self {
+    data(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `data-<name>` set to `value` (`attrs`).
+  public func data(_ name: String, _ value: Bool) -> Self {
+    data(name, ElAttr(value))
+  }
+
   /// This element with the attribute `aria-<name>` set to `value`, or removed when
   /// `value` is nil (`attrs`): `aria("live", "polite")`. The terminal owns `aria-label`,
   /// which ``Element/accessibilityLabel(_:)`` sets, and `aria-checked`.
   public func aria(_ name: String, _ value: ElAttr?) -> Self {
     modified { $0.setAttribute("aria-" + name, value) }
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: String) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: Int) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: Double) -> Self {
+    aria(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `aria-<name>` set to `value` (`attrs`).
+  public func aria(_ name: String, _ value: Bool) -> Self {
+    aria(name, ElAttr(value))
   }
 
   /// This element with the attribute `name` set to `value`, or removed when `value` is
@@ -150,6 +190,26 @@ extension HTMLElement {
   /// and ignores the rest.
   public func attribute(_ name: String, _ value: ElAttr?) -> Self {
     modified { $0.setAttribute(name, value) }
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: String) -> Self {
+    attribute(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: Int) -> Self {
+    attribute(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: Double) -> Self {
+    attribute(name, ElAttr(value))
+  }
+
+  /// This element with the attribute `name` set to `value` (`attrs`).
+  public func attribute(_ name: String, _ value: Bool) -> Self {
+    attribute(name, ElAttr(value))
   }
 }
 
