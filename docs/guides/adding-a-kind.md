@@ -1,41 +1,155 @@
 ---
 type: guide
-description: How a kind of the reference becomes a type of TernSDK, its props modifiers, its handlers kept beside the nodes, and the rules a later closure handler depends on
+description: How a kind of the reference becomes a type of TernSDK, where each page's kinds live, the spans, keys and shared values they take, their handlers kept beside the nodes, and the test that compares a page with its recording
 ---
 
 # Adding a kind
 
-`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View`; an HTML tag is a lowercase type written as the tag (`p`, `input`). The kinds live in `Sources/TernSDK/Kinds/`, one file for each group of the reference.
+`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase type written as the tag (`p`, `input`), so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
+
+A page agent writes the kinds of one page of the reference, with that page, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
+
+## One file per page
+
+Each page of the reference has one owner and these files, which no other page touches:
+
+| What                                    | Where                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| The page's kinds                        | `Sources/TernSDK/Kinds/<Page>.swift` (`Layout.swift`: `Col`, `Row`, `Card`)      |
+| The value types only its kinds take     | `Sources/TernSDK/Kinds/<Page>Values.swift` (`LayoutValues.swift`: `CardVariant`) |
+| Its tests and its kinds not yet written | `Tests/TernSDKTests/<Page>PageTests.swift`                                       |
+
+`<Page>` is the page's file name in `spec/elements/` with a capital: `Chrome`, `Data`, `El`, `Input`, `Layout`, `Lists`, `Motion`, `Text`, `Work`. A page that needs more than one file of kinds adds `Kinds/<Page>+<Topic>.swift`, still its own.
+
+A page agent never edits what the pages share: `PropValues.swift`, `Spans.swift`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Page.swift`, `RecordedPage.swift`, `BuilderCoverageTests.swift`, another page's files, `Package.swift`, `AGENTS.md`, `docs/index.md` or `docs/log.md`. What it needs there (a shared value, a common modifier, a fix to the helper) it reports to the lead, with the pages that need it, and works around it meanwhile with `.prop("<name>", <json>)`.
 
 ## The type
 
 1. Declare `public struct <Kind><Action>: Element` with one stored property, `public var anyElement: AnyElement<Action>`. Nothing else is stored: every prop, child and handler lives in `anyElement`.
-2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id (`Card`'s `head` and `end`). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out. A slot's child is keyed by its slot's name, so the slot names are keys the kind's children may not take, and the type's documentation comment lists them (`Card`: `end` and `head`; see [Ids](#ids)).
+2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id ([Slots](#slots)). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out.
 3. Give the initializer the prop the kind cannot go without (a button's label, a text's string) as an unlabeled first argument, and every other prop a label SwiftUI uses for the same thing (`alignment:`, `spacing:`) or the reference's name.
-4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `hidden`, `frame`) is already a modifier on `Element` in `Modifiers.swift`.
-5. A prop takes a type that conforms to `PropValue`, the module's internal protocol of a value as the wire carries it (`json`): `Bool`, `Double`, `Int`, `String`, `JSONValue` and an array of these already do. A prop whose values are a closed list of names is a `NamedValue` in `PropValues.swift` that also conforms to `PropValue` (`struct Tone: NamedValue, PropValue`), with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A set of values several kinds share is one type, and a kind added later adds the values its page lists to it (`WorkStatus` serves `card`, `tool`, `agent` and `trace`).
-6. A prop value is plain data: every public prop-value type is `Hashable` and `Sendable` (`NamedValue` refines both; `Basis`, `Extent`, `MenuItem` and `Tab` declare them), so a program can compare, keep and send the values it builds a view from. Only nodes, pages, the rendering and the handler table promise nothing ([What no kind promises](#what-no-kind-promises)).
+4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `mark`, `hidden`, `frame`, `help`, `link`, `role`, `gestures`) is already a modifier on `Element` in `Modifiers.swift`; `.prop(_:_:)` sets any prop the SDK has no modifier for. A `nil` removes a prop, given to a typed modifier (`.mark(nil)`) or to `.prop(name, nil)`.
+5. A prop takes a type that conforms to `PropValue`, the module's internal protocol of a value as the wire carries it (`json`): `Bool`, `Double`, `Int`, `String`, `JSONValue` and an array of these already do. A prop whose values are a closed list of names is a `NamedValue` that also conforms to `PropValue` (`struct Tone: NamedValue, PropValue`), with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A value type a page alone takes is named `<Kind><Prop>`, after the kind and the prop that take it (`AvatarSize`, `CardVariant`, `MeterSize`, `OverlaySize`, `TabsVariant`), never a bare `Size` or `Variant`, which another page would need too; the type of one element of a list takes the prop's singular (`PickerAction` for one of a picker's `actions`, `TabsItem` for one of a `tabs`'s `items`); two kinds of one page that share it take the first one's name (`meter` and `chart`: `MeterSize`).
+6. A prop value is plain data: every public prop-value type is `Hashable` and `Sendable` (`NamedValue` refines both), so a program can compare, keep and send the values it builds a view from. Only nodes, pages, the rendering and the handler table promise nothing ([What no kind promises](#what-no-kind-promises)).
+7. A value that is an object on the wire (a `MenuItem` row, a `TabsItem`) builds its `json` field by field, setting a field only when it has one. Never write `condition ? .bool(true) : nil` into a `[String: JSONValue]`: `JSONValue` is `ExpressibleByNilLiteral`, so that `nil` is JSON `null` and the field goes out inside the value, where nothing removes it. Write `if condition { fields["danger"] = .bool(true) }`, or `optional.map(JSONValue.string)`.
 
 Every public declaration has a documentation comment that names the prop or kind it sets in backticks, in the protocol's terms.
 
 Inside an extension of `Array`, `Sequence` or `Collection`, `Element` names the collection's element, not the protocol: write `TernSDK.Element` there, as a helper that turns a list of models into a view must (`extension Array where Element == Build { func view() -> some TernSDK.Element<AppAction> }`), and `Self.Element` for the collection's (`PropValues.swift`). The protocol's documentation comment says so.
+
+## Spans
+
+Text made of styled runs (`spec/elements/text.md`, "Spans") is written with `TextSpan`, in `Spans.swift`:
+
+``` swift
+Text(TextSpan("2 min", .muted), " ago")
+Text(TextSpan("+12", .ins, .num), " lines")
+Text(TextSpan("prod", .strong).link("https://example.com"), TextSpan("fact").cite(Citation("https://a")))
+Card([TextSpan("Notes", .strong), "  draft"], meta: "updated 5 min ago") { … }
+Card(item.title, meta: item.notes) { … }
+```
+
+- `TextSpan(text, tokens…)` is a run with its style tokens (`SpanToken`, the reference's list as static members; any theme or program token as a string literal), written `{"t", "s"}` with the tokens space-separated in order. `.effect(_:)` sets `fx` (`SpanEffect`), `.link(_:)` sets `href`, `.cite(_:)` adds `Citation`s (one goes out as an object, more as a list). A span with no token, effect, link or citation is a plain run, a bare string element of its list however its text is written: a literal (`" ago"`), an interpolation (`" of \(total)"`) or `TextSpan(word)`.
+- A prop the reference types as "a string or spans" takes `some SpansConvertible`, declared once: `_ title: some SpansConvertible` in an initializer, `_ label: some SpansConvertible` in a modifier, and `(any SpansConvertible)? = nil` when it may be left out. `String`, `Substring`, `TextSpan`, `[TextSpan]` and `Spans` conform, so a literal, an interpolation, a `String` or `Substring` variable, one span, an array literal of spans and strings, and a `[TextSpan]` variable all go in as written. The kind sets the prop with `anyElement.set("<prop>", label.spans)` (`label?.spans` for an optional one), and it goes out in the form it was written: a `String`, `Substring`, literal or interpolation as the string; anything made of `TextSpan`s (one `TextSpan` alone, an array of one, `Spans` of runs) as a list, in which an unstyled run is a bare string element. So `Card("Files")` sends `"Files"` and `Card(TextSpan("Files"))` sends `["Files"]`, as the work page records a `tool`'s `meta` as `["+8 −1"]`. A value type with a spans field (a table cell, a `kv` value) takes `some SpansConvertible` in its initializer, stores `Spans` and writes its `json`.
+- `Spans` is the stored and lowered form, and the type a helper returns when its text is a string in one case and spans in another (`func head(_ build: Build) -> Spans`); it takes a string literal, an interpolation or an array literal of spans, and `Spans(_:)` takes a string or spans.
+- `Text` takes spans as arguments (`spans`), or any `SpansConvertible`: plain text as `text`, anything made of spans as `spans`, even one plain run (`Text(TextSpan("Some formulas:"))` sends `spans: ["Some formulas:"]`, as the text page records it).
+- A mistake in a span is reported where it is written, on Swift 6.3 and 6.4: a misspelled token as "type 'SpanToken' has no member", a number as text as a conversion of `Int` to `String` at the argument, a number where a spans prop belongs (`Card(42)`) as "requires that 'Int' conform to 'SpansConvertible'", spans where a kind takes only a string as a conversion of `TextSpan` to `String`.
+
+## Keys
+
+A `keys` prop, a kind's (`button`, `input`) or a value's (a menu row's), goes out in the form it was given, as the recordings hold both: a `String` as the string, an array as a list even of one key, and two or more keys written one by one as a list. Each takes the three as `keyboardShortcut` overloads, `(_ key: String)`, `(_ keys: [String])` and `(_ first: String, _ second: String, _ more: String...)`, so no call changes the form: `.keyboardShortcut("esc")` sends `"esc"`, `.keyboardShortcut(["D"])` sends `["D"]` and `.keyboardShortcut("cmd", "enter")` sends `["cmd", "enter"]`. `Button` and `MenuItem` are the pattern.
+
+## Shared values
+
+The value types more than one page takes are written once, in `PropValues.swift` and `Spans.swift`. A page agent uses them and never declares a second type for the same values; one it needs that is missing, or a name a type lacks, it reports to the lead with the pages that take it, and writes the prop with `.prop` meanwhile. So when its page and another need the same value type that neither file has, it declares none: it reports the type and both pages, and writes `.prop` until the lead adds the type to `PropValues.swift`. A value set only its page takes is its own, in `<Page>Values.swift`, named `<Kind><Prop>`, even when two of its kinds take it (`meter` and `chart` share `MeterSize`).
+
+| Type                                                                           | The prop                                                | Pages                                                                            |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `Act`                                                                          | an act a handler answers                                | all                                                                              |
+| `Alignment`, `Justification`, `Spacing`                                        | `align`, `justify`, `gap`                               | layout, and the kinds that lay out children                                      |
+| `Basis`, `Extent`                                                              | `basis`; `min`/`max` (`frame(minWidth:…)`)              | all; also an `image`'s, `media`'s or `ansi`'s bounds, so no `Bounds` type exists |
+| `ButtonVariant`                                                                | a button's `variant`                                    | input, lists (`menu` trigger), data (`table` buttons)                            |
+| `Chip`                                                                         | `{text, tone?, title?}`                                 | work (`tool`, `agent` `badges`), lists (`picker` items)                          |
+| `Citation`, `TextSpan`, `SpanEffect`, `SpanToken`, `Spans`, `SpansConvertible` | spans                                                   | chrome, data, input, layout, lists, text, work                                   |
+| `ControlSize`                                                                  | a control's `size`, `sm` or `md`                        | input, lists                                                                     |
+| `IconAct`                                                                      | `{act, icon?, title?}`                                  | data (`attachment.actions`), work (`message.actions`)                            |
+| `IconName`                                                                     | `icon`                                                  | all                                                                              |
+| `Mark`, `Tone`                                                                 | `mark`, `tone`                                          | all                                                                              |
+| `MenuItem`                                                                     | a menu's rows (`items`, `actions.menu`, `actions.hold`) | lists (`menu`, `menubar`), all (right-click and hold menus)                      |
+| `MeterPart`, `Thresholds`                                                      | a meter's `parts`, `thresholds`                         | motion (`meter`), data (`table` meter cell)                                      |
+| `Truncation`                                                                   | `truncate`                                              | text (`text`), data (`table` column)                                             |
+| `WorkStatus`                                                                   | a piece of work's `status`                              | layout (`card`), work (`tool`, `trace`)                                          |
+
+The sizes are not one type: `ControlSize` is `sm|md`, an `avatar`'s adds `xs` and `lg`, a `meter`'s and a `chart`'s are `sm|md|lg`, an `overlay`'s adds `full` and a number, a `spacer`'s adds `none`, and a `picker`'s is `md|lg|screen`. Each set but `ControlSize` is its page's own.
+
+### The agent's status
+
+An `agent`'s `status` is its own type, `AgentStatus`, which the work page writes in `WorkValues.swift`: `pending`, `running`, `done`, `failed`, `aborted`, `idle` and `parked`. The reference's "see above" points at the `tool` statuses (`pending` to `cancelled`, and `ask`), but the recording `tern-sdk-0.2.0-elements-work` sends all seven of `AgentStatus` and none of `error`, `cancelled` or `ask`, and both the TypeScript SDK's `AgentStatus` and the Rust SDK's (`agent_statuses_have_their_own_vocabulary`) list the same seven. A recording wins over the reference.
 
 ## Handlers
 
 What a handler sends is the program's `Action`. A handler is never stored in a node's props: `anyElement.handle(trigger, reaction)` records it beside the node, and `Page.render()` returns the nodes and a table of handlers keyed by the reconciler's ids.
 
 - A kind without children may take `action:` in its initializer (`Button("Refresh", action: .refresh)`), as `.click` with `.send(action)`.
+
 - A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so a closure handler added later is a new overload of the modifier and not a second trailing closure beside `content`.
-- An event that carries a value takes a function from that value to an action (`Tabs.onSelect { .tab($0) }`), written with `modified { $0.handle(.event(<event>), .derive { … }) }`.
-- Of two handlers on one node for the same event, the later wins: a kind's own `action:` is a handler given first, so a modifier after it replaces it. Each handler modifier says so in its documentation comment.
+
+- Every kind already takes `onClick`, `onDoubleClick`, `onMenu(_:label:action:)`, `onHold(_:label:action:)` and `onAction(_:action:)` (`Modifiers.swift`). A kind adds a modifier for each event of its own the reference lists: `on<Event>` named as SwiftUI names it where it has one (`onSelect`, `onChange`, `onToggle`, `onSubmit`).
+
+- An event that carries a value takes a function from that value to an action, built with `.derive`: the closure gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other. `Tabs.onSelect` is the pattern:
+
+  ``` swift
+  public func onSelect(_ action: @escaping (String) -> Action) -> Self {
+    modified { element in
+      element.handle(.event(.select), .derive { event in
+        guard case .select(let selection) = event, case .string(let id) = selection.item else { return nil }
+        return action(id)
+      })
+    }
+  }
+  ```
+
+  The payloads are `ItemEvent` (`select`, `activate`: `item`, `values`), `ToggleEvent` (`collapsed`, `open`, `key`, `item`), `ChangeEvent` (`value`, `checked`, `name`, `values`, `item`, `on`, `text`), `ActionEvent` (`act`, `value`, `item`, `modifiers`, `checked`, `values`), `EditEvent` and the others in `TernWire/Event.swift`. A modifier hands the action function the field the reference says the event is for, typed (`String`, `Bool`, `[String]`), not the whole event, unless the event carries several the program needs.
+
+- Of two handlers on one node for the same event or act, the later wins: a kind's own `action:` is a handler given first, so a modifier after it replaces it, and a later `onMenu` or `onHold` of the same act puts its row in the first's place. Each handler modifier says so in its documentation comment.
+
 - The acts the terminal runs itself never reach a handler of the `action` event: `copy`, `open` and `zoom` send no event, and `toggle`, `select` and `activate` send events of their own names (the table in `protocol/input.md`). A modifier that answers one of these names answers its own event, as `Tabs.onSelect` answers `select`.
-- Some events name another node than the one a reader expects, and a handler answers the event on the node it names. A `list`'s `select` and `activate` carry the list's id, with the item in `item` (`protocol/input.md`, "Pointer actions"), as a `table`'s carry the table's, so their handler is a modifier of `List` or `Table`, never of an item or a row. A kind whose events work this way says so in the documentation comment of its handler modifier.
+
+### Events whose id is another node
+
+A handler answers an event on the node whose id the event carries, so where that is another node than the one a reader expects, the handler is a modifier of the node the event names, and its documentation comment says so:
+
+| Kind                 | Event                | Its `id`                | The item                                         |
+| -------------------- | -------------------- | ----------------------- | ------------------------------------------------ |
+| `checklist`          | `activate`           | the checklist           | `item` is the literal `"hud"`                    |
+| `item` (in a `list`) | `select`, `activate` | the `list`              | `item` is the item's id: the handler is `List`'s |
+| `menu`               | `action`             | the menu                | `act` is the row's id                            |
+| `menu`, `menubar`    | `toggle`             | the menu or the menubar | `item` is the menu's id                          |
+| `menubar`            | `action`             | the menubar             | `act` the row, `item` the menu                   |
+| `nav`                | `select`             | the nav                 | `item` an item's or a sub-item's id              |
+| `stacktrace`         | `select`             | the stacktrace          | `item` is the frame's index, a number            |
+| `table`              | `select`, `activate` | the table               | `item` is the row's id: the handler is `Table`'s |
+| `trace`              | `toggle`             | the trace               | `item` is the line's id                          |
+| `tree`               | `toggle`             | the tree                | `key` is the item's id                           |
+
+## Slots
+
+A prop that holds a child's id is a slot: the child is passed to `AnyElement(…, slots: ["<prop>": nodes])`, keyed by the slot's name, and the prop is set to its id. A kind with slots takes each as a trailing `@ElementBuilder` closure after `content`, named as the prop (`Card { … } end: { … }`), and lists its slot names in its type's documentation comment, as keys its children may not take ([Ids](#ids)). Several nodes in one slot go out as one `row` with no gap, keyed by the slot's name; a page that wants a gap writes its own `Row(spacing:)` in the slot. A prop given later under a slot's name (`.prop("head", "Plain")`) replaces the slot's node, and its child is dropped. The reference has seven:
+
+| Kind      | Slot          | Also takes                                                                                    |
+| --------- | ------------- | --------------------------------------------------------------------------------------------- |
+| `card`    | `end`         |                                                                                               |
+| `card`    | `head`        | spans: an initializer with `_ title: some SpansConvertible`, another with a `header:` closure |
+| `message` | `avatar`      |                                                                                               |
+| `overlay` | `end`, `foot` |                                                                                               |
+| `rule`    | `end`         |                                                                                               |
+| `section` | `head`        | spans, as `card`                                                                              |
 
 ## Ids
 
 A node's id is its parent's id, a `.`, and its key, else its place among its siblings: `SurfaceRegions.childID`, the reconciler's own rule. Sibling ids must differ, and the reconciler reports two that do not (`duplicateID`); `TernSDK` adds no check of its own, and `id(_:)` says what collides in its documentation comment:
 
-- A key that is a slot's name: a slot's child is keyed by its slot's name, so a kind's slot names are keys its children may not take (`card`: `end` and `head`). A kind with slots lists them in the documentation comment of its type.
+- A key that is a slot's name: a slot's child is keyed by its slot's name, so a kind's slot names are keys its children may not take (`card`: `end` and `head`).
 - A key that is an unkeyed sibling's place: `.id(0)`, or `.id("0")`, beside an unkeyed first child.
 - Two siblings with the same key.
 
@@ -49,8 +163,63 @@ No kind conforms to `Codable`, `Equatable`, `Hashable` or `Sendable`, and nothin
 
 A string among a node's children is a `text` child. `ElementBuilder` takes it as `some StringProtocol`, never as `String`: with a concrete `String` overload, a misspelled action in a container's handler modifier is reported on a correct node higher in the page, as a conversion to `String`, on Swift 6.3 and 6.4.
 
-Text made of styled spans (the `text` kind's `spans`) is not written yet: this release has no `Span` type, and `Text` takes a plain string (`text`). The pick writes it as the sketch did, a `Text` of `Span` values (`Text(Span("2 min", .muted), Span(" ago"))`), and a kind that holds spans (a `kv` item's value, a table cell) takes them the same way.
-
 ## Its test
 
-`Tests/TernSDKTests/RenderTests.swift` writes a page of the kinds and compares what it lowers to with the nodes written by hand, and the action each handler gives for its event. A new kind joins that page, or a test of its own when it has a handler of a sort the page holds none of.
+A page's test rebuilds the page of the reference with the SDK's builders and compares it with what the TypeScript program sent. `RecordedPage("<page>")` replays the recording `tern-sdk-0.2.0-elements-<page>` (`Tests/TernWireTests/Fixtures/`) frame by frame into the regions, and keeps the regions after each frame. The program sends each screen of the page (`{ name, main, dock, layer, next }` in `<page>.ts`, `next` its later frames, each with its own `main`, `dock` and `layer`) as a `rule` keyed `<key>-rule` and a `col` keyed `<key>`, `gap` `sm`, holding the frame's `main` nodes, where the key is the screen's name lowercased with each run of other characters a `-`; a later frame of a screen replaces its nodes, and `dock` and `layer` are each frame's own.
+
+``` swift
+@Suite(.timeLimit(.minutes(1)))
+struct LayoutPageTests {
+  let page: RecordedPage
+  init() throws { page = try RecordedPage("layout") }
+
+  @Test func card() {
+    page.expect(screen: "card") {          // the screen's col; its last state by default
+      Col(spacing: .md) {
+        Card("Services", icon: "server", meta: "18 · 3 slow") {
+          Text("queue, mailer, cache and 15 more").id("list")
+        }
+        .id("services")
+      }
+    }
+  }
+
+  @Test func `a line the second frame adds`() {
+    page.expect(node: "main.scroll-stick.log.l6", state: 1) { Text("deploy: start").id("l6") }
+  }
+}
+```
+
+- `expect(screen:state:)` compares a screen's whole `col`; `state: 0` is its own frame, `1` the next, by default its last. `expect(node:screen:state:)` compares one subtree by its id, so a screen with kinds not yet written is compared a node at a time; `expect(dock:)` and `expect(layer:)` compare those regions. `states(of:)` lists a screen's states.
+- Both sides are reconciled from nothing, so the ids compare: give each node the key the `.ts` source gives it (`key: 'services'` is `.id("services")`), and leave unkeyed what it leaves unkeyed. Prop order does not count; an integer and the same number written as a decimal are equal; a span holding only its text (`{ t: 'Commits ' }`, as a few screens write a plain run) is equal to that string, and a span with any other field is not.
+- A failure names the node and what differs: `main.card.notes: prop head is [{"t":"Notes","s":"strong"},{"t":"  draft","s":"muted"}], the SDK's […]`, or `main.card: children [ids…], the SDK's [ids…]`, and goes on to the children both have. A screen the recording lacks is reported with the recording's screens, and a node id it lacks with the ids beside it (its parent's children).
+- Handlers send `SampleAction`, a string literal (`action: "refresh"`), since a recording carries acts, not a program's actions; a handler's acts are in the node's `actions` and compare with it.
+- What the builders cannot write yet is written with `.prop("<name>", <json>)` and named in the report, never left out of the comparison.
+
+### Coverage
+
+`BuilderCoverageTests` holds the reference's 74 kinds by page, the kinds of `Kind.reference` (the list the terminal offers in its `hello` reply), and fails when a page's kind is neither written nor listed as not yet written. Each page's list is in its own file, as `KindCoverage.<page>` at the top of `<Page>PageTests.swift`:
+
+``` swift
+extension KindCoverage {
+  static var layout: PageKinds {
+    PageKinds(unwritten: ["empty", "rule", "scroll", "section", "spacer", "split"]) {
+      Col {}
+      Row {}
+      Card("Deploy") {}
+    }
+  }
+}
+```
+
+A page agent that writes a kind takes it out of `unwritten` and adds a node of it to the samples; the test fails when a kind is in both, in neither, or a sample or an `unwritten` name is of another page's kind or of none. Since each list is in its page's file, nine agents shortening their lists never touch one file.
+
+### The checks
+
+Before it reports, a page agent runs, with no other build running and the first field of `sysctl -n vm.loadavg` under 10:
+
+- `mise exec -- swift test --filter TernSDKTests`, which runs its page, the coverage and the render tests;
+- `mise exec -- swift test --filter ImportBoundaryTests`;
+- `mise exec -- hk check --all`, fixing what `hk fix` fixes.
+
+The lead runs the gate, with Swift 6.4, at the merge.
