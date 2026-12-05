@@ -854,3 +854,164 @@ extension ListsPageTests {
     .id("sessions")
   }
 }
+
+/// What each handler of the lists page makes of the payloads the reference gives its
+/// kind, and of one it must decline.
+struct ListsHandlerTests {
+  /// What `element`, as the node `node` of a page's `main`, makes of `event`.
+  static func action(
+    of element: some Element<String>, on event: Event, node: String = "main.node"
+  ) -> String? {
+    let render = Page(main: Col { element.id("node") }).render()
+    return render.action(for: RoutedEvent(surface: nil, node: node, event: event))
+  }
+
+  static func select(_ item: JSONValue, on id: String = "main.node") -> Event {
+    .select(ItemEvent(surface: "s1", id: id, item: item))
+  }
+
+  static func activate(_ item: JSONValue, on id: String = "main.node") -> Event {
+    .activate(ItemEvent(surface: "s1", id: id, item: item))
+  }
+
+  static func act(
+    _ act: String, value: JSONValue? = nil, item: String? = nil,
+    on id: String = "main.node"
+  ) -> Event {
+    .action(ActionEvent(surface: "s1", id: id, act: act, value: value, item: item))
+  }
+
+  @Test func `tabs answer a select naming a tab and decline the rest`() {
+    let tabs = Tabs<String>([TabsItem("Logs", id: "logs")], selection: "logs")
+      .onSelect { "tab \($0)" }
+    #expect(Self.action(of: tabs, on: Self.select("logs")) == "tab logs")
+    #expect(Self.action(of: tabs, on: Self.select(.integer(1))) == nil)
+    #expect(Self.action(of: tabs, on: Self.activate("logs")) == nil)
+  }
+
+  @Test func `a breadcrumb answers a select naming a crumb as it was written`() {
+    let trail = Breadcrumb<String>([BreadcrumbItem("src", id: "src")])
+      .onSelect { "go \($0)" }
+    #expect(Self.action(of: trail, on: Self.select("src")) == "go string(\"src\")")
+    #expect(Self.action(of: trail, on: Self.select(.integer(3))) == "go number(3)")
+    #expect(Self.action(of: trail, on: Self.select(.bool(true))) == nil)
+    #expect(Self.action(of: trail, on: Self.activate("src")) == nil)
+  }
+
+  @Test func `a pager answers a change naming a page and its more row an action`() {
+    let pager = Pager<String>(page: 1, pages: 3)
+      .onChange { "page \($0)" }
+      .onAction(Act(rawValue: "more"), action: "more")
+    let change = { (value: JSONValue) in
+      Event.change(ChangeEvent(surface: "s1", id: "main.node", value: value))
+    }
+    #expect(Self.action(of: pager, on: change(.integer(2))) == "page 2")
+    #expect(Self.action(of: pager, on: change("2")) == nil)
+    #expect(Self.action(of: pager, on: Self.act("more")) == "more")
+    #expect(Self.action(of: pager, on: Self.act("other")) == nil)
+  }
+
+  @Test func `a nav answers a select naming an item or a sub-item`() {
+    let nav = Nav<String>([NavItem("Overview", id: "overview")]).onSelect { "go \($0)" }
+    #expect(Self.action(of: nav, on: Self.select("overview")) == "go overview")
+    #expect(Self.action(of: nav, on: Self.select(.integer(0))) == nil)
+    #expect(Self.action(of: nav, on: Self.activate("overview")) == nil)
+  }
+
+  @Test func `a list answers a select or an activate naming an item`() {
+    let list = List<String> {
+      Item("Logs").id("logs")
+    }
+    .onSelect { "select \($0)" }.onActivate { "activate \($0)" }
+    let page = Page<String>(main: Col { list.id("list") }).render()
+    func answer(_ event: Event) -> String? {
+      page.action(for: RoutedEvent(surface: nil, node: "main.list", event: event))
+    }
+    #expect(answer(Self.select("logs", on: "main.list")) == "select logs")
+    #expect(answer(Self.activate("logs", on: "main.list")) == "activate logs")
+    #expect(answer(Self.select(.integer(1), on: "main.list")) == nil)
+    #expect(answer(Self.act("logs")) == nil)
+  }
+
+  @Test func `an item in a list answers through the list and not on its own node`() {
+    let list = List<String> {
+      Item("Logs").id("logs").onSelect("item select").onActivate("item activate")
+    }
+    .onSelect { "list select \($0)" }
+    let rendering = Page<String>(main: Col { list.id("list") }).render()
+    func answer(_ node: String, _ event: Event) -> String? {
+      rendering.action(for: RoutedEvent(surface: nil, node: node, event: event))
+    }
+    // The terminal sends the list's id with the item's id as the `item`.
+    #expect(answer("main.list", Self.select("logs")) == "list select logs")
+    #expect(answer("main.list", Self.activate("logs")) == nil)
+    #expect(answer("main.list.logs", Self.select("logs")) == "item select")
+  }
+
+  @Test func `an item outside a list answers its own select and activate`() {
+    let item = Item<String>("Logs").onSelect("select").onActivate("activate")
+    #expect(Self.action(of: item, on: Self.select(.null)) == "select")
+    #expect(Self.action(of: item, on: Self.activate(.null)) == "activate")
+    #expect(Self.action(of: item, on: Self.act("select")) == nil)
+    #expect(Self.action(of: item, on: Self.select(.null), node: "main.other") == nil)
+  }
+
+  @Test func `a menu answers a toggle with its state and a row run through onAction`() {
+    let menu = Menu<String>("More", items: ["copy"])
+      .onToggle { "open \($0)" }
+      .onAction(Act(rawValue: "copy"), action: "copy")
+    // swiftlint:disable:next discouraged_optional_boolean
+    func toggle(_ open: Bool?) -> Event {
+      .toggle(ToggleEvent(surface: "s1", id: "main.node", open: open))
+    }
+    #expect(Self.action(of: menu, on: toggle(true)) == "open true")
+    #expect(Self.action(of: menu, on: toggle(false)) == "open false")
+    #expect(Self.action(of: menu, on: toggle(nil)) == nil)
+    #expect(Self.action(of: menu, on: Self.act("copy")) == "copy")
+    #expect(Self.action(of: menu, on: Self.act("paste")) == nil)
+  }
+
+  @Test func `a menubar answers a toggle naming a menu and a row run through onAction`() {
+    let bar = Menubar<String>([MenubarMenu("File", id: "file", items: ["new"])])
+      .onToggle { "\($0) \($1)" }
+      .onAction(Act(rawValue: "new"), action: "new")
+    // swiftlint:disable:next discouraged_optional_boolean
+    func toggle(_ item: String?, _ open: Bool?) -> Event {
+      .toggle(ToggleEvent(surface: "s1", id: "main.node", open: open, item: item))
+    }
+    #expect(Self.action(of: bar, on: toggle("file", true)) == "file true")
+    #expect(Self.action(of: bar, on: toggle("file", false)) == "file false")
+    #expect(Self.action(of: bar, on: toggle(nil, true)) == nil)
+    #expect(Self.action(of: bar, on: toggle("file", nil)) == nil)
+    #expect(Self.action(of: bar, on: Self.act("new", item: "file")) == "new")
+    #expect(Self.action(of: bar, on: Self.act("open", item: "file")) == nil)
+  }
+
+  @Test func `a picker answers a select and an activate naming a row`() {
+    let picker = Picker<String>()
+      .onSelect { "select \($0)" }.onActivate { "activate \($0)" }
+    #expect(Self.action(of: picker, on: Self.select("opus")) == "select opus")
+    #expect(Self.action(of: picker, on: Self.activate("opus")) == "activate opus")
+    #expect(Self.action(of: picker, on: Self.select(.integer(1))) == nil)
+    #expect(Self.action(of: picker, on: Self.activate(.null)) == nil)
+  }
+
+  @Test func `a picker's action bar, scope, tab and strip chip are actions`() {
+    let picker = Picker<String>()
+      .onAction(Act(rawValue: "use"), action: "use")
+      .onAction(Act(rawValue: "scope")) { "scope \($0.value ?? .null)" }
+      .onAction(Act(rawValue: "tab")) { "tab \($0.value ?? .null)" }
+      .onAction(Act(rawValue: "strip")) { "strip \($0.value ?? .null)" }
+    #expect(Self.action(of: picker, on: Self.act("use")) == "use")
+    #expect(
+      Self.action(of: picker, on: Self.act("scope", value: "week"))
+        == "scope string(\"week\")")
+    #expect(
+      Self.action(of: picker, on: Self.act("tab", value: "recent"))
+        == "tab string(\"recent\")")
+    #expect(
+      Self.action(of: picker, on: Self.act("strip", value: "slow"))
+        == "strip string(\"slow\")")
+    #expect(Self.action(of: picker, on: Self.act("close")) == nil)
+  }
+}
