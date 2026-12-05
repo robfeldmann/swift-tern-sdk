@@ -281,8 +281,9 @@ public enum Extent: Hashable, PropValue, Sendable {
   }
 }
 
-/// A row of a menu: a `menu`'s, a `menubar`'s, or a node's right-click menu
-/// (`actions.menu`). A row runs an act; the separator and a header run none.
+/// A row of a menu: a `menu`'s, a `menubar`'s, a node's right-click menu (`actions.menu`)
+/// or its hold menu (`actions.hold`). A row runs an act; the separator and a header run
+/// none.
 public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
   /// What the entry is.
   private enum Entry: Hashable, Sendable {

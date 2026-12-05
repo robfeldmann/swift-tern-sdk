@@ -2,13 +2,7 @@
 #MISE description="Run the tests with Swift 6.3, the floor (pass `-- --filter <name>` for some of them)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
-# The floor is the compiler .swift-version names, major and minor: a task run with
-# another one would pass tests it has not earned.
-floor="$(cut -d. -f1,2 .swift-version)"
-version="$(swift --version 2>&1)"
-echo "$version"
-if ! grep -Eq "Swift version ${floor//./\\.}\." <<<"$version"; then
-  echo "error: the floor run needs Swift ${floor}, but \`swift\` is not it (DEVELOPER_DIR is '${DEVELOPER_DIR:-}'); select Xcode 26.6 with DEVELOPER_DIR, or put a Swift ${floor} toolchain first on PATH" >&2
-  exit 1
-fi
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+require_swift_floor
 swift test "$@"

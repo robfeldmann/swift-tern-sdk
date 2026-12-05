@@ -9,15 +9,16 @@ The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
 
 ## On this machine
 
-| Task                      | Toolchain                                          | Build folder                                  |
-| ------------------------- | -------------------------------------------------- | --------------------------------------------- |
-| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                | `.build/`                                     |
-| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                              | `.build/swift-6.4/`                           |
-| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                | `.build/ios-device/`, `.build/ios-simulator/` |
-| `mise run test-ios`       | Xcode 26.6, Swift 6.3.3 (the floor)                | `.build/test-ios/`                            |
-| `mise run check`          | the oracles, both, the iOS build, then every check | all                                           |
+| Task                      | Toolchain                                                                                               | Build folder                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                                                                     | `.build/`                                     |
+| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                                                                                   | `.build/swift-6.4/`                           |
+| `mise run build-failures` | Xcode 26.6, then Xcode 27.2: Swift 6.3.3, then 6.4                                                      | `.build/`, then `.build/swift-6.4/`           |
+| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                                                                     | `.build/ios-device/`, `.build/ios-simulator/` |
+| `mise run test-ios`       | Xcode 26.6, Swift 6.3.3 (the floor)                                                                     | `.build/test-ios/`                            |
+| `mise run check`          | the oracles, the ledger, both test runs, the pages that must not build, the iOS build, then every check | all                                           |
 
-`mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
+`mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run; so does the second half of `build-failures`. The tasks share that code and the `.build/swift-6.4` folder's name in `scripts/swift-toolchain.sh`. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
 
 ## What a Swift 6.3 manifest accepts
 

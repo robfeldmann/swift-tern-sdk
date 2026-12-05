@@ -28,7 +28,10 @@ extension Element {
   /// (`duplicateID`). A key holding a `.` reads as more than one component, so it can
   /// give the node the id of a node further down (`"a.b"` beside a sibling keyed `a`
   /// with a child keyed `b`), which nothing reports: the two nodes share one id, and the
-  /// later one's handlers answer the events of both.
+  /// later one's handlers answer the events of both. Keys that differ only in the
+  /// spelling of a letter (`"ide\u{E9}"` and `"idee\u{301}"`) are two keys: both nodes go
+  /// out, and an event reaches the handlers of the node whose id it names scalar for
+  /// scalar.
   public func id(_ key: String) -> Self {
     setting("key", key)
   }
@@ -116,10 +119,12 @@ extension Element {
   }
 
   /// This node's pointer actions (`actions`): the act a click sends, the act a double
-  /// click sends, and the rows of its right-click menu, which the terminal follows with
-  /// Copy. A handler adds what it needs to these, and what is given here wins.
+  /// click sends, the rows of its right-click menu, which the terminal follows with Copy,
+  /// and the rows of its hold menu, which a long press on a touch screen offers and a
+  /// desktop ignores. A handler adds what it needs to these, and what is given here wins.
   public func gestures(
-    click: Act? = nil, doubleClick: Act? = nil, menu: [MenuItem] = []
+    click: Act? = nil, doubleClick: Act? = nil, menu: [MenuItem] = [],
+    hold: [MenuItem] = []
   ) -> Self {
     modified { element in
       var actions: [String: JSONValue] = [:]
@@ -132,12 +137,23 @@ extension Element {
       if !menu.isEmpty {
         actions["menu"] = .array(menu.map { $0.json })
       }
+      if !hold.isEmpty {
+        actions["hold"] = .array(hold.map { $0.json })
+      }
       element.props["actions"] = actions.isEmpty ? nil : .object(actions)
     }
   }
 
   /// This node with prop `name` set to `value` as the wire carries it, for a prop this
-  /// SDK has no modifier for yet; a modifier of the same prop given later wins.
+  /// SDK has no modifier for yet; a modifier of the same prop given later wins. A `nil`
+  /// value removes the prop, as does JSON `null`, which the protocol reads as absent: no
+  /// `null` prop is ever sent, and a prop the page sent before is deleted by the next
+  /// frame. A prop named like a slot of the node (`head` on a ``Card``) given after the
+  /// slot's node replaces it: the node is dropped and the prop is sent as given. Names
+  /// that `String` finds equal and the wire does not (`"ide\u{E9}"` and `"idee\u{301}"`)
+  /// are one prop here: the later one's name and value go whole, and a page that changes
+  /// the spelling sets the new name and removes the old, so the terminal holds what the
+  /// page says.
   public func prop(_ name: String, _ value: JSONValue) -> Self {
     setting(name, value)
   }
@@ -166,17 +182,32 @@ extension Element {
   /// This node sending `action` when the row of its right-click menu that runs `act` is
   /// chosen; the row, labeled `label` or else with the act, is added to `actions.menu`
   /// unless a row runs it already. Of two handlers on one node for the same act, the
-  /// later wins.
+  /// later wins, with its row if the node lists none of its own. Acts are compared scalar
+  /// for scalar, so two spelled alike by canonical equivalence are two acts, each with
+  /// its row and its handler.
   public func onMenu(_ act: Act, label: String? = nil, action: Action) -> Self {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
     return modified { $0.handle(.menu(act, row), .send(action)) }
   }
 
+  /// This node sending `action` when the row of its hold menu that runs `act` is chosen,
+  /// the menu a long press on a touch screen offers (`actions.hold`); the row, labeled
+  /// `label` or else with the act, is added to `actions.hold` unless a row runs it
+  /// already, and `actions.menu` is left as it is. Of two handlers on one node for the
+  /// same act, the later wins, with its row if the node lists none of its own, whether
+  /// the other is given by `onMenu`, `onAction` or this.
+  public func onHold(_ act: Act, label: String? = nil, action: Action) -> Self {
+    let row =
+      label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
+    return modified { $0.handle(.hold(act, row), .send(action)) }
+  }
+
   /// This node sending `action` when the terminal sends an `action` event of `act` on it,
-  /// from whatever runs it: a pointer action, a menu row, a control. An act written
-  /// `name=value` answers that value alone, and wins over `name`. Of two handlers on one
-  /// node for the same act, the later wins, whether given by `onClick`, `onMenu` or this.
+  /// from whatever runs it: a pointer action, a menu or hold row, a control. An act
+  /// written `name=value` answers that value alone, and wins over `name`. Of two
+  /// handlers on one node for the same act, the later wins, whether given by `onClick`,
+  /// `onMenu`, `onHold` or this.
   ///
   /// The acts the terminal runs itself send no `action` event, so a handler of one never
   /// fires: `copy`, `open` and `zoom` send nothing, and `toggle`, `select` and

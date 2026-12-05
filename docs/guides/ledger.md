@@ -64,7 +64,7 @@ A Rust test's slice comes from its file, by the table `RUST_SLICES` in `scripts/
 | `rust/src/session.rs`, `rust/tests/session.rs`               | 6     |
 | `rust/src/ui/`                                               | 9     |
 
-A Rust test that pins two layers takes the later one, the one its Swift test needs, by a second table, `RUST_TEST_SLICES`, which names the test and wins over its file's slice; the check fails for a name in it the port does not have. It holds six tests of `rust/src/reconcile.rs` that build their views through the core of a view (`Build::tree`, its slots, handlers and actions), so slice 8 ports them. Slice 5 holds the reconciler's half of each in a Swift test of `ReconcilerPortTests`, which closes no line, so that slice 8 can extend it:
+A Rust test that pins two layers takes the later one, the one its Swift test needs, by a second table, `RUST_TEST_SLICES`, which names the test and wins over its file's slice; the check fails for a name in it the port does not have. It holds six tests of `rust/src/reconcile.rs` that build their views through the core of a view (`Build::tree`, its slots, handlers and actions), so slice 8 names an end for each. Slice 5 holds the reconciler's half of each in a Swift test of `ReconcilerPortTests`, which closes no line, so that slice 8 can extend it:
 
 | Rust test                                                   | Swift test of the reconciler's half                                      |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -75,32 +75,34 @@ A Rust test that pins two layers takes the later one, the one its Swift test nee
 | `slotted_nodes_become_keyed_children_sent_by_id`            | `a view already arranged comes through with its ids`                     |
 | `text_after_a_slotted_head_drops_the_child`                 | `a string prop with no child to name stays as the view gave it`          |
 
-Every test of the Rust session that waits for a later slice, either because the value does not decide it or because it also asserts the tty, the environment, a key, a timer or the recording file (slice 10), or a handler (slice 8):
+Every test of the Rust session that waits for a later slice, either because the value does not decide it or because it also asserts the tty, the environment, a key, a timer or the recording file (slice 10), or because it needs the core of a view (slice 8):
 
-| Rust test                                                             | Slice | Why                                                                                    |
-| --------------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------- |
-| `doctest (module)`                                                    | 10    | its example connects over a tty and loops on `next`                                    |
-| `probe_follows_the_environment_and_the_tmux_option`                   | 10    | it reads `TERN_TSP`, `TMUX` and tmux's option; the value takes the result as `Probe`   |
-| `tmux_refusing_titles_off_means_no_tsp`                               | 10    | tmux's titles are the tty layer's                                                      |
-| `tmux_sends_hello_alone_and_restores_titles_on_close`                 | 10    | the titles are the tty's                                                               |
-| `tmux_without_a_reply_restores_titles`                                | 10    | it restores the titles                                                                 |
-| `a_lone_escape_becomes_a_key_after_quiet`                             | 10    | it asserts a `Key`                                                                     |
-| `a_wake_ends_an_unbounded_wait`                                       | 10    | a `Waker` breaks a blocking read, which the value never does                           |
-| `close_attempts_x_and_restores_even_when_final_frame_and_resets_fail` | 10    | it asserts the tty restored and the error `close` returns                              |
-| `close_flushes_closes_surfaces_undoes_modes_and_restores`             | 10    | it asserts the modes undone and the tty restored                                       |
-| `da1_first_means_no_tsp_and_restores_the_tty`                         | 10    | it asserts the tty restored                                                            |
-| `failed_mode_setup_resets_attempted_modes_and_restores`               | 10    | the modes are the tty's                                                                |
-| `handshake_keeps_trailing_input_and_obeys_same_read_order`            | 10    | it asserts the keys `next` hands out and the tty restored                              |
-| `handshake_reads_the_reply_and_enables_modes`                         | 10    | it asserts the modes written to the tty                                                |
-| `recording_logs_both_directions`                                      | 10    | it asserts the recording file                                                          |
-| `short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks`   | 10    | it asserts polls with deadlines and a key                                              |
-| `silence_times_out_and_restores_the_tty`                              | 10    | it asserts a timer and the tty restored                                                |
-| `events_route_to_handlers_and_the_rest_reach_the_loop`                | 8     | `on_click`, `on_menu` and `on_change` build `actions` props and map events to messages |
-| `table_row_actions_route_with_the_row_as_item`                        | 8     | `on_action_with` maps a row's `item` to a message                                      |
+| Rust test                                                             | Slice | Why                                                                                  |
+| --------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------ |
+| `doctest (module)`                                                    | 10    | its example connects over a tty and loops on `next`                                  |
+| `probe_follows_the_environment_and_the_tmux_option`                   | 10    | it reads `TERN_TSP`, `TMUX` and tmux's option; the value takes the result as `Probe` |
+| `tmux_refusing_titles_off_means_no_tsp`                               | 10    | tmux's titles are the tty layer's                                                    |
+| `tmux_sends_hello_alone_and_restores_titles_on_close`                 | 10    | the titles are the tty's                                                             |
+| `tmux_without_a_reply_restores_titles`                                | 10    | it restores the titles                                                               |
+| `a_lone_escape_becomes_a_key_after_quiet`                             | 10    | it asserts a `Key`                                                                   |
+| `a_wake_ends_an_unbounded_wait`                                       | 10    | a `Waker` breaks a blocking read, which the value never does                         |
+| `close_attempts_x_and_restores_even_when_final_frame_and_resets_fail` | 10    | it asserts the tty restored and the error `close` returns                            |
+| `close_flushes_closes_surfaces_undoes_modes_and_restores`             | 10    | it asserts the modes undone and the tty restored                                     |
+| `da1_first_means_no_tsp_and_restores_the_tty`                         | 10    | it asserts the tty restored                                                          |
+| `events_route_to_handlers_and_the_rest_reach_the_loop`                | 10    | it asserts a `Key` by name, and `on_change` is a checkbox's handler                  |
+| `failed_mode_setup_resets_attempted_modes_and_restores`               | 10    | the modes are the tty's                                                              |
+| `handshake_keeps_trailing_input_and_obeys_same_read_order`            | 10    | it asserts the keys `next` hands out and the tty restored                            |
+| `handshake_reads_the_reply_and_enables_modes`                         | 10    | it asserts the modes written to the tty                                              |
+| `recording_logs_both_directions`                                      | 10    | it asserts the recording file                                                        |
+| `short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks`   | 10    | it asserts polls with deadlines and a key                                            |
+| `silence_times_out_and_restores_the_tty`                              | 10    | it asserts a timer and the tty restored                                              |
+| `table_row_actions_route_with_the_row_as_item`                        | 8     | it maps a row's item to a message, through `PageSession`, `Page` and `onAction`      |
 
 For every port, the value's half of a session test that waits for a later slice is a Swift test of `ProgramSession`'s suites whose documentation comment names the port test, and it closes no line.
 
 A Python, Go or TypeScript test has the slice of the layer whose behaviour its assertions pin, which only the body tells (a file holds tests of the session, the keys and the terminal together); a test of a port's example program is slice 13 in every port. A test that pins two layers takes the one whose behaviour it is named for. A new test of these ports lands as `?` and the check fails until its slice is set.
+
+The TypeScript test `slot nodes become children keyed by slot, sent as their ids` is slice 11, not 9, because it also asserts `plain()`'s output, which slice 11 holds.
 
 ## Porting a test
 
