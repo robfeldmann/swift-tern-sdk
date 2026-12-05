@@ -209,8 +209,16 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
   /// The runs, when it is not.
   let runs: [TextSpan]
 
+  /// The string when it is plain text or one plain run, as `"Files"` and
+  /// `TextSpan("Files")` both go out; the list otherwise, however many plain runs it holds.
   var json: JSONValue {
-    plain.map(JSONValue.string) ?? runs.json
+    if let plain {
+      return .string(plain)
+    }
+    if runs.count == 1, case .string(let text) = runs[0].json {
+      return .string(text)
+    }
+    return runs.json
   }
 
   /// These spans.

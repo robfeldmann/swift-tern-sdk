@@ -14,7 +14,8 @@ struct SpansTests {
   @Test
   func `a text of spans carries a plain run as a string and a styled one as an object`() {
     expectNoDifference(
-      Self.props(Text(TextSpan("+12", .ins, .num), " lines", TextSpan(" ago").link("https://a"))),
+      Self.props(
+        Text(TextSpan("+12", .ins, .num), " lines", TextSpan(" ago").link("https://a"))),
       [
         "spans": [
           ["t": "+12", "s": "ins num"], " lines", ["t": " ago", "href": "https://a"],
@@ -57,6 +58,28 @@ struct SpansTests {
     expectNoDifference(
       Self.props(Card([TextSpan("Deploy", .strong), " \(total) files"]) {}),
       ["head": [["t": "Deploy", "s": "strong"], " 3 files"]])
+  }
+
+  @Test func `one plain run in a spans prop is the bare string, and more stay a list`() {
+    let word = "Files"
+    let tabs = Tabs<SampleAction>(
+      [
+        Tab(word, id: "string"), Tab(TextSpan(word), id: "span"),
+        Tab([TextSpan(word)], id: "array"), Tab(Spans(TextSpan(word)), id: "spans"),
+        Tab([TextSpan(word), " list"], id: "runs"),
+        Tab([TextSpan(word, .strong)], id: "styled"),
+      ], selection: nil)
+
+    expectNoDifference(
+      Self.props(tabs),
+      [
+        "items": [
+          ["id": "string", "label": "Files"], ["id": "span", "label": "Files"],
+          ["id": "array", "label": "Files"], ["id": "spans", "label": "Files"],
+          ["id": "runs", "label": ["Files", " list"]],
+          ["id": "styled", "label": [["t": "Files", "s": "strong"]]],
+        ]
+      ])
   }
 
   @Test func `one citation is an object, more are a list`() {
