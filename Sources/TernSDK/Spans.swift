@@ -205,24 +205,29 @@ public struct Citation: Hashable, PropValue, Sendable {
 
 /// Text a prop takes as a string or as spans: `"Deploy"`, `"\(count) files"`, or
 /// `["Deploy ", Span("prod", .strong)]`. The wire carries a string, or a list of strings
-/// and span objects.
+/// and span objects. A kind takes it as `some SpansConvertible`, so a `String` or a
+/// `[Span]` goes in as itself.
 public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation,
-  Hashable,
-  PropValue, Sendable
+  Hashable, PropValue, Sendable, SpansConvertible
 {
   /// The text, when it is one plain string.
   let plain: String?
-  /// The spans, when it is not.
-  let spans: [Span]
+  /// The runs, when it is not.
+  let runs: [Span]
 
   var json: JSONValue {
-    plain.map(JSONValue.string) ?? spans.json
+    plain.map(JSONValue.string) ?? runs.json
+  }
+
+  /// These spans.
+  public var spans: Self {
+    self
   }
 
   /// The plain text `text`.
   public init(_ text: some StringProtocol) {
     plain = String(text)
-    spans = []
+    runs = []
   }
 
   /// The spans `spans`, in order.
@@ -233,7 +238,7 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
   /// The spans `spans`, in order.
   public init(_ spans: [Span]) {
     plain = nil
-    self.spans = spans
+    runs = spans
   }
 
   /// The spans `elements`, in order.
@@ -249,5 +254,42 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
   /// The plain text the interpolation writes.
   public init(stringInterpolation: DefaultStringInterpolation) {
     self.init(stringInterpolation.description)
+  }
+}
+
+/// A value a prop of text takes as itself: a `String` or a `Substring` as plain text, a
+/// `Span` or a `[Span]` as spans, and ``Spans``. A kind declares each such prop once,
+/// `_ title: some SpansConvertible`, so `Card(item.title)` and
+/// `Card([Span("Notes", .strong), " draft"])` both read as written.
+public protocol SpansConvertible {
+  /// The value as spans.
+  var spans: Spans { get }
+}
+
+extension String: SpansConvertible {
+  /// The string as plain text.
+  public var spans: Spans {
+    Spans(self)
+  }
+}
+
+extension Substring: SpansConvertible {
+  /// The substring as plain text.
+  public var spans: Spans {
+    Spans(self)
+  }
+}
+
+extension Span: SpansConvertible {
+  /// The span alone.
+  public var spans: Spans {
+    Spans([self])
+  }
+}
+
+extension Array: SpansConvertible where Element == Span {
+  /// The spans, in order.
+  public var spans: Spans {
+    Spans(self)
   }
 }

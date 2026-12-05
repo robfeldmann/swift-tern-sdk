@@ -45,35 +45,37 @@ Text made of styled runs (`spec/elements/text.md`, "Spans") is written with `Spa
 Text(Span("2 min", .muted), " ago")
 Text(Span("+12", .ins, .num), " lines")
 Text(Span("prod", .strong).link("https://example.com"), Span("fact").cite(Citation("https://a")))
-Card([Span("Notes", .strong), Span("  draft", .muted)], meta: "updated 5 min ago") { … }
+Card([Span("Notes", .strong), "  draft"], meta: "updated 5 min ago") { … }
+Card(item.title, meta: item.notes) { … }
 ```
 
 - `Span(text, tokens…)` is a run with its style tokens (`SpanToken`, the reference's list as static members; any theme or program token as a string literal), written `{"t", "s"}` with the tokens space-separated in order. `.effect(_:)` sets `fx` (`SpanEffect`), `.link(_:)` sets `href`, `.cite(_:)` adds `Citation`s (one goes out as an object, more as a list). A string literal where a span belongs is a plain run, sent as the string.
-- `Spans` is the type of every prop the reference types as "a string or spans": a string literal, an interpolation (`"\(count) files"`), `Spans(name)` for a `String` variable, or an array literal of spans. It goes out as the string, or as the list. A kind's spans prop is one parameter or one modifier, `_ label: Spans`, set with `anyElement.set("<prop>", label)`; a value type with a spans field (a table cell, a `kv` value) stores `Spans` and writes its `json`.
-- `Text` takes a `String` (`text`), spans as arguments (`spans`), or a `Spans` (whichever it holds).
-- A mistake in a span is reported where it is written, on Swift 6.3 and 6.4: a misspelled token as "type 'SpanToken' has no member", a number as text as a conversion of `Int` to `String` at the argument, spans where a kind takes only a string as a conversion of `Span` to `String`.
+- A prop the reference types as "a string or spans" takes `some SpansConvertible`, declared once: `_ title: some SpansConvertible` in an initializer, `_ label: some SpansConvertible` in a modifier, and `(any SpansConvertible)? = nil` when it may be left out. `String`, `Substring`, `Span`, `[Span]` and `Spans` conform, so a literal, an interpolation, a `String` or `Substring` variable, one span, an array literal of spans and strings, and a `[Span]` variable all go in as written. The kind sets the prop with `anyElement.set("<prop>", label.spans)` (`label?.spans` for an optional one), which goes out as the string, or as the list. A value type with a spans field (a table cell, a `kv` value) takes `some SpansConvertible` in its initializer, stores `Spans` and writes its `json`.
+- `Spans` is the stored and lowered form, and the type a helper returns when its text is a string in one case and spans in another (`func head(_ build: Build) -> Spans`); it takes a string literal, an interpolation or an array literal of spans, and `Spans(_:)` takes a string or spans.
+- `Text` takes spans as arguments (`spans`), or any `SpansConvertible`: plain text as `text`, spans as `spans`.
+- A mistake in a span is reported where it is written, on Swift 6.3 and 6.4: a misspelled token as "type 'SpanToken' has no member", a number as text as a conversion of `Int` to `String` at the argument, a number where a spans prop belongs (`Card(42)`) as "requires that 'Int' conform to 'SpansConvertible'", spans where a kind takes only a string as a conversion of `Span` to `String`.
 - `Span` shadows the standard library's `Span<Element>` in a file that imports `TernSDK`: write `Swift.Span<UInt8>` there.
 
 ## Shared values
 
 The value types more than one page takes are written once, in `PropValues.swift` and `Spans.swift`. A page agent uses them and never declares a second type for the same values; one it needs that is missing, or a name a type lacks, it reports to the lead with the pages that take it, and writes the prop with `.prop` meanwhile. A value set only its page takes is its own, in `<Page>Values.swift`, even when two of its kinds take it (`meter` and `chart` share one size).
 
-| Type                                                   | The prop                                   | Pages                                                                            |
-| ------------------------------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| `Act`                                                  | an act a handler answers                   | all                                                                              |
-| `Alignment`, `Justification`, `Spacing`                | `align`, `justify`, `gap`                  | layout, and the kinds that lay out children                                      |
-| `Basis`, `Extent`                                      | `basis`; `min`/`max` (`frame(minWidth:…)`) | all; also an `image`'s, `media`'s or `ansi`'s bounds, so no `Bounds` type exists |
-| `ButtonVariant`                                        | a button's `variant`                       | input, lists (`menu` trigger), data (`table` buttons)                            |
-| `Chip`                                                 | `{text, tone?, title?}`                    | work (`tool`, `agent` `badges`), lists (`picker` items)                          |
-| `Citation`, `Span`, `SpanEffect`, `SpanToken`, `Spans` | spans                                      | chrome, data, input, layout, lists, text, work                                   |
-| `ControlSize`                                          | a control's `size`, `sm` or `md`           | input, lists                                                                     |
-| `IconAct`                                              | `{act, icon?, title?}`                     | data (`attachment.actions`), work (`message.actions`)                            |
-| `IconName`                                             | `icon`                                     | all                                                                              |
-| `Mark`, `Tone`                                         | `mark`, `tone`                             | all                                                                              |
-| `MenuItem`                                             | a menu's rows (`items`, `actions.menu`)    | lists (`menu`, `menubar`), all (right-click menus)                               |
-| `MeterPart`, `Thresholds`                              | a meter's `parts`, `thresholds`            | motion (`meter`), data (`table` meter cell)                                      |
-| `Truncation`                                           | `truncate`                                 | text (`text`), data (`table` column)                                             |
-| `WorkStatus`                                           | a piece of work's `status`                 | layout (`card`), work (`tool`, `trace`)                                          |
+| Type                                                                       | The prop                                   | Pages                                                                            |
+| -------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------- |
+| `Act`                                                                      | an act a handler answers                   | all                                                                              |
+| `Alignment`, `Justification`, `Spacing`                                    | `align`, `justify`, `gap`                  | layout, and the kinds that lay out children                                      |
+| `Basis`, `Extent`                                                          | `basis`; `min`/`max` (`frame(minWidth:…)`) | all; also an `image`'s, `media`'s or `ansi`'s bounds, so no `Bounds` type exists |
+| `ButtonVariant`                                                            | a button's `variant`                       | input, lists (`menu` trigger), data (`table` buttons)                            |
+| `Chip`                                                                     | `{text, tone?, title?}`                    | work (`tool`, `agent` `badges`), lists (`picker` items)                          |
+| `Citation`, `Span`, `SpanEffect`, `SpanToken`, `Spans`, `SpansConvertible` | spans                                      | chrome, data, input, layout, lists, text, work                                   |
+| `ControlSize`                                                              | a control's `size`, `sm` or `md`           | input, lists                                                                     |
+| `IconAct`                                                                  | `{act, icon?, title?}`                     | data (`attachment.actions`), work (`message.actions`)                            |
+| `IconName`                                                                 | `icon`                                     | all                                                                              |
+| `Mark`, `Tone`                                                             | `mark`, `tone`                             | all                                                                              |
+| `MenuItem`                                                                 | a menu's rows (`items`, `actions.menu`)    | lists (`menu`, `menubar`), all (right-click menus)                               |
+| `MeterPart`, `Thresholds`                                                  | a meter's `parts`, `thresholds`            | motion (`meter`), data (`table` meter cell)                                      |
+| `Truncation`                                                               | `truncate`                                 | text (`text`), data (`table` column)                                             |
+| `WorkStatus`                                                               | a piece of work's `status`                 | layout (`card`), work (`tool`, `trace`)                                          |
 
 The sizes are not one type: `ControlSize` is `sm|md`, an `avatar`'s adds `xs` and `lg`, a `meter`'s and a `chart`'s are `sm|md|lg`, an `overlay`'s adds `full` and a number, a `spacer`'s adds `none`, and a `picker`'s is `md|lg|screen`. Each set but `ControlSize` is its page's own.
 
@@ -131,14 +133,14 @@ A handler answers an event on the node whose id the event carries, so where that
 
 A prop that holds a child's id is a slot: the child is passed to `AnyElement(…, slots: ["<prop>": nodes])`, keyed by the slot's name, and the prop is set to its id. A kind with slots takes each as a trailing `@ElementBuilder` closure after `content`, named as the prop (`Card { … } end: { … }`), and lists its slot names in its type's documentation comment, as keys its children may not take ([Ids](#ids)). The reference has seven:
 
-| Kind      | Slot          | Also takes                                                                    |
-| --------- | ------------- | ----------------------------------------------------------------------------- |
-| `card`    | `end`         |                                                                               |
-| `card`    | `head`        | spans: an initializer with `_ title: Spans`, another with a `header:` closure |
-| `message` | `avatar`      |                                                                               |
-| `overlay` | `end`, `foot` |                                                                               |
-| `rule`    | `end`         |                                                                               |
-| `section` | `head`        | spans, as `card`                                                              |
+| Kind      | Slot          | Also takes                                                                                    |
+| --------- | ------------- | --------------------------------------------------------------------------------------------- |
+| `card`    | `end`         |                                                                                               |
+| `card`    | `head`        | spans: an initializer with `_ title: some SpansConvertible`, another with a `header:` closure |
+| `message` | `avatar`      |                                                                                               |
+| `overlay` | `end`, `foot` |                                                                                               |
+| `rule`    | `end`         |                                                                                               |
+| `section` | `head`        | spans, as `card`                                                                              |
 
 ## Ids
 

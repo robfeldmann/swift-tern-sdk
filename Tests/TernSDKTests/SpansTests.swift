@@ -30,6 +30,19 @@ struct SpansTests {
     expectNoDifference(Self.props(Text(Spans("Saved"))), ["text": "Saved"])
   }
 
+  @Test func `a string variable or a substring goes out as the literal does`() {
+    let title = "Notes"
+    let line = "Notes, updated"
+    let word = line.prefix(5)
+    let literal: [String: JSONValue] = ["head": "Notes", "meta": "Notes"]
+
+    expectNoDifference(Self.props(Card("Notes", meta: "Notes") {}), literal)
+    expectNoDifference(Self.props(Card(title, meta: title) {}), literal)
+    expectNoDifference(Self.props(Card(word, meta: word) {}), literal)
+    expectNoDifference(Self.props(Text(title)), ["text": "Notes"])
+    expectNoDifference(Self.props(Text(word)), ["text": "Notes"])
+  }
+
   @Test func `one citation is an object, more are a list`() {
     let one = Span("fact").cite(Citation("https://a", number: 1))
     let two = one.cite(Citation("https://b", site: "b"))

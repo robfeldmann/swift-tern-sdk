@@ -12,9 +12,9 @@ public struct Tab: Hashable, PropValue, Sendable {
   }
 
   /// A tab labeled `label`, whose id is `id`.
-  public init(_ label: Spans, id: String) {
+  public init(_ label: some SpansConvertible, id: String) {
     self.id = id
-    self.label = label
+    self.label = label.spans
   }
 }
 

@@ -239,7 +239,7 @@ struct LayoutPageTests {
     page.expect(screen: "card status") {
       Col(spacing: .sm) {
         for ((key, title, status), body) in zip(statuses, bodies) {
-          Card(Spans(title)) { Text(body).id("body") }
+          Card(title) { Text(body).id("body") }
             .status(status).tone(status == .error ? .error : nil).id(key)
         }
       }
@@ -257,7 +257,7 @@ struct LayoutPageTests {
       Row(spacing: .sm) {
         for (tone, status) in tones {
           let name = tone?.rawValue ?? "untoned"
-          Card(Spans(name)) { Text("Body").id("body") }
+          Card(name) { Text("Body").id("body") }
             .tone(tone).status(status).basis(.fraction(0.48)).grow().id(name)
         }
       }

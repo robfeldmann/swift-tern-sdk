@@ -86,20 +86,21 @@ public struct Card<Action>: Element {
   /// A card headed `title` after `icon`, then `meta` in muted text, holding `content`,
   /// with `end` at the head's right end.
   public init(
-    _ title: Spans, icon: IconName? = nil, meta: Spans? = nil,
+    _ title: some SpansConvertible, icon: IconName? = nil,
+    meta: (any SpansConvertible)? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>],
     @ElementBuilder<Action> end: () -> [AnyElement<Action>] = { [] }
   ) {
     anyElement = AnyElement(kind: "card", children: content(), slots: ["end": end()])
-    anyElement.set("head", title)
+    anyElement.set("head", title.spans)
     anyElement.set("icon", icon)
-    anyElement.set("meta", meta)
+    anyElement.set("meta", meta?.spans)
   }
 
   /// A card whose head holds `header` after `icon`, then `meta` in muted text, holding
   /// `content`, with `end` at the head's right end.
   public init(
-    icon: IconName? = nil, meta: Spans? = nil,
+    icon: IconName? = nil, meta: (any SpansConvertible)? = nil,
     @ElementBuilder<Action> content: () -> [AnyElement<Action>],
     @ElementBuilder<Action> header: () -> [AnyElement<Action>],
     @ElementBuilder<Action> end: () -> [AnyElement<Action>] = { [] }
@@ -107,7 +108,7 @@ public struct Card<Action>: Element {
     anyElement = AnyElement(
       kind: "card", children: content(), slots: ["head": header(), "end": end()])
     anyElement.set("icon", icon)
-    anyElement.set("meta", meta)
+    anyElement.set("meta", meta?.spans)
   }
 
   /// This card with a chip of its state (`status`).
