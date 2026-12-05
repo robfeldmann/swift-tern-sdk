@@ -60,7 +60,8 @@ public struct Row<Action>: Element {
 }
 
 /// A panel with a head, which may fold (`card`). Its head may hold a node, its `header`,
-/// and the head's right end another, its `end`: the reference's `head` and `end` slots.
+/// and the head's right end another, its `end`: the reference's `head` and `end` slots,
+/// whose names its children may not take as keys (`id(_:)`).
 public struct Card<Action>: Element {
   /// This card, as a node of any kind.
   public var anyElement: AnyElement<Action>

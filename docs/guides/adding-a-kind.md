@@ -24,6 +24,18 @@ What a handler sends is the program's `Action`. A handler is never stored in a n
 - A kind without children may take `action:` in its initializer (`Button("Refresh", action: .refresh)`), as `.click` with `.send(action)`.
 - A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so a closure handler added later is a new overload of the modifier and not a second trailing closure beside `content`.
 - An event that carries a value takes a function from that value to an action (`Tabs.onSelect { .tab($0) }`), written with `modified { $0.handle(.event(<event>), .derive { … }) }`.
+- Of two handlers on one node for the same event, the later wins: a kind's own `action:` is a handler given first, so a modifier after it replaces it. Each handler modifier says so in its documentation comment.
+- The acts the terminal runs itself never reach a handler of the `action` event: `copy`, `open` and `zoom` send no event, and `toggle`, `select` and `activate` send events of their own names (the table in `protocol/input.md`). A modifier that answers one of these names answers its own event, as `Tabs.onSelect` answers `select`.
+
+## Ids
+
+A node's id is its parent's id, a `.`, and its key, else its place among its siblings: `SurfaceRegions.childID`, the reconciler's own rule. Sibling ids must differ, and the reconciler reports two that do not (`duplicateID`); `TernSDK` adds no check of its own, and `id(_:)` says what collides in its documentation comment:
+
+- A key that is a slot's name: a slot's child is keyed by its slot's name, so a kind's slot names are keys its children may not take (`card`: `end` and `head`). A kind with slots lists them in the documentation comment of its type.
+- A key that is an unkeyed sibling's place: `.id(0)`, or `.id("0")`, beside an unkeyed first child.
+- Two siblings with the same key.
+
+A key holding a `.` reads as more than one component of an id, so `"a.b"` beside a sibling keyed `a` with a child keyed `b` gives two nodes the same id, which no check finds, and the later node's handlers answer the events of both. Neither the TypeScript SDK nor the reference refuses a `.` in a key, so `TernSDK` does not either, and `id(_:)` says so.
 
 ## What no kind promises
 

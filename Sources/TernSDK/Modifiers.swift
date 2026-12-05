@@ -19,13 +19,24 @@ extension Element {
 
 extension Element {
   /// This node with `key`, its identity among its siblings: it keeps the node's id, and
-  /// the terminal's state for it, across reorders (`key`). Two siblings with the same key
-  /// are an error.
+  /// the terminal's state for it, across reorders (`key`).
+  ///
+  /// The key is the last component of the node's id (`main.<key>`), and sibling ids must
+  /// differ: two siblings with the same key, a key that is an unkeyed sibling's place
+  /// (`"0"` beside an unkeyed first child) and, in a kind with slots, a key that is a
+  /// slot's name (`head` or `end` in a `card`) are each an error the reconciler reports
+  /// (`duplicateID`). A key holding a `.` reads as more than one component, so it can
+  /// give the node the id of a node further down (`"a.b"` beside a sibling keyed `a`
+  /// with a child keyed `b`), which nothing reports: the two nodes share one id, and the
+  /// later one's handlers answer the events of both.
   public func id(_ key: String) -> Self {
     setting("key", key)
   }
 
-  /// This node keyed by the number `key` (`key`).
+  /// This node keyed by the number `key` (`key`), whose id ends in its digits as a
+  /// string key's would. Sibling ids must differ: an unkeyed sibling at the place `key`
+  /// (`.id(0)` beside an unkeyed first child) has the same id, an error the reconciler
+  /// reports (`duplicateID`).
   public func id(_ key: Int) -> Self {
     setting("key", key)
   }
@@ -135,20 +146,26 @@ extension Element {
 
 extension Element {
   /// This node sending `action` when clicked: its `actions.click`, which is `click` when
-  /// the node names no act of its own.
+  /// the node names no act of its own. Of two handlers on one node for the same event,
+  /// the later wins, so this replaces a kind's own `action:` given before it. A click
+  /// whose act the terminal runs itself (`gestures(click: .open)`) sends no event, and
+  /// this handler never fires.
   public func onClick(_ action: Action) -> Self {
     modified { $0.handle(.click, .send(action)) }
   }
 
   /// This node sending `action` when double-clicked: its `actions.dblclick`, which is
-  /// `dblclick` when the node names no act of its own.
+  /// `dblclick` when the node names no act of its own. Of two handlers on one node for
+  /// the same event, the later wins; a double click whose act the terminal runs itself
+  /// sends no event.
   public func onDoubleClick(_ action: Action) -> Self {
     modified { $0.handle(.doubleClick, .send(action)) }
   }
 
   /// This node sending `action` when the row of its right-click menu that runs `act` is
   /// chosen; the row, labeled `label` or else with the act, is added to `actions.menu`
-  /// unless a row runs it already.
+  /// unless a row runs it already. Of two handlers on one node for the same act, the
+  /// later wins.
   public func onMenu(_ act: Act, label: String? = nil, action: Action) -> Self {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
@@ -157,13 +174,20 @@ extension Element {
 
   /// This node sending `action` when the terminal sends an `action` event of `act` on it,
   /// from whatever runs it: a pointer action, a menu row, a control. An act written
-  /// `name=value` answers that value alone, and wins over `name`.
+  /// `name=value` answers that value alone, and wins over `name`. Of two handlers on one
+  /// node for the same act, the later wins, whether given by `onClick`, `onMenu` or this.
+  ///
+  /// The acts the terminal runs itself send no `action` event, so a handler of one never
+  /// fires: `copy`, `open` and `zoom` send nothing, and `toggle`, `select` and
+  /// `activate` send events of their own names (`protocol/input.md`).
   public func onAction(_ act: Act, action: Action) -> Self {
     modified { $0.handle(.act(act), .send(action)) }
   }
 
   /// This node sending what `action` makes of the `action` event of `act` the terminal
-  /// sends on it: its value, its checked state, the form's values.
+  /// sends on it: its value, its checked state, the form's values. It answers as the
+  /// `onAction` that sends one action does: the later of two handlers for one act wins,
+  /// and an act the terminal runs itself sends no `action` event.
   public func onAction(_ act: Act, action: @escaping (ActionEvent) -> Action) -> Self {
     modified { element in
       element.handle(
