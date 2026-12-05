@@ -6,7 +6,7 @@ import Testing
 /// on every platform the package builds for. The one exception is CryptoKit, which
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
 /// `#if canImport(CryptoKit)`. `TernCore` is held as `TernWire` is: it imports
-/// `TernWire` and nothing else.
+/// `TernWire` and nothing else. Neither passes a key path, which Embedded Swift refuses.
 struct ImportBoundaryTests {
   /// What one import of a source is: its line, its module, the conditions of the
   /// `#if` blocks it sits in, outermost first, and the attributes and access level
@@ -255,6 +255,15 @@ struct ImportBoundaryTests {
     return offenders
   }
 
+  /// The lines of `source` that write a key path, as `line: text`. Outside a comment or a
+  /// string, a backslash begins a key path and nothing else.
+  private static func keyPaths(in source: String) -> [String] {
+    code(of: source).enumerated().compactMap { number, line in
+      line.contains("\\")
+        ? "\(number + 1): \(line.trimmingCharacters(in: .whitespaces))" : nil
+    }
+  }
+
   @Test func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
     throws
   {
@@ -272,6 +281,47 @@ struct ImportBoundaryTests {
     #expect(
       offenders.isEmpty,
       "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
+  }
+
+  @Test func `TernWire and TernCore pass no key path, which Embedded Swift refuses`()
+    throws
+  {
+    var offenders: [String] = []
+    for target in ["TernWire", "TernCore"] {
+      let folder = Self.sourceFolder(target)
+      let files = try #require(
+        FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil),
+        "No sources at \(folder.path)")
+      for case let file as URL in files where file.pathExtension == "swift" {
+        let source = try String(contentsOf: file, encoding: .utf8)
+        offenders += Self.keyPaths(in: source).map { "\(file.lastPathComponent):\($0)" }
+      }
+    }
+    #expect(
+      offenders.isEmpty,
+      "TernWire and TernCore pass no key path, but:\n\(offenders.joined(separator: "\n"))"
+    )
+  }
+
+  @Test func `a key path is found in code, and none in a comment or a string`() {
+    let source = ##"""
+      let names = items.map(\.name)
+      let path = \Item.name
+      let nested = items.sorted(by: \.owner.name)
+      // items.map(\.name)
+      /* items.map(\.name) */
+      let text = "items.map(\.name) and \(value)"
+      let raw = #"items.map(\.name) and \#(value)"#
+      let multiline = """
+        items.map(\.name)
+        """
+      let closure = items.map { $0.name }
+      """##
+    #expect(
+      Self.keyPaths(in: source) == [
+        "1: let names = items.map(\\.name)", "2: let path = \\Item.name",
+        "3: let nested = items.sorted(by: \\.owner.name)",
+      ])
   }
 
   @Test func `an import is found whatever its attributes, access and kind`() {

@@ -88,7 +88,9 @@ opt_in_rules:
   # UseLetInEveryBoundCaseVariable demands `case .rgb(let r, ...)`.
   # swift-format is the authoritative formatter, so it wins.
   - prefer_asset_symbols
-  - prefer_key_path
+  # prefer_key_path is intentionally NOT enabled: it demands `map(\.name)` for `map { $0.name }`,
+  # and Embedded Swift refuses a key path. TernWire and TernCore build for it, and
+  # ImportBoundaryTests holds that they pass none.
   - prefer_self_in_static_references
   - prefer_self_type_over_type_of_self
   - prefer_zero_over_explicit_init
