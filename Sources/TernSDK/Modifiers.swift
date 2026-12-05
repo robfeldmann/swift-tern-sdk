@@ -122,14 +122,17 @@ extension Element {
   /// click sends, the rows of its right-click menu, which the terminal follows with Copy,
   /// and the rows of its hold menu, which a long press on a touch screen offers and a
   /// desktop ignores. A handler adds what it needs to these, and what is given here wins.
+  /// A node whose `actions` is not this object, as a message's list of buttons, keeps it.
   public func gestures(
     click: Act? = nil, doubleClick: Act? = nil, menu: [MenuItem] = [],
     hold: [MenuItem] = []
   ) -> Self {
     modified { element in
-      var actions: [String: JSONValue] = [:]
-      if case .object(let fields) = element.props["actions"] {
-        actions = fields
+      var actions: [String: JSONValue]
+      switch element.props["actions"] {
+      case .object(let fields): actions = fields
+      case nil: actions = [:]
+      default: return
       }
       actions["click"] = click.map { .string($0.rawValue) } ?? actions["click"]
       actions["dblclick"] =

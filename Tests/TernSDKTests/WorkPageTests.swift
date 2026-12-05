@@ -566,6 +566,17 @@ struct Foreign<Action>: Element {
     #expect(Self.action(message, flipped) == "♥ false")
   }
 
+  @Test func `a message keeps its buttons whichever side gestures are given`() throws {
+    let buttons = [IconAct(.copy)]
+    let after = Message<String> {}.actions(buttons).gestures(click: "open")
+    let before = Message<String> {}.gestures(click: "open").actions(buttons)
+    for message in [after, before] {
+      let rendering = Page(main: message).render()
+      let node = try #require(try ReconciledDocument(rendering.regions).regions.main)
+      #expect(node.props["actions"] == .array([.object(["act": "copy"])]))
+    }
+  }
+
   @Test func `stack traces as frames, selected, with library runs`() throws {
     let page = try RecordedPage("work")
     let layer = StackFrame(

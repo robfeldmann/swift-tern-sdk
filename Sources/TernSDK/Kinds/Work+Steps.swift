@@ -255,8 +255,9 @@ public struct Message<Action>: Element {
   }
 
   /// This message with icon buttons `actions` shown when `reveal` says (on hover by
-  /// default). A click runs the act, which an `onAction` of the act answers. The common
-  /// `gestures(…)` writes the same `actions` prop, and the later call wins.
+  /// default). A click runs the act, which an `onAction` of the act answers. On a message
+  /// `actions` is this list, so a message takes no `gestures(…)`: given before, they are
+  /// replaced; given after, they leave the list as it is.
   public func actions(_ actions: [IconAct], reveal: MessageReveal? = nil) -> Self {
     setting("actions", actions.isEmpty ? nil : actions).setting("reveal", reveal)
   }
