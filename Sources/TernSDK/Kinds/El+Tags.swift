@@ -324,6 +324,7 @@ public func form<Action>(@ElBuilder<Action> content: () -> ElContent<Action>)
 {
   El("form", content())
 }
+
 /// A `hr` element (`el`, tag `hr`): a horizontal rule, which holds no text and no
 /// children.
 public func hr<Action>() -> El<Action> {
