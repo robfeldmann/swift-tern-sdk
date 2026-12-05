@@ -11,6 +11,6 @@ enum AppAction {
 func page() -> some Element<AppAction> {
   Col {
     // swiftlint:disable:next trailing_closure
-    Button("Save", action: {})  // error: '() -> ()' be equivalent
+    Button("Save", action: {})  // error: 'AppAction' and '() -> ()' be equivalent
   }
 }

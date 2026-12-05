@@ -9,6 +9,6 @@ enum AppAction {
 /// A trailing closure where the action belongs: reported on the closure's line.
 func page() -> some Element<AppAction> {
   Col {
-    Button("Save") {}  // error: '() -> ()' be equivalent
+    Button("Save") {}  // error: 'AppAction' and '() -> ()' be equivalent
   }
 }
