@@ -1,7 +1,7 @@
 import TernWire
 
 /// A tab of a `tabs` (`items`).
-public struct Tab: Hashable, PropValue, Sendable {
+public struct TabsItem: Hashable, PropValue, Sendable {
   /// The tab's id, which a `select` event names.
   let id: String
   /// Its label.

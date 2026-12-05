@@ -10,9 +10,9 @@ struct RecordedPageTests {
   static func tabs(selection: String) -> Tabs<SampleAction> {
     Tabs(
       [
-        Tab("Files", id: "files"),
-        Tab([TextSpan("Commits "), TextSpan("12", .muted)], id: "commits"),
-        Tab("Checks", id: "checks"),
+        TabsItem("Files", id: "files"),
+        TabsItem([TextSpan("Commits "), TextSpan("12", .muted)], id: "commits"),
+        TabsItem("Checks", id: "checks"),
       ],
       selection: selection
     )

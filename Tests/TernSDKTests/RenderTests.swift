@@ -98,8 +98,11 @@ struct RenderTests {
   static func page(showsCounter: Bool = true) -> Page<AppAction> {
     Page(
       main: Col(spacing: .sm) {
-        Tabs([Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
-          .onSelect { .tab($0) }
+        Tabs(
+          [TabsItem("Files", id: "files"), TabsItem("Logs", id: "logs")],
+          selection: "files"
+        )
+        .onSelect { .tab($0) }
         Card("Build", meta: "2 min") {
           Text("Done")
             .onDoubleClick(.open("log"))

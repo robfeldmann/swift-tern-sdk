@@ -7,7 +7,7 @@ public struct Tabs<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// The tabs `items` in order, the one whose id is `selection` active.
-  public init(_ items: [Tab], selection: String?) {
+  public init(_ items: [TabsItem], selection: String?) {
     anyElement = AnyElement(kind: "tabs")
     anyElement.set("items", items)
     anyElement.set("active", selection)

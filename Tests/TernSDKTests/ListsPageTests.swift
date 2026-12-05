@@ -9,7 +9,7 @@ extension KindCoverage {
         "breadcrumb", "item", "list", "menu", "menubar", "nav", "pager", "picker",
       ]
     ) {
-      Tabs([Tab("Logs", id: "logs")], selection: "logs")
+      Tabs([TabsItem("Logs", id: "logs")], selection: "logs")
     }
   }
 }

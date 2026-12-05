@@ -75,7 +75,7 @@ struct PageSessionTests {
   /// `Log` text sends `log`, and the tabs send their pick when `picksTabs` is true.
   static func page(log: String = "first", picksTabs: Bool = true) -> Page<AppAction> {
     let tabs = Tabs<AppAction>(
-      [Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
+      [TabsItem("Files", id: "files"), TabsItem("Logs", id: "logs")], selection: "files")
     return Page(
       main: Col {
         picksTabs ? tabs.onSelect { .tab($0) } : tabs
