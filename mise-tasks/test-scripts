@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Test scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then run `core-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py)"
+#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then run `core-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
+scripts/test-build-failures.py
 scripts/test-vm.py
 swift build --product core-example
 scripts/core-example-check.py "$(swift build --show-bin-path)/core-example"
