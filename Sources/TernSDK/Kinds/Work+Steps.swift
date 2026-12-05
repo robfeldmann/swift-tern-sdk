@@ -67,7 +67,7 @@ public struct Agent<Action>: Element {
   /// This agent sending what `action` makes of whether the user folded it (`true`) or
   /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    modified { $0.handleCollapsed(action) }
+    answeringCollapsed(action)
   }
 }
 
@@ -185,7 +185,7 @@ public struct Tool<Action>: Element {
   /// This tool sending what `action` makes of whether the user folded it (`true`) or
   /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    modified { $0.handleCollapsed(action) }
+    answeringCollapsed(action)
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
@@ -276,17 +276,13 @@ public struct Message<Action>: Element {
   /// local user's reaction is now on, when the user flips a reaction chip (the `change`
   /// event's `value` and `on`). A later handler replaces this.
   public func onChange(_ action: @escaping (String, Bool) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event, case .string(let text)? = change.value,
-            let on = change.on
-          else {
-            return nil
-          }
-          return action(text, on)
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event, case .string(let text)? = change.value,
+        let on = change.on
+      else {
+        return nil
+      }
+      return action(text, on)
     }
   }
 }
@@ -327,20 +323,16 @@ public struct Stacktrace<Action>: Element {
   }
 
   private func onFrame(_ event: EventName, _ action: @escaping (Int) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(event),
-        .derive { event in
-          let item: JSONValue
-          switch event {
-          case .select(let found), .activate(let found): item = found.item
-          default: return nil
-          }
-          guard case .integer(let index) = item else {
-            return nil
-          }
-          return action(index)
-        })
+    answering(event) { event in
+      let item: JSONValue
+      switch event {
+      case .select(let found), .activate(let found): item = found.item
+      default: return nil
+      }
+      guard case .integer(let index) = item else {
+        return nil
+      }
+      return action(index)
     }
   }
 }
@@ -404,15 +396,11 @@ public struct Trace<Action>: Element {
   /// This trace sending what `action` makes of the id of the line the user flipped, nil
   /// for the head, and whether it is now open (the `toggle` event's `item` and `open`).
   public func onToggle(_ action: @escaping (String?, Bool) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.toggle),
-        .derive { event in
-          guard case .toggle(let toggle) = event, let open = toggle.open else {
-            return nil
-          }
-          return action(toggle.item, open)
-        })
+    answering(.toggle) { event in
+      guard case .toggle(let toggle) = event, let open = toggle.open else {
+        return nil
+      }
+      return action(toggle.item, open)
     }
   }
 }
@@ -448,17 +436,13 @@ public struct Questions<Action>: Element {
   /// answered and its new answer (the `change` event's `item` and `value`), when a choice
   /// is picked or flipped.
   public func onChange(_ action: @escaping (String, QuestionAnswer) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event, let item = change.item,
-            let value = change.value, let answer = QuestionAnswer(json: value)
-          else {
-            return nil
-          }
-          return action(item, answer)
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event, let item = change.item,
+        let value = change.value, let answer = QuestionAnswer(json: value)
+      else {
+        return nil
+      }
+      return action(item, answer)
     }
   }
 
@@ -483,45 +467,33 @@ public struct Questions<Action>: Element {
   /// This questionnaire sending what `action` makes of every answer, the user's over the
   /// `answers` prop, when Submit is clicked with every required question answered.
   public func onSubmit(_ action: @escaping ([String: QuestionAnswer]) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act(Act(rawValue: "submit")),
-        .derive { event in
-          guard case .action(let submit) = event, case .object(let fields)? = submit.value
-          else {
-            return nil
-          }
-          return action(fields.compactMapValues(QuestionAnswer.init(json:)))
-        })
+    answering(act: Act(rawValue: "submit")) { submit in
+      guard case .object(let fields)? = submit.value
+      else {
+        return nil
+      }
+      return action(fields.compactMapValues(QuestionAnswer.init(json:)))
     }
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
   /// clicked, a folded one of a `list` (the `select` event's `item`).
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event, case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event, case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 
   private func onStep(_ act: String, _ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act(Act(rawValue: act)),
-        .derive { event in
-          guard case .action(let step) = event, let item = step.item else {
-            return nil
-          }
-          return action(item)
-        })
+    answering(act: Act(rawValue: act)) { step in
+      guard let item = step.item else {
+        return nil
+      }
+      return action(item)
     }
   }
 }
@@ -563,33 +535,22 @@ public struct Prefs<Action>: Element {
   /// This settings page sending what `action` makes of the id of the page the user opened
   /// from the nav or a search result heading, never a disabled one.
   public func onPage(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act(Act(rawValue: "page")),
-        .derive { event in
-          guard case .action(let page) = event, case .string(let id)? = page.value else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(act: Act(rawValue: "page")) { page in
+      guard case .string(let id)? = page.value else {
+        return nil
+      }
+      return action(id)
     }
   }
 
   /// This settings page sending what `action` makes of the row whose popup the user
   /// closed, nil for the Close button or the sheet's x (the `close` act).
   public func onClose(_ action: @escaping (String?) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act(Act(rawValue: "close")),
-        .derive { event in
-          guard case .action(let close) = event else {
-            return nil
-          }
-          if case .string(let row)? = close.value {
-            return action(row)
-          }
-          return action(nil)
-        })
+    answering(act: Act(rawValue: "close")) { close in
+      if case .string(let row)? = close.value {
+        return action(row)
+      }
+      return action(nil)
     }
   }
 
@@ -597,35 +558,27 @@ public struct Prefs<Action>: Element {
   /// changed and the new value, a Reset included (the `change` event's `item` and
   /// `value`).
   public func onChange(_ action: @escaping (String, PrefsValue) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event, let row = change.item,
-            let json = change.value,
-            let value = PrefsValue(json: json)
-          else {
-            return nil
-          }
-          return action(row, value)
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event, let row = change.item,
+        let json = change.value,
+        let value = PrefsValue(json: json)
+      else {
+        return nil
+      }
+      return action(row, value)
     }
   }
 
   /// This settings page sending what `action` makes of the row whose popup button or text
   /// field the user clicked (the `activate` event's `item`).
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.activate),
-        .derive { event in
-          guard case .activate(let activation) = event,
-            case .string(let row) = activation.item
-          else {
-            return nil
-          }
-          return action(row)
-        })
+    answering(.activate) { event in
+      guard case .activate(let activation) = event,
+        case .string(let row) = activation.item
+      else {
+        return nil
+      }
+      return action(row)
     }
   }
 
@@ -633,23 +586,19 @@ public struct Prefs<Action>: Element {
   /// or of the pointer on an option of an open menu (the `select` event's `item`, split
   /// at its first `=` into the row and the option).
   public func onSelect(_ action: @escaping (PrefsSelection) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event,
-            case .string(let item) = selection.item
-          else {
-            return nil
-          }
-          guard let split = item.firstIndex(of: "=") else {
-            return action(.row(item))
-          }
-          return action(
-            .option(
-              row: String(item[..<split]),
-              value: String(item[item.index(after: split)...])))
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event,
+        case .string(let item) = selection.item
+      else {
+        return nil
+      }
+      guard let split = item.firstIndex(of: "=") else {
+        return action(.row(item))
+      }
+      return action(
+        .option(
+          row: String(item[..<split]),
+          value: String(item[item.index(after: split)...])))
     }
   }
 }

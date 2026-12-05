@@ -46,17 +46,13 @@ public struct Suggestions<Action>: Element {
   /// (the `activate` event's `item`: its `id`, else its text). A later handler for the
   /// event replaces this.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.activate),
-        .derive { event in
-          guard case .activate(let activation) = event,
-            case .string(let id) = activation.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.activate) { event in
+      guard case .activate(let activation) = event,
+        case .string(let id) = activation.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 }

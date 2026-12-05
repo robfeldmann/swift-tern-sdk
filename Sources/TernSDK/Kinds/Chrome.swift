@@ -106,15 +106,8 @@ public struct Toast<Action>: Element {
     modified { element in
       element.set("action", act.rawValue)
       element.set("label", label)
-      element.handle(
-        .act(act),
-        .derive { event in
-          guard case .action(let payload) = event else {
-            return nil
-          }
-          return action(payload)
-        })
     }
+    .answering(act: act, action)
   }
 }
 

@@ -221,16 +221,7 @@ extension Element {
   /// `onAction` that sends one action does: the later of two handlers for one act wins,
   /// and an act the terminal runs itself sends no `action` event.
   public func onAction(_ act: Act, action: @escaping (ActionEvent) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act(act),
-        .derive { event in
-          guard case .action(let payload) = event else {
-            return nil
-          }
-          return action(payload)
-        })
-    }
+    answering(act: act, action)
   }
 }
 

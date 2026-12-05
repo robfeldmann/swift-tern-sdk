@@ -185,33 +185,25 @@ public struct Picker<Action>: Element {
   /// This picker sending what `action` makes of the id of the row the user clicks (the
   /// `select` event's `item`).
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event, case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event, case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 
   /// This picker sending what `action` makes of the id of the row the user activates:
   /// clicks again or double-clicks, never a disabled one (the `activate` event's `item`).
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.activate),
-        .derive { event in
-          guard case .activate(let selection) = event,
-            case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.activate) { event in
+      guard case .activate(let selection) = event,
+        case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 
@@ -237,16 +229,12 @@ public struct Picker<Action>: Element {
   }
 
   private func onValue(of act: String, _ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act(Act(rawValue: act)),
-        .derive { event in
-          guard case .action(let payload) = event, case .string(let id)? = payload.value
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(act: Act(rawValue: act)) { payload in
+      guard case .string(let id)? = payload.value
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 }

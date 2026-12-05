@@ -82,17 +82,13 @@ public struct Table<Action>: Element {
   /// table's. A table picked with `multi` that is also selectable sends it after
   /// `change`.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event,
-            case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event,
+        case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 
@@ -100,46 +96,38 @@ public struct Table<Action>: Element {
   /// (the `activate` event's `item`). The event's node is the table, so the handler is
   /// the table's.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.activate),
-        .derive { event in
-          guard case .activate(let activation) = event,
-            case .string(let id) = activation.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.activate) { event in
+      guard case .activate(let activation) = event,
+        case .string(let id) = activation.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 
   /// This table sending what `action` makes of the ids of the picked rows when the
   /// picks change (the `change` event's `value`, a list, or an empty object after Clear).
   public func onChange(_ action: @escaping ([String]) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event else {
+    answering(.change) { event in
+      guard case .change(let change) = event else {
+        return nil
+      }
+      // The reference writes events in Lua, where an empty list and an empty table
+      // are one `{}`; swift-tsp's table sends `[]` after Clear. An empty object is
+      // taken so a terminal that encodes an empty Lua table as an object is read.
+      if case .object(let fields) = change.value, fields.isEmpty {
+        return action([])
+      }
+      guard case .array(let values) = change.value else {
+        return nil
+      }
+      return action(
+        values.compactMap { value in
+          guard case .string(let id) = value else {
             return nil
           }
-          // The reference writes events in Lua, where an empty list and an empty table
-          // are one `{}`; swift-tsp's table sends `[]` after Clear. An empty object is
-          // taken so a terminal that encodes an empty Lua table as an object is read.
-          if case .object(let fields) = change.value, fields.isEmpty {
-            return action([])
-          }
-          guard case .array(let values) = change.value else {
-            return nil
-          }
-          return action(
-            values.compactMap { value in
-              guard case .string(let id) = value else {
-                return nil
-              }
-              return id
-            })
+          return id
         })
     }
   }
@@ -150,22 +138,17 @@ public struct Table<Action>: Element {
   /// same act, the later wins. A `sort` without a string `col` is declined, and any `dir` but
   /// `desc` reads as ascending.
   public func onSort(_ action: @escaping (TableSort) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .act("sort"),
-        .derive { event in
-          guard case .action(let payload) = event,
-            case .object(let fields) = payload.value,
-            case .string(let column) = fields["col"]
-          else {
-            return nil
-          }
-          var direction = TableSortDirection.ascending
-          if case .string("desc") = fields["dir"] {
-            direction = .descending
-          }
-          return action(TableSort(column, direction))
-        })
+    answering(act: "sort") { payload in
+      guard case .object(let fields) = payload.value,
+        case .string(let column) = fields["col"]
+      else {
+        return nil
+      }
+      var direction = TableSortDirection.ascending
+      if case .string("desc") = fields["dir"] {
+        direction = .descending
+      }
+      return action(TableSort(column, direction))
     }
   }
 }

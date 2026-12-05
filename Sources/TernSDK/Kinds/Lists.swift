@@ -22,16 +22,12 @@ public struct Tabs<Action>: Element {
   /// These tabs sending what `action` makes of the id of the tab the user picks (the
   /// `select` event's `item`).
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event, case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event, case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 }
@@ -74,17 +70,13 @@ public struct Breadcrumb<Action>: Element {
   /// This trail sending what `action` makes of the id of the crumb the user picks, in a
   /// shown crumb or in the fold's menu (the `select` event's `item`).
   public func onSelect(_ action: @escaping (BreadcrumbID) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event,
-            let id = BreadcrumbID(json: selection.item)
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event,
+        let id = BreadcrumbID(json: selection.item)
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 }
@@ -125,19 +117,15 @@ public struct Pager<Action>: Element {
   /// This pager sending what `action` makes of the page the user pages to (the `change`
   /// event's `value`, 1-based and in range).
   public func onChange(_ action: @escaping (Int) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event else {
-            return nil
-          }
-          switch change.value {
-          case .integer(let page): return action(page)
-          case .number(let page): return Int(exactly: page).map(action)
-          default: return nil
-          }
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event else {
+        return nil
+      }
+      switch change.value {
+      case .integer(let page): return action(page)
+      case .number(let page): return Int(exactly: page).map(action)
+      default: return nil
+      }
     }
   }
 }
@@ -171,16 +159,12 @@ public struct Nav<Action>: Element {
   /// This nav sending what `action` makes of the id of the item or sub-item the user
   /// picks (the `select` event's `item`).
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event, case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event, case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 }
@@ -226,33 +210,25 @@ public struct List<Action>: Element {
   /// This list sending what `action` makes of the id of the item the user clicks (the
   /// `select` event's `item`).
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.select),
-        .derive { event in
-          guard case .select(let selection) = event, case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.select) { event in
+      guard case .select(let selection) = event, case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 
   /// This list sending what `action` makes of the id of the item the user double-clicks
   /// (the `activate` event's `item`).
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.activate),
-        .derive { event in
-          guard case .activate(let selection) = event,
-            case .string(let id) = selection.item
-          else {
-            return nil
-          }
-          return action(id)
-        })
+    answering(.activate) { event in
+      guard case .activate(let selection) = event,
+        case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
 }
@@ -388,15 +364,11 @@ public struct Menu<Action>: Element {
   /// This menu sending what `action` makes of whether its popover is now open (the
   /// `toggle` event's `open`).
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.toggle),
-        .derive { event in
-          guard case .toggle(let toggle) = event, let open = toggle.open else {
-            return nil
-          }
-          return action(open)
-        })
+    answering(.toggle) { event in
+      guard case .toggle(let toggle) = event, let open = toggle.open else {
+        return nil
+      }
+      return action(open)
     }
   }
 }
@@ -441,17 +413,13 @@ public struct Menubar<Action>: Element {
   public func onToggle(_ action: @escaping (_ menu: String, _ open: Bool) -> Action)
     -> Self
   {
-    modified { element in
-      element.handle(
-        .event(.toggle),
-        .derive { event in
-          guard case .toggle(let toggle) = event, let menu = toggle.item,
-            let open = toggle.open
-          else {
-            return nil
-          }
-          return action(menu, open)
-        })
+    answering(.toggle) { event in
+      guard case .toggle(let toggle) = event, let menu = toggle.item,
+        let open = toggle.open
+      else {
+        return nil
+      }
+      return action(menu, open)
     }
   }
 }

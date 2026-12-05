@@ -39,7 +39,7 @@ public struct Section<Action>: Element {
   /// This section sending what `action` makes of whether the user folded it (`true`) or
   /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    modified { $0.handleCollapsed(action) }
+    answeringCollapsed(action)
   }
 }
 
@@ -95,23 +95,13 @@ public struct Split<Action>: Element {
   /// handle that moved is released and when a double click puts the panes back to
   /// `sizes` (the `change` event's `value`). A later handler replaces this.
   public func onChange(_ action: @escaping ([Double]) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event, case .array(let values) = change.value
-          else {
-            return nil
-          }
-          let shares = values.compactMap { value -> Double? in
-            switch value {
-            case .number(let share): share
-            case .integer(let share): Double(share)
-            default: nil
-            }
-          }
-          return shares.count == values.count ? action(shares) : nil
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event, case .array(let values) = change.value
+      else {
+        return nil
+      }
+      let shares = values.compactMap(\.asDouble)
+      return shares.count == values.count ? action(shares) : nil
     }
   }
 }

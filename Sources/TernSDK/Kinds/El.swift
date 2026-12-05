@@ -52,15 +52,8 @@ public struct El<Action>: Element {
   /// empty. Of two handlers on one node for the same event the later wins, so this
   /// replaces an ``Element/onClick(_:)`` given before it.
   public func onSubmit(_ action: @escaping (FormValues) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .click,
-        .derive { event in
-          guard case .action(let payload) = event else {
-            return nil
-          }
-          return action(FormValues(payload.values))
-        })
+    answering(.click) { payload in
+      action(FormValues(payload.values))
     }
   }
 }
@@ -105,15 +98,11 @@ public struct ElInput<Action>: Element {
   /// the values are empty. A radio checked by the flip has unchecked its group first, so
   /// the values hold the new pick. Of two `change` handlers on one node the later wins.
   public func onChange(_ action: @escaping (Bool, FormValues) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event, let checked = change.checked else {
-            return nil
-          }
-          return action(checked, FormValues(change.values))
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event, let checked = change.checked else {
+        return nil
+      }
+      return action(checked, FormValues(change.values))
     }
   }
 }

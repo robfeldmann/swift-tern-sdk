@@ -361,19 +361,15 @@ public struct Carousel<Action>: Element {
   /// This carousel sending what `action` makes of the index of the slide the user
   /// moves to (the `change` event's `value`).
   public func onChange(_ action: @escaping (Int) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.change),
-        .derive { event in
-          guard case .change(let change) = event else {
-            return nil
-          }
-          switch change.value {
-          case .integer(let index): return action(index)
-          case .number(let index): return action(Int(index))
-          default: return nil
-          }
-        })
+    answering(.change) { event in
+      guard case .change(let change) = event else {
+        return nil
+      }
+      switch change.value {
+      case .integer(let index): return action(index)
+      case .number(let index): return action(Int(index))
+      default: return nil
+      }
     }
   }
 }
@@ -394,17 +390,13 @@ public struct Tree<Action>: Element {
   /// clicks and whether it is now folded (the `toggle` event's `key` and `collapsed`).
   /// The event's `id` is the tree: the handler is the tree's, not an item's.
   public func onToggle(_ action: @escaping (String, Bool) -> Action) -> Self {
-    modified { element in
-      element.handle(
-        .event(.toggle),
-        .derive { event in
-          guard case .toggle(let toggle) = event, let key = toggle.key,
-            let collapsed = toggle.collapsed
-          else {
-            return nil
-          }
-          return action(key, collapsed)
-        })
+    answering(.toggle) { event in
+      guard case .toggle(let toggle) = event, let key = toggle.key,
+        let collapsed = toggle.collapsed
+      else {
+        return nil
+      }
+      return action(key, collapsed)
     }
   }
 }
