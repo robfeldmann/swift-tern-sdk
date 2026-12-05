@@ -142,7 +142,7 @@ public struct RuleVariant: NamedValue, PropValue {
 }
 
 /// The lines a collapsed `card` shows (`preview`).
-public struct CardPreview: Equatable, PropValue, Sendable {
+public struct CardPreview: Hashable, PropValue, Sendable {
   /// The terminal's own count, 10 lines (`"auto"`).
   public static let auto = Self(json: "auto")
 

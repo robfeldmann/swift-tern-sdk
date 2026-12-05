@@ -431,7 +431,7 @@ public struct ToolFrame: NamedValue, PropValue {
 }
 
 /// How a `tool` clamps its body while folded (`preview`).
-public struct ToolPreview: Equatable, PropValue, Sendable {
+public struct ToolPreview: Hashable, PropValue, Sendable {
   /// The whole body, its children clamping themselves.
   public static let children = Self(json: "children")
 
@@ -542,7 +542,7 @@ public struct ToolScope: Hashable, PropValue, Sendable {
 
 /// A `tool`'s approval panel (`ask`): its question and buttons' labels, and for the
 /// `scopes` look its scopes.
-public struct ToolAsk: Equatable, PropValue, Sendable {
+public struct ToolAsk: Hashable, PropValue, Sendable {
   /// The question.
   var text: String?
   /// The Allow button's label.
@@ -1228,7 +1228,7 @@ public struct PrefsOption: Hashable, PropValue, Sendable {
 
 /// The control of a `prefs` row (`control`): one of seven kinds, each made by its own
 /// factory.
-public struct PrefsControl: Equatable, PropValue, Sendable {
+public struct PrefsControl: Hashable, PropValue, Sendable {
   let kind: String
   var fields: [String: JSONValue]
 
@@ -1346,7 +1346,7 @@ public struct PrefsControl: Equatable, PropValue, Sendable {
 }
 
 /// A row of a `prefs` section (`rows`).
-public struct PrefsRow: Equatable, PropValue, Sendable {
+public struct PrefsRow: Hashable, PropValue, Sendable {
   let id: String
   let label: String?
   var hint: String?
@@ -1417,7 +1417,7 @@ public struct PrefsRow: Equatable, PropValue, Sendable {
 }
 
 /// A section of a `prefs` document (`sections`). A section with no rows is skipped.
-public struct PrefsSection: Equatable, PropValue, Sendable {
+public struct PrefsSection: Hashable, PropValue, Sendable {
   let id: String?
   let title: String?
   let page: String?

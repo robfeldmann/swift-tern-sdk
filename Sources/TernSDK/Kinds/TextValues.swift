@@ -210,25 +210,6 @@ public struct CodeFold: Hashable, PropValue, Sendable {
     self.hovercard = hovercard
   }
 
-  /// Whether the folds are equal in every field, their cards included.
-  public static func == (left: Self, right: Self) -> Bool {
-    left.from == right.from && left.to == right.to && left.label == right.label
-      && left.note == right.note && left.tone == right.tone
-      && left.opening == right.opening
-      && left.hovercard == right.hovercard
-  }
-
-  /// Hashes every field but `hovercard`, which is a node's JSON and not hashable;
-  /// equal folds still hash equally.
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(from)
-    hasher.combine(to)
-    hasher.combine(label)
-    hasher.combine(note)
-    hasher.combine(tone)
-    hasher.combine(opening)
-  }
-
   /// This fold open or folded as it starts (`open`). `true` only opens a fold that was not
   /// drawn before; the open state is then Tern's.
   public func open(_ open: Bool = true) -> Self {

@@ -635,46 +635,6 @@ public struct TableCell: ExpressibleByArrayLiteral, ExpressibleByStringInterpola
     fields["title"] = help.map(JSONValue.string)
     return Self(wire: .object(["meter": .object(fields)]))
   }
-
-  /// Whether the two cells are the same wire value.
-  public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.wire == rhs.wire
-  }
-
-  private static func hash(_ value: JSONValue, into hasher: inout Hasher) {
-    switch value {
-    case .array(let items):
-      hasher.combine(0)
-      for item in items {
-        hash(item, into: &hasher)
-      }
-    case .bool(let flag):
-      hasher.combine(1)
-      hasher.combine(flag)
-    case .integer(let number):
-      hasher.combine(2)
-      hasher.combine(Double(number))
-    case .null:
-      hasher.combine(3)
-    case .number(let number):
-      hasher.combine(2)
-      hasher.combine(number)
-    case .object(let fields):
-      hasher.combine(4)
-      for key in fields.keys.sorted() {
-        hasher.combine(key)
-        fields[key].map { hash($0, into: &hasher) }
-      }
-    case .string(let text):
-      hasher.combine(5)
-      hasher.combine(text)
-    }
-  }
-
-  /// Hashes the wire value, keys in order, so equal cells hash alike.
-  public func hash(into hasher: inout Hasher) {
-    Self.hash(wire, into: &hasher)
-  }
 }
 
 /// A row of a `table` (`rows`).
