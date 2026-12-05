@@ -313,3 +313,136 @@ public struct Item<Action>: Element {
     modified { $0.handle(.event(.activate), .send(action)) }
   }
 }
+
+/// A button that opens a popover of rows (`menu`). Running a row sends an `action` event
+/// whose act is the row's id: answer it with `onAction(_:action:)`.
+public struct Menu<Action>: Element {
+  /// This menu, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A menu of `items`, its trigger reading `text` after `icon`.
+  public init(_ text: String? = nil, icon: IconName? = nil, items: [MenuItem]) {
+    anyElement = AnyElement(kind: "menu")
+    anyElement.set("text", text)
+    anyElement.set("icon", icon)
+    anyElement.set("items", JSONValue.array(items.map(\.json)))
+  }
+
+  /// This menu's trigger drawn as `variant` (`trigger`).
+  public func trigger(_ variant: ButtonVariant) -> Self {
+    setting("trigger", variant)
+  }
+
+  /// This menu's trigger at `size` (`size`): ``ControlSize/sm`` or ``ControlSize/md``.
+  public func controlSize(_ size: ControlSize) -> Self {
+    setting("size", size)
+  }
+
+  /// This menu's popover look (`variant`): ``MenuVariant/dense``, else
+  /// ``MenuVariant/default``.
+  public func variant(_ variant: MenuVariant) -> Self {
+    setting("variant", variant)
+  }
+
+  /// This menu's popover lined up with the `alignment` edge of its trigger (`align`).
+  public func align(_ alignment: MenuAlign) -> Self {
+    setting("align", alignment)
+  }
+
+  /// This menu's trigger with a caret after its text (`caret`).
+  public func caret(_ caret: Bool = true) -> Self {
+    setting("caret", caret)
+  }
+
+  /// This menu's popover showing when `open` is true (`open`). It wins over what the
+  /// pointer did until it changes.
+  public func open(_ open: Bool = true) -> Self {
+    setting("open", open)
+  }
+
+  /// This menu with the row whose id is `active` highlighted, the keyboard cursor
+  /// (`active`); a row in a submenu opens the submenus above it.
+  public func active(_ active: String?) -> Self {
+    setting("active", active)
+  }
+
+  /// This menu dimmed and inert (`disabled`).
+  public func disabled(_ disabled: Bool = true) -> Self {
+    setting("disabled", disabled)
+  }
+
+  /// This menu dimmed and inert, with `reason` as its tooltip (`disabled`).
+  public func disabled(reason: String) -> Self {
+    setting("disabled", reason)
+  }
+
+  /// This menu sending what `action` makes of whether its popover is now open (the
+  /// `toggle` event's `open`).
+  public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
+    modified { element in
+      element.handle(
+        .event(.toggle),
+        .derive { event in
+          guard case .toggle(let toggle) = event, let open = toggle.open else {
+            return nil
+          }
+          return action(open)
+        })
+    }
+  }
+}
+
+/// A row of titles that open menus (`menubar`). Running a row sends an `action` event
+/// whose act is the row's id and whose `item` is the menu's id (`onAction(_:action:)`).
+public struct Menubar<Action>: Element {
+  /// This menubar, as a node of any kind.
+  public var anyElement: AnyElement<Action>
+
+  /// A menubar of `menus` in order.
+  public init(_ menus: [MenubarMenu]) {
+    anyElement = AnyElement(kind: "menubar")
+    anyElement.set("menus", menus.map(\.json))
+  }
+
+  /// This menubar's look (`variant`): ``MenubarVariant/pill``, else
+  /// ``MenubarVariant/strip``.
+  public func variant(_ variant: MenubarVariant) -> Self {
+    setting("variant", variant)
+  }
+
+  /// This menubar's mark, drawn before the titles (`icon`).
+  public func icon(_ icon: IconName?) -> Self {
+    setting("icon", icon)
+  }
+
+  /// This menubar with the menu whose id is `open` showing (`open`). It wins over what
+  /// the pointer did until it changes.
+  public func open(_ open: String?) -> Self {
+    setting("open", open)
+  }
+
+  /// This menubar with the row whose id is `active` highlighted in the open menu, the
+  /// keyboard cursor (`active`).
+  public func active(_ active: String?) -> Self {
+    setting("active", active)
+  }
+
+  /// This menubar sending what `action` makes of the id of the menu that opened or
+  /// closed and whether it is now open (the `toggle` event's `item` and `open`).
+  public func onToggle(_ action: @escaping (_ menu: String, _ open: Bool) -> Action)
+    -> Self
+  {
+    modified { element in
+      element.handle(
+        .event(.toggle),
+        .derive { event in
+          guard case .toggle(let toggle) = event, let menu = toggle.item,
+            let open = toggle.open
+          else {
+            return nil
+          }
+          return action(menu, open)
+        })
+    }
+  }
+}

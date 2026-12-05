@@ -8,7 +8,7 @@ extension KindCoverage {
   static var lists: PageKinds {
     PageKinds(
       unwritten: [
-        "menu", "menubar", "picker",
+        "picker"
       ]
     ) {
       Tabs([TabsItem("Logs", id: "logs")], selection: "logs")
@@ -18,6 +18,8 @@ extension KindCoverage {
       List {
         Item("Logs")
       }
+      Menu("More", items: ["copy"])
+      Menubar([MenubarMenu("File", id: "file", items: ["new"])])
     }
   }
 }
@@ -313,5 +315,219 @@ struct ListsPageTests {
       Self.action(
         of: element, on: .activate(ItemEvent(surface: "s1", id: "main.node", item: item)))
         == "activate main.node.f2")
+  }
+
+  /// The rows of the `more` menu.
+  static var releaseRows: [MenuItem] {
+    [
+      .header("Deployment"),
+      MenuItem("logs", label: "Open logs", icon: "list").keyboardShortcut("cmd", "L"),
+      MenuItem("follow", label: "Tail output", icon: "history").checked(),
+      .separator,
+      MenuItem("copy", label: "Copy URL", icon: "file")
+        .keyboardShortcut("cmd", "shift", "C"),
+      MenuItem("share", label: "Send preview", icon: "download")
+        .detail("Expires in 7 days"),
+      MenuItem("pin", label: "Bookmark service").disabled(reason: "Needs a sidebar"),
+      MenuItem("export", label: "Export", icon: "download")
+        .submenu([
+          MenuItem("json", label: "JSON"),
+          MenuItem("csv", label: "CSV").detail("Spreadsheet"),
+          "logs-text",
+        ]),
+      .separator,
+      MenuItem("mute", label: "Mute alerts").disabled(),
+      MenuItem("delete", label: "Delete…", icon: "trash").danger(),
+      "open-file",
+    ]
+  }
+
+  @Test func `menu more`() {
+    func more() -> Menu<SampleAction> {
+      Menu("More", icon: "list", items: Self.releaseRows)
+        .help("Release actions").variant(.default).align(.end).id("more")
+    }
+    page.expect(screen: "menu more", state: 0) { more().open(false) }
+    page.expect(screen: "menu more", state: 1) { more().open().active("export") }
+  }
+
+  @Test func `menu sort`() {
+    page.expect(screen: "menu sort") {
+      Menu(
+        "Sort", icon: "list",
+        items: [
+          .header("Sort by"),
+          MenuItem("name", label: "Name").radio("sort").checked(),
+          MenuItem("deploy", label: "Last run").radio("sort").keyboardShortcut(["D"]),
+          MenuItem("size", label: "Size").radio("sort"),
+          .separator,
+          .header("Show"),
+          MenuItem("hidden", label: "Hidden hosts").checked().keyboardShortcut(
+            "shift", "H"),
+          MenuItem("archived", label: "Archived").checked(false),
+        ]
+      )
+      .variant(.dense).align(.end).open().active("size").id("sort")
+    }
+  }
+
+  @Test func `menu triggers`() {
+    page.expect(screen: "menu triggers") {
+      Menu(
+        "Release", icon: "rocket",
+        items: [
+          MenuItem("promote", label: "Promote", icon: "rocket")
+            .detail("Promote the staging build"),
+          MenuItem("rollback", label: "Roll back", icon: "undo")
+            .detail("Go back one release"),
+          MenuItem("pause", label: "Pause canary", icon: "eye")
+            .detail("Hold after 25% of hosts"),
+        ]
+      )
+      .controlSize(.md).caret().trigger(.default).align(.start).id("release")
+      Menu(
+        "Run",
+        items: [
+          MenuItem("run-now", label: "Run now", icon: "bolt").detail("On this laptop")
+            .keyboardShortcut("cmd", "enter"),
+          MenuItem("schedule", label: "Schedule", icon: "history")
+            .detail("Weekdays at 06:15"),
+          .separator,
+          MenuItem("cancel", label: "Clear queue", icon: "trash").detail("3 jobs waiting")
+            .danger(),
+        ]
+      )
+      .trigger(.primary).controlSize(.sm).variant(.dense).id("run")
+      Menu(
+        icon: "list",
+        items: [
+          MenuItem("compact", label: "Compact rows").checked(false),
+          MenuItem("wrap", label: "Wrap labels").checked(),
+        ]
+      )
+      .trigger(.quiet).help("View options").id("view")
+      Menu("Pin", icon: "eye", items: []).disabled(reason: "Read-only view").id("pin")
+      Menu("Archive", items: []).disabled().id("archive")
+    }
+  }
+
+  @Test func `a menu's toggle event says whether it is open`() {
+    let element = Menu<String>("More", items: []).onToggle { "open \($0)" }
+    let event = Event.toggle(ToggleEvent(surface: "s1", id: "main.node", open: true))
+    #expect(Self.action(of: element, on: event) == "open true")
+  }
+
+  /// The File menu of the strip menubar.
+  static var fileMenu: MenubarMenu {
+    MenubarMenu(
+      "File", id: "file",
+      items: [
+        MenuItem("new", label: "New terminal").keyboardShortcut("cmd", "N"),
+        MenuItem("open", label: "Open…").keyboardShortcut("cmd", "O"),
+        .separator,
+        MenuItem("close", label: "Close").keyboardShortcut("cmd", "W"),
+      ])
+  }
+
+  /// The menus of the strip menubar's recording, after the File menu.
+  static var otherMenus: [MenubarMenu] {
+    [
+      MenubarMenu(
+        "Edit", id: "edit",
+        items: [
+          MenuItem("undo", label: "Undo").keyboardShortcut("cmd", "Z"),
+          .separator,
+          "copy",
+          MenuItem("paste", label: "Paste").disabled(reason: "Clipboard is empty"),
+        ]),
+      MenubarMenu(
+        "View", id: "view",
+        items: [
+          MenuItem("zoom-in", label: "Zoom in").keyboardShortcut("cmd", "+"),
+          MenuItem("zoom-out", label: "Zoom out").keyboardShortcut("cmd", "-"),
+          MenuItem("actual", label: "Reset zoom").keyboardShortcut("cmd", "0"),
+          .separator,
+          MenuItem("sidebar", label: "Sidebar").checked(),
+          MenuItem("statusbar", label: "Footer").checked(),
+        ]),
+      MenubarMenu(
+        "Go", id: "go",
+        items: [
+          .header("Go to"),
+          MenuItem("deploys", label: "Deploys", icon: "rocket")
+            .detail("Production and previews"),
+          MenuItem("logs", label: "Logs", icon: "list"),
+          .separator,
+          MenuItem("quit", label: "Quit").danger(),
+        ]),
+      MenubarMenu(
+        "Help", id: "help",
+        items: [MenuItem("docs", label: "Documentation", icon: "file")]),
+    ]
+  }
+
+  @Test func `menubar strip`() {
+    func bar() -> Menubar<SampleAction> {
+      Menubar([Self.fileMenu] + Self.otherMenus).variant(.strip).id("bar")
+    }
+    page.expect(screen: "menubar strip", state: 0) {
+      bar().open("view").active("zoom-out")
+    }
+    page.expect(screen: "menubar strip", state: 1) { bar().open("file").active("open") }
+  }
+
+  @Test func `menubar pill`() {
+    func bar() -> Menubar<SampleAction> {
+      Menubar([
+        MenubarMenu(
+          "Deploys", id: "deploys",
+          items: [
+            MenuItem("deploy-prod", label: "Deploy to production", icon: "rocket")
+              .keyboardShortcut("cmd", "D"),
+            MenuItem("deploy-staging", label: "Deploy to staging", icon: "rocket"),
+            .separator,
+            MenuItem("rollback", label: "Roll back", icon: "undo")
+              .disabled(reason: "No previous release"),
+          ]),
+        MenubarMenu(
+          "Services", id: "services",
+          items: [
+            MenuItem("all", label: "Every service", icon: "list"),
+            MenuItem("degraded", label: "Degraded", icon: "warning"),
+            MenuItem("paused", label: "Paused", icon: "history"),
+            .separator,
+            MenuItem("new", label: "New host…").keyboardShortcut(["N"]),
+          ]),
+        MenubarMenu(
+          "Logs", id: "logs", items: [MenuItem("tail", label: "Tail logs", icon: "list")]),
+        MenubarMenu(
+          "Settings", id: "settings",
+          items: [MenuItem("prefs", label: "Preferences").keyboardShortcut("cmd", ",")]),
+      ])
+      .variant(.pill).icon("bolt").id("services")
+    }
+    page.expect(screen: "menubar pill", state: 0) { bar() }
+    page.expect(screen: "menubar pill", state: 1) {
+      bar().open("services").active("degraded")
+    }
+  }
+
+  @Test func `menubar dock`() {
+    page.expect(dock: "menubar dock") {
+      Menubar([
+        Self.fileMenu,
+        MenubarMenu(
+          "Help", id: "help",
+          items: [MenuItem("docs", label: "Documentation", icon: "file")]),
+      ])
+      .variant(.strip).open("file").active("open").id("dock")
+    }
+  }
+
+  @Test func `a menubar's toggle event names the menu`() {
+    let element = Menubar<String>([Self.fileMenu]).onToggle { "\($0) \($1)" }
+    let event = Event.toggle(
+      ToggleEvent(surface: "s1", id: "main.node", open: false, item: "file"))
+    #expect(Self.action(of: element, on: event) == "file false")
   }
 }
