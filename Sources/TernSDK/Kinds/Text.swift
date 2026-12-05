@@ -31,16 +31,17 @@ extension Text {
     setting("wrap", wrap)
   }
 
-  /// This text cut by `truncation` where it overflows (`truncate`): at the end by
-  /// default. A `truncate` without `wrap` or `lines` keeps the text on one line.
-  public func truncate(_ truncation: Truncation) -> Self {
+  /// This text cut by `truncation` where it overflows (the `truncate` prop): at the end
+  /// by default. Where SwiftUI's `truncationMode` leaves wrapping alone, a `truncate`
+  /// with no `wrap` or `lines` keeps the text on one line.
+  public func truncationMode(_ truncation: Truncation) -> Self {
     setting("truncate", truncation)
   }
 
-  /// This text clamped to `lines` visual lines, the last ending in `...` (`lines`). `0`
-  /// is no clamp, and `1` keeps one line.
-  public func lines(_ lines: Int) -> Self {
-    setting("lines", lines)
+  /// This text clamped to `limit` visual lines, the last ending in `...` (the `lines`
+  /// prop). `0` is no clamp, and `1` keeps one line.
+  public func lineLimit(_ limit: Int) -> Self {
+    setting("lines", limit)
   }
 
   /// This text with its lines capped by `measure` (`measure`).
@@ -54,7 +55,8 @@ extension Text {
   }
 
   /// This text with the numbered list of the sources its spans cite drawn under it, or
-  /// not (`sources`). It is drawn by default for a `note` look and not otherwise.
+  /// not (`sources`). It is drawn by default for a `note` look and not otherwise, and is
+  /// not drawn when the text is fitted (`truncate`, `lines`, `wrap` = `none`).
   public func sources(_ show: Bool = true) -> Self {
     setting("sources", show)
   }
@@ -82,9 +84,11 @@ public struct Md<Action>: Element {
   }
 
   /// This Markdown with `marks` drawn in place of their literal text wherever it occurs
-  /// in prose (`marks`). At each point the earliest match wins, the longest on a tie.
+  /// in prose (`marks`), always sent as a list. At each point the earliest match wins, the longest on a tie.
   public func marks(_ marks: some SpansConvertible) -> Self {
-    modified { $0.set("marks", marks.spans) }
+    let spans = marks.spans
+    let list = spans.plain.map { Spans([TextSpan($0)]) } ?? spans
+    return modified { $0.set("marks", list) }
   }
 }
 

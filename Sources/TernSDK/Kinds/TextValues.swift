@@ -106,7 +106,7 @@ public struct CodeMark: Hashable, PropValue, Sendable {
   let heat: Double?
   /// Its wash.
   let wash: [Double]
-  /// The columns it marks.
+  /// The byte ranges it marks.
   let ranges: [Range<Int>]
 
   var json: JSONValue {
@@ -124,14 +124,14 @@ public struct CodeMark: Hashable, PropValue, Sendable {
   }
 
   /// The line `line`, counted in the gutter's numbering (from `start`, or `nums`), given a
-  /// bar and number in `tone` (`accent` when nil; any tone but `accent` also tints the
+  /// bar and number in `tone` (`accent` when nil and neither `heat` nor `wash` is given; any tone but `accent` also tints the
   /// row, and `accent` marks stay muted whatever the theme's accent, as search matches).
   /// `heat` is a score from 0 to 1 that washes the row on a ramp from untinted to a strong
   /// amber-to-red in ten steps. `wash` is a list of such scores, each clamped to 0 to 1,
   /// that washes the row as a gradient from left to right in place of the tone's tint (one
   /// value washes it flat; none, the default, sends no wash); it replaces `heat`'s flat wash.
-  /// `ranges` are the columns of the line that are tinted stronger, each from its first
-  /// column up to, not including, its last.
+  /// A mark with `heat` or `wash` and no `tone` draws no bar. `ranges` are byte offsets
+  /// into the line's UTF-8, each from its first byte up to, not including, its last.
   public init(
     line: Int, tone: Tone? = nil, heat: Double? = nil, wash: [Double] = [],
     ranges: [Range<Int>] = []
@@ -157,7 +157,7 @@ public struct CodeFold: Hashable, PropValue, Sendable {
   /// The tone.
   let tone: Tone?
   /// Whether it starts open, when given.
-  var opening: JSONValue?
+  var opening: Bool?  // swiftlint:disable:this discouraged_optional_boolean
   /// The card shown while the pointer rests on the row.
   let hovercard: JSONValue?
 
@@ -166,7 +166,7 @@ public struct CodeFold: Hashable, PropValue, Sendable {
     fields["label"] = label.map(JSONValue.string)
     fields["note"] = note?.json
     fields["tone"] = tone?.json
-    fields["open"] = opening
+    fields["open"] = opening.map(JSONValue.bool)
     fields["hovercard"] = hovercard
     return .object(fields)
   }
@@ -196,7 +196,9 @@ public struct CodeFold: Hashable, PropValue, Sendable {
   }
 
   private init(
-    from: Int, to: Int, label: String?, note: Spans?, tone: Tone?, open: JSONValue?,
+    from: Int, to: Int, label: String?, note: Spans?, tone: Tone?,
+    open: Bool?,  // swiftlint:disable:this discouraged_optional_boolean
+
     hovercard: JSONValue?
   ) {
     self.from = from
@@ -216,20 +218,22 @@ public struct CodeFold: Hashable, PropValue, Sendable {
       && left.hovercard == right.hovercard
   }
 
-  /// Hashes the fold's fields but its card, which a node's JSON cannot hash.
+  /// Hashes every field but `hovercard`, which is a node's JSON and not hashable;
+  /// equal folds still hash equally.
   public func hash(into hasher: inout Hasher) {
     hasher.combine(from)
     hasher.combine(to)
     hasher.combine(label)
     hasher.combine(note)
     hasher.combine(tone)
+    hasher.combine(opening)
   }
 
   /// This fold open or folded as it starts (`open`). `true` only opens a fold that was not
   /// drawn before; the open state is then Tern's.
   public func open(_ open: Bool = true) -> Self {
     var copy = self
-    copy.opening = .bool(open)
+    copy.opening = open
     return copy
   }
 }
