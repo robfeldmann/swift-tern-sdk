@@ -59,7 +59,7 @@ struct RenderTests {
                 "text": "Done",
               ]),
             Node(
-              id: "main.1.1", kind: "row", props: ["gap": "sm"],
+              id: "main.1.1", kind: "row",
               children: [
                 Node(
                   id: "main.1.1.0", kind: "button",
@@ -78,7 +78,7 @@ struct RenderTests {
           ]),
       ]),
     dock: Node(
-      id: "dock", kind: "row", props: ["gap": "sm"],
+      id: "dock", kind: "row",
       children: [
         Node(
           id: "dock.0", kind: "button",
@@ -97,9 +97,12 @@ struct RenderTests {
   /// A page of the real kinds, with a handler of each sort and a mapped child.
   static func page(showsCounter: Bool = true) -> Page<AppAction> {
     Page(
-      main: Col {
-        Tabs([Tab("Files", id: "files"), Tab("Logs", id: "logs")], selection: "files")
-          .onSelect { .tab($0) }
+      main: Col(spacing: .sm) {
+        Tabs(
+          [TabsItem("Files", id: "files"), TabsItem("Logs", id: "logs")],
+          selection: "files"
+        )
+        .onSelect { .tab($0) }
         Card("Build", meta: "2 min") {
           Text("Done")
             .onDoubleClick(.open("log"))
@@ -249,7 +252,7 @@ struct RenderTests {
           children: [
             Node(id: "main.0", kind: "text", props: ["text": "Done"]),
             Node(
-              id: "main.head", kind: "row", props: ["gap": "sm", "key": "head"],
+              id: "main.head", kind: "row", props: ["key": "head"],
               children: [
                 Node(id: "main.head.0", kind: "text", props: ["text": "Build"]),
                 Node(id: "main.head.1", kind: "text", props: ["text": "2 min"]),
@@ -306,6 +309,42 @@ struct RenderTests {
   @Test
   func `a menu row written as a dash is the separator`() {
     #expect(MenuItem.separator == "-")
+  }
+
+  /// The rows of the lists page's `f5` right-click menu (`lists.ts:55`) and its sort menu
+  /// (`lists.ts:337`), which record one key as a string and as a list of one.
+  @Test
+  func `keys go out in the form they were given, on a menu row and on a button`() {
+    let page = Page<AppAction>(
+      main: Row {
+        Text("deploy-notes")
+          .gestures(menu: [
+            MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
+            MenuItem("reveal", label: "Open folder", icon: "folder")
+              .keyboardShortcut("cmd", "alt", "R"),
+            MenuItem("deploy", label: "Last run").keyboardShortcut(["D"]),
+          ])
+          .id("rows")
+        Button("Stop").keyboardShortcut("esc").id("string")
+        Button("Refresh").keyboardShortcut(["r"]).id("list")
+        Button("Send").keyboardShortcut("cmd", "enter").id("several")
+      })
+    let nodes = page.render().regions.main?.children ?? []
+
+    expectNoDifference(
+      nodes.first?.props["actions"],
+      [
+        "menu": [
+          ["id": "open", "label": "Open", "icon": "file", "keys": "enter"],
+          [
+            "id": "reveal", "label": "Open folder", "icon": "folder",
+            "keys": ["cmd", "alt", "R"],
+          ],
+          ["id": "deploy", "label": "Last run", "keys": ["D"]],
+        ]
+      ])
+    expectNoDifference(
+      nodes.dropFirst().map { $0.props["keys"] }, ["esc", ["r"], ["cmd", "enter"]])
   }
 
   @Test
@@ -778,6 +817,13 @@ struct RenderTests {
     expectNoDifference(page.render().regions.main?.children.map(\.id), ["main.0"])
     expectNoDifference(
       Page(main: unmarked).render().regions.main?.props, ["text": "x"])
+  }
+
+  @Test
+  func `a later tone of nil removes an earlier tone`() {
+    let text = Text<AppAction>("Deploy").tone(.error).tone(nil)
+
+    expectNoDifference(Page(main: text).render().regions.main?.props, ["text": "Deploy"])
   }
 
   // MARK: Slots and long lists, through the reconciler
