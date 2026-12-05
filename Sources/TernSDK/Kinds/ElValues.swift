@@ -1,20 +1,21 @@
 public import TernWire
 
-/// What an `el` `input` is (`type`): the terminal draws these two and no other, and
+/// What an `el` `input` is (`type`): the terminal draws `checkbox` and `radio`, and
 /// reports any other type as an unknown tag.
-public enum ElType: Hashable, PropValue, Sendable {
+public struct ElType: NamedValue, PropValue {
   /// A box that toggles: `true` or `false` in its form's values when it is alone under
   /// its name, else its `value` among the checked ones'.
-  case checkbox
+  public static let checkbox = Self(rawValue: "checkbox")
   /// One of the radios of its `name`, of which one is checked: the checked one's `value`
   /// in its form's values.
-  case radio
+  public static let radio = Self(rawValue: "radio")
 
-  var json: JSONValue {
-    switch self {
-    case .checkbox: .string("checkbox")
-    case .radio: .string("radio")
-    }
+  /// The name.
+  public let rawValue: String
+
+  /// The type named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
   }
 }
 
