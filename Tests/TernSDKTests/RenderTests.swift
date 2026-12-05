@@ -13,10 +13,17 @@ struct RenderTests {
     case increment
   }
 
+  /// What a panel, a feature holding the counter, sends.
+  enum PanelAction: Equatable {
+    case close
+    case counter(CounterAction)
+  }
+
   /// What the page sends.
   enum AppAction: Equatable {
     case counter(CounterAction)
     case open(String)
+    case panel(PanelAction)
     case refresh
     case rename
     case tab(String)
@@ -263,7 +270,7 @@ struct RenderTests {
   func `a node's own actions win over what its handlers add`() {
     let page = Page<AppAction>(
       main: Text("Done")
-        .gestures(click: "open", menu: ["rename", .separator])
+        .gestures(click: "launch", menu: ["rename", .separator])
         .onClick(.open("log"))
         .onMenu("rename", label: "Rename", action: .rename))
 
@@ -271,9 +278,132 @@ struct RenderTests {
 
     expectNoDifference(
       rendering.regions.main?.props["actions"],
-      ["click": "open", "menu": ["rename", "-"]])
-    #expect(rendering.action(for: Self.action(on: "main", "open")) == .open("log"))
+      ["click": "launch", "menu": ["rename", "-"]])
+    #expect(rendering.action(for: Self.action(on: "main", "launch")) == .open("log"))
     #expect(rendering.action(for: Self.action(on: "main", "click")) == nil)
+  }
+
+  @Test
+  func `the later of two handlers for one event wins`() {
+    let page = Page<AppAction>(
+      main: Row {
+        Button("Refresh", action: .refresh).onClick(.rename)
+        Text("Done").onClick(.refresh).onClick(.open("log"))
+      })
+
+    let rendering = page.render()
+
+    expectNoDifference(
+      rendering.regions.main?.children.map { $0.props["actions"] },
+      [["click": "click"], ["click": "click"]])
+    #expect(rendering.action(for: Self.action(on: "main.0", "click")) == .rename)
+    #expect(rendering.action(for: Self.action(on: "main.1", "click")) == .open("log"))
+  }
+
+  @Test
+  func `a handler in a slot answers on the slot's id`() {
+    let page = Page<AppAction>(
+      main: Card {
+        "Done"
+      } header: {
+        Button("Build", action: .open("build"))
+      } end: {
+        Button("Refresh", action: .refresh)
+      })
+
+    let rendering = page.render()
+
+    expectNoDifference(
+      rendering.regions.main?.props, ["end": "main.end", "head": "main.head"])
+    #expect(
+      rendering.action(for: Self.action(on: "main.head", "click")) == .open("build"))
+    #expect(rendering.action(for: Self.action(on: "main.end", "click")) == .refresh)
+    expectNoDifference(rendering.handlers.ids.sorted(), ["main.end", "main.head"])
+  }
+
+  @Test
+  func `loops and branches lower their children in order`() {
+    enum Phase {
+      case building
+      case done
+    }
+    func page(phase: Phase, failed: Bool) -> Page<AppAction> {
+      Page(
+        main: Col {
+          for name in ["a", "b"] {
+            Text(name).id(name)
+          }
+          if failed {
+            "failed"
+          } else {
+            "passed"
+          }
+          switch phase {
+          case .building:
+            Text("building")
+          case .done:
+            Button("Open", action: .open("log"))
+          }
+        })
+    }
+
+    let first = page(phase: .building, failed: false).render()
+    let second = page(phase: .done, failed: true).render()
+
+    expectNoDifference(
+      first.regions.main?.children.map(\.id), ["main.a", "main.b", "main.2", "main.3"])
+    expectNoDifference(
+      first.regions.main?.children.map { $0.props["text"] },
+      ["a", "b", "passed", "building"])
+    expectNoDifference(
+      second.regions.main?.children.map { $0.props["text"] },
+      ["a", "b", "failed", "Open"])
+    #expect(first.action(for: Self.action(on: "main.3", "click")) == nil)
+    #expect(second.action(for: Self.action(on: "main.3", "click")) == .open("log"))
+  }
+
+  @Test
+  func `a branch not taken leaves its nodes and handlers out`() throws {
+    var reconciler = Reconciler(surface: "s1")
+    _ = try reconciler.reconcile(Self.page().render().regions)
+
+    let rendering = Self.page(showsCounter: false).render()
+    _ = try reconciler.reconcile(rendering.regions)
+
+    expectNoDifference(
+      rendering.regions.main?.children[1].children.map(\.id), ["main.1.0", "main.1.end"])
+    expectNoDifference(reconciler.document.regions, rendering.regions)
+    expectNoDifference(
+      rendering.handlers.ids.sorted(), ["dock.0", "main.0", "main.1.0", "main.1.end"])
+    #expect(rendering.action(for: Self.action(on: "main.1.1.plus", "click")) == nil)
+  }
+
+  @Test
+  func `a node's place in its row and its size go out as the reference's props`() throws {
+    let page = Page<AppAction>(
+      main: Row {
+        Text("Log")
+          .basis(.fraction(0.5))
+          .frame(minWidth: .characters(20), maxHeight: .lines(3))
+        Text("Status").basis(.content).frame(maxWidth: .fraction(0.25)).id(7)
+      })
+    let regions = page.render().regions
+    var reconciler = Reconciler(surface: "s1")
+
+    expectNoDifference(
+      regions.main?.children,
+      [
+        Node(
+          id: "main.0", kind: "text",
+          props: [
+            "basis": 0.5, "max": ["h": "3lines"], "min": ["w": "20ch"], "text": "Log",
+          ]),
+        Node(
+          id: "main.7", kind: "text",
+          props: ["basis": "content", "key": 7, "max": ["w": 0.25], "text": "Status"]),
+      ])
+    _ = try reconciler.reconcile(regions)
+    expectNoDifference(reconciler.document.regions, regions)
   }
 
   @Test
@@ -297,6 +427,42 @@ struct RenderTests {
     #expect(
       page.render().action(for: Self.action(on: "main.0", "click"))
         == .counter(.decrement))
+  }
+
+  @Test
+  func `a mapped page maps every region's handlers`() {
+    let page = Page<CounterAction>(
+      main: Self.counter(count: 0),
+      dock: Button("−", action: .decrement),
+      layer: Button("+", action: .increment)
+    )
+    .map(AppAction.counter)
+
+    let rendering = page.render()
+
+    #expect(
+      rendering.action(for: Self.action(on: "main.plus", "click")) == .counter(.increment)
+    )
+    #expect(
+      rendering.action(for: Self.action(on: "dock", "click")) == .counter(.decrement))
+    #expect(
+      rendering.action(for: Self.action(on: "layer", "click")) == .counter(.increment))
+  }
+
+  @Test
+  func `a mapped node inside a mapped parent maps through both`() {
+    let panel = Col {
+      Self.counter(count: 0).map(PanelAction.counter)
+      Button("Close", action: .close)
+    }
+    let page = Page<AppAction>(main: panel.map(AppAction.panel))
+
+    let rendering = page.render()
+
+    #expect(
+      rendering.action(for: Self.action(on: "main.0.plus", "click"))
+        == .panel(.counter(.increment)))
+    #expect(rendering.action(for: Self.action(on: "main.1", "click")) == .panel(.close))
   }
 
   @Test
