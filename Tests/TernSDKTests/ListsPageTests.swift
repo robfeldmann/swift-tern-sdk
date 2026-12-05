@@ -7,9 +7,7 @@ extension KindCoverage {
   /// The lists page's kinds: each written kind's sample, and the kinds not written yet.
   static var lists: PageKinds {
     PageKinds(
-      unwritten: [
-        "picker"
-      ]
+      unwritten: []
     ) {
       Tabs([TabsItem("Logs", id: "logs")], selection: "logs")
       Breadcrumb([BreadcrumbItem("acme", id: "acme")])
@@ -18,8 +16,10 @@ extension KindCoverage {
       List {
         Item("Logs")
       }
+      Item("Logs")
       Menu("More", items: ["copy"])
       Menubar([MenubarMenu("File", id: "file", items: ["new"])])
+      Picker(items: [PickerItem("Sonnet", id: "sonnet")], selection: "sonnet")
     }
   }
 }
@@ -33,23 +33,6 @@ struct ListsPageTests {
 
   init() throws {
     page = try RecordedPage("lists")
-  }
-
-  /// What `element`, as the only node of a page's `main`, makes of `event`, sent to it.
-  static func action<Action>(
-    of element: some Element<Action>, on event: Event
-  ) -> Action? {
-    let render = Page(main: Col { element.id("node") }).render()
-    return render.action(for: RoutedEvent(surface: nil, node: "main.node", event: event))
-  }
-
-  /// The three levels of folders and the two leaves the breadcrumb screens share.
-  static var folders: [BreadcrumbItem] {
-    [
-      BreadcrumbItem("acme", id: "acme", icon: "folder"),
-      BreadcrumbItem("infra", id: "infra", icon: "folder"),
-      BreadcrumbItem("k8s", id: "k8s", icon: "folder"),
-    ]
   }
 
   @Test func `breadcrumb chevron`() {
@@ -172,21 +155,6 @@ struct ListsPageTests {
     #expect(Self.action(of: element, on: event) == "page 3")
   }
 
-  /// The nav's items, which both looks share.
-  static var sections: [NavItem] {
-    [
-      NavItem("Overview", id: "overview").icon("eye"),
-      NavItem("Deploys", id: "deploys").items([
-        NavSubitem("Production", id: "production").detail("Live in each region")
-          .icon("rocket"),
-        NavSubitem("History", id: "history").detail("Full history, undos").icon(
-          "history"),
-        NavSubitem("Previews", id: "previews").detail(12).icon("eye"),
-        NavSubitem("Hooks", id: "hooks").detail("Smoke tests before a push").icon("bolt"),
-      ]),
-    ]
-  }
-
   @Test func `nav pills`() {
     let items =
       Self.sections + [
@@ -222,27 +190,6 @@ struct ListsPageTests {
     let event = Event.select(
       ItemEvent(surface: "s1", id: "main.node", item: .string("history")))
     #expect(Self.action(of: element, on: event) == "go history")
-  }
-
-  /// The files screen's five items.
-  static var files: [Item<SampleAction>] {
-    [
-      Item("session-log").detail("logs/session.log").value("2.1k").icon("file").id("f1"),
-      Item("fix-login").detail("origin/fix-login").value("↑2").icon("git-branch")
-        .tone(.warning).id("f2"),
-      Item("catalog").detail("no remote").icon("folder").disabled().id("f3"),
-      Item("release-log").detail("tags/v2.3.1").icon("history").hint("cmd", "enter")
-        .gestures(click: "open", doubleClick: "run").id("f4"),
-      Item("deploy-notes").detail("docs/deploy.md").icon("file")
-        .gestures(menu: [
-          MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
-          MenuItem("reveal", label: "Open folder", icon: "folder")
-            .keyboardShortcut("cmd", "alt", "R"),
-          .separator,
-          MenuItem("trash", label: "Delete file", icon: "trash").danger(),
-        ])
-        .id("f5"),
-    ]
   }
 
   @Test func `list`() {
@@ -315,31 +262,6 @@ struct ListsPageTests {
       Self.action(
         of: element, on: .activate(ItemEvent(surface: "s1", id: "main.node", item: item)))
         == "activate main.node.f2")
-  }
-
-  /// The rows of the `more` menu.
-  static var releaseRows: [MenuItem] {
-    [
-      .header("Deployment"),
-      MenuItem("logs", label: "Open logs", icon: "list").keyboardShortcut("cmd", "L"),
-      MenuItem("follow", label: "Tail output", icon: "history").checked(),
-      .separator,
-      MenuItem("copy", label: "Copy URL", icon: "file")
-        .keyboardShortcut("cmd", "shift", "C"),
-      MenuItem("share", label: "Send preview", icon: "download")
-        .detail("Expires in 7 days"),
-      MenuItem("pin", label: "Bookmark service").disabled(reason: "Needs a sidebar"),
-      MenuItem("export", label: "Export", icon: "download")
-        .submenu([
-          MenuItem("json", label: "JSON"),
-          MenuItem("csv", label: "CSV").detail("Spreadsheet"),
-          "logs-text",
-        ]),
-      .separator,
-      MenuItem("mute", label: "Mute alerts").disabled(),
-      MenuItem("delete", label: "Delete…", icon: "trash").danger(),
-      "open-file",
-    ]
   }
 
   @Test func `menu more`() {
@@ -417,55 +339,6 @@ struct ListsPageTests {
     #expect(Self.action(of: element, on: event) == "open true")
   }
 
-  /// The File menu of the strip menubar.
-  static var fileMenu: MenubarMenu {
-    MenubarMenu(
-      "File", id: "file",
-      items: [
-        MenuItem("new", label: "New terminal").keyboardShortcut("cmd", "N"),
-        MenuItem("open", label: "Open…").keyboardShortcut("cmd", "O"),
-        .separator,
-        MenuItem("close", label: "Close").keyboardShortcut("cmd", "W"),
-      ])
-  }
-
-  /// The menus of the strip menubar's recording, after the File menu.
-  static var otherMenus: [MenubarMenu] {
-    [
-      MenubarMenu(
-        "Edit", id: "edit",
-        items: [
-          MenuItem("undo", label: "Undo").keyboardShortcut("cmd", "Z"),
-          .separator,
-          "copy",
-          MenuItem("paste", label: "Paste").disabled(reason: "Clipboard is empty"),
-        ]),
-      MenubarMenu(
-        "View", id: "view",
-        items: [
-          MenuItem("zoom-in", label: "Zoom in").keyboardShortcut("cmd", "+"),
-          MenuItem("zoom-out", label: "Zoom out").keyboardShortcut("cmd", "-"),
-          MenuItem("actual", label: "Reset zoom").keyboardShortcut("cmd", "0"),
-          .separator,
-          MenuItem("sidebar", label: "Sidebar").checked(),
-          MenuItem("statusbar", label: "Footer").checked(),
-        ]),
-      MenubarMenu(
-        "Go", id: "go",
-        items: [
-          .header("Go to"),
-          MenuItem("deploys", label: "Deploys", icon: "rocket")
-            .detail("Production and previews"),
-          MenuItem("logs", label: "Logs", icon: "list"),
-          .separator,
-          MenuItem("quit", label: "Quit").danger(),
-        ]),
-      MenubarMenu(
-        "Help", id: "help",
-        items: [MenuItem("docs", label: "Documentation", icon: "file")]),
-    ]
-  }
-
   @Test func `menubar strip`() {
     func bar() -> Menubar<SampleAction> {
       Menubar([Self.fileMenu] + Self.otherMenus).variant(.strip).id("bar")
@@ -529,5 +402,455 @@ struct ListsPageTests {
     let event = Event.toggle(
       ToggleEvent(surface: "s1", id: "main.node", open: false, item: "file"))
     #expect(Self.action(of: element, on: event) == "file false")
+  }
+
+  @Test func `picker models`() {
+    page.expect(layer: "picker models", state: 0) { Self.modelsPicker() }
+    page.expect(layer: "picker models", state: 1) {
+      Picker(selection: "gpt-4o")
+        .size(.md).layout(.rows).preview(.none).title("Model")
+        .subtitle("Used for this session").icon("model").query("cl").cursor(2)
+        .placeholder("Filter models…").noun("models").focus(.list).state(.ready)
+        .empty("No models yet").total(141)
+        .itemsAdd([
+          PickerItem("openai/gpt-4o", id: "gpt-4o").mono()
+            .mark(PickerMark("OpenAI", seed: "openai")).hits([PickerHit(0, 2)])
+            .facts(["ctx": 128_000, "price": "$5"])
+        ])
+        .itemsDel(["local-llama"])
+        .order([
+          .group("anthropic", label: "Anthropic", count: 3), "sonnet", "opus", "haiku",
+          .group("openai", label: "OpenAI", count: 1), "gpt-4o",
+        ])
+        .current(["opus"]).hits(["sonnet": [PickerHit(0, 2)], "opus": [PickerHit(0, 2)]])
+        .columns([
+          PickerColumn(id: "ctx", head: "Context", format: .num),
+          PickerColumn(id: "price", head: "$/M", format: .price, priority: 50, min: 6),
+        ])
+        .actions([
+          PickerAction("Cancel", id: "close").keyboardShortcut(["esc"]),
+          PickerAction("Use", id: "use").keyboardShortcut(["enter"]).primary(),
+        ])
+        .id("models")
+    }
+  }
+
+  @Test func `picker sessions`() {
+    page.expect(layer: "picker sessions", state: 0) {
+      Self.sessionsPicker(focus: .scopes, preview: "Select a session to see its turns.")
+    }
+    page.expect(layer: "picker sessions", state: 1) {
+      Self.sessionsPicker(
+        focus: .preview, preview: "fix-login: 6 turns, last one ran the tests.")
+    }
+  }
+
+  @Test func `picker screen`() {
+    page.expect(layer: "picker screen") {
+      Picker(
+        items: [
+          PickerItem("Anthropic", id: "anthropic").detail("API key set, 3 models")
+            .mark(PickerMark("Anthropic", icon: "provider:anthropic")).dot(.success),
+          PickerItem("OpenAI", id: "openai").detail("No key yet")
+            .mark(PickerMark("OpenAI", seed: "openai")).dot(.warning),
+          PickerItem("Ollama", id: "ollama").detail("localhost:11434, not running")
+            .mark(PickerMark("Ollama")).dot(.muted)
+            .disabled(reason: "ollama is not running"),
+        ],
+        selection: "anthropic"
+      ) {
+        Text("Anthropic: 3 models, key kept in the keychain.").id("pv")
+      }
+      .size(.screen).layout(.cards).preview(.below).title("Providers")
+      .subtitle("Logins and keys").icon("model").query("o")
+      .placeholder("Search providers…").noun("providers").focus(.list).state(.ready)
+      .total(6).hits(["openai": [PickerHit(0, 1)]])
+      .actions([PickerAction("Close", id: "close").keyboardShortcut(["esc"])])
+      .id("providers")
+    }
+  }
+
+  @Test func `picker timeline`() {
+    page.expect(layer: "picker timeline") {
+      Picker(
+        items: [
+          PickerItem("Fix the login redirect", id: "t1").node(.user).detail("09:12"),
+          PickerItem("bash: run tests", id: "t2").node(.tool).icon("bolt")
+            .detail("3 failed").tone(.error),
+          PickerItem("Patched the redirect", id: "t3").node(.assistant).detail("09:14"),
+          PickerItem("bash: run tests again", id: "t4").node(.tool).icon("bolt")
+            .detail("all passed").tone(.success),
+        ],
+        selection: "t2"
+      )
+      .size(.lg).layout(.timeline).preview(.none).title("Turns").query("")
+      .placeholder("Search turns…").noun("turns").focus(.list).total(9).id("turns")
+    }
+  }
+
+  @Test func `picker tree`() {
+    page.expect(layer: "picker tree") {
+      Picker(
+        items: [
+          PickerItem("src", id: "src").depth(0).open().icon("folder"),
+          PickerItem("lib", id: "lib").depth(1).open().icon("folder").dot(.accent),
+          PickerItem("main.rs", id: "main").mono().depth(2).dot(.accent)
+            .hits([PickerHit(0, 4)]),
+          PickerItem("util.rs", id: "util").mono().depth(2),
+          PickerItem("docs", id: "docs").depth(0).open(false).icon("folder"),
+        ],
+        selection: "main"
+      )
+      .size(.lg).layout(.tree).preview(.none).title("Files").query("main").cursor(4)
+      .placeholder("Search files…").noun("files").focus(.tabs)
+      .tabs([PickerTab("Changed", id: "changed", count: 2), PickerTab("All", id: "all")])
+      .tab("all").id("tree")
+    }
+  }
+
+  @Test func `picker states`() {
+    func services() -> Picker<SampleAction> {
+      Picker(items: []).size(.md).title("Services").noun("services").id("services")
+    }
+    page.expect(layer: "picker states", state: 0) { services().state(.loading) }
+    page.expect(layer: "picker states", state: 1) {
+      services().state(.error)
+        .message([TextSpan("Could not load services: "), TextSpan("timeout", .error)])
+        .actions([
+          PickerAction("Retry", id: "retry").keyboardShortcut(["enter"]).primary(),
+          PickerAction("Close", id: "close").keyboardShortcut(["esc"]),
+        ])
+    }
+    page.expect(layer: "picker states", state: 2) {
+      services().state(.ready).query("").empty("No services yet").total(0)
+        .actions([
+          PickerAction("New host", id: "new").keyboardShortcut(["tab"]),
+          PickerAction("Close", id: "close").keyboardShortcut(["esc"]),
+        ])
+    }
+  }
+
+  @Test func `picker columns`() {
+    page.expect(layer: "picker columns") {
+      Picker(
+        items: [
+          PickerItem("api", id: "api").detail("acme-api")
+            .facts([
+              "owner": "Ada", "runs": 272_000, "cost": "$12", "health": 0.82,
+              "seen": "09:14", "uptime": 7_560_000, "share": "46%",
+            ]),
+          PickerItem("web", id: "web").detail("acme-web").tone(.warning)
+            .facts([
+              "owner": "Grace", "runs": 14_500, "cost": "$3", "health": 0.4,
+              "seen": "09:02", "uptime": 120_000, "share": "24%",
+            ]),
+          PickerItem("cron", id: "cron").detail("acme-jobs")
+            .facts([
+              "owner": "Ada", "runs": 3, "cost": "$0", "health": 1, "seen": "08:45",
+              "uptime": 90_061_000, "share": "3%",
+            ]),
+        ],
+        selection: "api"
+      ) {
+        Text("api: 272k runs today, health 82%.").id("pv")
+      }
+      .size(.lg).layout(.rows).preview(.side).title("Fleet").query("")
+      .placeholder("Search services…").noun("services").focus(.list)
+      .columns([
+        PickerColumn(id: "owner", head: "Owner", format: .text, priority: 80, min: 12),
+        PickerColumn(id: "runs", head: "Runs", format: .num, priority: 100),
+        PickerColumn(id: "cost", head: "$/day", format: .price, priority: 50),
+        PickerColumn(id: "health", head: "Health", format: .bar, priority: 90),
+        PickerColumn(id: "seen", head: "Seen", format: .time, priority: 60),
+        PickerColumn(id: "uptime", head: "Uptime", format: .elapsed, priority: 70),
+        PickerColumn(id: "share", head: "Share", format: .dim, priority: 30),
+      ])
+      .order([
+        .group("running", label: "Running", count: 1_234), "api", "web",
+        .group("stopped", label: "Stopped", count: 2), "cron",
+      ])
+      .id("fleet")
+    }
+  }
+
+  @Test func `picker actions`() {
+    page.expect(layer: "picker actions") {
+      Picker(
+        items: [
+          PickerItem("build", id: "job-1").detail("12s").icon("jobs").tone(.success),
+          PickerItem("deploy", id: "job-2").detail("staging").icon("rocket").tone(.error)
+            .badges([Chip("failed", tone: .error)]),
+          PickerItem("migrate", id: "job-3").detail("locked").icon("jobs").disabled(),
+        ],
+        selection: "job-2"
+      )
+      .size(.lg).layout(.rows).preview(.none).title("Jobs").subtitle("acme-api")
+      .icon("jobs").query("job").cursor(3).placeholder("Search jobs…").noun("jobs")
+      .focus(.strip).total(14)
+      .confirm(
+        PickerConfirm("Delete 2 jobs?", act: Act(rawValue: "delete"), label: "Remove")
+      )
+      .strip(
+        PickerStrip(
+          label: "Show",
+          items: [
+            PickerStripItem("All", id: "all").on(),
+            PickerStripItem("Failed", id: "failed").dot(.error),
+          ], selection: "failed")
+      )
+      .actions([
+        PickerAction("Close", id: "close").keyboardShortcut(["esc"]),
+        PickerAction("Pause", id: "pause").keyboardShortcut(["P"]).on(),
+        PickerAction("Retry", id: "retry").disabled(reason: "Nothing failed"),
+        PickerAction("Delete", id: "delete").danger().end(),
+        PickerAction("Run", id: "run").keyboardShortcut(["enter"]).primary(),
+      ])
+      .id("jobs")
+    }
+  }
+
+  @Test func `a picker's events name the row`() {
+    let element = Picker<String>().onSelect { "select \($0)" }.onActivate { "go \($0)" }
+    let select = Event.select(
+      ItemEvent(surface: "s1", id: "main.node", item: .string("opus")))
+    let activate = Event.activate(
+      ItemEvent(surface: "s1", id: "main.node", item: .string("opus")))
+    #expect(Self.action(of: element, on: select) == "select opus")
+    #expect(Self.action(of: element, on: activate) == "go opus")
+  }
+}
+
+extension ListsPageTests {
+  /// The three levels of folders and the two leaves the breadcrumb screens share.
+  static var folders: [BreadcrumbItem] {
+    [
+      BreadcrumbItem("acme", id: "acme", icon: "folder"),
+      BreadcrumbItem("infra", id: "infra", icon: "folder"),
+      BreadcrumbItem("k8s", id: "k8s", icon: "folder"),
+    ]
+  }
+
+  /// The nav's items, which both looks share.
+  static var sections: [NavItem] {
+    [
+      NavItem("Overview", id: "overview").icon("eye"),
+      NavItem("Deploys", id: "deploys").items([
+        NavSubitem("Production", id: "production").detail("Live in each region")
+          .icon("rocket"),
+        NavSubitem("History", id: "history").detail("Full history, undos").icon(
+          "history"),
+        NavSubitem("Previews", id: "previews").detail(12).icon("eye"),
+        NavSubitem("Hooks", id: "hooks").detail("Smoke tests before a push").icon("bolt"),
+      ]),
+    ]
+  }
+
+  /// The files screen's five items.
+  static var files: [Item<SampleAction>] {
+    [
+      Item("session-log").detail("logs/session.log").value("2.1k").icon("file").id("f1"),
+      Item("fix-login").detail("origin/fix-login").value("↑2").icon("git-branch")
+        .tone(.warning).id("f2"),
+      Item("catalog").detail("no remote").icon("folder").disabled().id("f3"),
+      Item("release-log").detail("tags/v2.3.1").icon("history").hint("cmd", "enter")
+        .gestures(click: "open", doubleClick: "run").id("f4"),
+      Item("deploy-notes").detail("docs/deploy.md").icon("file")
+        .gestures(menu: [
+          MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
+          MenuItem("reveal", label: "Open folder", icon: "folder")
+            .keyboardShortcut("cmd", "alt", "R"),
+          .separator,
+          MenuItem("trash", label: "Delete file", icon: "trash").danger(),
+        ])
+        .id("f5"),
+    ]
+  }
+
+  /// The rows of the `more` menu.
+  static var releaseRows: [MenuItem] {
+    [
+      .header("Deployment"),
+      MenuItem("logs", label: "Open logs", icon: "list").keyboardShortcut("cmd", "L"),
+      MenuItem("follow", label: "Tail output", icon: "history").checked(),
+      .separator,
+      MenuItem("copy", label: "Copy URL", icon: "file")
+        .keyboardShortcut("cmd", "shift", "C"),
+      MenuItem("share", label: "Send preview", icon: "download")
+        .detail("Expires in 7 days"),
+      MenuItem("pin", label: "Bookmark service").disabled(reason: "Needs a sidebar"),
+      MenuItem("export", label: "Export", icon: "download")
+        .submenu([
+          MenuItem("json", label: "JSON"),
+          MenuItem("csv", label: "CSV").detail("Spreadsheet"),
+          "logs-text",
+        ]),
+      .separator,
+      MenuItem("mute", label: "Mute alerts").disabled(),
+      MenuItem("delete", label: "Delete…", icon: "trash").danger(),
+      "open-file",
+    ]
+  }
+
+  /// The File menu of the strip menubar.
+  static var fileMenu: MenubarMenu {
+    MenubarMenu(
+      "File", id: "file",
+      items: [
+        MenuItem("new", label: "New terminal").keyboardShortcut("cmd", "N"),
+        MenuItem("open", label: "Open…").keyboardShortcut("cmd", "O"),
+        .separator,
+        MenuItem("close", label: "Close").keyboardShortcut("cmd", "W"),
+      ])
+  }
+
+  /// The menus of the strip menubar's recording, after the File menu.
+  static var otherMenus: [MenubarMenu] {
+    [
+      MenubarMenu(
+        "Edit", id: "edit",
+        items: [
+          MenuItem("undo", label: "Undo").keyboardShortcut("cmd", "Z"),
+          .separator,
+          "copy",
+          MenuItem("paste", label: "Paste").disabled(reason: "Clipboard is empty"),
+        ]),
+      MenubarMenu(
+        "View", id: "view",
+        items: [
+          MenuItem("zoom-in", label: "Zoom in").keyboardShortcut("cmd", "+"),
+          MenuItem("zoom-out", label: "Zoom out").keyboardShortcut("cmd", "-"),
+          MenuItem("actual", label: "Reset zoom").keyboardShortcut("cmd", "0"),
+          .separator,
+          MenuItem("sidebar", label: "Sidebar").checked(),
+          MenuItem("statusbar", label: "Footer").checked(),
+        ]),
+      MenubarMenu(
+        "Go", id: "go",
+        items: [
+          .header("Go to"),
+          MenuItem("deploys", label: "Deploys", icon: "rocket")
+            .detail("Production and previews"),
+          MenuItem("logs", label: "Logs", icon: "list"),
+          .separator,
+          MenuItem("quit", label: "Quit").danger(),
+        ]),
+      MenubarMenu(
+        "Help", id: "help",
+        items: [MenuItem("docs", label: "Documentation", icon: "file")]),
+    ]
+  }
+
+  // MARK: Picker
+
+  /// What `element`, as the only node of a page's `main`, makes of `event`, sent to it.
+  static func action<Action>(
+    of element: some Element<Action>, on event: Event
+  ) -> Action? {
+    let render = Page(main: Col { element.id("node") }).render()
+    return render.action(for: RoutedEvent(surface: nil, node: "main.node", event: event))
+  }
+
+  /// The model picker of the `picker models` screen, before its update.
+  static func modelsPicker() -> Picker<SampleAction> {
+    Picker(
+      items: [
+        PickerItem("anthropic/claude-sonnet", id: "sonnet").mono()
+          .mark(PickerMark("Anthropic", seed: "anthropic", icon: "provider:anthropic"))
+          .detail("balanced").facts(["ctx": 200_000, "price": "$3"])
+          .badges([Chip("new", tone: .accent, help: "Released this month")]),
+        PickerItem("anthropic/claude-opus", id: "opus").mono().icon("model")
+          .help("Most capable").facts(["ctx": 200_000, "price": "$15"])
+          .chips([PickerChip("current").on().dot(.success)]),
+        PickerItem("anthropic/claude-haiku", id: "haiku").mono().icon("model")
+          .facts(["ctx": 200_000, "price": "$1"]).dot(.warning)
+          .disabled(reason: "Not on this plan"),
+        PickerItem("ollama/llama3", id: "local-llama").mono().role("model")
+          .facts(["ctx": 8_192, "price": "free"]).dot(.muted).tone(.muted)
+          .disabled(reason: "ollama is not running"),
+      ],
+      selection: "sonnet"
+    )
+    .size(.md).layout(.rows).preview(.none).title("Model").subtitle(
+      "Used for this session"
+    )
+    .icon("model").query("cl").cursor(2).placeholder("Filter models…").noun("models")
+    .focus(.list).state(.ready).empty("No models yet").total(140)
+    .order([
+      .group("anthropic", label: "Anthropic", count: 3), "sonnet", "opus", "haiku",
+      .group("local", label: "Local", count: 1), "local-llama",
+    ])
+    .current(["opus"]).hits(["sonnet": [PickerHit(0, 2)], "opus": [PickerHit(0, 2)]])
+    .columns([
+      PickerColumn(id: "ctx", head: "Context", format: .num),
+      PickerColumn(id: "price", head: "$/M", format: .price, priority: 50, min: 6),
+    ])
+    .actions([
+      PickerAction("Cancel", id: "close").keyboardShortcut(["esc"]),
+      PickerAction("Use", id: "use").keyboardShortcut(["enter"]).primary(),
+    ])
+    .id("models")
+  }
+
+  /// The sessions picker of the `picker sessions` screen, its preview `preview`.
+  static func sessionsPicker(
+    focus: TernSDK.PickerFocus, preview: String
+  ) -> Picker<SampleAction> {
+    Picker(
+      items: [
+        PickerItem("Release review", id: "s-1").detail("acme-api · 14 turns").icon("jobs")
+          .facts(["turns": 14, "age": 754_000]),
+        PickerItem("fix-login", id: "s-2").detail("acme-web").icon("git-branch")
+          .hits([PickerHit(0, 3)]).facts(["turns": 6, "age": 320_000]),
+        PickerItem("retry-queue", id: "s-3").detail("acme-worker").icon("list")
+          .tone(.warning).facts(["turns": 31, "age": 5_400_000])
+          .badges([
+            Chip("slow", tone: .warning),
+            Chip("error", tone: .error, help: "Errors in the last hour"),
+            Chip("beta", tone: .info),
+            Chip("eu", tone: .muted, help: "Region eu-west-1"),
+          ]),
+        PickerItem("docs/preview", id: "s-4").mono().detail("acme-docs")
+          .disabled(reason: "Preview is still building")
+          .facts(["turns": 2, "age": 90_000]),
+        PickerItem("scratch", id: "s-5").detail("no repo").role("session")
+          .help("Local only")
+          .chips([PickerChip("local").on(), PickerChip("auto").auto().dot(.accent)]),
+      ],
+      selection: "s-2"
+    ) {
+      Text(preview).id("pv")
+    }
+    .size(.lg).layout(.rows).preview(.side).query("").placeholder("Search sessions…")
+    .noun("sessions").focus(focus).total(140)
+    .scopes([
+      PickerScope("Today", id: "today").group("Time").count(4),
+      PickerScope("This week", id: "week").group("Time").count(12).dot(.accent),
+      PickerScope("Mine", id: "mine").group("Owner")
+        .mark(PickerMark("Ada", seed: "Ada")),
+      PickerScope("Team", id: "team").group("Owner").icon("folder")
+        .disabled(reason: "Needs a team plan"),
+      PickerScope("Archived", id: "archive").icon("history"),
+    ])
+    .scope("week")
+    .tabs([
+      PickerTab("Recent", id: "recent", count: 12), PickerTab("Starred", id: "starred"),
+      PickerTab("Failed", id: "failed", count: 2),
+      PickerTab("All", id: "all", count: 140),
+      PickerTab("Archive", id: "archive"),
+    ])
+    .tab("recent")
+    .strip(
+      PickerStrip(
+        label: "Filters",
+        items: [
+          PickerStripItem("Errors", id: "errors").on().dot(.error),
+          PickerStripItem("Slow", id: "slow").dot(.warning),
+        ], selection: "slow")
+    )
+    .columns([
+      PickerColumn(id: "turns", head: "Turns", format: .num, priority: 90),
+      PickerColumn(id: "age", head: "Age", format: .elapsed, priority: 40),
+    ])
+    .id("sessions")
   }
 }
