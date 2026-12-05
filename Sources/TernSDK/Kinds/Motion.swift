@@ -149,7 +149,7 @@ public struct ProgressView<Action>: Element {
 
   /// A bar `value` of the way full (`value`, clamped to 0-1 and rounded to a whole
   /// percent), indeterminate when it is nil, with `label` after it in tabular figures.
-  public init(_ value: Double?, label: (any SpansConvertible)? = nil) {
+  public init(_ value: Double? = nil, label: (any SpansConvertible)? = nil) {
     anyElement = AnyElement(kind: "progress")
     anyElement.set("value", value)
     anyElement.set("label", label?.spans)

@@ -166,7 +166,8 @@ public struct MeterStyle: NamedValue, PropValue {
   }
 }
 
-/// A `meter`'s size (`size`). Any other name reads as ``sm``.
+/// A `meter`'s or `chart`'s size (`size`). Any other name reads as ``sm`` on a meter and
+/// ``md`` on a chart.
 public struct MeterSize: NamedValue, PropValue {
   /// The small size, the default.
   public static let sm = Self(rawValue: "sm")
@@ -212,24 +213,6 @@ public struct MeterMark: Hashable, PropValue, Sendable {
     self.tone = tone
     self.title = title
     self.icon = icon
-  }
-}
-
-/// A `chart`'s size (`size`). Any other name draws ``md``.
-public struct ChartSize: NamedValue, PropValue {
-  /// The small size.
-  public static let sm = Self(rawValue: "sm")
-  /// The medium size, the default.
-  public static let md = Self(rawValue: "md")
-  /// The large size.
-  public static let lg = Self(rawValue: "lg")
-
-  /// The name.
-  public let rawValue: String
-
-  /// The size named `rawValue`.
-  public init(rawValue: String) {
-    self.rawValue = rawValue
   }
 }
 
@@ -308,7 +291,7 @@ public struct ChartBar: Hashable, PropValue, Sendable {
 /// One point of a `line` or `area` chart (`series`), or of one series' `values`. A point
 /// written as a number alone, `182` or `nil` for a gap, goes out as that number or `null`;
 /// one with a label or a title goes out as an object.
-public struct ChartPoint: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
+public struct ChartValue: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
   ExpressibleByNilLiteral, Hashable, PropValue, Sendable
 {
   /// The point's value; none is a gap, where the line breaks.
@@ -355,22 +338,21 @@ public struct ChartPoint: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral
 /// One of several series of a `line` or `area` chart (`series`).
 public struct ChartSeries: Hashable, PropValue, Sendable {
   /// Its legend chip and its part of the tooltip.
-  let label: String
+  let label: String?
   /// Its color.
   let token: SpanToken?
   /// Its points, sharing x positions by index with the other series'.
-  let values: [ChartPoint]
+  let values: [ChartValue]
 
   var json: JSONValue {
-    var fields: [String: JSONValue] = [
-      "label": .string(label), "values": values.json,
-    ]
+    var fields: [String: JSONValue] = ["values": values.json]
+    fields["label"] = label.map(JSONValue.string)
     fields["token"] = token?.json
     return .object(fields)
   }
 
-  /// A series named `label`, drawn in `token`, of `values`.
-  public init(_ label: String, token: SpanToken? = nil, values: [ChartPoint]) {
+  /// A series named `label` (none by default), drawn in `token`, of `values`.
+  public init(_ label: String? = nil, token: SpanToken? = nil, values: [ChartValue]) {
     self.label = label
     self.token = token
     self.values = values

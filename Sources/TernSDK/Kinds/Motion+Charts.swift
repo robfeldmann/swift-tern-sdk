@@ -16,10 +16,13 @@ public struct Meter<Action>: Element {
 
   /// A meter of stacked `parts` (`parts`), left to right, clockwise on a ring. Each is
   /// clamped so they never sum past 1; a part that would overflow is cut and later parts
-  /// get 0. The common `help(_:)` gives the tooltip, else it is the parts' summary.
-  public init(parts: [MeterPart]) {
+  /// get 0. The common `help(_:)` gives the tooltip, else it is the parts' summary. The
+  /// `value` (`value`) is not drawn while there are parts; it is the level the
+  /// ``thresholds(_:)`` read.
+  public init(parts: [MeterPart], value: Double? = nil) {
     anyElement = AnyElement(kind: "meter")
     anyElement.set("parts", parts)
+    anyElement.set("value", value)
   }
 
   /// This meter drawn as `style` (`style`): a ``MeterStyle/bar`` by default. Tern never
@@ -101,26 +104,26 @@ public struct Chart<Action>: Element {
 
   /// A line of one series over time (`series`), over a soft area of its color, with its
   /// last value beside the plot; a gap breaks the line.
-  public init(line points: [ChartPoint]) {
+  public init(line points: [ChartValue]) {
     self.init(kind: "line")
     anyElement.set("series", points)
   }
 
   /// Several lines over the same time and value domain (`series`), with legend chips
   /// above and no last value.
-  public init(line series: [ChartSeries]) {
+  public init(lines series: [ChartSeries]) {
     self.init(kind: "line")
     anyElement.set("series", series)
   }
 
-  /// Like a one-series `init(line:)` of points, with a fuller fill under the line.
-  public init(area points: [ChartPoint]) {
+  /// Like a one-series ``init(line:)`` of points, with a fuller fill under the line.
+  public init(area points: [ChartValue]) {
     self.init(kind: "area")
     anyElement.set("series", points)
   }
 
-  /// Like several lines of series, with a fuller fill under every series.
-  public init(area series: [ChartSeries]) {
+  /// Like ``init(lines:)`` of several series, with a fuller fill under every series.
+  public init(areas series: [ChartSeries]) {
     self.init(kind: "area")
     anyElement.set("series", series)
   }
@@ -133,9 +136,9 @@ public struct Chart<Action>: Element {
     anyElement.set("series", segments)
   }
 
-  /// This chart at `size` (`size`): ``ChartSize/md`` by default. A spark is always one
+  /// This chart at `size` (`size`): ``MeterSize/md`` by default. A spark is always one
   /// line.
-  public func size(_ size: ChartSize) -> Self {
+  public func size(_ size: MeterSize) -> Self {
     setting("size", size)
   }
 

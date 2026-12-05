@@ -1,3 +1,4 @@
+import TernCore
 import TernSDK
 import TernWire
 import Testing
@@ -128,20 +129,13 @@ struct MotionPageTests {
       Elapsed(age: 3_725_000).format(.short).id("short")
       Elapsed().id("idle")
     }
-    page.expect(node: "main.elapsed.build", screen: "elapsed", state: 1) {
+    page.expect(screen: "elapsed", state: 1) {
       Elapsed(stopped: 13_800).id("build")
-    }
-    let rest: [(String, Elapsed<SampleAction>)] = [
-      ("tests", Elapsed(stopped: 18_400)),
-      ("retry", Elapsed(age: -30_000).format(.clock)),
-      ("long", Elapsed(age: 3_725_000).format(.clock)),
-      ("short", Elapsed(age: 3_725_000).format(.short)),
-      ("idle", Elapsed()),
-    ]
-    for (key, element) in rest {
-      page.expect(node: "main.elapsed.\(key)", screen: "elapsed", state: 1) {
-        element.id(key)
-      }
+      Elapsed(stopped: 18_400).id("tests")
+      Elapsed(age: -30_000).format(.clock).id("retry")
+      Elapsed(age: 3_725_000).format(.clock).id("long")
+      Elapsed(age: 3_725_000).format(.short).id("short")
+      Elapsed().id("idle")
     }
   }
 
@@ -327,8 +321,8 @@ struct MotionPageTests {
         .summary("response time, last 7 days").id("latency")
       Chart(
         line: [
-          ChartPoint(58, label: "00h", title: "Midnight"), ChartPoint(61, label: "06h"),
-          ChartPoint(66, label: "12h", title: "Noon peak"), ChartPoint(nil, label: "18h"),
+          ChartValue(58, label: "00h", title: "Midnight"), ChartValue(61, label: "06h"),
+          ChartValue(66, label: "12h", title: "Noon peak"), ChartValue(nil, label: "18h"),
         ]
       )
       .size(.sm).token("pending").unit("req/s").last([TextSpan("now", .strong)]).id("req")
@@ -352,12 +346,12 @@ struct MotionPageTests {
   @Test func `chart series`() {
     page.expect(screen: "chart series") {
       Chart(
-        line: [
+        lines: [
           ChartSeries("p50", values: [12, 14, 13, 15, 12, 11, 13]),
           ChartSeries(
             "p95", token: "pending",
             values: [
-              45, 48, nil, 52, 44, 40, ChartPoint(61, title: "deploy spike"),
+              45, 48, nil, 52, 44, 40, ChartValue(61, title: "deploy spike"),
             ]),
           ChartSeries("p99", token: .warning, values: [80, 85, 90, 88, 79, 75, 82]),
         ]
@@ -365,7 +359,7 @@ struct MotionPageTests {
       .size(.lg).unit("ms").labels(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
       .id("pctl")
       Chart(
-        area: [
+        areas: [
           ChartSeries("read", token: .info, values: [12, 30, 22, 18]),
           ChartSeries("write", token: .success, values: [4, 9, 14, 6]),
         ]
@@ -431,5 +425,40 @@ struct MotionPageTests {
     page.expect(screen: "effort change", state: 2) {
       Effort(.off).id("level")
     }
+  }
+
+  /// The props of `element` as a page renders it.
+  private func props(of element: some Element<SampleAction>) throws -> [String: JSONValue]
+  {
+    let page = Page(main: element)
+    let node = try #require(try ReconciledDocument(page.render().regions).regions.main)
+    return node.props
+  }
+
+  @Test func `an empty chart compiles in every line and area form`() throws {
+    let line: Chart<SampleAction> = Chart(line: [])
+    let area: Chart<SampleAction> = Chart(area: [])
+    let lines: Chart<SampleAction> = Chart(lines: [])
+    let areas: Chart<SampleAction> = Chart(areas: [])
+    for chart in [line, area, lines, areas] {
+      #expect(try props(of: chart)["series"] == .array([]))
+    }
+  }
+
+  @Test func `a meter of parts keeps its value for the thresholds`() throws {
+    let meter: Meter<SampleAction> = Meter(
+      parts: [MeterPart(0.5), MeterPart(0.3)], value: 0.8)
+    let props = try props(of: meter)
+    #expect(props["value"] == .number(0.8))
+    #expect(props["parts"] != nil)
+  }
+
+  @Test func `a bare progress is indeterminate and a bare series has no label`() throws {
+    let bar: ProgressView<SampleAction> = ProgressView()
+    #expect(try props(of: bar)["value"] == nil)
+    let chart: Chart<SampleAction> = Chart(lines: [ChartSeries(values: [1])])
+    #expect(
+      try props(of: chart)["series"]
+        == .array([.object(["values": .array([.number(1)])])]))
   }
 }
