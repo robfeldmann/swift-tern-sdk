@@ -60,10 +60,15 @@ trap 'exit 143' TERM HUP
 mkdir -p "$work"
 swift --version 2>&1 | head -n 1
 
-# `Package.resolved` is ignored by Git and differs between Xcodes, and xcodebuild here
-# builds only with the versions a resolved file holds, so it is made before xcodebuild
-# reads it.
+# `Package.resolved` is ignored by Git and differs between Xcodes (Xcode 27 pins
+# swift-issue-reporting where Xcode 26.6 pins xctest-dynamic-overlay, and `mise run
+# test-swift-6.4` writes the first), and xcodebuild stops on a resolved file that is out
+# of date for it ("an out-of-date resolved file was detected"). `swift package resolve`
+# leaves an existing file as it is, so the file is deleted and made again with this
+# Xcode's own resolution before xcodebuild reads it; the next run of another Xcode
+# makes it again.
 say "resolving the packages"
+rm -f Package.resolved
 swift package resolve >"$work/resolve.log" 2>&1 || {
   tail -n 20 "$work/resolve.log" >&2
   exit 1
@@ -80,13 +85,17 @@ xcodebuild build-for-testing -scheme swift-tern-sdk-Package \
 }
 say "built in $((SECONDS - started)) s"
 
-# The newest iOS runtime that is not newer than the simulator SDK, with the newest
-# numbered iPhone it offers (an iPhone 17).
+# The newest iOS runtime that is not newer than the simulator SDK and not older than the
+# iOS the manifest declares (the minimum that scripts/build-ios.sh builds at), with the
+# newest numbered iPhone it offers (an iPhone 17).
+minimum="26.0"
 sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-choice="$(xcrun simctl list runtimes --json | jq -r --arg sdk "$sdk_version" '
+choice="$(xcrun simctl list runtimes --json | jq -r --arg sdk "$sdk_version" --arg min "$minimum" '
   def version: split(".") | map(tonumber);
   [ .runtimes[]
-    | select(.platform == "iOS" and .isAvailable and (.version | version) <= ($sdk | version))
+    | select(.platform == "iOS" and .isAvailable
+        and (.version | version) <= ($sdk | version)
+        and (.version | version) >= ($min | version))
     | . as $runtime
     | [ .supportedDeviceTypes[] | select(.name | test("^iPhone [0-9]+$")) ] as $phones
     | select($phones | length > 0)
@@ -96,7 +105,7 @@ choice="$(xcrun simctl list runtimes --json | jq -r --arg sdk "$sdk_version" '
   | if . == null then empty
     else [.runtime, .version, .device.identifier, .device.name] | @tsv end')"
 if [[ -z "$choice" ]]; then
-  say "error: no iOS runtime that Xcode's iOS $sdk_version Simulator SDK can use is installed"
+  say "error: no iOS runtime from $minimum to Xcode's iOS $sdk_version Simulator SDK is installed"
   exit 1
 fi
 IFS=$'\t' read -r runtime runtime_version device_type device_name <<<"$choice"
@@ -137,13 +146,15 @@ for bundle in "${bundles[@]}"; do
   bundle_status=0
   wait "$child" 2>/dev/null || bundle_status=$?
   child=
-  grep -E '^✘ Test .* (failed|recorded an issue)' "$log" | head -n 40 >&2 || true
-  grep -E 'Test run with' "$log" >&2 || true
+  grep -E '^✘ Test .* (failed|recorded an issue)' "$log" | grep -v 'Test run with' |
+    head -n 40 >&2 || true
+  grep -E '^(✔|✘) Test run with' "$log" >&2 || true
   if [[ "$timed_out" == true ]]; then
     say "$bundle: no end after $limit s; the log is $log"
     status=1
   elif [[ "$bundle_status" -ne 0 ]] || ! grep -qE 'Test run with [0-9]+ tests? .* passed' "$log"; then
-    say "$bundle: failed (exit $bundle_status); the log is $log"
+    say "$bundle: failed (exit $bundle_status); the end of the log, which is $log:"
+    tail -n 30 "$log" >&2
     status=1
   else
     say "$bundle: passed in $((SECONDS - started)) s"
