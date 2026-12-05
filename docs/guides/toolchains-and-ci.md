@@ -9,11 +9,12 @@ The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
 
 ## On this machine
 
-| Task                      | Toolchain                           | Build folder        |
-| ------------------------- | ----------------------------------- | ------------------- |
-| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor) | `.build/`           |
-| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4               | `.build/swift-6.4/` |
-| `mise run check`          | the oracles, both, then every check | both                |
+| Task                      | Toolchain                                          | Build folder                                  |
+| ------------------------- | -------------------------------------------------- | --------------------------------------------- |
+| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                | `.build/`                                     |
+| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                              | `.build/swift-6.4/`                           |
+| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                | `.build/ios-device/`, `.build/ios-simulator/` |
+| `mise run check`          | the oracles, both, the iOS build, then every check | all                                           |
 
 `mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
 
@@ -37,8 +38,11 @@ No fixture holds a real program's chunked message: the elements recordings are s
 | `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3 |
 | `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` for x86_64 and aarch64 musl, no test                                                          |
 | `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` for WASI, no test                                                                                     |
+| `iOS`              | `scripts/build-ios.sh`: `TernWire` and `TernCore` for an iOS device and the iOS Simulator, on macOS with Xcode 26.6, no test              |
 
 `scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
+
+`scripts/build-ios.sh` builds with `swift build --triple arm64-apple-ios26.0` (and `arm64-apple-ios26.0-simulator`) against the SDK that `xcrun` names, in a scratch folder for each, so it needs no signing identity and no simulator runtime. The macOS 26 runner image holds the iOS 26.5 SDKs and Simulator SDKs of Xcode 26.6 ([the image's software list](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)). `mise run build-ios` runs the script on a Mac and does nothing elsewhere, so `mise run check` still passes in the Linux guest. `Examples/core-example` is not built for iOS: it starts `stty` through `Process`, which iOS lacks.
 
 The jobs that use Swift 6.3.3 on Linux name `ubuntu-24.04`: the build of it that `SwiftyLab/setup-swift` installs is swift.org's for Ubuntu 24.04, and it does not start on Ubuntu 26.04, which has no `libxml2.so.2`. The jobs that use Swift 6.4.3 run on `ubuntu-latest`. Each leg of `test` reports on its own, so one system's failure never cancels another's run.
 
@@ -53,10 +57,10 @@ A suite's `.timeLimit` counts a test's wait behind the other tests as well as it
 | macOS    | The tests pass with Swift 6.3.3 and with Swift 6.4.2                                                                                             | The tests pass with Xcode 26.6 (Swift 6.3.3) and with Xcode 27.2 (Swift 6.4.2)                                                 |
 | Linux    | In the Lima guest (aarch64), the tests pass with Swift 6.3.3 and with Swift 6.4.3, and the static Linux SDK build and the WebAssembly build pass | On x86-64, the tests pass with Swift 6.3.3 and with Swift 6.4.3, and the static Linux SDK build and the WebAssembly build pass |
 | Windows  | In the UTM guest (ARM64), the tests pass with Swift 6.3.3                                                                                        | On x86-64, the tests pass with Swift 6.3.3                                                                                     |
-| iOS      | Nothing                                                                                                                                          | Nothing: no job builds for iOS, though the package declares iOS 26                                                             |
+| iOS      | `TernWire` and `TernCore` build for an iOS device and for the iOS Simulator, with Xcode 26.6                                                     | The `iOS` job builds them the same way                                                                                         |
 
 ## What nothing proves
 
-- iOS: nothing builds the package for it.
+- iOS: no test runs there. Three tests use exit tests (`#expect(processExitsWith:)` in `JSONValueTests`, `ReconcilerDepthTests` and `ProgramSessionDepthTests`), which iOS does not offer, so the test targets do not compile for it; the builds prove that the library targets compile.
 - The static Linux SDK and WebAssembly builds run no test: they prove that `TernWire` compiles.
 - Swift 6.4 on Windows: the guest and the runner both use the floor's Swift 6.3.3.

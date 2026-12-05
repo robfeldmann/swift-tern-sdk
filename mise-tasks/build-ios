@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Build TernWire and TernCore for an iOS device and for the iOS Simulator, with no test run (on a Mac only; elsewhere it says so and does nothing)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "Building for iOS needs a Mac with Xcode; skipping."
+  exit 0
+fi
+scripts/build-ios.sh
