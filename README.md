@@ -2,9 +2,12 @@
 
 A Swift package for the program's half of the Tern Surface Protocol (TSP), the protocol that lets a program describe its interface to a terminal as data, so a terminal can draw it natively.
 
-This package is unofficial and unfinished, and it is not affiliated with Stencil, who make Tern and the protocol. Stencil's own SDKs are the reference for what a program's half does; the protocol's reference is <https://docs.stencil.so/tern/protocol/>.
+> [!IMPORTANT]
+> This package is unofficial and unfinished, and it is not affiliated with Stencil, who make Tern and the protocol.
+>
+> Tern and Stencil are names of Stencil Labs, Inc., used here only to say what this package works with; no logo of theirs appears here, and Stencil has not reviewed or endorsed this package.
 
-Tern and Stencil are names of Stencil Labs, Inc., used here only to say what this package works with; no logo of theirs appears here, and Stencil has not reviewed or endorsed this package.
+Stencil's own SDKs are the reference for what a program's half does; the protocol's reference is <https://docs.stencil.so/tern/protocol/>.
 
 ## Modules
 
