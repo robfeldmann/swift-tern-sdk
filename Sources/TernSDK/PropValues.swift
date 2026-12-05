@@ -33,7 +33,8 @@ extension Array: PropValue where Element: PropValue {
 /// A prop whose values are names: the props of this kind name a value the reference
 /// lists with a static member, and any other name with a string literal, which the
 /// terminal reads as its default.
-public protocol NamedValue: ExpressibleByStringLiteral, RawRepresentable, Sendable
+public protocol NamedValue: ExpressibleByStringLiteral, Hashable, RawRepresentable,
+  Sendable
 where RawValue == String, StringLiteralType == String {
   /// The value named `rawValue`.
   init(rawValue: String)
@@ -253,7 +254,7 @@ public struct Act: NamedValue {
 }
 
 /// A flex basis (`basis`).
-public enum Basis: PropValue, Sendable {
+public enum Basis: Hashable, PropValue, Sendable {
   /// The node's own size, without shrinking.
   case content
   /// This fraction of the parent (`0.5` is half).
@@ -268,7 +269,7 @@ public enum Basis: PropValue, Sendable {
 }
 
 /// A size bound (`min.w`, `max.h`): never in pixels, so a view scales with the font.
-public enum Extent: PropValue, Sendable {
+public enum Extent: Hashable, PropValue, Sendable {
   /// This many character cells (`"44ch"`).
   case characters(Int)
   /// This fraction of the parent (`0.5` is half).
@@ -286,36 +287,50 @@ public enum Extent: PropValue, Sendable {
 }
 
 /// A row of a node's right-click menu (`actions.menu`), which runs an act.
-public struct MenuItem: ExpressibleByStringLiteral, Sendable {
+public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
   /// A line between groups of rows.
-  public static let separator = Self(act: nil, json: .string("-"))
+  public static let separator = Self(act: nil, label: nil, icon: nil)
 
-  /// The act the row runs, if any.
+  /// The act the row runs, or nil for a separator.
   let act: Act?
+  /// Its label, or nil when it is labeled with its act.
+  let label: String?
+  /// The icon that leads it.
+  let icon: IconName?
+
   /// The row, as the wire carries it.
-  let json: JSONValue
+  var json: JSONValue {
+    guard let act else {
+      return .string("-")
+    }
+    guard let label else {
+      return .string(act.rawValue)
+    }
+    var row: [String: JSONValue] = ["id": .string(act.rawValue), "label": .string(label)]
+    row["icon"] = icon?.json
+    return .object(row)
+  }
 
   /// A row labeled with its act.
   public init(stringLiteral value: String) {
-    self.init(act: Act(rawValue: value), json: .string(value))
+    self.init(act: Act(rawValue: value), label: nil, icon: nil)
   }
 
   /// A row labeled `label` that runs `act`, led by `icon`.
   public init(_ act: Act, label: String, icon: IconName? = nil) {
-    var row: [String: JSONValue] = ["id": .string(act.rawValue), "label": .string(label)]
-    row["icon"] = icon?.json
-    self.init(act: act, json: .object(row))
+    self.init(act: act, label: label, icon: icon)
   }
 
-  /// The row `json`, running `act`.
-  private init(act: Act?, json: JSONValue) {
+  /// The row running `act`, labeled `label` and led by `icon`.
+  private init(act: Act?, label: String?, icon: IconName?) {
     self.act = act
-    self.json = json
+    self.label = label
+    self.icon = icon
   }
 }
 
 /// A tab of a `tabs` (`items`).
-public struct Tab: Sendable {
+public struct Tab: Hashable, Sendable {
   /// The tab's id, which a `select` event names.
   let id: String
   /// Its label.
