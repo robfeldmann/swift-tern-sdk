@@ -7,13 +7,19 @@ carries a marker as its trailing comment:
 
     Button("Refresh", action: .cacnel)  // error: type 'AppAction' has no member 'cacnel'
 
-The check builds each source against the SDK, with the settings the package gives the
-`TernSDK` target (read from `swift package dump-package`), and fails when a source that holds
-a marker builds, when an error is on a line with no marker, when a marked line has no error,
-or when a marked line's errors lack the marker's text. The text is looked for in the error's
-message and in the notes the compiler attaches to it. A source with no marker is a control,
-which must build. A source may carry any number of markers, one to a line, and the comments
-above its code say what it guards. Adding a case is adding a file; a case's name is its file's.
+The check builds each source against the SDK as a client's package would: in Swift 6 mode, as
+a library file (`-parse-as-library`, so top-level code is an error), for the lowest macOS the
+package supports (read from `swift package dump-package`). It does not give a source the
+settings of the `TernSDK` target (strict memory safety, warnings as errors, the upcoming
+features): a client does not get them, and a mistake that only they report is not one it would
+see. It fails when a source that holds a marker builds, when an error is on a line with no
+marker or has no file and line (a crash is one), when a marked line has no error, or when a
+marked line's errors lack the marker's text. The text is looked for in the error's message and
+in the notes the compiler attaches to it. A source with no marker is a control, which must
+build. A source may carry any number of markers, one to a line, and the comments above its code
+say what it guards. A `// error:` inside a string literal is not a marker (a multi-line string
+literal is not tracked: do not write one in a case). Adding a case is adding a file; a case's
+name is its file's.
 
 The compiler is the `swiftc` on PATH, next to the `swift` that builds the SDK for it. Each run
 builds `TernSDK` first (a no-op after a build of the package), so the compiler that reads a
@@ -27,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -39,9 +46,11 @@ ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "Tests" / "BuildFailures"
 TARGET = "TernSDK"
 
-# A line's trailing `// error: <text>`; the comment is found after whitespace, so a URL in a
-# string is not one.
-MARKER = re.compile(r"(?:^|\s)//\s*error:(?P<text>.*)$")
+# The comment that is a marker: `// error: <text>`, found by `comment_start` in a line.
+MARKER = re.compile(r"^//\s*error:(?P<text>.*)$")
+# What a compiler prints for an error that has no place in a file: the driver's, such as
+# `error: compile command failed due to signal 11`.
+LOCATIONLESS = re.compile(r"^error: .+$")
 DIAGNOSTIC = re.compile(
     r"^(?P<file>.+?):(?P<line>\d+):(?P<column>\d+): "
     r"(?P<severity>error|warning|note|remark): (?P<message>.*)$"
@@ -53,7 +62,7 @@ class CaseError(Exception):
 
 
 class ToolchainError(Exception):
-    """The SDK did not build, or the manifest asks for what this script cannot repeat."""
+    """The SDK did not build, or the manifest does not name what a client's flags come from."""
 
 
 @dataclass(frozen=True)
@@ -113,16 +122,37 @@ class Compilation:
     def diagnostics(self) -> list[Diagnostic]:
         return parse_diagnostics(self.output)
 
+    @property
+    def locationless_errors(self) -> list[str]:
+        return [line for line in self.output.splitlines() if LOCATIONLESS.match(line)]
+
+
+def comment_start(line: str) -> int | None:
+    """Where the line's comment begins: the first `//` that is not inside a string literal."""
+    in_string = False
+    index = 0
+    while index < len(line):
+        character = line[index]
+        if in_string and character == "\\":
+            index += 1
+        elif character == '"':
+            in_string = not in_string
+        elif not in_string and line.startswith("//", index):
+            return index
+        index += 1
+    return None
+
 
 def parse_case(path: Path) -> Case:
     """Reads the markers of `path`; the case's name is the file's."""
     expectations = []
     for number, line in enumerate(path.read_text().splitlines(), start=1):
-        marker = MARKER.search(line)
+        start = comment_start(line)
+        marker = None if start is None else MARKER.match(line[start:])
         if marker is None:
             continue
         text = marker.group("text").strip()
-        if not line[: marker.start()].strip():
+        if not line[:start].strip():
             raise CaseError(
                 f"{path.name}:{number}: a marker stands on a line of its own; it is the "
                 "trailing comment of the line that must fail"
@@ -176,7 +206,8 @@ def problems(case: Case, compilation: Compilation) -> list[str]:
             f"it built, and line {expectation.line} must fail with `{expectation.text}`"
             for expectation in case.expectations
         ]
-    if not errors:
+    stray = compilation.locationless_errors
+    if not errors and not stray:
         return ["the compiler failed without giving an error"]
     found: list[str] = []
     marked = {expectation.line for expectation in case.expectations}
@@ -199,6 +230,7 @@ def problems(case: Case, compilation: Compilation) -> list[str]:
     for error in errors:
         if not is_in(error, case):
             found.append(f"an error outside the case, in {error.file}:{error.line}")
+    found.extend(f"an error outside the case, with no file and line: {line}" for line in stray)
     return found
 
 
@@ -217,6 +249,7 @@ def describe(case: Case, compilation: Compilation, found: list[str], root: Path)
     lines.extend(f"  problem: {problem}" for problem in found)
     diagnostics = compilation.diagnostics
     lines.append(f"  the compiler gave (exit {compilation.exit_code}):")
+    lines.extend(f"    {line}" for line in compilation.locationless_errors)
     if not diagnostics:
         lines.append("    no diagnostic")
         raw = compilation.output.strip()
@@ -234,41 +267,23 @@ def describe(case: Case, compilation: Compilation, found: list[str], root: Path)
     return "\n".join(lines)
 
 
-def compiler_flags(manifest: dict[str, object]) -> list[str]:
-    """The flags SwiftPM gives `TernSDK`'s sources, from the manifest `dump-package` prints.
+def compiler_flags(manifest: dict[str, object], system: str, machine: str) -> list[str]:
+    """The flags a client package's compile of a source gets, as `swift build -v` shows them:
+    Swift 6 mode, a library file, and on a Mac the target of the package's lowest macOS.
 
-    A setting this cannot translate is an error rather than a flag left out, since a case
-    built with other settings would prove something about another package.
+    It gives none of `TernSDK`'s own settings. Swift 6 mode is stated here rather than read
+    from the manifest, where `swiftLanguageModes` may be left out and a client's tools version
+    decides its mode.
     """
-    targets = manifest["targets"]
-    assert isinstance(targets, list)
-    target = next((entry for entry in targets if entry["name"] == TARGET), None)
-    if target is None:
-        raise ToolchainError(f"the manifest has no target {TARGET}")
-    flat: list[str] = []
-    versions = manifest.get("swiftLanguageVersions") or []
-    assert isinstance(versions, list)
-    if len(versions) > 1:
-        raise ToolchainError(f"the manifest names more than one language mode: {versions}")
-    for version in versions:
-        flat.extend(["-swift-version", str(version)])
-    for setting in target["settings"]:
-        ((kind, arguments),) = setting["kind"].items()
-        if setting["tool"] != "swift" or setting.get("condition"):
-            raise ToolchainError(f"cannot repeat the setting {json.dumps(setting)}")
-        if kind == "strictMemorySafety":
-            flat.append("-strict-memory-safety")
-        elif kind == "treatAllWarnings" and arguments["_0"] == "error":
-            flat.append("-warnings-as-errors")
-        elif kind == "enableUpcomingFeature":
-            flat.extend(["-enable-upcoming-feature", arguments["_0"]])
-        elif kind == "enableExperimentalFeature":
-            flat.extend(["-enable-experimental-feature", arguments["_0"]])
-        elif kind == "unsafeFlags":
-            flat.extend(arguments["_0"])
-        else:
-            raise ToolchainError(f"cannot repeat the setting {json.dumps(setting)}")
-    return flat
+    flags = ["-swift-version", "6", "-parse-as-library"]
+    if system == "Darwin":
+        platforms = manifest.get("platforms") or []
+        assert isinstance(platforms, list)
+        macos = next((entry for entry in platforms if entry["platformName"] == "macos"), None)
+        if macos is None:
+            raise ToolchainError("the manifest names no macOS platform to take a target from")
+        flags.extend(["-target", f"{machine}-apple-macosx{macos['version']}"])
+    return flags
 
 
 def swift(root: Path, scratch: str | None, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -293,7 +308,7 @@ def prepare(root: Path, scratch: str | None) -> tuple[list[str], list[str]]:
     manifest = swift(root, scratch, "package", "dump-package")
     if manifest.returncode != 0:
         raise ToolchainError(f"swift package dump-package failed:\n{manifest.stderr}")
-    flags = compiler_flags(json.loads(manifest.stdout))
+    flags = compiler_flags(json.loads(manifest.stdout), platform.system(), platform.machine())
     return flags, [argument for path in paths for argument in ("-I", path)]
 
 

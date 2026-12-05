@@ -5,7 +5,7 @@ Each way a case can fail is shown by one change to a case that passes: a case th
 and builds, an error on another line, an error without the marker's words, a control that does
 not build, an error on a line with no marker. A stand-in `swift` and `swiftc` on PATH, which
 print what the test says they print, show the whole run: the flags the compiler is given
-(read from the manifest), the scratch path the SDK is built with, and the exit status. Nothing
+(a client's, from the manifest's platforms), the scratch path the SDK is built with, and the exit status. Nothing
 here builds the package or reads Tests/BuildFailures/; `mise run test-scripts` runs it.
 """
 
@@ -29,7 +29,10 @@ bf = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bf)
 
 MANIFEST = {
-    "swiftLanguageVersions": ["6"],
+    "platforms": [
+        {"platformName": "ios", "version": "26.0", "options": []},
+        {"platformName": "macos", "version": "26.0", "options": []},
+    ],
     "targets": [
         {
             "name": "TernWire",
@@ -135,6 +138,20 @@ class ParseCaseTests(unittest.TestCase):
     def test_a_url_in_a_string_is_no_marker(self) -> None:
         self.assertEqual(self.parse('let url = "https://example.test/error:"\n').expectations, ())
 
+    def test_a_marker_inside_a_string_literal_is_no_marker(self) -> None:
+        for line in (
+            'let text = "see // error: here"\n',
+            'let text = "a \\" // error: here"\n',
+        ):
+            self.assertEqual(self.parse(line).expectations, (), line)
+
+    def test_a_marker_after_a_string_literal_is_one(self) -> None:
+        case = self.parse('let text = "a // b"  // error: here\n')
+        self.assertEqual(case.expectations, (bf.Expectation(1, "here"),))
+
+    def test_a_comment_that_mentions_a_marker_is_no_marker(self) -> None:
+        self.assertEqual(self.parse("// A `// error: x` ends a line that must fail.\n").expectations, ())
+
 
 class ParseDiagnosticsTests(unittest.TestCase):
     def test_notes_belong_to_the_error_before_them(self) -> None:
@@ -206,6 +223,34 @@ class ProblemsTests(unittest.TestCase):
         found = bf.problems(self.case((7, "has no member")), compilation("crash\n"))
         self.assertEqual(found, ["the compiler failed without giving an error"])
 
+    def test_a_compiler_crash_after_the_expected_error_is_a_failure(self) -> None:
+        output = (
+            error(self.path, 7, "has no member")
+            + "Stack dump:\n0.\tProgram arguments: swiftc -c a.swift\n"
+            + "error: compile command failed due to signal 11 (use -v to see invocation)\n"
+        )
+        found = bf.problems(self.case((7, "has no member")), compilation(output, exit_code=254))
+        self.assertEqual(
+            found,
+            [
+                "an error outside the case, with no file and line: "
+                "error: compile command failed due to signal 11 (use -v to see invocation)"
+            ],
+        )
+
+    def test_a_crash_alone_is_a_failure_that_names_it(self) -> None:
+        output = "error: compile command failed due to signal 6 (use -v to see invocation)\n"
+        found = bf.problems(self.case((7, "has no member")), compilation(output, exit_code=254))
+        self.assertEqual(len(found), 2)
+        self.assertIn("line 7 must fail", found[0])
+        self.assertIn("signal 6", found[1])
+
+    def test_a_failure_prints_an_error_with_no_file_and_line(self) -> None:
+        case = self.case((7, "has no member"))
+        given = compilation("error: compile command failed due to signal 11\n", exit_code=254)
+        text = bf.describe(case, given, bf.problems(case, given), Path("/"))
+        self.assertIn("    error: compile command failed due to signal 11", text)
+
     def test_a_warning_is_not_an_error(self) -> None:
         output = error(self.path, 7, "has no member").replace("error", "warning")
         found = bf.problems(self.case((7, "has no member")), compilation(output + "boom: x\n", 1))
@@ -229,34 +274,34 @@ class ProblemsTests(unittest.TestCase):
 
 
 class CompilerFlagsTests(unittest.TestCase):
-    def test_the_flags_are_the_settings_of_the_sdk_target_alone(self) -> None:
+    def test_a_client_gets_swift_6_a_library_file_and_the_floor_of_the_package(self) -> None:
         self.assertEqual(
-            bf.compiler_flags(MANIFEST),
-            [
-                "-swift-version",
-                "6",
-                "-strict-memory-safety",
-                "-warnings-as-errors",
-                "-enable-upcoming-feature",
-                "ExistentialAny",
-                "-enable-upcoming-feature",
-                "MemberImportVisibility",
-            ],
+            bf.compiler_flags(MANIFEST, "Darwin", "arm64"),
+            ["-swift-version", "6", "-parse-as-library", "-target", "arm64-apple-macosx26.0"],
         )
 
-    def test_a_setting_that_cannot_be_repeated_is_refused(self) -> None:
+    def test_the_target_follows_the_machine_and_the_manifests_macos(self) -> None:
         manifest = json.loads(json.dumps(MANIFEST))
-        manifest["targets"][1]["settings"].append(
-            {"kind": {"defaultIsolation": {"_0": "MainActor"}}, "tool": "swift"}
-        )
-        with self.assertRaisesRegex(bf.ToolchainError, "cannot repeat the setting"):
-            bf.compiler_flags(manifest)
+        manifest["platforms"][1]["version"] = "15.4"
+        flags = bf.compiler_flags(manifest, "Darwin", "x86_64")
+        self.assertEqual(flags[-2:], ["-target", "x86_64-apple-macosx15.4"])
 
-    def test_a_setting_for_one_platform_is_refused(self) -> None:
-        manifest = json.loads(json.dumps(MANIFEST))
-        manifest["targets"][1]["settings"][0]["condition"] = {"platformNames": ["linux"]}
-        with self.assertRaisesRegex(bf.ToolchainError, "cannot repeat the setting"):
-            bf.compiler_flags(manifest)
+    def test_the_settings_of_the_sdk_target_are_not_given_to_a_case(self) -> None:
+        flags = bf.compiler_flags(MANIFEST, "Darwin", "arm64")
+        for setting in ("-strict-memory-safety", "-warnings-as-errors", "-enable-upcoming-feature"):
+            self.assertNotIn(setting, flags)
+
+    def test_swift_6_is_stated_when_the_manifest_names_no_language_mode(self) -> None:
+        self.assertNotIn("swiftLanguageVersions", MANIFEST)
+        self.assertEqual(bf.compiler_flags(MANIFEST, "Linux", "x86_64")[:2], ["-swift-version", "6"])
+
+    def test_there_is_no_target_off_a_mac(self) -> None:
+        self.assertNotIn("-target", bf.compiler_flags(MANIFEST, "Linux", "x86_64"))
+
+    def test_a_manifest_with_no_macos_platform_is_refused_on_a_mac(self) -> None:
+        manifest = {"platforms": [{"platformName": "ios", "version": "26.0"}]}
+        with self.assertRaisesRegex(bf.ToolchainError, "no macOS platform"):
+            bf.compiler_flags(manifest, "Darwin", "arm64")
 
 
 class RunTests(unittest.TestCase):
@@ -287,6 +332,10 @@ class RunTests(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, environment)
         patcher.start()
         self.addCleanup(patcher.stop)
+        for name, value in (("system", "Darwin"), ("machine", "arm64")):
+            fake = mock.patch.object(bf.platform, name, return_value=value)
+            fake.start()
+            self.addCleanup(fake.stop)
 
     def add(self, name: str, source: str, gives: str, exit_code: int) -> Path:
         path = case_file(self.cases, name, source)
@@ -304,7 +353,7 @@ class RunTests(unittest.TestCase):
         entries = [json.loads(line) for line in self.log.read_text().splitlines()]
         return [entry[1:] for entry in entries if entry[0] == tool]
 
-    def test_cases_that_hold_pass_and_the_compiler_gets_the_packages_flags(self) -> None:
+    def test_cases_that_hold_pass_and_the_compiler_gets_a_clients_flags(self) -> None:
         path = self.add("fails", "page(.cacnel)  // error: no member\n", "", 1)
         (self.outputs / "fails.txt").write_text(error(Path("{path}"), 1, "type has no member 'cacnel'"))
         self.add("control", "page(.cancel)\n", "", 0)
@@ -317,8 +366,8 @@ class RunTests(unittest.TestCase):
         self.assertEqual(flags[:2], ["-c", "-module-name"])
         for expected in (
             ["-swift-version", "6"],
-            ["-warnings-as-errors"],
-            ["-enable-upcoming-feature", "ExistentialAny"],
+            ["-parse-as-library"],
+            ["-target", "arm64-apple-macosx26.0"],
             ["-I", str(self.products)],
             ["-I", str(self.products / "Modules")],
         ):
@@ -328,6 +377,8 @@ class RunTests(unittest.TestCase):
                 (expected, flags),
             )
         self.assertEqual(flags[-1], str(path))
+        for absent in ("-warnings-as-errors", "-strict-memory-safety", "-enable-upcoming-feature"):
+            self.assertNotIn(absent, flags)
 
     def test_a_case_that_builds_though_it_must_fail_fails_the_run(self) -> None:
         self.add("builds", "page(.cancel)  // error: no member\n", "", 0)
