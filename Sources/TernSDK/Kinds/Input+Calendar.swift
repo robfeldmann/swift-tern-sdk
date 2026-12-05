@@ -1,90 +1,13 @@
 import TernWire
 
-/// What the day pickers, ``CalendarView`` and ``DateView``, share: a selection of a day or
-/// a range, the month shown, the days that can be picked, marks and a note. Days are
-/// written `"YYYY-MM-DD"` and months `"YYYY-MM"`.
-public protocol DayPicker: Element {}
-
-extension DayPicker {
-  /// This picker choosing a range of two days instead of one (`range`).
-  public func range(_ range: Bool = true) -> Self {
-    setting("range", range)
-  }
-
-  /// This picker showing `month`, `"YYYY-MM"` (`month`). The user's ‹ › step locally;
-  /// this wins.
-  public func month(_ month: String) -> Self {
-    setting("month", month)
-  }
-
-  /// This picker ringing `day` as today (`today`), else the system's local date.
-  public func today(_ day: String) -> Self {
-    setting("today", day)
-  }
-
-  /// This picker refusing days before `day` (`min`), which it dims.
-  public func earliest(_ day: String?) -> Self {
-    setting("min", day)
-  }
-
-  /// This picker refusing days after `day` (`max`), which it dims.
-  public func latest(_ day: String?) -> Self {
-    setting("max", day)
-  }
-
-  /// This picker's month grid starting its weeks on `day` (`weekStart`).
-  public func weekStart(_ day: WeekStart) -> Self {
-    setting("weekStart", day)
-  }
-
-  /// This picker with a dot on each of `marks` (`marks`).
-  public func marks(_ marks: [CalendarMark]) -> Self {
-    setting("marks", marks)
-  }
-
-  /// This picker with `cursor` as the day its keys are on, drawn with a focus ring
-  /// (`cursor`).
-  public func cursor(_ day: String) -> Self {
-    setting("cursor", day)
-  }
-
-  /// This picker with `note` as a muted line under its days (`note`): a count, a hint.
-  public func note(_ note: String) -> Self {
-    setting("note", note)
-  }
-
-  /// This picker sending what `action` makes of the selection the user picks (the
-  /// `change` event's `value`): a day, or a range's two ends, sorted.
-  public func onChange(_ action: @escaping (DaySelection) -> Action) -> Self {
-    answering(.change) { event in
-      guard case .change(let change) = event, let selection = DaySelection(change.value)
-      else {
-        return nil
-      }
-      return action(selection)
-    }
-  }
-
-  /// This picker sending what `action` makes of the month, `"YYYY-MM"`, the user stepped
-  /// to with ‹ › (`action` `month`'s `value`). Load that month's marks if you draw them.
-  public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
-    answering(act: "month") { event in
-      guard case .string(let month)? = event.value else {
-        return nil
-      }
-      return action(month)
-    }
-  }
-}
-
 /// A calendar to pick a day or a range from (`calendar`): a month grid, or presets beside
 /// a week strip. A pick sends a `change` event; the program sets `value` to apply it.
-public struct CalendarView<Action>: Element, DayPicker {
+public struct CalendarView<Action>: Element {
   /// This calendar, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
   /// A calendar whose selection is `selection` (`value`; none without).
-  public init(_ selection: DaySelection? = nil) {
+  public init(_ selection: CalendarValue? = nil) {
     anyElement = AnyElement(kind: "calendar")
     anyElement.set("value", selection)
   }
@@ -117,24 +40,95 @@ public struct CalendarView<Action>: Element, DayPicker {
       return action(id)
     }
   }
+  /// This calendar choosing a range of two days instead of one (`range`).
+  public func range(_ range: Bool = true) -> Self {
+    setting("range", range)
+  }
+
+  /// This calendar showing `month`, `"YYYY-MM"` (`month`). The user's ‹ › step locally;
+  /// this wins.
+  public func month(_ month: String) -> Self {
+    setting("month", month)
+  }
+
+  /// This calendar ringing `day` as today (`today`), else the system's local date.
+  public func today(_ day: String) -> Self {
+    setting("today", day)
+  }
+
+  /// This calendar refusing days before `day` (`min`), which it dims. The prop is the
+  /// days, not a size: ``Element/frame(minWidth:minHeight:maxWidth:maxHeight:)`` writes
+  /// the same `min` and `max` as sizes, so do not call it on a day picker.
+  public func earliest(_ day: String?) -> Self {
+    setting("min", day)
+  }
+
+  /// This calendar refusing days after `day` (`max`), which it dims.
+  public func latest(_ day: String?) -> Self {
+    setting("max", day)
+  }
+
+  /// This calendar's month grid starting its weeks on `day` (`weekStart`).
+  public func weekStart(_ day: CalendarWeekStart) -> Self {
+    setting("weekStart", day)
+  }
+
+  /// This calendar with a dot on each of `marks` (`marks`).
+  public func marks(_ marks: [CalendarMark]) -> Self {
+    setting("marks", marks)
+  }
+
+  /// This calendar with `cursor` as the day its keys are on, drawn with a focus ring
+  /// (`cursor`).
+  public func cursor(_ day: String) -> Self {
+    setting("cursor", day)
+  }
+
+  /// This calendar with `note` as a muted line under its days (`note`): a count, a hint.
+  public func note(_ note: String) -> Self {
+    setting("note", note)
+  }
+
+  /// This calendar sending what `action` makes of the selection the user picks (the
+  /// `change` event's `value`): a day, or a range's two ends, sorted.
+  public func onChange(_ action: @escaping (CalendarValue) -> Action) -> Self {
+    answering(.change) { event in
+      guard case .change(let change) = event, let selection = CalendarValue(change.value)
+      else {
+        return nil
+      }
+      return action(selection)
+    }
+  }
+
+  /// This calendar sending what `action` makes of the month, `"YYYY-MM"`, the user stepped
+  /// to with ‹ › (`action` `month`'s `value`). Load that month's marks if you draw them.
+  public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
+    answering(act: "month") { event in
+      guard case .string(let month)? = event.value else {
+        return nil
+      }
+      return action(month)
+    }
+  }
 }
 
 /// A field that opens a calendar to pick a day or a range from (`date`). A pick sends a
 /// `change` event and then a `toggle` that closes the popover.
-public struct DateView<Action>: Element, DayPicker {
+public struct DateView<Action>: Element {
   /// This date field, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
   /// A date field whose selection is `selection` (`value`; none without).
-  public init(_ selection: DaySelection? = nil) {
+  public init(_ selection: CalendarValue? = nil) {
     anyElement = AnyElement(kind: "date")
     anyElement.set("value", selection)
   }
 
   /// This date field with its popover showing when `open` is true (`open`). A click on
   /// the field flips it locally; this wins.
-  public func open(_ open: Bool) -> Self {
-    setting("open", open)
+  public func open(_ on: Bool = true) -> Self {
+    setting("open", on)
   }
 
   /// This date field showing `placeholder` without a selection (`placeholder`).
@@ -150,6 +144,77 @@ public struct DateView<Action>: Element, DayPicker {
         return nil
       }
       return action(!collapsed)
+    }
+  }
+  /// This date field choosing a range of two days instead of one (`range`).
+  public func range(_ range: Bool = true) -> Self {
+    setting("range", range)
+  }
+
+  /// This date field showing `month`, `"YYYY-MM"` (`month`). The user's ‹ › step locally;
+  /// this wins.
+  public func month(_ month: String) -> Self {
+    setting("month", month)
+  }
+
+  /// This date field ringing `day` as today (`today`), else the system's local date.
+  public func today(_ day: String) -> Self {
+    setting("today", day)
+  }
+
+  /// This date field refusing days before `day` (`min`), which it dims. The prop is the
+  /// days, not a size: ``Element/frame(minWidth:minHeight:maxWidth:maxHeight:)`` writes
+  /// the same `min` and `max` as sizes, so do not call it on a day picker.
+  public func earliest(_ day: String?) -> Self {
+    setting("min", day)
+  }
+
+  /// This date field refusing days after `day` (`max`), which it dims.
+  public func latest(_ day: String?) -> Self {
+    setting("max", day)
+  }
+
+  /// This date field's month grid starting its weeks on `day` (`weekStart`).
+  public func weekStart(_ day: CalendarWeekStart) -> Self {
+    setting("weekStart", day)
+  }
+
+  /// This date field with a dot on each of `marks` (`marks`).
+  public func marks(_ marks: [CalendarMark]) -> Self {
+    setting("marks", marks)
+  }
+
+  /// This date field with `cursor` as the day its keys are on, drawn with a focus ring
+  /// (`cursor`).
+  public func cursor(_ day: String) -> Self {
+    setting("cursor", day)
+  }
+
+  /// This date field with `note` as a muted line under its days (`note`): a count, a hint.
+  public func note(_ note: String) -> Self {
+    setting("note", note)
+  }
+
+  /// This date field sending what `action` makes of the selection the user picks (the
+  /// `change` event's `value`): a day, or a range's two ends, sorted.
+  public func onChange(_ action: @escaping (CalendarValue) -> Action) -> Self {
+    answering(.change) { event in
+      guard case .change(let change) = event, let selection = CalendarValue(change.value)
+      else {
+        return nil
+      }
+      return action(selection)
+    }
+  }
+
+  /// This date field sending what `action` makes of the month, `"YYYY-MM"`, the user stepped
+  /// to with ‹ › (`action` `month`'s `value`). Load that month's marks if you draw them.
+  public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
+    answering(act: "month") { event in
+      guard case .string(let month)? = event.value else {
+        return nil
+      }
+      return action(month)
     }
   }
 }

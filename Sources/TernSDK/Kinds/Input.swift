@@ -129,15 +129,24 @@ public struct Buttons<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// The buttons `content` as one control named `label` (`label`, the group's accessible
-  /// name), drawn as `variant`, all at `size` (`size`, winning over the children's own).
+  /// name).
   public init(
-    label: String? = nil, variant: ButtonsVariant? = nil, size: ControlSize? = nil,
-    @ElementBuilder<Action> content: () -> [AnyElement<Action>]
+    label: String? = nil, @ElementBuilder<Action> content: () -> [AnyElement<Action>]
   ) {
     anyElement = AnyElement(kind: "buttons", children: content())
     anyElement.set("label", label)
-    anyElement.set("variant", variant)
-    anyElement.set("size", size)
+  }
+
+  /// These buttons drawn as `variant` (`variant`): ``ButtonsVariant/joined``,
+  /// ``ButtonsVariant/split`` or ``ButtonsVariant/toolbar``.
+  public func variant(_ variant: ButtonsVariant) -> Self {
+    setting("variant", variant)
+  }
+
+  /// These buttons all at `size` (`size`), winning over the children's own:
+  /// ``ControlSize/sm`` or ``ControlSize/md``.
+  public func controlSize(_ size: ControlSize) -> Self {
+    setting("size", size)
   }
 }
 
@@ -344,8 +353,8 @@ public struct Select<Action>: Element {
 
   /// This select with its menu showing when `open` is true (`open`): the keyboard state
   /// the program drives, which wins over the pointer's open or close.
-  public func open(_ open: Bool) -> Self {
-    setting("open", open)
+  public func open(_ on: Bool = true) -> Self {
+    setting("open", on)
   }
 
   /// This select with the option whose value is `value` highlighted (`active`): the
@@ -413,8 +422,8 @@ public struct Otp<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// A code of `length` cells (`length`, clamped to 1...12; six without) holding `text`
-  /// (`text`, one character per cell).
-  public init(_ text: String = "", length: Int? = nil) {
+  /// (`text`, one character per cell; none sent without, so empty).
+  public init(_ text: String? = nil, length: Int? = nil) {
     anyElement = AnyElement(kind: "otp")
     anyElement.set("text", text)
     anyElement.set("length", length)

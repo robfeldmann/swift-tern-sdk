@@ -1,137 +1,9 @@
 public import TernWire
 
-/// What the text fields, ``Editor`` and ``Input``, share: text the program owns, with a
-/// caret, a selection, decorations and the events of native editing. The program sets
-/// `text` and `cursor`; with the `edit` feature the terminal sends the user's changes as
-/// `edit` events.
-public protocol TextEntry: Element {}
-
-extension TextEntry {
-  /// This field with its caret at `cursor`, a UTF-16 offset (`cursor`), clamped to the
-  /// text; at its end without.
-  public func cursor(_ cursor: Int) -> Self {
-    setting("cursor", cursor)
-  }
-
-  /// This field with the selection running from `anchor`, a UTF-16 offset, to the caret
-  /// (`anchor`), in either order; none when equal or nil.
-  public func anchor(_ anchor: Int?) -> Self {
-    setting("anchor", anchor)
-  }
-
-  /// This field with `decorations` styling ranges of its text (`decor`).
-  public func decor(_ decorations: [InputDecor]) -> Self {
-    setting("decor", decorations)
-  }
-
-  /// This field with `ghost` drawn dim right after the caret (`ghost`): an inline
-  /// completion.
-  public func ghost(_ ghost: String) -> Self {
-    setting("ghost", ghost)
-  }
-
-  /// This field showing `placeholder` dim while its text is empty and it has no ghost
-  /// (`placeholder`: a string or spans; `em` styles it as italics).
-  public func placeholder(_ placeholder: some SpansConvertible) -> Self {
-    setting("placeholder", placeholder.spans)
-  }
-
-  /// This field with `prompt` before its first line (`prompt`: spans), such as `› ` or a
-  /// shell prompt.
-  public func prompt(_ prompt: some SpansConvertible) -> Self {
-    setting("prompt", prompt.spans)
-  }
-
-  /// This field showing `mode` in a mode chip (`mode`): a vim mode label, which also
-  /// turns native editing off.
-  public func mode(_ mode: String) -> Self {
-    setting("mode", mode)
-  }
-
-  /// This field's text as code in `language` (`lang`): highlighted unless
-  /// ``Editor/highlight(_:)`` is false.
-  public func language(_ language: String) -> Self {
-    setting("lang", language)
-  }
-
-  /// This field not editable when `readonly` is true (`readonly`): no caret unless
-  /// focused, no `focus` event, no native editing and no `send`.
-  public func readonly(_ readonly: Bool = true) -> Self {
-    setting("readonly", readonly)
-  }
-
-  /// This field accepting an atomic `send` from its owner when `sendable` is true
-  /// (`sendable`).
-  public func sendable(_ sendable: Bool = true) -> Self {
-    setting("sendable", sendable)
-  }
-
-  /// This field keeping the text typed into it, while it has the focus and the program
-  /// cannot read input yet, and writing it to the pty when cleared (`typeahead`).
-  public func typeahead(_ typeahead: Bool = true) -> Self {
-    setting("typeahead", typeahead)
-  }
-
-  /// This field's look (`variant`): ``InputVariant/field`` or ``InputVariant/well``; the
-  /// field with a button or addon, else the well.
-  public func variant(_ variant: InputVariant) -> Self {
-    setting("variant", variant)
-  }
-
-  /// This field with `buttons` attached (`buttons`), in order.
-  public func buttons(_ buttons: [InputButton]) -> Self {
-    setting("buttons", buttons)
-  }
-
-  /// This field sending `action` when the user clicks into it unfocused (the `focus`
-  /// event).
-  public func onFocus(_ action: Action) -> Self {
-    answering(.focus) { event in
-      guard case .focus = event else {
-        return nil
-      }
-      return action
-    }
-  }
-
-  /// This field sending what `action` makes of an edit the terminal applied to its
-  /// selection (the `edit` event: the replaced range, the new text, the caret and the
-  /// text length the edit was computed against).
-  public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
-    answering(.edit) { event in
-      guard case .edit(let edit) = event else {
-        return nil
-      }
-      return action(edit)
-    }
-  }
-
-  /// This field sending `action` when the user asks to undo (the `undo` event).
-  public func onUndo(_ action: Action) -> Self {
-    answering(.undo) { event in
-      guard case .undo = event else {
-        return nil
-      }
-      return action
-    }
-  }
-
-  /// This field sending what `action` makes of the text its owner sent it atomically
-  /// (the `send` event's `text`).
-  public func onSend(_ action: @escaping (String) -> Action) -> Self {
-    answering(.send) { event in
-      guard case .send(let send) = event else {
-        return nil
-      }
-      return action(send.text)
-    }
-  }
-}
-
 /// A multi-line text field the program owns (`editor`): a composer, a note, a code
 /// buffer, a shell line. Its text, caret and selection are the program's; the terminal
 /// draws them and reports the user's edits.
-public struct Editor<Action>: Element, TextEntry {
+public struct Editor<Action>: Element {
   /// This editor, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
@@ -181,13 +53,132 @@ public struct Editor<Action>: Element, TextEntry {
   public func virtualText(_ virtual: [Spans]) -> Self {
     setting("virt", virtual)
   }
+  /// This editor with its caret at `cursor`, a UTF-16 offset (`cursor`), clamped to the
+  /// text; at its end without.
+  public func cursor(_ cursor: Int) -> Self {
+    setting("cursor", cursor)
+  }
+
+  /// This editor with the selection running from `anchor`, a UTF-16 offset, to the caret
+  /// (`anchor`), in either order; none when equal or nil.
+  public func anchor(_ anchor: Int?) -> Self {
+    setting("anchor", anchor)
+  }
+
+  /// This editor with `decorations` styling ranges of its text (`decor`).
+  public func decor(_ decorations: [EditorDecor]) -> Self {
+    setting("decor", decorations)
+  }
+
+  /// This editor with `ghost` drawn dim right after the caret (`ghost`): an inline
+  /// completion.
+  public func ghost(_ ghost: String) -> Self {
+    setting("ghost", ghost)
+  }
+
+  /// This editor showing `placeholder` dim while its text is empty and it has no ghost
+  /// (`placeholder`: a string or spans; `em` styles it as italics).
+  public func placeholder(_ placeholder: some SpansConvertible) -> Self {
+    setting("placeholder", placeholder.spans)
+  }
+
+  /// This editor with `prompt` before its first line (`prompt`: spans), such as `› ` or a
+  /// shell prompt.
+  public func prompt(_ prompt: some SpansConvertible) -> Self {
+    setting("prompt", prompt.spans)
+  }
+
+  /// This editor showing `mode` in a mode chip (`mode`): a vim mode label, which also
+  /// turns native editing off.
+  public func mode(_ mode: String) -> Self {
+    setting("mode", mode)
+  }
+
+  /// This editor's text as code in `language` (`lang`): highlighted unless
+  /// ``Editor/highlight(_:)`` is false.
+  public func language(_ language: String) -> Self {
+    setting("lang", language)
+  }
+
+  /// This editor not editable when `readonly` is true (`readonly`): no caret unless
+  /// focused, no `focus` event, no native editing and no `send`.
+  public func readonly(_ readonly: Bool = true) -> Self {
+    setting("readonly", readonly)
+  }
+
+  /// This editor accepting an atomic `send` from its owner when `sendable` is true
+  /// (`sendable`).
+  public func sendable(_ sendable: Bool = true) -> Self {
+    setting("sendable", sendable)
+  }
+
+  /// This editor keeping the text typed into it, while it has the focus and the program
+  /// cannot read input yet, and writing it to the pty when cleared (`typeahead`).
+  public func typeahead(_ typeahead: Bool = true) -> Self {
+    setting("typeahead", typeahead)
+  }
+
+  /// This editor's look (`variant`): ``EditorVariant/field`` or ``EditorVariant/well``; the
+  /// field with a button or addon, else the well.
+  public func variant(_ variant: EditorVariant) -> Self {
+    setting("variant", variant)
+  }
+
+  /// This editor with `buttons` attached (`buttons`), in order.
+  public func buttons(_ buttons: [EditorButton]) -> Self {
+    setting("buttons", buttons)
+  }
+
+  /// This editor sending `action` when the user clicks into it unfocused (the `focus`
+  /// event).
+  public func onFocus(_ action: Action) -> Self {
+    answering(.focus) { event in
+      guard case .focus = event else {
+        return nil
+      }
+      return action
+    }
+  }
+
+  /// This editor sending what `action` makes of an edit the terminal applied to its
+  /// selection (the `edit` event: the replaced range, the new text, the caret and the
+  /// text length the edit was computed against).
+  public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
+    answering(.edit) { event in
+      guard case .edit(let edit) = event else {
+        return nil
+      }
+      return action(edit)
+    }
+  }
+
+  /// This editor sending `action` when the user asks to undo (the `undo` event).
+  public func onUndo(_ action: Action) -> Self {
+    answering(.undo) { event in
+      guard case .undo = event else {
+        return nil
+      }
+      return action
+    }
+  }
+
+  /// This editor sending what `action` makes of the text its owner sent it atomically
+  /// (the `send` event's `text`).
+  public func onSend(_ action: @escaping (String) -> Action) -> Self {
+    answering(.send) { event in
+      guard case .send(let send) = event else {
+        return nil
+      }
+      return action(send.text)
+    }
+  }
 }
 
 /// A one-line text field the program owns (`input`): a search box, a command line, a
-/// URL, a secret. It takes the text and the events of ``TextEntry``, and addons: an icon,
+/// URL, a secret. It takes the same text, caret, decoration and editing-event modifiers as ``Editor``, and addons: an icon,
 /// a key hint, a clear button, a prefix, a suffix, a unit, a stepper, an eye and buttons.
 /// Not the `el` page's HTML `input` tag.
-public struct Input<Action>: Element, TextEntry {
+public struct Input<Action>: Element {
   /// This input, as a node of any kind.
   public var anyElement: AnyElement<Action>
 
@@ -263,8 +254,8 @@ public struct Input<Action>: Element, TextEntry {
 
   /// This secret input showing its text when `reveal` is true (`reveal`), which wins
   /// over the eye.
-  public func reveal(_ reveal: Bool) -> Self {
-    setting("reveal", reveal)
+  public func reveal(_ on: Bool = true) -> Self {
+    setting("reveal", on)
   }
 
   /// This input sending `action` when its × is clicked (`action` `clear`).
@@ -282,5 +273,124 @@ public struct Input<Action>: Element, TextEntry {
   /// (`action` `dec`).
   public func onDecrement(_ action: Action) -> Self {
     onAction("dec", action: action)
+  }
+  /// This input with its caret at `cursor`, a UTF-16 offset (`cursor`), clamped to the
+  /// text; at its end without.
+  public func cursor(_ cursor: Int) -> Self {
+    setting("cursor", cursor)
+  }
+
+  /// This input with the selection running from `anchor`, a UTF-16 offset, to the caret
+  /// (`anchor`), in either order; none when equal or nil.
+  public func anchor(_ anchor: Int?) -> Self {
+    setting("anchor", anchor)
+  }
+
+  /// This input with `decorations` styling ranges of its text (`decor`).
+  public func decor(_ decorations: [EditorDecor]) -> Self {
+    setting("decor", decorations)
+  }
+
+  /// This input with `ghost` drawn dim right after the caret (`ghost`): an inline
+  /// completion.
+  public func ghost(_ ghost: String) -> Self {
+    setting("ghost", ghost)
+  }
+
+  /// This input showing `placeholder` dim while its text is empty and it has no ghost
+  /// (`placeholder`: a string or spans; `em` styles it as italics).
+  public func placeholder(_ placeholder: some SpansConvertible) -> Self {
+    setting("placeholder", placeholder.spans)
+  }
+
+  /// This input with `prompt` before its first line (`prompt`: spans), such as `› ` or a
+  /// shell prompt.
+  public func prompt(_ prompt: some SpansConvertible) -> Self {
+    setting("prompt", prompt.spans)
+  }
+
+  /// This input showing `mode` in a mode chip (`mode`): a vim mode label, which also
+  /// turns native editing off.
+  public func mode(_ mode: String) -> Self {
+    setting("mode", mode)
+  }
+
+  /// This input's text as code in `language` (`lang`): highlighted unless
+  /// ``Editor/highlight(_:)`` is false.
+  public func language(_ language: String) -> Self {
+    setting("lang", language)
+  }
+
+  /// This input not editable when `readonly` is true (`readonly`): no caret unless
+  /// focused, no `focus` event, no native editing and no `send`.
+  public func readonly(_ readonly: Bool = true) -> Self {
+    setting("readonly", readonly)
+  }
+
+  /// This input accepting an atomic `send` from its owner when `sendable` is true
+  /// (`sendable`).
+  public func sendable(_ sendable: Bool = true) -> Self {
+    setting("sendable", sendable)
+  }
+
+  /// This input keeping the text typed into it, while it has the focus and the program
+  /// cannot read input yet, and writing it to the pty when cleared (`typeahead`).
+  public func typeahead(_ typeahead: Bool = true) -> Self {
+    setting("typeahead", typeahead)
+  }
+
+  /// This input's look (`variant`): ``EditorVariant/field`` or ``EditorVariant/well``; the
+  /// field with a button or addon, else the well.
+  public func variant(_ variant: EditorVariant) -> Self {
+    setting("variant", variant)
+  }
+
+  /// This input with `buttons` attached (`buttons`), in order.
+  public func buttons(_ buttons: [EditorButton]) -> Self {
+    setting("buttons", buttons)
+  }
+
+  /// This input sending `action` when the user clicks into it unfocused (the `focus`
+  /// event).
+  public func onFocus(_ action: Action) -> Self {
+    answering(.focus) { event in
+      guard case .focus = event else {
+        return nil
+      }
+      return action
+    }
+  }
+
+  /// This input sending what `action` makes of an edit the terminal applied to its
+  /// selection (the `edit` event: the replaced range, the new text, the caret and the
+  /// text length the edit was computed against).
+  public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
+    answering(.edit) { event in
+      guard case .edit(let edit) = event else {
+        return nil
+      }
+      return action(edit)
+    }
+  }
+
+  /// This input sending `action` when the user asks to undo (the `undo` event).
+  public func onUndo(_ action: Action) -> Self {
+    answering(.undo) { event in
+      guard case .undo = event else {
+        return nil
+      }
+      return action
+    }
+  }
+
+  /// This input sending what `action` makes of the text its owner sent it atomically
+  /// (the `send` event's `text`).
+  public func onSend(_ action: @escaping (String) -> Action) -> Self {
+    answering(.send) { event in
+      guard case .send(let send) = event else {
+        return nil
+      }
+      return action(send.text)
+    }
   }
 }

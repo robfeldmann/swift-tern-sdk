@@ -58,14 +58,14 @@ struct InputPageTests {
   }
 
   /// The buttons of the dock's composer.
-  static var composerButtons: [InputButton] {
+  static var composerButtons: [EditorButton] {
     [
-      InputButton("attach", icon: "plus").help("Attach file"),
-      InputButton("copy", icon: "copy").variant(.quiet).help("Copy draft"),
-      InputButton("stop", icon: "x").variant(.danger).help("Stop")
+      EditorButton("attach", icon: "plus").help("Attach file"),
+      EditorButton("copy", icon: "copy").variant(.quiet).help("Copy draft"),
+      EditorButton("stop", icon: "x").variant(.danger).help("Stop")
         .disabled(reason: "Nothing running"),
-      InputButton("run", text: "Run").variant(.primary).busy(),
-      InputButton("send", text: "Send").variant(.primary).keyboardShortcut(["enter"])
+      EditorButton("run", text: "Run").variant(.primary).busy(),
+      EditorButton("send", text: "Send").variant(.primary).keyboardShortcut(["enter"])
         .help("Send"),
     ]
   }
@@ -84,7 +84,7 @@ struct InputPageTests {
       Col(spacing: .md) {
         Editor("Post the changelog after @review")
           .cursor(32).anchor(25).ghost(" and tag it")
-          .decor([InputDecor(from: 25, to: 32, .accent)])
+          .decor([EditorDecor(from: 25, to: 32, .accent)])
           .prompt(TextSpan("› ", .muted)).maxLines(6).sendable()
           .help("Draft note").role("demo.draft").tone(.accent).grow()
           .gestures(click: "focus-draft").id("draft")
@@ -93,19 +93,19 @@ struct InputPageTests {
           .placeholder(TextSpan("Write a reply, Enter to send", .em))
           .variant(.field)
           .buttons([
-            InputButton("attach", icon: "plus").help("Attach file"),
-            InputButton("send", text: "Send").variant(.primary)
+            EditorButton("attach", icon: "plus").help("Attach file"),
+            EditorButton("send", text: "Send").variant(.primary)
               .keyboardShortcut(["enter"]).help("Send"),
           ])
           .id("empty")
         Editor("local total = 42\nprint(total)\n")
           .language("lua").highlight(false).cursor(6)
-          .decor([InputDecor(from: 6, to: 11, .accent, effect: .pulse)])
+          .decor([EditorDecor(from: 6, to: 11, .accent, effect: .pulse)])
           .gutter(["1 │ ", "2 │ ", "3 │ "]).virtualText(["  : integer", "", ""])
           .nowrap().maxLines(2).topline(1).followCursor(false).id("code")
         Editor("Ship the notes to the teamm.")
           .language("markdown").highlight(true)
-          .decor([InputDecor(from: 22, to: 27, .typo)]).id("spell")
+          .decor([EditorDecor(from: 22, to: 27, .typo)]).id("spell")
         Editor("pnpm test")
           .accessibilityLabel("Shell input").prompt(TextSpan("$ ", .muted))
           .cursor(9).typeahead().id("shell")
@@ -150,7 +150,7 @@ struct InputPageTests {
         Input().accessibilityLabel("Filter logs").placeholder("Filter")
           .prompt(TextSpan("/", .muted)).id("filter")
         Input("worker logs").cursor(6).anchor(0).placeholder("Filter")
-          .prompt(TextSpan("/", .muted)).decor([InputDecor(from: 0, to: 6, .mark)])
+          .prompt(TextSpan("/", .muted)).decor([EditorDecor(from: 0, to: 6, .mark)])
           .id("query")
         Input("make test-all").help("Command").tone(.info).grow().language("bash")
           .cursor(13).id("command")
@@ -173,22 +173,22 @@ struct InputPageTests {
           .clear().cursor(5).id("find")
         Input("4096").stepper().unit("bytes").id("size")
         Input("deploy.acme").mono().icon("link").prefix("https://").suffix(".com")
-          .buttons([InputButton("open", text: "Open", icon: "open").variant(.default)])
+          .buttons([EditorButton("open", text: "Open", icon: "open").variant(.default)])
           .id("url")
         Input("sk-live-4f9a2c").accessibilityLabel("API key").secret().reveal(false)
-          .buttons([InputButton("copy", icon: "copy").help("Copy key")]).id("token")
+          .buttons([EditorButton("copy", icon: "copy").help("Copy key")]).id("token")
         Input("sk-live-4f9a2c").secret().reveal(true).mono().id("revealed")
         Input("Summarize the logs").placeholder("Ask a question…").cursor(18)
           .buttons([
-            InputButton("send", text: "Send").variant(.primary)
+            EditorButton("send", text: "Send").variant(.primary)
               .keyboardShortcut(["enter"]).help("Send"),
-            InputButton("clear", icon: "x").variant(.quiet).help("Clear"),
-            InputButton("stop", text: "Stop").variant(.danger)
+            EditorButton("clear", icon: "x").variant(.quiet).help("Clear"),
+            EditorButton("stop", text: "Stop").variant(.danger)
               .keyboardShortcut(["esc"]).help("Stop run"),
-            InputButton("save", text: "Save").disabled(reason: "Nothing to save"),
-            InputButton("mode=fast", text: "Fast"),
-            InputButton("run", text: "Run").variant(.primary).busy(),
-            InputButton("delete", icon: "trash").disabled().help("Delete"),
+            EditorButton("save", text: "Save").disabled(reason: "Nothing to save"),
+            EditorButton("mode=fast", text: "Fast"),
+            EditorButton("run", text: "Run").variant(.primary).busy(),
+            EditorButton("delete", icon: "trash").disabled().help("Delete"),
           ])
           .id("ask")
         Input().icon("search").placeholder("Search").keyboardShortcut("esc")
@@ -227,8 +227,8 @@ struct InputPageTests {
           .id("wrong")
         Otp("4819", length: 4).variant(.underline).group(0).state(.success)
           .hint("Verified").id("right")
-        Otp().disabled().id("off")
-        Otp().disabled(reason: "Sign in first").id("locked")
+        Otp("").disabled().id("off")
+        Otp("").disabled(reason: "Sign in first").id("locked")
       }
       .id("codes")
     }
@@ -303,26 +303,22 @@ struct InputPageTests {
 
   @Test func `select states`() {
     let long = "feature/very-long-branch-name-for-the-release-train"
-    let node = "main.select-states.states"
-    page.expect(node: "\(node).branch", screen: "select states") {
-      Select([SelectOption(long), "main"], selection: long).label("Branch")
-        .controlSize(.sm).id("branch")
-    }
-    page.expect(node: "\(node).quiet-off", screen: "select states") {
-      Select(["low", "high"], selection: "high").variant(.quiet).label("Effort")
-        .controlSize(.sm).disabled(reason: "Locked by the plan").id("quiet-off")
-    }
-    page.expect(node: "\(node).branch-pick", screen: "select states") {
-      Select(
-        [
-          SelectOption("main", label: "main", icon: "branch"),
-          SelectOption("dev", label: "dev", icon: "branch"),
-        ], selection: "main"
-      )
-      .variant(.quiet).controlSize(.sm).id("branch-pick")
-    }
-    page.expect(node: "\(node).run-where", screen: "select states") {
-      Select([]).variant(.quiet).placeholder("Pick a host").id("run-where")
+    page.expect(screen: "select states") {
+      Col(spacing: .md) {
+        Select([SelectOption(long), "main"], selection: long).label("Branch")
+          .controlSize(.sm).id("branch")
+        Select(["low", "high"], selection: "high").variant(.quiet).label("Effort")
+          .controlSize(.sm).disabled(reason: "Locked by the plan").id("quiet-off")
+        Select(
+          [
+            SelectOption("main", label: "main", icon: "branch"),
+            SelectOption("dev", label: "dev", icon: "branch"),
+          ], selection: "main"
+        )
+        .variant(.quiet).controlSize(.sm).id("branch-pick")
+        Select([]).variant(.quiet).placeholder("Pick a host").id("run-where")
+      }
+      .id("states")
     }
   }
 
@@ -553,58 +549,58 @@ struct InputPageTests {
     page.expect(screen: "buttons") {
       Col(spacing: .md) {
         Row(spacing: .lg) {
-          Buttons(label: "History", variant: .joined) {
+          Buttons(label: "History") {
             Button("Undo", icon: "undo", action: "undo").gestures(click: "undo").id(
               "undo")
             Button("Redo", icon: "redo", action: "redo").gestures(click: "redo").id(
               "redo")
-          }
-          .id("history")
-          Buttons(label: "Dates", variant: .joined) {
+          }.variant(.joined)
+            .id("history")
+          Buttons(label: "Dates") {
             Button(icon: "arrow-left").help("Previous").id("prev")
             Button("Today").id("today")
             Button(icon: "arrow-right").help("Next").id("next")
-          }
-          .id("nav")
-          Buttons(variant: .joined, size: .sm) {
+          }.variant(.joined)
+            .id("nav")
+          Buttons {
             Button("Keep").id("keep")
             Button("Discard").variant(.danger).id("discard")
             Button("Commit").disabled().id("commit-off")
             Button("Saving").busy().id("commit-busy")
-          }
-          .id("commit")
+          }.variant(.joined).controlSize(.sm)
+            .id("commit")
         }
         .id("joined-row")
         Row(spacing: .lg) {
-          Buttons(variant: .split) {
+          Buttons {
             Button("Deploy", icon: "rocket", action: "deploy").variant(.primary)
               .gestures(click: "deploy").id("deploy-go")
             Button(icon: "chev", action: "deploy-menu").variant(.primary)
               .help("Release options").gestures(click: "deploy-menu").id("deploy-menu")
-          }
-          .id("deploy")
-          Buttons(variant: .split, size: .sm) {
+          }.variant(.split)
+            .id("deploy")
+          Buttons {
             Button("Run", icon: "run").id("run-go")
             Button(icon: "chev").help("Run options").id("run-menu")
-          }
-          .id("run")
+          }.variant(.split).controlSize(.sm)
+            .id("run")
         }
         .id("split-row")
         Row(spacing: .lg) {
-          Buttons(label: "View", variant: .toolbar) {
+          Buttons(label: "View") {
             Button(icon: "search").help("Find").id("find")
             Button(icon: "eye").pressed().help("Preview").id("preview")
             Button(icon: "more").help("More").disabled(reason: "Nothing selected")
               .id("more")
             Button(icon: "trash").variant(.danger).help("Delete").id("trash")
-          }
-          .id("tools")
-          Buttons(label: "Format", size: .sm) {
+          }.variant(.toolbar)
+            .id("tools")
+          Buttons(label: "Format") {
             Button("Bold", icon: "bold").pressed().id("bold")
             Button("Italic", icon: "italic").id("italic")
             Button("Mono", icon: "code").id("mono")
-          }
-          .id("format")
+          }.controlSize(.sm)
+            .id("format")
         }
         .id("tool-row")
       }
@@ -701,7 +697,7 @@ struct InputPageTests {
 private enum Reply: Equatable {
   case cell(Int)
   case cleared
-  case day(DaySelection)
+  case day(CalendarValue)
   case decremented
   case edited(from: Int, to: Int, text: String, cursor: Int)
   case flipped(Bool)

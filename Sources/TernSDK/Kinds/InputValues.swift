@@ -238,7 +238,7 @@ public struct FieldVariant: NamedValue, PropValue {
 }
 
 /// An `input`'s or `editor`'s look (`variant`). Any other name reads as the default.
-public struct InputVariant: NamedValue, PropValue {
+public struct EditorVariant: NamedValue, PropValue {
   /// Kit's framed field, the default with an addon or buttons.
   public static let field = Self(rawValue: "field")
   /// The tinted well, the default without.
@@ -255,7 +255,7 @@ public struct InputVariant: NamedValue, PropValue {
 
 /// A styled range of an `input`'s or `editor`'s text (`decor`, one entry): a UTF-16 range
 /// drawn with span tokens and an effect. An empty range is ignored.
-public struct InputDecor: Hashable, PropValue, Sendable {
+public struct EditorDecor: Hashable, PropValue, Sendable {
   /// The first UTF-16 offset.
   let from: Int
   /// The offset after the last.
@@ -288,7 +288,7 @@ public struct InputDecor: Hashable, PropValue, Sendable {
 /// `action` event of its act when clicked, which a handler of the field answers
 /// (``Element/onAction(_:action:)``). The act `copy` copies the field's text; `x=y` sends
 /// the act `x` with the value `y`.
-public struct InputButton: Hashable, PropValue, Sendable {
+public struct EditorButton: Hashable, PropValue, Sendable {
   /// The act a click sends.
   let act: Act
   /// The label; the button is icon-only without one.
@@ -392,7 +392,7 @@ public struct InputButton: Hashable, PropValue, Sendable {
 
 /// A `calendar`'s or `date`'s selection (`value`): a day, or a range's two ends. A day is
 /// written `"YYYY-MM-DD"`.
-public enum DaySelection: Hashable, PropValue, Sendable {
+public enum CalendarValue: Hashable, PropValue, Sendable {
   /// This day.
   case day(String)
   /// The days from the first to the second, in either order; with no second end the range
@@ -493,7 +493,7 @@ public struct CalendarVariant: NamedValue, PropValue {
 }
 
 /// The first column of a `calendar`'s or `date`'s month grid (`weekStart`).
-public struct WeekStart: NamedValue, PropValue {
+public struct CalendarWeekStart: NamedValue, PropValue {
   /// Monday: the default.
   public static let mon = Self(rawValue: "mon")
   /// Sunday.
