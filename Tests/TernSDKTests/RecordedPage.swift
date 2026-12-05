@@ -309,10 +309,12 @@ extension RecordedPage {
   }
 
   /// `node` with each id under `old` moved under `new`, and each string prop that names a
-  /// node of it (a slot's child) moved with it.
+  /// node under it (a slot's child) moved with it. A prop that reads as the root's own id
+  /// stays, since the root is no slot's child and a rendered root is always `main`, which
+  /// a tag or a text may also say.
   private static func rebased(_ node: Node, from old: String, to new: String) -> Node {
     var ids: Set<String> = []
-    var pending = [node]
+    var pending = node.children
     while let next = pending.popLast() {
       ids.insert(next.id)
       pending.append(contentsOf: next.children)
