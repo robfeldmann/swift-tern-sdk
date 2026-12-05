@@ -8,6 +8,10 @@ import TernWire
 /// Each kind is a type of its own that conforms (``Button``, ``Col``); ``AnyElement`` is
 /// a node of any kind. A modifier gives back the node with one more prop or handler, so a
 /// kind's own modifiers can follow the common ones.
+///
+/// Inside an extension of `Array`, `Sequence` or `Collection`, `Element` names the
+/// collection's element, so this protocol is written `TernSDK.Element` there
+/// (`func view() -> some TernSDK.Element<AppAction>`).
 public protocol Element<Action> {
   /// What the node's handlers send.
   associatedtype Action

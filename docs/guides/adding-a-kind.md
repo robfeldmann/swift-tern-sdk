@@ -17,6 +17,8 @@ description: How a kind of the reference becomes a type of TernSDK, its props mo
 
 Every public declaration has a documentation comment that names the prop or kind it sets in backticks, in the protocol's terms.
 
+Inside an extension of `Array`, `Sequence` or `Collection`, `Element` names the collection's element, not the protocol: write `TernSDK.Element` there, as a helper that turns a list of models into a view must (`extension Array where Element == Build { func view() -> some TernSDK.Element<AppAction> }`), and `Self.Element` for the collection's (`PropValues.swift`). The protocol's documentation comment says so.
+
 ## Handlers
 
 What a handler sends is the program's `Action`. A handler is never stored in a node's props: `anyElement.handle(trigger, reaction)` records it beside the node, and `Page.render()` returns the nodes and a table of handlers keyed by the reconciler's ids.

@@ -26,7 +26,7 @@ extension String: PropValue {
   var json: JSONValue { .string(self) }
 }
 
-extension Array: PropValue where Element: PropValue {
+extension Array: PropValue where Self.Element: PropValue {
   var json: JSONValue { .array(map { $0.json }) }
 }
 
