@@ -289,6 +289,32 @@ struct RenderTests {
   }
 
   @Test
+  func `a hovercard goes out as a tree without ids, each slot's child keyed by its slot`()
+  {
+    let page = Page<AppAction>(
+      main: Text("Build")
+        .hovercard(
+          Card {
+            "Done"
+          } header: {
+            Text("Build")
+          } end: {
+            Text("2 min")
+          }))
+
+    expectNoDifference(
+      page.render().regions.main?.props["hovercard"],
+      [
+        "k": "card",
+        "c": [
+          ["k": "text", "p": ["text": "Done"]],
+          ["k": "text", "p": ["key": "head", "text": "Build"]],
+          ["k": "text", "p": ["key": "end", "text": "2 min"]],
+        ],
+      ])
+  }
+
+  @Test
   func `a string of any sort among the children is a text child`() {
     let name = "build.log"
     let page = Page<AppAction>(

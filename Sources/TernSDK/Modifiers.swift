@@ -180,19 +180,15 @@ extension Element {
 
 extension AnyElement {
   /// The node as a tree with no ids and no handlers, `{k, p?, c?}`, as a `hovercard`
-  /// takes it.
+  /// takes it. A slot's child stays among the children with its slot's name as its key,
+  /// and the slot's prop is left out, since no id names the child.
   var tree: JSONValue {
-    Self.tree(lowered(id: "") { _, _ in })
-  }
-
-  /// `node` without its ids: `{k, p?, c?}`.
-  private static func tree(_ node: Node) -> JSONValue {
-    var fields: [String: JSONValue] = ["k": .string(node.kind.rawValue)]
-    if !node.props.isEmpty {
-      fields["p"] = .object(node.props)
+    var fields: [String: JSONValue] = ["k": .string(kind.rawValue)]
+    if !props.isEmpty {
+      fields["p"] = .object(props)
     }
-    if !node.children.isEmpty {
-      fields["c"] = .array(node.children.map { tree($0) })
+    if !children.isEmpty {
+      fields["c"] = .array(children.map { $0.tree })
     }
     return .object(fields)
   }
