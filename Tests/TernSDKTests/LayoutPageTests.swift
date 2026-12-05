@@ -135,7 +135,7 @@ struct LayoutPageTests {
         } end: {
           Row(spacing: .sm) {
             Button("Refresh", icon: "repeat", action: "refresh")
-              .keyboardShortcut("r").gestures(click: "refresh").id("refresh")
+              .keyboardShortcut(["r"]).gestures(click: "refresh").id("refresh")
             Button("More").variant(.quiet).controlSize(.sm).id("more")
           }
         }

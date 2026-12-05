@@ -308,18 +308,28 @@ struct RenderTests {
     #expect(MenuItem.separator == "-")
   }
 
+  /// The rows of the lists page's `f5` right-click menu (`lists.ts:55`) and its sort menu
+  /// (`lists.ts:337`), which record one key as a string and as a list of one.
   @Test
-  func `a menu row's one key is a string, several a list`() {
+  func `keys go out in the form they were given, on a menu row and on a button`() {
     let page = Page<AppAction>(
-      main: Text("deploy-notes")
-        .gestures(menu: [
-          MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
-          MenuItem("reveal", label: "Open folder", icon: "folder")
-            .keyboardShortcut("cmd", "alt", "R"),
-        ]))
+      main: Row {
+        Text("deploy-notes")
+          .gestures(menu: [
+            MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
+            MenuItem("reveal", label: "Open folder", icon: "folder")
+              .keyboardShortcut("cmd", "alt", "R"),
+            MenuItem("deploy", label: "Last run").keyboardShortcut(["D"]),
+          ])
+          .id("rows")
+        Button("Stop").keyboardShortcut("esc").id("string")
+        Button("Refresh").keyboardShortcut(["r"]).id("list")
+        Button("Send").keyboardShortcut("cmd", "enter").id("several")
+      })
+    let nodes = page.render().regions.main?.children ?? []
 
     expectNoDifference(
-      page.render().regions.main?.props["actions"],
+      nodes.first?.props["actions"],
       [
         "menu": [
           ["id": "open", "label": "Open", "icon": "file", "keys": "enter"],
@@ -327,8 +337,11 @@ struct RenderTests {
             "id": "reveal", "label": "Open folder", "icon": "folder",
             "keys": ["cmd", "alt", "R"],
           ],
+          ["id": "deploy", "label": "Last run", "keys": ["D"]],
         ]
       ])
+    expectNoDifference(
+      nodes.dropFirst().map { $0.props["keys"] }, ["esc", ["r"], ["cmd", "enter"]])
   }
 
   @Test

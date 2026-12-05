@@ -311,7 +311,7 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
     var radio: String?
   }
 
-  /// A row's keys, as it was given them: one key goes out as a string, several as a list.
+  /// A row's keys, in the form it was given them: a string as a string, a list as a list.
   private enum Keys: Hashable, Sendable {
     case one(String)
     case several([String])
@@ -412,10 +412,18 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
     changing { $0.keys = .one(key) }
   }
 
-  /// This row showing `keys` at its right, display only (`keys`, a list): `"cmd",
-  /// "shift", "C"` reads ⌘⇧C.
-  public func keyboardShortcut(_ keys: String...) -> Self {
-    changing { $0.keys = keys.isEmpty ? nil : .several(keys) }
+  /// This row showing `keys` at its right, display only (`keys`, a list, even of one key):
+  /// `["D"]`.
+  public func keyboardShortcut(_ keys: [String]) -> Self {
+    changing { $0.keys = .several(keys) }
+  }
+
+  /// This row showing the keys `first`, `second` and `more` at its right, display only
+  /// (`keys`, a list): `"cmd", "shift", "C"` reads ⌘⇧C.
+  public func keyboardShortcut(_ first: String, _ second: String, _ more: String...)
+    -> Self
+  {
+    changing { $0.keys = .several([first, second] + more) }
   }
 
   /// This row with `detail` as a second line under its label (`detail`); a right-click

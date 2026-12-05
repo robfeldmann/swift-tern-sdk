@@ -55,6 +55,10 @@ Card(item.title, meta: item.notes) { … }
 - `Text` takes spans as arguments (`spans`), or any `SpansConvertible`: plain text as `text`, anything made of spans as `spans`, even one plain run (`Text(TextSpan("Some formulas:"))` sends `spans: ["Some formulas:"]`, as the text page records it).
 - A mistake in a span is reported where it is written, on Swift 6.3 and 6.4: a misspelled token as "type 'SpanToken' has no member", a number as text as a conversion of `Int` to `String` at the argument, a number where a spans prop belongs (`Card(42)`) as "requires that 'Int' conform to 'SpansConvertible'", spans where a kind takes only a string as a conversion of `TextSpan` to `String`.
 
+## Keys
+
+A `keys` prop, a kind's (`button`, `input`) or a value's (a menu row's), goes out in the form it was given, as the recordings hold both: a `String` as the string, an array as a list even of one key, and two or more keys written one by one as a list. Each takes the three as `keyboardShortcut` overloads, `(_ key: String)`, `(_ keys: [String])` and `(_ first: String, _ second: String, _ more: String...)`, so no call changes the form: `.keyboardShortcut("esc")` sends `"esc"`, `.keyboardShortcut(["D"])` sends `["D"]` and `.keyboardShortcut("cmd", "enter")` sends `["cmd", "enter"]`. `Button` and `MenuItem` are the pattern.
+
 ## Shared values
 
 The value types more than one page takes are written once, in `PropValues.swift` and `Spans.swift`. A page agent uses them and never declares a second type for the same values; one it needs that is missing, or a name a type lacks, it reports to the lead with the pages that take it, and writes the prop with `.prop` meanwhile. So when its page and another need the same value type that neither file has, it declares none: it reports the type and both pages, and writes `.prop` until the lead adds the type to `PropValues.swift`. A value set only its page takes is its own, in `<Page>Values.swift`, named `<Kind><Prop>`, even when two of its kinds take it (`meter` and `chart` share `MeterSize`).
