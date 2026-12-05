@@ -12,7 +12,7 @@ func click() -> some Element<AppAction> {
   Col {
     Row {
       Text("Deploy")
-    }.onClick {}  // error: a handler takes an action here
+    }.onClick {}  // error: 'onClick' is unavailable
   }
 }
 
@@ -20,7 +20,7 @@ func doubleClick() -> some Element<AppAction> {
   Col {
     Row {
       Text("Deploy")
-    }.onDoubleClick {}  // error: a handler takes an action here
+    }.onDoubleClick {}  // error: 'onDoubleClick' is unavailable
   }
 }
 
@@ -28,7 +28,7 @@ func menu() -> some Element<AppAction> {
   Col {
     Row {
       Text("Deploy")
-    }.onMenu(.copy) {}  // error: a handler takes an action here
+    }.onMenu(.copy) {}  // error: 'onMenu(_:label:action:)' is unavailable
   }
 }
 
@@ -37,6 +37,6 @@ func hold() -> some Element<AppAction> {
     Row {
       Text("Deploy")
       // swiftlint:disable:next trailing_closure
-    }.onHold(.copy, action: {})  // error: a handler takes an action here
+    }.onHold(.copy, action: {})  // error: 'onHold(_:label:action:)' is unavailable
   }
 }

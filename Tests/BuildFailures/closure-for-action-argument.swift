@@ -11,6 +11,6 @@ enum AppAction {
 func page() -> some Element<AppAction> {
   Col {
     // swiftlint:disable:next trailing_closure
-    Button("Save", action: {})  // error: a handler takes an action here
+    Button("Save", action: {})  // error: 'init(_:icon:action:)' is unavailable
   }
 }

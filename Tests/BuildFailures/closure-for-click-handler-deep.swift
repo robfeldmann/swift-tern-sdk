@@ -17,7 +17,7 @@ func page(title: String) -> some Element<AppAction> {
             Card(title) {
               Text("Deploy")
             }
-            .onClick {}  // error: a handler takes an action here
+            .onClick {}  // error: 'onClick' is unavailable
           }
         }
       }
