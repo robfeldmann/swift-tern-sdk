@@ -39,7 +39,7 @@ public struct Section<Action>: Element {
   /// This section sending what `action` makes of whether the user folded it (`true`) or
   /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    modified { $0.handleFold(action) }
+    modified { $0.handleCollapsed(action) }
   }
 }
 
@@ -163,19 +163,5 @@ public struct Scroll<Action>: Element {
   /// (`noun`).
   public func noun(_ singular: String, plural: String) -> Self {
     setting("noun", [singular, plural])
-  }
-}
-
-extension AnyElement {
-  /// Adds a handler that sends what `action` makes of the `toggle` event's `collapsed`.
-  mutating func handleFold(_ action: @escaping (Bool) -> Action) {
-    handle(
-      .event(.toggle),
-      .derive { event in
-        guard case .toggle(let toggle) = event, let collapsed = toggle.collapsed else {
-          return nil
-        }
-        return action(collapsed)
-      })
   }
 }
