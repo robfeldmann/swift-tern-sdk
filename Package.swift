@@ -117,6 +117,25 @@ let package = Package(
       path: "Tests/Examples/chat",
       swiftSettings: settings
     ),
+    // The dashboard of the TypeScript SDK's `dashboard` example on `TernSDK` alone: not a
+    // product.
+    .executableTarget(
+      name: "dashboard",
+      dependencies: ["TernSDK", "ExampleSupport"],
+      path: "Examples/dashboard",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "DashboardExampleTests",
+      dependencies: [
+        "dashboard",
+        "ExampleSupport",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/dashboard",
+      swiftSettings: settings
+    ),
     // The current folder as a `table` on `TernSDK`, as a program's author writes it: not a
     // product.
     .executableTarget(
