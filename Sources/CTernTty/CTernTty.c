@@ -458,6 +458,8 @@ tern_tty_window tern_tty_size(int32_t output) {
   return window;
 }
 
+int32_t tern_tty_is_terminal(int32_t descriptor) { return isatty(descriptor) ? 1 : 0; }
+
 int32_t tern_tty_open_append(size_t count, const uint8_t *path) {
   char terminated[PATH_MAX];
   if (memchr(path, 0, count) != NULL) {
@@ -848,6 +850,12 @@ tern_tty_window tern_tty_size(int32_t output) {
     window.rows = info.srWindow.Bottom - info.srWindow.Top + 1;
   }
   return window;
+}
+
+int32_t tern_tty_is_terminal(int32_t descriptor) {
+  HANDLE handle = tern_tty_handle(descriptor);
+  DWORD mode = 0;
+  return handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode) ? 1 : 0;
 }
 
 // The C runtime's code for a system error an open gives, as its own opens map them.

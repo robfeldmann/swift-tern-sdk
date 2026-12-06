@@ -25,11 +25,16 @@
         })
     }
 
+    /// The start of the close of a surface, `x`.
+    static let close = Array("\u{1B}_tsp;x;".utf8)
+
     /// `show` of `page` over `terminal`, which it opens at most once, in `environment`,
-    /// with standard output `columns` wide; what it wrote to standard output.
+    /// as a terminal when `isTerminal` says so, with `tmux` and standard output
+    /// `columns` wide; what it wrote to standard output.
     static func show<Action>(
       _ page: Page<Action>, stylesheet: String? = nil, fallback: String? = nil,
       over terminal: consuming ScriptedTerminal, environment: [String: String] = [:],
+      isTerminal: Bool = true, tmux: @escaping ([String]) -> String? = { _ in nil },
       columns: Int? = nil
     ) async throws(SessionError) -> String {
       let clock = terminal.clock
@@ -37,7 +42,7 @@
       var output = ""
       try await TernSDK.show(
         page, stylesheet: stylesheet, fallback: fallback, configuration: configuration,
-        environment: environment, tmux: { _ in nil },
+        environment: environment, isTerminal: { isTerminal }, tmux: tmux,
         terminal: { () throws(TerminalError) -> ScriptedTerminal in
           guard let taken = held.take() else {
             throw .notATerminal
@@ -45,6 +50,16 @@
           return taken
         }, clock: clock, columns: { columns }, output: { output += $0 })
       return output
+    }
+
+    /// Compiled and never run: the public `show` and `plain` take a kind whose `Action`
+    /// nothing names, and one whose action is a type of the program's, so an ambiguity
+    /// between their overloads, or an `Action` they cannot infer, fails the build.
+    static func callsThePublicFormsWithAndWithoutActions() async throws(SessionError) {
+      try await TernSDK.show(Badge("deployed"))
+      try await TernSDK.show(Button<SessionLoop.Action>("Go").onClick(.go))
+      _ = plain(Badge("deployed"), columns: 80)
+      _ = plain(Button<SessionLoop.Action>("Go").onClick(.go), columns: 80)
     }
 
     /// The messages `entries` wrote, one per line, with the escape character written
@@ -106,7 +121,58 @@
       #expect(log.entries.last == .restored)
     }
 
+    @Test func `a close whose x is refused throws the terminal's error`() async throws {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())], refusing: [Self.close])
+      let log = terminal.log
+      do {
+        _ = try await Self.show(Self.page, over: terminal)
+        Issue.record("shown")
+      } catch {
+        #expect(error == .terminal(.system(.write, code: 5)))
+      }
+      #expect(log.entries.last == .restored)
+    }
+
+    @Test func `the page's error wins over a refused x`() async throws {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())], refusing: [Self.close])
+      let log = terminal.log
+      let page = Page<Never>(
+        main: Col {
+          Text("a").id("x")
+          Text("b").id("x")
+        })
+      do {
+        _ = try await Self.show(page, over: terminal)
+        Issue.record("shown")
+      } catch {
+        #expect(error == .session(.view(.duplicateID(parent: "main", key: "x"))))
+      }
+      #expect(log.entries.last == .restored)
+    }
+
     // MARK: No Tern
+
+    @Test func `inside tmux, with no terminal it runs no tmux and writes the plain text`()
+      async throws
+    {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      var ran: [[String]] = []
+      let output = try await Self.show(
+        Self.page, over: terminal,
+        environment: ["TMUX": "/tmp/tmux-1/default,1,0", "TMUX_PANE": "%3"],
+        isTerminal: false,
+        tmux: {
+          ran.append($0)
+          return "1\n"
+        }, columns: 4)
+      expectNoDifference(output, "Deploy\n  ok\n----\n")
+      #expect(ran.isEmpty)
+      #expect(log.written.isEmpty)
+    }
 
     @Test func `with no answer it writes the page's plain text at the output's width`()
       async throws

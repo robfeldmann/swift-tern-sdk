@@ -52,7 +52,7 @@ go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	ported	a surface that do
 go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
 go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
 go	go/tern/session_test.go	TestPrint	11	ported	in Tern it writes a flow surface that does not listen, its sheet, a frame, x
-go	go/tern/session_test.go	TestPrintFallback	11	ported	outside Tern it writes the plain text, or the fallback, ended by a newline
+go	go/tern/session_test.go	TestPrintFallback	11	pending
 go	go/tern/session_test.go	TestProbe	10	ported	the probe follows the environment and the tmux option
 go	go/tern/session_test.go	TestResizeAndGone	10	ported	a gone closes its surface: the program is told, and no x is written
 go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	ported	an act written with a value answers that value only as a string

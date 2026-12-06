@@ -11,7 +11,8 @@
   /// drew. Where there is no Tern, it writes `fallback`, or the page's plain text
   /// (``plain(_:columns:)-(Page<Action>,_)``) at the width of the terminal standard
   /// output writes to (80 columns when it writes to none), to standard output, with a
-  /// newline after it unless it ends with one.
+  /// newline after it unless it ends with one, and flushes it, so the text comes out
+  /// before anything written later, a child process's output included.
   ///
   /// - Throws: ``SessionError/session(_:)`` when the session refuses the page, as two
   ///   siblings that derive one id make it, once the session is ended;
@@ -23,14 +24,11 @@
     try await show(
       page, stylesheet: stylesheet, fallback: fallback,
       configuration: .init(hello: .init(versions: [1], app: executableName)),
-      environment: processEnvironment, tmux: runTmux,
+      environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
       clock: ContinuousClock(),
-      columns: { Tty.size(of: 1)?.columns },
-      output: { text in
-        // swiftlint:disable:next no_print
-        print(text, terminator: "")
-      })
+      columns: { Tty.columns(of: 1) },
+      output: writeStandardOutput)
   }
 
   /// Shows `element` as the body of a page, as
@@ -43,23 +41,36 @@
     try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
   }
 
+  /// Shows `element`, which has no actions, as the body of a page, as
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page: a kind whose
+  /// `Action` nothing else names, as `Badge("deployed")`, is shown without spelling out
+  /// `Never`.
+  ///
+  /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
+  public func show(
+    _ element: some Element<Never>, stylesheet: String? = nil, fallback: String? = nil
+  ) async throws(SessionError) {
+    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+  }
+
   /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` over any terminal on any clock,
-  /// which the tests give a scripted terminal and a manual one, with `environment`, a
-  /// `tmux` that runs no process, the width of standard output in `columns` and its
-  /// writes in `output`.
+  /// which the tests give a scripted terminal and a manual one, with `environment`, an
+  /// `isTerminal` and a `tmux` that run no process, the width of standard output in
+  /// `columns` and its writes in `output`.
   ///
   /// The terminal is read on the caller's isolation, as the session's own reads are.
   func show<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ page: Page<Action>, stylesheet: String?, fallback: String?,
     configuration: ProgramSession.Configuration, environment: [String: String],
-    tmux: @escaping ([String]) -> String?, terminal open: () throws(TerminalError) -> T,
+    isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
+    terminal open: () throws(TerminalError) -> T,
     clock: C, columns: () -> Int?, output: (String) -> Void
   ) async throws(SessionError) {
     let connected: Session<Action>?
     do {
       connected = try await Session<Action>.connect(
-        configuration, environment: environment, tmux: tmux, terminal: open, clock: clock,
-        modes: [])
+        configuration, environment: environment, isTerminal: isTerminal, tmux: tmux,
+        terminal: open, clock: clock, modes: [])
     } catch {
       throw .terminal(error)
     }

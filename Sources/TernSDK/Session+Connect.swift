@@ -45,18 +45,21 @@
       _ configuration: ProgramSession.Configuration
     ) async throws(TerminalError) -> Session<Action>? {
       try await connect(
-        configuration, environment: processEnvironment, tmux: runTmux,
+        configuration, environment: processEnvironment,
+        isTerminal: { processHasTerminal }, tmux: runTmux,
         terminal: { () throws(TerminalError) -> Tty in try Tty() },
         clock: ContinuousClock(), modes: defaultConnectionModes)
     }
 
     /// ``connect(_:)`` over any terminal on any clock, which the tests give a scripted
-    /// terminal and a manual one, with `environment` and a `tmux` that run no process.
+    /// terminal and a manual one, with `environment`, an `isTerminal` and a `tmux` that
+    /// run no process.
     ///
     /// The terminal is read on the caller's isolation, as the session's own reads are.
     static func connect<T: Terminal & ~Copyable, C: Clock<Duration>>(
       _ configuration: ProgramSession.Configuration,
       environment: [String: String],
+      isTerminal: () -> Bool,
       tmux: @escaping ([String]) -> String?,
       terminal open: () throws(TerminalError) -> T,
       clock: C,
@@ -66,7 +69,8 @@
     ) async throws(TerminalError) -> Session<Action>? {
       let connection = try await TernSDK.connect(
         configuration, as: PageSession<Action>.self, environment: environment,
-        tmux: tmux, terminal: open, clock: clock, modes: modes, record: record)
+        isTerminal: isTerminal, tmux: tmux, terminal: open, clock: clock, modes: modes,
+        record: record)
       switch consume connection {
       case .connected(let driver)?:
         return Session(driver: driver)

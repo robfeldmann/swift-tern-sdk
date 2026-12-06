@@ -28,7 +28,11 @@
     public var waker: (any TerminalWaker)? { TtyWaker() }
 
     public var size: TerminalSize? {
-      Self.size(of: output)
+      let window = tern_tty_size(output)
+      guard window.columns > 0, window.rows > 0 else {
+        return nil
+      }
+      return TerminalSize(columns: Int(window.columns), rows: Int(window.rows))
     }
 
     /// Opens the terminal of the process's standard input and output.
@@ -59,13 +63,17 @@
       self.output = output
     }
 
-    /// The size of the terminal `output` writes to, nil when it writes to none.
-    static func size(of output: Int32) -> TerminalSize? {
-      let window = tern_tty_size(output)
-      guard window.columns > 0, window.rows > 0 else {
-        return nil
-      }
-      return TerminalSize(columns: Int(window.columns), rows: Int(window.rows))
+    /// The width in columns of the terminal `output` writes to, whatever its height, as
+    /// the Rust SDK reads it; nil when it writes to none or the terminal says 0.
+    static func columns(of output: Int32) -> Int? {
+      let columns = tern_tty_size(output).columns
+      return columns > 0 ? Int(columns) : nil
+    }
+
+    /// Whether `descriptor` is a terminal (on Windows, a console), found without opening
+    /// or changing it.
+    static func isTerminal(_ descriptor: Int32) -> Bool {
+      tern_tty_is_terminal(descriptor) != 0
     }
 
     /// Up to 4,096 bytes, as one read gives them.

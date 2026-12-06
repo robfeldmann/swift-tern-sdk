@@ -139,6 +139,10 @@ void tern_tty_wake(void);
 /// The size of the terminal `output` writes to.
 tern_tty_window tern_tty_size(int32_t output);
 
+/// 1 when `descriptor` is a terminal (on Windows, a console), 0 otherwise; nothing is
+/// opened or changed.
+int32_t tern_tty_is_terminal(int32_t descriptor);
+
 /// Opens the file at `path`, UTF-8 without a terminating NUL, for appending, creating it
 /// with mode 0644 when it is missing: the descriptor, or the negative system code
 /// (`EINVAL` for a NUL in the path, `ENAMETOOLONG` for a path longer than the system
