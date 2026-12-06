@@ -1,13 +1,15 @@
-import ExampleSupport
 import Foundation
 import TernSDK
 
-// The plain path alone: the page, stacked, as text. The loop that runs it in Tern is
-// another row's.
-let environment = ProcessInfo.processInfo.environment
-let dashboard = Dashboard(
-  clock: ExampleClock(environment: environment),
-  random: ExampleRandom(environment: environment))
-let width = Int(environment["COLUMNS"] ?? "") ?? 100
-// swiftlint:disable:next no_print
-print(plain(dashboard.main(stacked: true), columns: width), terminator: "")
+exit(
+  await runDashboard(
+    environment: ProcessInfo.processInfo.environment,
+    connect: { configuration in
+      #if os(macOS) || os(Linux) || os(Windows)
+        try await Session<Action>.connect(configuration)
+      #else
+        nil
+      #endif
+    },
+    standardOutput: { try? FileHandle.standardOutput.write(contentsOf: Data($0.utf8)) },
+    standardError: { try? FileHandle.standardError.write(contentsOf: Data($0.utf8)) }))
