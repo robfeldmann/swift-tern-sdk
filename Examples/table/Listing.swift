@@ -36,9 +36,8 @@ func entries(in folder: URL) throws -> [Entry] {
       return Entry(name: name + "/", isFolder: true, size: "-")
     }
     let target = item.resolvingSymlinksInPath()
-    let attributes = try FileManager.default.attributesOfItem(atPath: target.path)
-    let size = (attributes[.size] as? NSNumber)?.uint64Value ?? 0
-    return Entry(name: name, isFolder: false, size: human(size))
+    let fileSize = try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+    return Entry(name: name, isFolder: false, size: human(UInt64(fileSize)))
   }
   return listed.sorted { lhs, rhs in
     if lhs.isFolder != rhs.isFolder {
