@@ -232,9 +232,9 @@ struct PlainGoPortTests {
   /// elapsed time from its age or its stop. Go floors a time under a minute to tenths of
   /// a second (`12.3s`, `0.0s` for none or a negative age), writes `1m 05s` and `1h 02m`,
   /// and writes `0:12` and `1:02:03` for `format: clock`; Rust writes whole seconds
-  /// (`12s`, `0s`), `1m 5s` and `1h 2m`, and ignores the format. `plain` follows Rust
-  /// (the plan's Decision of 2026-12-03), so this test holds what Swift writes, and the
-  /// ledger line of the Go test is `not applicable`.
+  /// (`12s`, `0s`), `1m 5s` and `1h 2m`, and ignores the format. `plain` follows the Rust
+  /// SDK on every line of its text, so this test holds what Swift writes, and the ledger
+  /// line of the Go test is `not applicable`.
   @Test(arguments: [
     PlainPort.Case(
       "{}", columns: 80,
@@ -287,9 +287,9 @@ struct PlainGoPortTests {
   /// with a continued item, a nested `ul` and `ol`, and a second `ol`. Go numbers the
   /// items (`1. first`, `2. second`, a nested list from `1.`) and indents a continued
   /// line under its number; Rust writes every item of an `ol` and of a `ul` with `- `,
-  /// and a continued line flush left. `plain` follows Rust (the plan's Decision of
-  /// 2026-12-03), so this test holds what Swift writes, and the ledger line of the Go
-  /// test is `not applicable`.
+  /// and a continued line flush left. `plain` follows the Rust SDK on every line of its
+  /// text, so this test holds what Swift writes, and the ledger line of the Go test is
+  /// `not applicable`.
   @Test
   func `plain writes the items of an ordered list and of a nested list with bullets`()
     throws
@@ -353,7 +353,7 @@ struct PlainGoPortTests {
   /// writes a bar of 20 cells for each (`[##########----------] 50%`, a bar of the parts'
   /// sum, and dashes for a meter with neither); Rust writes a bar of ten cells for a
   /// value, and nothing for a meter with parts and no value or with neither. `plain`
-  /// follows Rust (the plan's Decision of 2026-12-03), so this test holds what Swift
+  /// follows the Rust SDK on every line of its text, so this test holds what Swift
   /// writes, and the ledger line of the Go test is `not applicable`.
   @Test(arguments: [
     PlainPort.Case(

@@ -4,11 +4,11 @@ import TernSDK
 import TernWire
 import Testing
 
-/// What the ports' tests assert of a builder's node and of the text `plain` writes for it,
-/// in one test: the props the SDK's builders write, and `plain` of the element.
+/// What the ports' tests assert of a builder's node and of the text `plain` writes for
+/// it, in one test: the props the SDK's builders write, and `plain` of the element.
 ///
-/// `plain` follows the Rust SDK (the plan's Decision of 2026-12-03), so a test holds Rust's
-/// text where a port's differs; each test says in what.
+/// `plain` follows the Rust SDK on every line of its text, so a test holds Rust's text
+/// where a port's differs; each test says in what.
 struct PlainBuilderPortTests {
   /// A meter cell, the wire it goes out as, and the text `plain` writes for it.
   struct MeterCellCase: Sendable {
@@ -100,9 +100,9 @@ struct PlainBuilderPortTests {
   /// one with two parts, in the wrapper `meter`, as the SDK's builders write them. Go
   /// writes a bar of 20 cells for each (dashes for the first, `[--------------------]
   /// 0%`, a bar of the parts' sum); Rust writes nothing for a meter with no value (the
-  /// first and the third) and a bar of ten cells for 0. `plain` follows Rust (the plan's
-  /// Decision of 2026-12-03), so this test holds what Swift writes, and the ledger line
-  /// of the Go test is `not applicable`.
+  /// first and the third) and a bar of ten cells for 0. `plain` follows the Rust SDK on
+  /// every line of its text, so this test holds what Swift writes, and the ledger line of
+  /// the Go test is `not applicable`.
   @Test(arguments: [
     MeterCellCase(cell: .meter(), wire: ["meter": [:]], text: "\n"),
     MeterCellCase(
@@ -126,9 +126,9 @@ struct PlainBuilderPortTests {
   /// `test_typed_meter_cells_render_values_and_parts`: a meter cell of a value goes out
   /// as `{"meter": {"value": 0.5}}` and one of two parts as its parts. Python writes the
   /// bar of the parts' sum for the second (`[#####-----] 50%`); Rust writes nothing for a
-  /// meter with parts and no value. `plain` follows Rust (the plan's Decision of
-  /// 2026-12-03), so this test holds what Swift writes, and the ledger line of the Python
-  /// test is `not applicable`.
+  /// meter with parts and no value. `plain` follows the Rust SDK on every line of its
+  /// text, so this test holds what Swift writes, and the ledger line of the Python test
+  /// is `not applicable`.
   @Test
   func `typed meter cells go out as written and plain writes the bar of a value`() {
     let table = Self.meterTable([
