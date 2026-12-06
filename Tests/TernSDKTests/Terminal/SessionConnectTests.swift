@@ -183,10 +183,7 @@
       #expect(log.entries.filter { $0 == .restored }.count == 1)
     }
 
-    @Test
-    func `a task cancelled during the handshake gets nil, with the terminal restored`()
-      async throws
-    {
+    @Test func `a task already cancelled gets nil, with nothing written`() async throws {
       let (gate, _) = AsyncStream<Void>.makeStream()
       let task = Task {
         let terminal = ScriptedTerminal(wakes: true)
@@ -194,12 +191,12 @@
         // Ends when the task is cancelled.
         for await _ in gate {}
         let session = try await Self.connecting(terminal, clock: clock)
-        return (session == nil, log.entries.last)
+        return (session == nil, log.written)
       }
       task.cancel()
-      let (none, last) = try await task.value
+      let (none, written) = try await task.value
       #expect(none)
-      #expect(last == .restored)
+      #expect(written.isEmpty)
     }
 
     @Test

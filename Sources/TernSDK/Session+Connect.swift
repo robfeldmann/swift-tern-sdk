@@ -28,8 +28,12 @@
     ///   typed during a handshake that found no Tern were read with it and are dropped,
     ///   as the Rust SDK drops them; they cannot be put back in the terminal's input.
     ///
-    ///   A cancelled task therefore gets nil, as if there were no Tern, and the terminal
-    ///   restored.
+    ///   A cancelled task therefore gets nil too, as if there were no Tern: a task already
+    ///   cancelled when it calls gets it at once, with nothing written; one cancelled while
+    ///   it waits for the reply gets it once what the terminal still sends for 50 ms is
+    ///   read and dropped, so the answers do not reach the shell, and the terminal is
+    ///   restored. A caller that must tell cancellation from "no Tern" checks
+    ///   `Task.isCancelled` on getting nil.
     ///
     /// - Throws: ``TerminalError/inUse`` while another terminal of this process is open;
     ///   ``TerminalError/system(_:code:)`` when raw mode, a write (`hello` and the modes

@@ -31,8 +31,9 @@
   /// terminal inside restored, by the same `tmux` command that turned it off.
   ///
   /// A death by a signal or a crash leaves the option off: only the tty's handler runs
-  /// then, and it knows nothing of tmux. The Rust, Go, Python and TypeScript SDKs
-  /// leave it off there as well.
+  /// then, and it knows nothing of tmux. That is the Rust SDK's behaviour; Go, Python and
+  /// TypeScript close the session on SIGINT, SIGTERM and SIGHUP, and so put the option
+  /// back.
   ///
   /// Without a pane it forwards everything and runs no command.
   struct TmuxTitledTerminal<Inner: Terminal & ~Copyable>: Terminal, ~Copyable {
@@ -166,7 +167,18 @@
       timeIntervalSinceNow: Double(seconds) + Double(attoseconds) / 1e18)
     while process.isRunning {
       if Date() >= deadline {
+        // SIGTERM first, a short grace, then SIGKILL for a child that ignores it. On
+        // Windows `terminate()` already ends the process unconditionally.
         process.terminate()
+        let grace = Date(timeIntervalSinceNow: 0.2)
+        while process.isRunning, Date() < grace {
+          Thread.sleep(forTimeInterval: 0.005)
+        }
+        #if !os(Windows)
+          if process.isRunning {
+            kill(process.processIdentifier, SIGKILL)
+          }
+        #endif
         process.waitUntilExit()
         return nil
       }
@@ -220,7 +232,11 @@
   /// A session whose ``ProgramSession/Configuration/start`` assumes capabilities is
   /// connected as soon as `hello` is written, without waiting for the reply.
   ///
-  /// A task cancelled while it waits for the reply ends the handshake as unanswered.
+  /// A task already cancelled when it calls returns nil at once, with nothing written and
+  /// `open` not called. A task cancelled while it waits for the reply ends the handshake
+  /// as unanswered: what the terminal still sends for 50 ms is read and dropped, as
+  /// ``TerminalDriver/close()`` does, so the answers it asked for never reach the shell
+  /// or the program's plain path, and then the terminal is restored.
   ///
   /// - Parameters:
   ///   - tmux: Runs a `tmux` command and gives its standard output, nil when it fails.
@@ -244,6 +260,9 @@
     record: (String) throws(TerminalError) -> SessionRecorder = SessionRecorder.init(
       path:)
   ) async throws(TerminalError) -> Connection<Value, TmuxTitledTerminal<T>, C>? {
+    guard !Task.isCancelled else {
+      return nil
+    }
     guard let decided = probe(environment: environment, tmux: tmux) else {
       return nil
     }
@@ -321,9 +340,7 @@
         return false
       }
       if ended || Task.isCancelled {
-        var terminal = driver.takeTerminal()
-        try terminal.restore()
-        return .notTern(.unanswered, terminal)
+        return .notTern(.unanswered, try await driver.abandon())
       }
     }
   }

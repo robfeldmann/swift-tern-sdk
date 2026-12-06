@@ -1,5 +1,6 @@
 #if os(macOS) || os(Linux) || os(Windows)
   import CustomDump
+  import Foundation
   import TernCore
   import TernSDKTesting
   import TernWire
@@ -70,6 +71,8 @@
     /// How many times `connect` opened the terminal.
     final class Opening {
       var opened = 0
+      /// Runs when the terminal opens, before `connect` goes on.
+      var onOpen: (() -> Void)?
     }
 
     static let both: TerminalModes = [.bracketedPaste, .kittyKeyboard]
@@ -104,6 +107,7 @@
         configuration, as: value, environment: environment, tmux: tmux.run,
         terminal: { () throws(TerminalError) -> ScriptedTerminal in
           opening.opened += 1
+          opening.onOpen?()
           if let failing {
             throw failing
           }
@@ -262,29 +266,69 @@
       let terminal = ScriptedTerminal(steps: [.closed])
       let (log, clock) = (terminal.log, terminal.clock)
       let result = try await Self.connecting(ProgramSession.self, terminal)
-      let found = Self.found(result, notTern: .unanswered)
-      #expect(found)
+      guard var back = Self.terminal(of: result, notTern: .unanswered) else {
+        return
+      }
       #expect(clock.now == .init(offset: .zero))
       #expect(log.entries.last == .restored)
+      try await back.write(Array("plain".utf8))
+      #expect(Self.text(log.written).hasSuffix("plain"))
+      #expect(log.entries.filter { $0 == .restored }.count == 1)
     }
 
-    @Test func `a task cancelled during the handshake ends it as unanswered, restored`()
+    @Test func `a task already cancelled gets nothing, with nothing written or opened`()
       async throws
     {
       let (gate, _) = AsyncStream<Void>.makeStream()
       let task = Task {
         let terminal = ScriptedTerminal(wakes: true)
-        let (log, clock) = (terminal.log, terminal.clock)
+        let (log, opening) = (terminal.log, Opening())
         // Ends when the task is cancelled.
         for await _ in gate {}
-        let result = try await Self.connecting(ProgramSession.self, terminal)
-        return (Self.found(result, notTern: .unanswered), log.entries, clock.now)
+        let result = try await Self.connecting(
+          ProgramSession.self, terminal, opening: opening)
+        return (Self.isNone(result), log.written, opening.opened)
       }
       task.cancel()
-      let (found, entries, now) = try await task.value
-      #expect(found)
-      #expect(now == .init(offset: .zero))
-      #expect(entries.last == .restored)
+      let (none, written, opened) = try await task.value
+      #expect(none)
+      #expect(written.isEmpty)
+      #expect(opened == 0)
+    }
+
+    @Test func `a task cancelled while it waits drains the answers, then restores`()
+      async throws
+    {
+      typealias Outcome = (Bool, [ScriptedTerminal.Step], Bool)?
+      let (handles, hand) = AsyncStream<Task<Outcome, any Error>>.makeStream()
+      let task = Task { () async throws -> Outcome in
+        // The task's own handle, which the test sends once it has it.
+        var own: Task<Outcome, any Error>?
+        for await handle in handles {
+          own = handle
+          break
+        }
+        // The answers of a terminal that is not Tern, which the cancelled wait leaves unread.
+        let terminal = ScriptedTerminal.answeringFirstQuery(
+          with: [.bytes(Self.deviceAttributesAnswer)], wakes: true)
+        let (log, pending, opening) = (terminal.log, terminal.pending, Opening())
+        // The task is cancelled once the terminal is open, before the first read.
+        opening.onOpen = { own?.cancel() }
+        let result = try await Self.connecting(
+          ProgramSession.self, terminal, opening: opening)
+        guard var back = Self.terminal(of: result, notTern: .unanswered) else {
+          return nil
+        }
+        let restored = log.entries.last == .restored
+        let unread = pending.steps
+        try await back.write(Array("plain".utf8))
+        return (restored, unread, Self.text(log.written).hasSuffix("plain"))
+      }
+      hand.yield(task)
+      let outcome = try await task.value
+      #expect(outcome?.0 == true)
+      #expect(outcome?.1.isEmpty == true)
+      #expect(outcome?.2 == true)
     }
 
     // MARK: Environments that skip the handshake
@@ -398,6 +442,19 @@
       #expect(log.entries.last == .restored)
     }
 
+    @Test func `inside tmux, keys typed before the reply come out first`() async throws {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(Array("a".utf8)), .bytes(SessionLoop.hello() + Array("b".utf8))])
+      let result = try await Self.connecting(
+        ProgramSession.self, terminal, environment: Self.tmuxEnvironment)
+      guard var driver = Self.driver(of: result) else {
+        return
+      }
+      #expect(
+        try await driver.next(timeout: .zero)
+          == [.key(Key(name: "a", text: "a")), .key(Key(name: "b", text: "b"))])
+    }
+
     @Test
     func `inside tmux, refusing the titles off means no TSP and nothing is written`()
       async throws
@@ -500,6 +557,24 @@
         let start = clock.now
         #expect(runCommand("sh", ["-c", "sleep 30"], timeout: .milliseconds(100)) == nil)
         #expect(start.duration(to: clock.now) < .seconds(10))
+      }
+
+      @Test func `a command that ignores SIGTERM is killed within a second, none left`()
+        async throws
+      {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let pidFile = FileManager.default.temporaryDirectory
+          .appending(path: "tern-runcommand-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: pidFile) }
+        let script = "trap '' TERM; echo $$ > '\(pidFile.path)'; exec sleep 30"
+        #expect(runCommand("sh", ["-c", script], timeout: .milliseconds(500)) == nil)
+        #expect(start.duration(to: clock.now) < .seconds(1))
+        let text = try String(contentsOf: pidFile, encoding: .utf8)
+        let pid = try #require(
+          Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        // The shell is gone: no process answers to its id.
+        #expect(kill(pid, 0) == -1)
       }
     #endif
   }

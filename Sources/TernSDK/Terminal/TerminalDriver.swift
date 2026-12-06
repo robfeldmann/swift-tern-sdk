@@ -189,6 +189,17 @@ struct TerminalDriver<
     terminal
   }
 
+  /// Gives the terminal up after a handshake that ended without an answer: reads what it
+  /// still sends for 50 ms, unless its input ended, and drops it, so the answers the
+  /// handshake asked for never reach the shell, then restores it and gives it back.
+  consuming func abandon() async throws(TerminalError) -> T {
+    if !inputEnded {
+      await Self.drain(&terminal, recorder: &recorder, clock: clock)
+    }
+    try terminal.restore()
+    return terminal
+  }
+
   /// Ends the session: writes what the session's close gives, going on past a write the
   /// terminal refuses, then the resets of the modes it turned on; reads what still
   /// arrives for 50 ms, so late replies never reach the shell, and records it; and gives
