@@ -21,22 +21,22 @@ go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	ported	plain spans a rule acr
 go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	ported	plain writes no escape sequence or control character of any kind's props
 go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	ported	plain writes a slot's child where the parent's prop names it and a chart as a spark
 go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars
-go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending
+go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	ported	a frame an ack released and the terminal refused reaches next, and its operations wait for a retry
 go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
 go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a reply that comes after its query timed out is dropped, and the next query gets its own
 go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	not applicable	Swift has no reader task to join, since the session reads the terminal on the caller's actor inside next, so a close leaves nothing running
-go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	pending
+go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	ported	close resets the modes and restores when only the mode reset is refused
 go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	10	ported	close writes x and restores when the last frame and the resets fail
-go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	10	pending
+go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	10	ported	a refused frame keeps the sequence and the view sent, so a retry goes out as the first try would
 go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	10	pending
-go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	10	pending
+go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	10	ported	a key handed back comes out of a call whose time is up, after an idle flush
 go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	ported	the end of the input comes after what is in hand, and again
 go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	ported	a refused raw mode throws its code, keeps the modes and frees the terminal
 go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	ported	a click and a double click whose acts carry values answer those values
 go	go/tern/session_test.go	TestAsk	11	pending
 go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
-go	go/tern/session_test.go	TestCloseSequence	10	pending
+go	go/tern/session_test.go	TestCloseSequence	10	ported	close sends the waiting frame, each surface's x with its keep, the resets, and ends the session
 go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
 go	go/tern/session_test.go	TestConnectHandshake	10	pending
 go	go/tern/session_test.go	TestConnectInTmux	10	pending
@@ -54,7 +54,7 @@ go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	ported	a menu row of its
 go	go/tern/session_test.go	TestPrint	11	pending
 go	go/tern/session_test.go	TestPrintFallback	11	pending
 go	go/tern/session_test.go	TestProbe	10	ported	the probe follows the environment and the tmux option
-go	go/tern/session_test.go	TestResizeAndGone	10	pending
+go	go/tern/session_test.go	TestResizeAndGone	10	ported	a gone closes its surface: the program is told, and nothing more is written for it
 go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	ported	an act written with a value answers that value only as a string
 go	go/tern/ui/ui_test.go	TestAgentStates	9	ported	an agent goes out in each status, and in one the reference has not named
 go	go/tern/ui/ui_test.go	TestCodeWashAndFolds	9	ported	a code's marks, folds, hover cards and overview go out as given
@@ -104,13 +104,13 @@ python	python/tests/test_regressions.py	test_direct_failed_frame_can_retry	6	por
 python	python/tests/test_regressions.py	test_failed_frame_preserves_view_sequence_and_queue	6	ported	failed frame preserves view ops sequence and credit
 python	python/tests/test_regressions.py	test_handshake_keeps_items_after_hello_in_the_same_read	10	ported	the handshake keeps the input after the reply, in order
 python	python/tests/test_regressions.py	test_incomplete_key_sequences_drop_on_flush	10	ported	an incomplete key sequence drops on a flush, and the next key is read
-python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	10	pending
+python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	10	ported	the loop writes the frame an ack released before it waits for another key
 python	python/tests/test_regressions.py	test_kind_props_replace_common_meanings	9	ported	a kind's own title, max and actions go out in place of the common ones
 python	python/tests/test_regressions.py	test_mode_setup_failure_resets_and_restores	10	ported	failed mode setup resets the modes it tried and restores
 python	python/tests/test_regressions.py	test_named_gesture_matches_action_and_value	8	ported	a click and a double click whose acts carry values answer those values
 python	python/tests/test_regressions.py	test_nested_props_are_snapshotted	5	ported	a nested prop that changes is set whole
 python	python/tests/test_regressions.py	test_nonblocking_poll_dispatches_available_ack	10	ported	short polls do not flush input, and a poll releases an acknowledged frame
-python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_thirty_ms	10	pending
+python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_thirty_ms	10	ported	short polls leave a held Escape its 30 ms, counted from its bytes
 python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	10	not applicable	a signal ends the program through the tty's own handler, which restores the terminal itself, so no signal runs a session's close and its drain
 python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handler	11	pending
 python	python/tests/test_regressions.py	test_tty_cannot_be_armed_twice	10	ported	a second open is refused while one holds the terminal, and a restore frees it
@@ -123,21 +123,21 @@ python	python/tests/test_session.py	test_a_frame_without_ops_is_never_sent	6	por
 python	python/tests/test_session.py	test_a_view_with_duplicate_ids_is_rejected_and_sends_nothing	5	ported	a view with two siblings of one id is refused whole and sends nothing
 python	python/tests/test_session.py	test_an_ack_covers_every_frame_up_to_it	6	ported	an ack covers every frame up to it
 python	python/tests/test_session.py	test_blobs_are_sent_once_and_queried	6	ported	a blob is sent once per session and the terminal is asked what it holds
-python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	10	pending
+python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	10	ported	resize, theme and motion events update the capabilities and still arrive
 python	python/tests/test_session.py	test_close_flushes_pending_view_then_closes	6	ported	closing a surface sends its held view, then x, and refuses it afterwards
-python	python/tests/test_session.py	test_close_sequence	10	pending
+python	python/tests/test_session.py	test_close_sequence	10	ported	close sends the waiting frame, each surface's x with its keep, the resets, and ends the session
 python	python/tests/test_session.py	test_connect_reports_unavailable	10	pending
 python	python/tests/test_session.py	test_credits_block_and_one_frame_carries_the_difference	6	ported	no credit holds renders and a focus, and the ack sends one frame of the difference
 python	python/tests/test_session.py	test_da1_first_means_no_tsp	6	ported	a DA1 answer before the reply means no TSP
 python	python/tests/test_session.py	test_end_of_input_ends_the_loop	10	ported	the loop ends with nil once the terminal's input closes
 python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	10	ported	an event on another surface or an unknown node reaches the loop as it came
-python	python/tests/test_session.py	test_gone_closes_the_surface	10	pending
+python	python/tests/test_session.py	test_gone_closes_the_surface	10	ported	a gone tells the loop, closes the surface, and close writes no x for it
 python	python/tests/test_session.py	test_handlers_consume_their_events	9	ported	a button's click, menu and hold and a list's select answer their own events
 python	python/tests/test_session.py	test_handshake_without_modes	10	pending
 python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	10	ported	the handshake reads the reply and turns the modes on
 python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 python	python/tests/test_session.py	test_input_before_the_reply_is_kept	10	ported	keys and events around the reply reach the session's loop in order
-python	python/tests/test_session.py	test_keys_and_a_lone_escape_after_the_flush_delay	10	pending
+python	python/tests/test_session.py	test_keys_and_a_lone_escape_after_the_flush_delay	10	ported	keys and a lone Escape come out as the bytes decide, the Escape after 30 ms
 python	python/tests/test_session.py	test_large_frames_are_chunked_at_the_negotiated_limit	6	ported	a large frame is chunked at the negotiated limit and joins into one message
 python	python/tests/test_session.py	test_listen_false_sends_without_credits	6	ported	listen false sends without acks
 python	python/tests/test_session.py	test_no_answer_times_out	10	ported	no reply in time means no Tern, and the terminal comes back restored
@@ -313,7 +313,7 @@ typescript	typescript/test/session.test.ts	blobs and recording > a blob is sent 
 typescript	typescript/test/session.test.ts	close > a pending view goes as a last frame before x	6	ported	a closed surface's pending view goes as a last frame before its x
 typescript	typescript/test/session.test.ts	close > await using closes the session	10	ported	close writes the x, turns the modes off and gives the terminal back
 typescript	typescript/test/session.test.ts	close > close tries x and every reset after output failures, drains and restores	10	ported	close writes x and restores when the last frame and the resets fail
-typescript	typescript/test/session.test.ts	close > closes surfaces with keep, undoes the modes, drains, restores the tty	10	pending
+typescript	typescript/test/session.test.ts	close > closes surfaces with keep, undoes the modes, drains, restores the tty	10	ported	close sends the waiting frame, each surface's x with its keep, the resets, and ends the session
 typescript	typescript/test/session.test.ts	close > termination signals use normal close and drain, including during handshake	10	not applicable	a signal ends the program through the tty's own handler, which restores the terminal itself, so no signal runs a session's close and its drain
 typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
 typescript	typescript/test/session.test.ts	connect > TERN_TSP=0, screen and zellij skip the probe	10	ported	environments that skip the probe touch nothing and run no tmux
@@ -338,16 +338,16 @@ typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape aft
 typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	ported	an event no handler takes comes back as the program's session gives it
 typescript	typescript/test/session.test.ts	input > font goes in the o message; buttons, table rows and slot nodes route	10	ported	a surface's font goes in its o, and a card's end and a table's rows route
 typescript	typescript/test/session.test.ts	input > handlers take their events; keys and other events reach the loop in order	8	ported	handlers take their events while keys and other events reach the loop in order
-typescript	typescript/test/session.test.ts	input > idle flushing waits for silence and preserves paste terminators	10	pending
+typescript	typescript/test/session.test.ts	input > idle flushing waits for silence and preserves paste terminators	10	ported	a sequence and a paste cut by gaps are decided by silence, not by reads
 typescript	typescript/test/session.test.ts	input > named click and double-click match act plus value	8	ported	a click and a double click whose acts carry values answer those values
 typescript	typescript/test/session.test.ts	input > the DA1 answer after the reply is swallowed	10	ported	the handshake keeps the input after the reply, in order
 typescript	typescript/test/session.test.ts	surfaces > a blocked focus drops the queued focus of a node never sent	6	ported	a blocked focus on a node that was never sent is dropped with its node
-typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	10	pending
+typescript	typescript/test/session.test.ts	surfaces > a gone for the surface closes it	10	ported	a gone tells the loop, closes the surface, and close writes no x for it
 typescript	typescript/test/session.test.ts	surfaces > a view with two siblings of one id is rejected whole	5	ported	a view with two siblings of one id is refused whole and sends nothing
 typescript	typescript/test/session.test.ts	surfaces > adopt retains main and sequence but drops dock and layer	6	ported	adopting keeps main and sequence but drops dock and layer
 typescript	typescript/test/session.test.ts	surfaces > an ack covers every frame up to it	6	ported	an ack past the first frame sends the next one the view holds
 typescript	typescript/test/session.test.ts	surfaces > blocked renders coalesce into one frame when an ack returns credit	6	ported	renders while blocked coalesce into one frame on ack
-typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	10	pending
+typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	10	ported	a refused frame keeps the sequence and the view sent, so a retry goes out as the first try would
 typescript	typescript/test/session.test.ts	surfaces > frames number from 1 and the first view adds main	6	ported	the first frame numbers 1 and adds main after the open message
 typescript	typescript/test/session.test.ts	surfaces > hour12 follows the hello reply and defaults to 24-hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 typescript	typescript/test/session.test.ts	surfaces > listen:false surfaces send at once	6	ported	listen false sends without acks
