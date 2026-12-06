@@ -275,8 +275,8 @@ struct TerminalDriverScriptTests {
       problems.append(
         "result: \(dump(expectedResult)) but the driver gave \(dump(result))")
     }
-    let written = entries.compactMap { entry -> [UInt8]? in
-      if case .wrote(let bytes) = entry { bytes } else { nil }
+    let written = entries.flatMap { entry -> [[UInt8]] in
+      if case .wrote(let bytes) = entry { [bytes] } else { [] }
     }
     let sent = SessionScripts.sent(bytes: written)
     if sent != step.sentWithModes {

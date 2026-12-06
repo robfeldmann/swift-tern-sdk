@@ -159,6 +159,14 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     }
   }
 
+  /// Logs the resets of `modes`, if any, and the restore.
+  private static func leave(_ modes: TerminalModes, log: Log) {
+    if !modes.isEmpty {
+      log.entries.append(.wrote(modes.resets))
+    }
+    log.entries.append(.restored)
+  }
+
   /// Takes `bytes`, or refuses them when they begin with a refused prefix.
   public mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
     if let index = refusals.firstIndex(where: { bytes.starts(with: $0) }) {
@@ -243,21 +251,6 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     Self.leave(modes, log: log)
   }
 
-  /// A terminal dropped unrestored restores itself, as a tty's own end does.
-  deinit {
-    if !restored {
-      Self.leave(modes, log: log)
-    }
-  }
-
-  /// Logs the resets of `modes`, if any, and the restore.
-  private static func leave(_ modes: TerminalModes, log: Log) {
-    if !modes.isEmpty {
-      log.entries.append(.wrote(modes.resets))
-    }
-    log.entries.append(.restored)
-  }
-
   /// Moves the clock on by `delay` and says so when a read with `timeout` lasts that
   /// long; otherwise moves it on by the whole timeout and says not.
   private func waits(_ delay: Duration, within timeout: Duration?) -> Bool {
@@ -267,6 +260,13 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     }
     clock.advance(by: timeout)
     return false
+  }
+
+  /// A terminal dropped unrestored restores itself, as a tty's own end does.
+  deinit {
+    if !restored {
+      Self.leave(modes, log: log)
+    }
   }
 }
 
