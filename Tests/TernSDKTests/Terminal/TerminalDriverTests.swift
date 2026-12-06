@@ -269,6 +269,52 @@ struct TerminalDriverTests {
     #expect(driver.value.capabilities?.dark == true)
   }
 
+  @Test func `inputs handed back come out first, in order, with no read`() async throws {
+    let terminal = Self.answering(credits: 2)
+    let (pending, clock) = (terminal.pending, terminal.clock)
+    var driver = try await Self.connected(terminal)
+    pending.steps += [.bytes(Array("z".utf8), after: .milliseconds(5))]
+    let (a, b) = (Key(name: "a", text: "a"), Key(name: "b", text: "b"))
+    let early = clock.now
+    driver.handBack([.key(a), .ended, .key(b)])
+    try await Self.expectNext(&driver, timeout: nil, [.key(a), .key(b)])
+    #expect(clock.now == early)
+    #expect(pending.steps.count == 1)
+    try await Self.expectNext(&driver, timeout: nil, [.key(Key(name: "z", text: "z"))])
+    #expect(clock.now == early.advanced(by: .milliseconds(5)))
+  }
+
+  @Test func `inputs handed back later go ahead of ones handed back before`() async throws
+  {
+    let terminal = Self.answering(credits: 2)
+    let pending = terminal.pending
+    var driver = try await Self.connected(terminal)
+    pending.steps += [.bytes(Array("xy".utf8))]
+    let first = try await driver.next(timeout: nil)
+    let (a, b) = (Key(name: "a", text: "a"), Key(name: "b", text: "b"))
+    driver.handBack(first)
+    driver.handBack([.key(a)])
+    driver.handBack([.key(b)])
+    try await Self.expectNext(&driver, timeout: nil, [.key(b), .key(a)] + first)
+  }
+
+  @Test func `a driver gives its terminal up restored once there is no Tern`()
+    async throws
+  {
+    let terminal = ScriptedTerminal()
+    let log = terminal.log
+    var driver = Self.driver(
+      terminal,
+      configuration: Self.configuration(start: .afterReply(timeout: .milliseconds(40))))
+    try await driver.start()
+    _ = try await driver.next(timeout: nil)
+    var taken = driver.takeTerminal()
+    #expect(log.entries.last == .restored)
+    try await taken.write(Array("plain".utf8))
+    #expect(Self.text(log.written).hasSuffix("plain"))
+    #expect(log.entries.filter { $0 == .restored }.count == 1)
+  }
+
   @Test func `close writes x and restores when the last frame and the resets fail`()
     async throws
   {
