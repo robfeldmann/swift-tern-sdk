@@ -20,11 +20,13 @@ struct TerminalDriverRecordingTests {
 
   private static let deviceAttributesAnswer = Array("\u{1B}[?62;22c".utf8)
 
-  private static let hello =
+  private static func hello(credits: Int) -> [UInt8] {
     Array(
       (#"\#u{1B}_tsp;r;{"r":"hello","v":1,"term":"tern","ver":"0.4.3","#
-        + #""kinds":["col","text","el"],"features":["flow","styles"],"apc":65536,"#
-        + #""credits":2,"cols":100,"dark":false,"reduceMotion":false}\#u{1B}\"#).utf8)
+        + #""kinds":["col","text","el"],"features":["flow","styles","blobs"],"apc":65536,"#
+        + #""credits":\#(credits),"cols":100,"dark":false,"reduceMotion":false}\#u{1B}\"#)
+        .utf8)
+  }
 
   private static func event(_ body: String) -> [UInt8] {
     Array("\u{1B}_tsp;e;\(body)\u{1B}\\".utf8)
@@ -64,7 +66,10 @@ struct TerminalDriverRecordingTests {
   {
     let sink = Sink()
     let terminal = ScriptedTerminal.answeringFirstQuery(
-      with: [.bytes(Self.hello + Self.deviceAttributesAnswer, after: .milliseconds(5))])
+      with: [
+        .bytes(
+          Self.hello(credits: 2) + Self.deviceAttributesAnswer, after: .milliseconds(5))
+      ])
     let pending = terminal.pending
     var driver = Self.driver(terminal, sink)
     try await driver.start()
@@ -95,7 +100,7 @@ struct TerminalDriverRecordingTests {
   private static let wholeSession = [
     #"{"t":0,"dir":"out","verb":"q","params":{},"body":{"app":"demo","q":"hello","v":[1]}}"#,
     #"{"t":5,"dir":"in","verb":"r","params":{},"body":{"apc":65536,"cols":100,"#
-      + #""credits":2,"dark":false,"features":["flow","styles"],"#
+      + #""credits":2,"dark":false,"features":["flow","styles","blobs"],"#
       + #""kinds":["col","text","el"],"r":"hello","reduceMotion":false,"term":"tern","#
       + #""v":1,"ver":"0.4.3"}}"#,
     #"{"t":5,"dir":"out","verb":"o","params":{},"body":{"id":"s1","mode":"flow"}}"#,
@@ -119,7 +124,10 @@ struct TerminalDriverRecordingTests {
     let task = Task {
       let sink = Sink()
       let terminal = ScriptedTerminal.answeringFirstQuery(
-        with: [.bytes(Self.hello + Self.deviceAttributesAnswer, after: .milliseconds(5))],
+        with: [
+          .bytes(
+            Self.hello(credits: 2) + Self.deviceAttributesAnswer, after: .milliseconds(5))
+        ],
         wakes: true)
       let pending = terminal.pending
       var driver = Self.driver(terminal, sink)
@@ -172,6 +180,73 @@ struct TerminalDriverRecordingTests {
       sink.lines,
       [
         #"{"t":0,"dir":"out","verb":"q","params":{},"body":{"app":"demo","q":"hello","v":[1]}}"#
+      ])
+  }
+
+  @Test
+  func `an event is recorded before the write it causes`() async throws {
+    let sink = Sink()
+    let terminal = ScriptedTerminal.answeringFirstQuery(
+      with: [.bytes(Self.hello(credits: 1) + Self.deviceAttributesAnswer)])
+    let pending = terminal.pending
+    var driver = Self.driver(terminal, sink)
+    try await driver.start()
+    _ = try await driver.next(timeout: .seconds(10))
+    let (flow, opened) = try driver.value.openSurface(.init(mode: .flow))
+    try await driver.write(opened)
+    try await driver.write(driver.value.render(Self.textView("a"), on: flow))
+    // The one credit is spent, so this frame waits for the acknowledgement.
+    try await driver.write(driver.value.render(Self.textView("ab"), on: flow))
+    pending.steps.append(.bytes(Self.event(#"{"ev":"ack","sf":"s1","s":1}"#)))
+    _ = try await driver.next(timeout: .seconds(10))
+    try await driver.close()
+    expectNoDifference(
+      sink.lines.dropFirst(2).map { $0.split(separator: ",").dropFirst(1).prefix(2) }
+        .map { $0.joined(separator: ",") },
+      [
+        #""dir":"out","verb":"o""#, #""dir":"out","verb":"f""#, #""dir":"in","verb":"e""#,
+        #""dir":"out","verb":"f""#, #""dir":"out","verb":"x""#,
+      ])
+    #expect(sink.lines[5].contains(#""ops":[["text","main.t","append","b"]],"s":2"#))
+  }
+
+  @Test
+  func
+    `a blob offered twice is recorded once, with its mime, and the query and its answer too`()
+    async throws
+  {
+    let sink = Sink()
+    let blob = Blob(mime: "text/plain", bytes: Array("hello".utf8))
+    let id = blob.id
+    let terminal = ScriptedTerminal.answeringFirstQuery(
+      with: [.bytes(Self.hello(credits: 2) + Self.deviceAttributesAnswer)])
+    let pending = terminal.pending
+    var driver = Self.driver(terminal, sink)
+    try await driver.start()
+    _ = try await driver.next(timeout: .seconds(10))
+    try await driver.write(driver.value.offer(blob).response)
+    try await driver.write(driver.value.offer(blob).response)
+    try await driver.write(driver.value.askForBlobs([id, "ff"]))
+    pending.steps.append(
+      .bytes(Array("\u{1B}_tsp;r;{\"r\":\"blobs\",\"have\":[\"\(id)\"]}\u{1B}\\".utf8)))
+    let inputs = try await driver.next(timeout: .seconds(10))
+    guard case .session(.blobs)? = inputs.first, inputs.count == 1 else {
+      Issue.record("not the answer to the blobs query: \(inputs)")
+      return
+    }
+    try await driver.close()
+    expectNoDifference(
+      sink.lines,
+      [
+        #"{"t":0,"dir":"out","verb":"q","params":{},"body":{"app":"demo","q":"hello","v":[1]}}"#,
+        #"{"t":0,"dir":"in","verb":"r","params":{},"body":{"apc":65536,"cols":100,"#
+          + #""credits":2,"dark":false,"features":["flow","styles","blobs"],"#
+          + #""kinds":["col","text","el"],"r":"hello","reduceMotion":false,"term":"tern","#
+          + #""v":1,"ver":"0.4.3"}}"#,
+        #"{"t":0,"dir":"out","verb":"b","params":{"mime":"text/plain"},"body":"aGVsbG8="}"#,
+        #"{"t":0,"dir":"out","verb":"q","params":{},"body":{"ids":["\#(id)","ff"],"#
+          + #""q":"blobs"}}"#,
+        #"{"t":0,"dir":"in","verb":"r","params":{},"body":{"have":["\#(id)"],"r":"blobs"}}"#,
       ])
   }
 }
