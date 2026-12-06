@@ -24,11 +24,11 @@
   /// tmux gives every APC string to the pane's title (`set-option allow-set-title`
   /// decides whether it may), so with the option on, each TSP message would rename the
   /// pane. ``turnTitlesOff()`` sets the option off for the pane, before the `hello` query
-  /// goes out, and the option is unset, back to its inherited value, once the terminal is
-  /// restored, whichever way that happens: ``restore()``, which the driver calls when the
-  /// session ends or finds no Tern, or the end of the value, so a driver dropped without
-  /// its close, or by a thrown error, puts it back too. It is put back after the
-  /// terminal inside restored, by the same `tmux` command that turned it off.
+  /// goes out, and the option is unset, back to its inherited value, just before the
+  /// terminal is restored, whichever way that happens: ``restore()``, which the driver
+  /// calls when the session ends or finds no Tern, or the end of the value, so a driver
+  /// dropped without its close, or by a thrown error, puts it back too. It is put back
+  /// by the same `tmux` command that turned it off.
   ///
   /// A death by a signal or a crash leaves the option off: only the tty's handler runs
   /// then, and it knows nothing of tmux. That is the Rust SDK's behaviour; Go, Python and
@@ -101,22 +101,22 @@
       inner.noteModes(modes)
     }
 
-    /// Restores the terminal inside, then puts the pane's titles back, whether the
-    /// restore threw or not.
+    /// Puts the pane's titles back, then restores the terminal inside, so the titles come
+    /// back before the terminal is restored, whether the restore throws or not. The
+    /// driver's close writes its mode resets before this; a value dropped without its
+    /// close writes them from the terminal inside's own restore, after the titles are back.
     mutating func restore() throws(TerminalError) {
-      defer {
-        putTitlesBack()
-      }
+      putTitlesBack()
       try inner.restore()
     }
 
     deinit {
       // A deinit may consume what it holds, which a mutating call on it may not.
-      var leaving = inner
-      try? leaving.restore()
       if titlesAreOff, let pane {
         _ = tmux(["set-option", "-pu", "-t", pane, "allow-set-title"])
       }
+      var leaving = inner
+      try? leaving.restore()
     }
   }
 

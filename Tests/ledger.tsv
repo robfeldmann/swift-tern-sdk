@@ -29,7 +29,7 @@ go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	not applicab
 go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	ported	close resets the modes and restores when only the mode reset is refused
 go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	10	ported	close writes x and restores when the last frame and the resets fail
 go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	10	ported	a refused frame keeps the sequence and the view sent, so a retry goes out as the first try would
-go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	10	pending
+go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	10	ported	a key and a resize after the reply come out in order, with the new width
 go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	10	ported	a key handed back comes out of a call whose time is up, after an idle flush
 go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	ported	the end of the input comes after what is in hand, and again
 go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	ported	a refused raw mode throws its code, keeps the modes and frees the terminal
@@ -38,9 +38,9 @@ go	go/tern/session_test.go	TestAsk	11	pending
 go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
 go	go/tern/session_test.go	TestCloseSequence	10	ported	close sends the waiting frame, each surface's x with its keep, the resets, and ends the session
 go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
-go	go/tern/session_test.go	TestConnectHandshake	10	pending
-go	go/tern/session_test.go	TestConnectInTmux	10	pending
-go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	10	pending
+go	go/tern/session_test.go	TestConnectHandshake	10	ported	the handshake reads the hello and the capabilities, with raw mode on first
+go	go/tern/session_test.go	TestConnectInTmux	10	ported	inside tmux, a DA1 answer ahead of the reply does not decide
+go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	10	ported	inside tmux, no reply puts the titles back, then restores the terminal
 go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
 go	go/tern/session_test.go	TestConnectOptOuts	10	ported	environments that skip the probe touch nothing and run no tmux
 go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	10	ported	no reply in time means no Tern, and the terminal comes back restored
@@ -126,14 +126,14 @@ python	python/tests/test_session.py	test_blobs_are_sent_once_and_queried	6	porte
 python	python/tests/test_session.py	test_capability_events_update_and_still_arrive	10	ported	resize, theme and motion events update the capabilities and still arrive
 python	python/tests/test_session.py	test_close_flushes_pending_view_then_closes	6	ported	closing a surface sends its held view, then x, and refuses it afterwards
 python	python/tests/test_session.py	test_close_sequence	10	ported	close sends the waiting frame, each surface's x with its keep, the resets, and ends the session
-python	python/tests/test_session.py	test_connect_reports_unavailable	10	pending
+python	python/tests/test_session.py	test_connect_reports_unavailable	10	ported	no connection comes of TERN_TSP=0, tmux without a pane or a non-terminal
 python	python/tests/test_session.py	test_credits_block_and_one_frame_carries_the_difference	6	ported	no credit holds renders and a focus, and the ack sends one frame of the difference
 python	python/tests/test_session.py	test_da1_first_means_no_tsp	6	ported	a DA1 answer before the reply means no TSP
 python	python/tests/test_session.py	test_end_of_input_ends_the_loop	10	ported	the loop ends with nil once the terminal's input closes
 python	python/tests/test_session.py	test_events_for_other_surfaces_or_unknown_ids_reach_the_loop	10	ported	an event on another surface or an unknown node reaches the loop as it came
 python	python/tests/test_session.py	test_gone_closes_the_surface	10	ported	a gone tells the loop, closes the surface, and close writes no x for it
 python	python/tests/test_session.py	test_handlers_consume_their_events	9	ported	a button's click, menu and hold and a list's select answer their own events
-python	python/tests/test_session.py	test_handshake_without_modes	10	pending
+python	python/tests/test_session.py	test_handshake_without_modes	10	ported	the modes can be left off
 python	python/tests/test_session.py	test_handshake_writes_hello_then_da1_and_enables_modes	10	ported	the handshake reads the reply and turns the modes on
 python	python/tests/test_session.py	test_hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 python	python/tests/test_session.py	test_input_before_the_reply_is_kept	10	ported	keys and events around the reply reach the session's loop in order
@@ -146,8 +146,8 @@ python	python/tests/test_session.py	test_recording	10	ported	a session's recordi
 python	python/tests/test_session.py	test_render_keyword_regions	8	ported	a page renders into frames whose nodes are its rendering's
 python	python/tests/test_session.py	test_surface_ids_count_up_and_open_says_mode	6	ported	surface ids count up and the open message says the mode
 python	python/tests/test_session.py	test_tmux_refusing_titles_off_means_no_tsp	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
-python	python/tests/test_session.py	test_tmux_sends_hello_alone_and_restores_titles_on_close	10	ported	inside tmux hello goes out alone and the titles come back after close
-python	python/tests/test_session.py	test_tmux_without_a_reply_restores_titles	10	ported	inside tmux, no reply restores the titles after the terminal
+python	python/tests/test_session.py	test_tmux_sends_hello_alone_and_restores_titles_on_close	10	ported	inside tmux, a DA1 answer ahead of the reply does not decide
+python	python/tests/test_session.py	test_tmux_without_a_reply_restores_titles	10	ported	inside tmux, no reply puts the titles back, then restores the terminal
 python	python/tests/test_ui.py	test_action_and_event_handlers_route_by_event	9	ported	an editor's handlers answer their own events and add no actions
 python	python/tests/test_ui.py	test_click_handler_names_the_click_action_unless_the_node_does	8	ported	a click, a double click and a menu row name their acts in the node's actions
 python	python/tests/test_ui.py	test_code_bars_folds_and_overview	9	ported	a code's marks, folds, hover cards and overview go out as given
@@ -224,8 +224,8 @@ rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	ported	a 
 rust	rust/src/session.rs	doctest (module)	10	ported	a session whose loop reads, renders and closes once Tern answers
 rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	ported	the probe follows the environment and the tmux option
 rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
-rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
-rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	10	ported	inside tmux, no reply restores the titles after the terminal
+rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	10	ported	inside tmux, a DA1 answer ahead of the reply does not decide
+rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	10	ported	inside tmux, no reply puts the titles back, then restores the terminal
 rust	rust/src/term.rs	console_text_reaches_the_program_as_utf8	10	ported	console text reaches the program as UTF-8, a split pair whole
 rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	ported	a second open is refused while one holds the terminal, and a restore frees it
 rust	rust/src/ui/html.rs	doctest (module)	9	ported	an element's tag, text, attributes and children go out as written
@@ -267,7 +267,7 @@ rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	
 rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	ported	failed frame preserves view ops sequence and credit
 rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	ported	failed mode setup resets the modes it tried and restores
 rust	rust/tests/session.rs	gone_closes_the_surface	6	ported	gone closes the surface
-rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	10	pending
+rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	10	ported	the key typed right after DA1 comes out first, then the paste, then the theme
 rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	10	ported	the handshake reads the reply and turns the modes on
 rust	rust/tests/session.rs	hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 rust	rust/tests/session.rs	listen_false_sends_without_acks	6	ported	listen false sends without acks
@@ -318,14 +318,14 @@ typescript	typescript/test/session.test.ts	close > termination signals use norma
 typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
 typescript	typescript/test/session.test.ts	connect > TERN_TSP=0, screen and zellij skip the probe	10	ported	environments that skip the probe touch nothing and run no tmux
 typescript	typescript/test/session.test.ts	connect > a hello reply before DA1 connects, with its capabilities	10	ported	a hello reply before DA1 connects with its capabilities
-typescript	typescript/test/session.test.ts	connect > a second session cannot acquire an owned tty	10	pending
-typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	10	pending
-typescript	typescript/test/session.test.ts	connect > handshake writes and partial raw/mode setup always roll back	10	pending
-typescript	typescript/test/session.test.ts	connect > inside tmux > no reply restores titles and the tty	10	ported	inside tmux, no reply restores the titles after the terminal
+typescript	typescript/test/session.test.ts	connect > a second session cannot acquire an owned tty	10	not applicable	the tty's exclusivity is `TtyTests`' `a second open is refused while one holds the terminal, and a restore frees it`, and Swift's `connect` only passes the tty's refusal on, so no connect-level test can fail on an ownership bug
+typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	10	ported	the handshake decides in arrival order and keeps what trails the reply
+typescript	typescript/test/session.test.ts	connect > handshake writes and partial raw/mode setup always roll back	10	ported	a raw mode or a DA1 write the terminal refuses throws its error
+typescript	typescript/test/session.test.ts	connect > inside tmux > no reply restores titles and the tty	10	ported	inside tmux, no reply puts the titles back, then restores the terminal
 typescript	typescript/test/session.test.ts	connect > inside tmux > probes only while Tern draws the session	10	ported	inside tmux, a session Tern does not draw gets no connection
 typescript	typescript/test/session.test.ts	connect > inside tmux > sends hello alone, ignores DA1 and restores titles on close	10	ported	inside tmux hello goes out alone and the titles come back after close
 typescript	typescript/test/session.test.ts	connect > inside tmux > titles that stay on mean no TSP	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
-typescript	typescript/test/session.test.ts	connect > modes can be left off	10	pending
+typescript	typescript/test/session.test.ts	connect > modes can be left off	10	ported	the modes can be left off
 typescript	typescript/test/session.test.ts	connect > no answer within the timeout means no TSP	10	ported	no reply in time means no Tern, and the terminal comes back restored
 typescript	typescript/test/session.test.ts	helpers > ask returns null on Escape and Ctrl+C	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns the first handled submit after its handler runs	11	pending
