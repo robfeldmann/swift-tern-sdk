@@ -1,0 +1,105 @@
+import TernCore
+import TernWire
+
+/// A session's recording: every protocol message in both directions, one JSON line each,
+/// in the form Tern's `surface-play` scenario command replays and the Stencil SDKs write
+/// for `TERN_TSP_RECORD`:
+///
+/// ```json
+/// {"t":1764500000000,"dir":"out","verb":"f","params":{},"body":{"s":1,"ops":[]}}
+/// ```
+///
+/// `t` is the wall clock in milliseconds since 1970, as the owner's `milliseconds` says;
+/// `dir` is `out` for a message the program sent and `in` for one the terminal did;
+/// `params` holds a blob's `mime`; `body` is the message's JSON, or, for a blob, its
+/// base64 as a JSON string. A message the terminal sent is a reply (`r`) or an event
+/// (`e`), with every field it carried, those this package does not read included.
+///
+/// What the program writes reaches the recorder as the writes a session returns, and what
+/// the terminal sends as the bytes its input gave, in pieces of any size: the recorder
+/// reads them with its own ``TerminalStreamDecoder``, so a message that arrives in pieces
+/// is one line, and the bytes that are not the protocol's (keys, pastes, clipboard
+/// packets, DA1 answers), a message of a verb that is not `r` or `e`, and one whose body
+/// cannot be read are not recorded, as the Rust SDK does not record them.
+///
+/// The recorder holds a decoder, so it has one owner.
+struct SessionRecorder: ~Copyable {
+  /// Takes one line of the recording, without its line terminator.
+  private let line: (String) -> Void
+  /// The wall clock, in milliseconds since 1970.
+  private let milliseconds: () -> Int
+  /// Reads the terminal's bytes.
+  private var decoder = TerminalStreamDecoder()
+
+  /// A recorder that gives each line to `line` and stamps it with `milliseconds()`.
+  init(write line: @escaping (String) -> Void, milliseconds: @escaping () -> Int) {
+    self.line = line
+    self.milliseconds = milliseconds
+  }
+
+  /// Records the message of `write`, the program's.
+  mutating func sent(_ write: ProgramSessionWrite) {
+    let message = write.message
+    var parameters: [String: JSONValue] = [:]
+    for parameter in message.parameters {
+      parameters[parameter.key] = .string(parameter.value)
+    }
+    record(
+      direction: "out", verb: message.verb,
+      parameters: JSONValue.object(parameters).encoded(), body: Self.body(of: message))
+  }
+
+  /// Records the replies and events in `bytes`, the next piece of what the terminal sent.
+  mutating func received(_ bytes: Span<UInt8>) {
+    for item in decoder.feed(bytes) {
+      guard case .message(let message) = item else {
+        continue
+      }
+      switch message {
+      case .event, .reply:
+        record(
+          direction: "in", verb: message.verb, parameters: Self.noParameters,
+          body: message.encodedBody())
+      case .other:
+        break
+      }
+    }
+  }
+
+  /// Records the replies and events in `bytes`; see ``received(_:)-(Span<UInt8>)``.
+  mutating func received(_ bytes: [UInt8]) {
+    received(bytes.span)
+  }
+
+  private static let noParameters = JSONValue.object([:]).encoded()
+
+  /// The body of a message the program sent: its JSON, or a blob's base64 as a string.
+  private static func body(of message: ProgramMessage) -> [UInt8] {
+    switch message {
+    case .blob:
+      return JSONValue.string(String(decoding: message.encodedBody(), as: UTF8.self))
+        .encoded()
+    case .other(let unknown):
+      // A message this package does not know keeps its body unread: JSON as it is, and
+      // anything else as text, as the Go SDK writes it.
+      guard (try? JSONValue(parsing: unknown.body)) != nil else {
+        return JSONValue.string(String(decoding: unknown.body, as: UTF8.self)).encoded()
+      }
+      return unknown.body
+    case .close, .frame, .open, .query, .stylesheet:
+      return message.encodedBody()
+    }
+  }
+
+  /// Gives `line` the message as one line: the keys in the order the SDKs write them, the
+  /// parameters and the body as JSON already.
+  private func record(
+    direction: String, verb: String, parameters: [UInt8], body: [UInt8]
+  ) {
+    var text = "{\"t\":\(milliseconds()),\"dir\":\"\(direction)\",\"verb\":"
+    text += String(decoding: JSONValue.string(verb).encoded(), as: UTF8.self)
+    text += ",\"params\":" + String(decoding: parameters, as: UTF8.self)
+    text += ",\"body\":" + String(decoding: body, as: UTF8.self) + "}"
+    line(text)
+  }
+}
