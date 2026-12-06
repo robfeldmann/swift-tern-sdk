@@ -60,12 +60,16 @@ let package = Package(
       name: "TernCoreTests",
       dependencies: [
         "TernCore",
+        "TernGrowth",
         "TernScripts",
         "TernWire",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
       swiftSettings: settings
     ),
+    // The check of the size tests of `TernCore` and `TernWire`, that a body takes time
+    // that grows with its size, not its square: not a product.
+    .target(name: "TernGrowth", path: "Tests/TernGrowth", swiftSettings: settings),
     // The oracle's session scripts and the reconciler's vectors, read and played, for the
     // tests of `TernCore` and `TernSDK`: not a product.
     .target(
@@ -120,6 +124,7 @@ let package = Package(
     .testTarget(
       name: "TernWireTests",
       dependencies: [
+        "TernGrowth",
         "TernWire",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
