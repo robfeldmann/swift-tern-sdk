@@ -39,8 +39,8 @@ struct SessionLoopSurfaceCallTests {
     let reply = Array(
       ("\u{1B}_tsp;r;" + #"{"r":"blobs","have":[\#(names)]}"# + "\u{1B}\\").utf8)
     let query = Array(#""q":"blobs""#.utf8)
-    return ScriptedTerminal(steps: [.bytes(SessionLoop.hello())] + steps, wakes: wakes) {
-      bytes in
+    let script: [ScriptedTerminal.Step] = [.bytes(SessionLoop.hello())] + steps
+    return ScriptedTerminal(steps: script, wakes: wakes) { bytes in
       bytes.indices.contains { bytes[$0...].starts(with: query) } ? [.bytes(reply)] : []
     }
   }
