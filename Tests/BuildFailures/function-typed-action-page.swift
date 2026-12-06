@@ -1,7 +1,8 @@
 import TernSDK
 
 /// A page whose action is a function takes closures where the action belongs: the SDK's
-/// unavailable closure overloads are not chosen for it. This must build.
+/// unavailable closure overloads are not chosen for it, those of the kinds' own handlers
+/// and of the icon button among them. This must build.
 func page() -> some Element<() -> Void> {
   Col {
     // swiftlint:disable:next trailing_closure
@@ -17,5 +18,24 @@ func page() -> some Element<() -> Void> {
     .onMenu(.copy, action: {})
     // swiftlint:disable:next trailing_closure
     .onHold(.copy, action: {})
+    // swiftlint:disable:next trailing_closure
+    Button(icon: "branch", action: {})
+    Item("Deploy")
+      .onSelect {}
+      .onActivate {}
+    Attachment("log.txt")
+      .onRemove {}
+      .onRetry {}
+    Editor()
+      .onFocus {}
+      .onUndo {}
+    Input()
+      .onClear {}
+      .onIncrement {}
+      .onDecrement {}
+      .onFocus {}
+      .onUndo {}
+    Checklist(phases: [])
+      .onActivate {}
   }
 }
