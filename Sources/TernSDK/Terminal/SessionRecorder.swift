@@ -50,13 +50,14 @@ struct SessionRecorder: ~Copyable {
       // Base64 holds no character that JSON escapes.
       return [Self.quote] + message.encodedBody() + [Self.quote]
     case .other(let unknown):
-      // A message this package does not know keeps its body unread: JSON as it is, and
-      // anything else as text, as the Go SDK writes it.
-      guard (try? JSONValue(parsing: unknown.body)) != nil else {
-        // swiftlint:disable:next optional_data_string_conversion
-        return JSONValue.string(String(decoding: unknown.body, as: UTF8.self)).encoded()
+      // A message this package does not know keeps its body unread. JSON goes through the
+      // encoder, which writes it on one line, and anything else goes as text, as the Go
+      // SDK writes it.
+      if let value = try? JSONValue(parsing: unknown.body) {
+        return value.encoded()
       }
-      return unknown.body
+      // swiftlint:disable:next optional_data_string_conversion
+      return JSONValue.string(String(decoding: unknown.body, as: UTF8.self)).encoded()
     case .close, .frame, .open, .query, .stylesheet:
       return message.encodedBody()
     }

@@ -1,8 +1,8 @@
 import CustomDump
-import TernCore
 import TernWire
 import Testing
 
+@testable import TernCore
 @testable import TernSDK
 
 /// The recorder alone: what it writes for what the program sent and what the terminal
@@ -237,6 +237,51 @@ struct SessionRecorderTests {
           .string("e"),
           .object(["ev": .string("tomorrow"), "x": .object(["y": .integer(2)])]),
         ],
+      ])
+  }
+
+  @Test
+  func `a reply or an event with a field of the wrong type is recorded with every field`()
+    throws
+  {
+    let sink = Sink()
+    var recorder = Self.recorder(sink)
+    recorder.received(
+      Self.bytes(#"\#u{1B}_tsp;r;{"r":"hello","v":"one","extra":true}\#u{1B}\"#))
+    recorder.received(
+      Self.bytes(#"\#u{1B}_tsp;e;{"ev":"resize","cols":"x","b":1}\#u{1B}\"#))
+    recorder.received(Self.bytes(#"\#u{1B}_tsp;e;[1]\#u{1B}\"#))
+    expectNoDifference(
+      try Self.read(sink.lines).map { [JSONValue.string($0.verb), $0.body] },
+      [
+        [
+          .string("r"),
+          .object(["r": .string("hello"), "v": .string("one"), "extra": .bool(true)]),
+        ],
+        [
+          .string("e"),
+          .object(["ev": .string("resize"), "cols": .string("x"), "b": .integer(1)]),
+        ],
+      ])
+  }
+
+  @Test
+  func `a message of an unknown verb the program sent is one line, JSON or not`() throws {
+    let sink = Sink()
+    var recorder = Self.recorder(sink)
+    for body in ["{\"a\":\n[1,\r\n2]}", "plain\ntext"] {
+      let message = ProgramMessage.other(
+        UnknownMessage(verb: "t", parameters: [], body: Self.bytes(body)))
+      recorder.sent(
+        ProgramSessionWrite(
+          id: ProgramSessionWrite.ID(value: 0), message: message, bytes: []))
+    }
+    #expect(sink.lines.allSatisfy { !$0.contains("\n") && !$0.contains("\r") })
+    expectNoDifference(
+      try Self.read(sink.lines).map(\.body),
+      [
+        .object(["a": .array([.integer(1), .integer(2)])]),
+        .string("plain\ntext"),
       ])
   }
 }
