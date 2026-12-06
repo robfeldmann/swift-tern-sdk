@@ -814,6 +814,98 @@ class Options(unittest.TestCase):
         self.assertEqual(vm.take_leading_options(remote, ("--name",)), {})
         self.assertEqual(remote, ["--name"])
 
+    def test_a_switch_is_taken_with_no_value_among_the_pairs(self) -> None:
+        remote = ["--no-console-check", "--timeout", "10", "--filter", "Framing"]
+        taken = vm.take_leading_options(remote, ("--name", "--timeout"), ("--no-console-check",))
+        self.assertEqual(taken, {"--no-console-check": "", "--timeout": "10"})
+        self.assertEqual(remote, ["--filter", "Framing"])
+
+    def test_a_switch_that_is_not_asked_for_stays(self) -> None:
+        remote = ["--no-console-check"]
+        self.assertEqual(vm.take_leading_options(remote, ("--name",)), {})
+        self.assertEqual(remote, ["--no-console-check"])
+
+
+class ConsoleCheck(unittest.TestCase):
+    NAME = "swift-tern-sdk-windows-11"
+
+    def check(self, args: list[str], *, tests: int = 0, console_check: bool = True):
+        """`windows_check` with the guest, the delivery, the tests and the console check
+        replaced; the calls made, the status and what it printed."""
+        stdout = io.StringIO()
+        console = mock.Mock(return_value=0)
+        with (
+            mock.patch.object(vm, "guest_session"),
+            mock.patch.object(vm, "windows_deliver"),
+            mock.patch.object(vm, "windows_test", return_value=tests),
+            mock.patch.object(vm, "windows_console_check", console),
+            contextlib.redirect_stdout(stdout),
+        ):
+            status = vm.windows_check(self.NAME, args, 60, console_check=console_check)
+        return status, console, stdout.getvalue()
+
+    def test_passing_tests_are_followed_by_the_console_check(self) -> None:
+        status, console, _ = self.check([])
+        self.assertEqual(status, 0)
+        console.assert_called_once_with(self.NAME)
+
+    def test_failing_tests_are_not(self) -> None:
+        status, console, _ = self.check([], tests=1)
+        self.assertEqual(status, 1)
+        console.assert_not_called()
+
+    def test_some_of_the_tests_are_not_followed_by_it(self) -> None:
+        status, console, text = self.check(["--filter", "Framing"])
+        self.assertEqual(status, 0)
+        console.assert_not_called()
+        self.assertIn("console check skipped: the tests ran with arguments", text)
+
+    def test_the_switch_leaves_it_out(self) -> None:
+        status, console, text = self.check([], console_check=False)
+        self.assertEqual(status, 0)
+        console.assert_not_called()
+        self.assertIn("console check skipped: --no-console-check", text)
+
+    def run_console_check(self, *, build: int = 0, process: mock.Mock | None = None):
+        stdout = io.StringIO()
+        guest = mock.Mock(return_value=subprocess.CompletedProcess([], build))
+        popen = mock.Mock(return_value=process or mock.Mock(wait=mock.Mock(return_value=0)))
+        with (
+            mock.patch.object(vm, "windows_guest", guest),
+            mock.patch.object(vm.subprocess, "Popen", popen),
+            mock.patch.object(vm, "stop_process") as stop,
+            contextlib.redirect_stdout(stdout),
+        ):
+            try:
+                status = vm.windows_console_check(self.NAME)
+            except vm.VMError as error:
+                status = error
+        return status, popen, stop, stdout.getvalue()
+
+    def test_a_failed_build_fails_the_check_without_running_it(self) -> None:
+        status, popen, _, text = self.run_console_check(build=3)
+        self.assertEqual(status, 3)
+        popen.assert_not_called()
+        self.assertIn("building tty-example exited 3", text)
+
+    def test_the_check_runs_the_script_over_ssh_with_a_terminal_and_returns_its_status(self) -> None:
+        status, popen, _, text = self.run_console_check(
+            process=mock.Mock(wait=mock.Mock(return_value=1))
+        )
+        self.assertEqual(status, 1)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[2], "--timeout")
+        self.assertIn("-tt", command[command.index("--") :])
+        self.assertEqual(command[-1], "swift-tern-sdk/scripts/windows-console-check.ps1")
+        self.assertIn("console check in swift-tern-sdk-windows-11 failed (exit 1)", text)
+
+    def test_a_check_that_outruns_its_limit_is_ended_and_named(self) -> None:
+        process = mock.Mock(wait=mock.Mock(side_effect=subprocess.TimeoutExpired("x", 300)))
+        status, _, stop, _ = self.run_console_check(process=process)
+        stop.assert_called_once_with(process)
+        self.assertIsInstance(status, vm.VMError)
+        self.assertIn("the console check in swift-tern-sdk-windows-11 timed out after 5 min", str(status))
+
 
 class Pins(unittest.TestCase):
     def test_complete_pins_have_no_problem(self) -> None:
