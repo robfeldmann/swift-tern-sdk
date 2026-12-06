@@ -4,8 +4,11 @@
 
   /// What ``ask(_:submit:font:stylesheet:update:)`` got.
   public enum Answer<Action> {
-    /// The user pressed Escape, Control-C or Control-D, the terminal closed the form, or
-    /// the input ended or the task was cancelled before a submit came.
+    /// The user pressed Escape, Control-C or Control-D, or the terminal closed the form
+    /// (a `gone` event for its surface), before a submit came. The end of the terminal's
+    /// input counts as a cancel too: its stream closed, a read of it failed, or the task
+    /// was cancelled, as the TypeScript and Python SDKs have it, where the Rust SDK
+    /// throws `InputClosed`.
     case cancelled
     /// The user submitted the form: the `action` event that submitted it, with the node
     /// that sent it (`id`, the button), its act and the form's named controls as the user
@@ -50,14 +53,14 @@
   /// - Returns: ``Answer/submitted(_:action:)`` for the first `action` event on the form
   ///   whose act is `submit`, compared scalar for scalar; ``Answer/cancelled`` on Escape,
   ///   Control-C or Control-D, when the terminal closes the form, or when the input ends
-  ///   or the task is cancelled first; ``Answer/unsupported`` when ``Session/connect(_:)``
-  ///   finds no Tern, nothing drawn. A task cancelled before it connects gets
-  ///   ``Answer/unsupported`` too; a caller that must tell the two apart checks
-  ///   `Task.isCancelled`.
-  /// - Throws: ``SessionError/terminal(_:)`` when connecting, a write, a read or the
-  ///   close fails, and ``SessionError/session(_:)`` when the session refuses the form,
-  ///   as for two siblings that share an id. The session is closed first, and the first
-  ///   error is the one thrown.
+  ///   first, as when a read fails or the task is cancelled; ``Answer/unsupported`` when
+  ///   ``Session/connect(_:)`` finds no Tern, nothing drawn. A task cancelled before it
+  ///   connects gets ``Answer/unsupported`` too; a caller that must tell the two apart
+  ///   checks `Task.isCancelled`.
+  /// - Throws: ``SessionError/terminal(_:)`` when connecting, a write or the close
+  ///   fails, and ``SessionError/session(_:)`` when the session refuses the form, as for
+  ///   two siblings that share an id. The session is closed first, and the first error
+  ///   is the one thrown.
   public func ask<Action>(
     _ page: Page<Action>, submit: Act = "submit", font: SurfaceFont? = nil,
     stylesheet: String? = nil, update: (Action) -> Page<Action>? = { _ in nil }

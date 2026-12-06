@@ -28,11 +28,15 @@
     }
 
     /// A terminal that answers the `hello` query as Tern does and, once the form's first
-    /// frame is written, plays `steps`, so its events reach an open surface.
-    static func terminal(_ steps: [ScriptedTerminal.Step]) -> ScriptedTerminal {
+    /// frame is written, plays `steps`, so its events reach an open surface. It refuses
+    /// once each write that begins with one of `refusing`; with `wakes`, its input never
+    /// ends on its own after the steps.
+    static func terminal(
+      _ steps: [ScriptedTerminal.Step], refusing: [[UInt8]] = [], wakes: Bool = false
+    ) -> ScriptedTerminal {
       var answered = false
       var drawn = false
-      return ScriptedTerminal { bytes in
+      return ScriptedTerminal(refusing: refusing, wakes: wakes) { bytes in
         if !answered, bytes.starts(with: query) {
           answered = true
           return [.bytes(SessionLoop.hello())]
@@ -187,7 +191,9 @@
     func `Escape, Control-C and Control-D cancel the form, which stays on screen`(
       key: String
     ) async throws {
-      let terminal = Self.terminal([.bytes(Array(key.utf8))])
+      let terminal = Self.terminal(
+        [.bytes(Array(key.utf8)), .quiet]
+          + Self.events(#"{"ev":"action","sf":"s1","id":"main.go","act":"submit"}"#))
       let log = terminal.log
 
       let answer = try await Self.asking(Self.form, on: terminal)
@@ -197,21 +203,40 @@
       #expect(log.entries.last == .restored)
     }
 
-    @Test func `the terminal closing the form, or the input ending, cancels it`()
+    @Test func `the terminal closing the form cancels it, and another surface's not`()
       async throws
     {
-      for steps in [
-        Self.events(#"{"ev":"gone","sf":"s1","ids":["s1"]}"#),
-        [.closed],
-      ] {
-        let terminal = Self.terminal(steps)
-        let log = terminal.log
+      let gone = Self.terminal(
+        Self.events(#"{"ev":"gone","sf":"s1","ids":["s1"]}"#), wakes: true)
+      let log = gone.log
+      let other = Self.terminal(
+        Self.events(
+          #"{"ev":"gone","sf":"s2","ids":["s2"]}"#,
+          #"{"ev":"action","sf":"s1","id":"main.go","act":"submit"}"#))
 
-        let answer = try await Self.asking(Self.form, on: terminal)
+      let answer = try await Self.asking(Self.form, on: gone)
+      let submitted = try await Self.asking(Self.form, on: other)
 
-        #expect(answer == .cancelled)
-        #expect(log.entries.last == .restored)
-      }
+      #expect(answer == .cancelled)
+      #expect(log.entries.last == .restored)
+      expectNoDifference(
+        submitted,
+        .submitted(ActionEvent(surface: "s1", id: "main.go", act: "submit"), action: nil))
+    }
+
+    @Test(arguments: [false, true])
+    func `the input ending, or a failed read, cancels the form`(
+      failing: Bool
+    ) async throws {
+      let terminal = Self.terminal(
+        [failing ? .failure(.system(.read, code: 5)) : .closed], wakes: true)
+      let log = terminal.log
+
+      let answer = try await Self.asking(Self.form, on: terminal)
+
+      #expect(answer == .cancelled)
+      #expect(Self.messages(log).last == #"x;{"id":"s1","keep":true}"#)
+      #expect(log.entries.last == .restored)
     }
 
     // MARK: Unsupported and errors
@@ -243,7 +268,53 @@
       } catch {
         #expect(error == .terminal(.system(.write, code: 5)))
       }
+      #expect(Self.messages(log).last == #"x;{"id":"s1","keep":true}"#)
       #expect(log.entries.last == .restored)
     }
+
+    @Test func `the form's error is thrown when the close fails too`() async throws {
+      let page = Page<Action>(
+        main: TernSDK.form {
+          button { "A" }.id("same")
+          button { "B" }.id("same")
+        })
+      let terminal = Self.terminal(
+        [], refusing: [Array("\u{1B}_tsp;x;".utf8)], wakes: true)
+      let log = terminal.log
+      do {
+        _ = try await Self.asking(page, on: terminal)
+        Issue.record("answered")
+      } catch {
+        guard case .session = error else {
+          Issue.record("threw \(error)")
+          return
+        }
+      }
+      #expect(log.entries.contains { if case .refused = $0 { true } else { false } })
+      let resets = TerminalModes([.bracketedPaste, .kittyKeyboard]).resets
+      #expect(log.entries.contains(.wrote(resets)))
+      #expect(log.entries.last == .restored)
+    }
+  }
+
+  /// The call the documentation of ``ask(_:submit:font:stylesheet:update:)`` shows,
+  /// compiled by every build and never run, so a change of its signature fails the build.
+  private func documentedCall() async throws {
+    func askOnStandardInput(_ prompt: String) -> Bool { false }
+    let page = Page<Never>(
+      main: form {
+        label {
+          input(type: .checkbox, name: "notify", value: "on")
+          span { "Notify me" }
+        }
+        button { "OK" }.gestures(click: "submit")
+      })
+    let notify: Bool
+    switch try await ask(page) {
+    case .cancelled: return
+    case .submitted(let event, _): notify = event.values["notify"] == "on"
+    case .unsupported: notify = askOnStandardInput("Notify me?")
+    }
+    _ = notify
   }
 #endif
