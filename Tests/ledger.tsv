@@ -296,14 +296,14 @@ typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their
 typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	11	pending
 typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	9	not applicable	a page takes its main, dock and layer as elements, and no list is wrapped in a col
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	not applicable	a text takes spans, not nodes, so a node child cannot be written and the compiler refuses it
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	11	pending
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	11	ported	a doc takes its source, comments, a jump and doc handlers
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	11	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds and extended props go on the wire as typed	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rich actions.menu rows keep their shape and onMenu adds only missing ids	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rule ends and message avatars are slots	9	ported	a rule's end and a message's avatar are slots named by their derived ids
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > a button with onClick asks for the click action	8	ported	a button with a click handler asks for the click action
-typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	11	pending
+typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	11	ported	a card's and an overlay's slot nodes read as text where a head, meta and end go
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > stats and rich table cells have plain fallbacks	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	pending
 typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	pending

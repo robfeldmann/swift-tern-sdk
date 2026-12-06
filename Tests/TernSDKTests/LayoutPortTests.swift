@@ -173,6 +173,48 @@ struct LayoutPortTests {
     #expect(main.children[3].props["end"] == "main.x")
   }
 
+  /// Follows the TypeScript test of slot nodes: a card of a head node, a meta and an end
+  /// button become the card's children with their derived ids, and with an overlay of a
+  /// head and a foot button are read as text by `plain`: the head, the meta and the end on
+  /// a line over the indented body, and the overlay's head over its body and foot.
+  @Test
+  func `a card's and an overlay's slot nodes read as text where a head, meta and end go`()
+  {
+    let card = Col<SampleAction> {
+      Card(
+        meta: "3 running",
+        content: { Text("body") }, header: { Text("Jobs") },
+        end: { Button("Refresh") })
+    }
+    expectNoDifference(
+      Port.json(of: Port.node(card), ids: true),
+      [
+        "id": "main", "k": "col",
+        "c": [
+          [
+            "id": "main.0", "k": "card",
+            "p": ["meta": "3 running", "head": "main.0.head", "end": "main.0.end"],
+            "c": [
+              ["id": "main.0.0", "k": "text", "p": ["text": "body"]],
+              ["id": "main.0.head", "k": "text", "p": ["text": "Jobs", "key": "head"]],
+              [
+                "id": "main.0.end", "k": "button",
+                "p": ["text": "Refresh", "key": "end"],
+              ],
+            ],
+          ]
+        ],
+      ])
+    expectNoDifference(plain(card, columns: 80), "Jobs  3 running  [Refresh]\n  body\n")
+    expectNoDifference(
+      plain(Page<SampleAction>(main: card), columns: 80),
+      "Jobs  3 running  [Refresh]\n  body\n")
+    let overlay = Col<SampleAction> {
+      Overlay("Delete?", content: { Text("Sure") }, foot: { Button("Cancel") })
+    }
+    expectNoDifference(plain(overlay, columns: 80), "Delete?\n  Sure\n  [Cancel]\n")
+  }
+
   /// Follows the Go and TypeScript tests of the newer slots: a rule's end and a message's
   /// avatar become children keyed by the slot's name and named by the derived id, the
   /// whole of each node compared with its ids, as Go keyed by the page's own keys (a note

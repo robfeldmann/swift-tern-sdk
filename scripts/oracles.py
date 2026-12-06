@@ -65,7 +65,7 @@ ORACLES = [
         "rust",
         "rust/plain-text",
         "rust",
-        237,
+        240,
         reads="elements-documents.jsonl",
     ),
     Oracle(
@@ -73,7 +73,7 @@ ORACLES = [
         "bun",
         "typescript/plain-text.ts",
         "typescript",
-        237,
+        240,
         reads="elements-documents.jsonl",
     ),
     Oracle("reconciler-cases-rust.jsonl", "rust", "rust/reconciler-cases", "rust", 529),
