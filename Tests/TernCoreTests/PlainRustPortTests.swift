@@ -2,8 +2,6 @@ import TernCore
 import TernWire
 import Testing
 
-// swiftlint:disable no_print
-
 /// What the Rust SDK's tests of `plain` assert, for the views they build, given as the
 /// wire's nodes: `plain` writes the same text for the nodes a builder makes.
 struct PlainRustPortTests {
@@ -661,6 +659,7 @@ struct PlainRustPortTests {
     throws
   {
     let output = try PlainPort.text(
+      // swiftlint:disable no_print
       #"""
         {
           "main": {
@@ -727,7 +726,9 @@ struct PlainRustPortTests {
           }
         }
       """#, columns: 80)
+    // swiftlint:enable no_print
     let lines = output.split(separator: "\n", omittingEmptySubsequences: true)
+    // swiftlint:disable:next no_print
     let succeeded = try #require(lines.first { $0.contains("print(") })
     #expect(!succeeded.contains { $0 == "×" || $0 == "✓" })
     let failed = try #require(lines.first { $0.contains("false") })
@@ -740,5 +741,3 @@ struct PlainRustPortTests {
       "the mark precedes its command")
   }
 }
-
-// swiftlint:enable no_print

@@ -2,17 +2,14 @@ import TernCore
 import TernWire
 import Testing
 
-// swiftlint:disable no_print
-
 /// What the TypeScript SDK's tests of `plain` assert, for the views they build, given as
 /// the wire's nodes.
 struct PlainTypeScriptPortTests {
   /// Follows the TypeScript test `plain > el children dispatch native kinds through the
   /// fallback renderer`: an el holding a bar and a spinner.
   ///
-  /// TypeScript's text differs from Rust's in its case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// TypeScript's text differs from Rust's in its case: TypeScript's bar is 20 cells
+  /// wide, Rust's 10. `plain` follows Rust, so the test holds Rust's text.
   @Test
   func `plain writes an el's native children through the same renderer`() throws {
     try PlainPort.expect(
@@ -34,9 +31,10 @@ struct PlainTypeScriptPortTests {
   /// Follows the TypeScript test `plain > cards, rows, kv, tables, progress and lists
   /// read as text`: a card, a row, a kv, a table, a bar and a list.
   ///
-  /// TypeScript's text differs from Rust's in its case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// TypeScript's text differs from Rust's in its case: TypeScript's bar is 20 cells wide
+  /// (Rust's 10), puts two spaces between an item's label and its details (`- one
+  /// first`, Rust one) and writes a duration as `1m 05s` (Rust `1m 5s`). `plain` follows
+  /// Rust, so the test holds Rust's text.
   @Test
   func
     `plain reads the TypeScript SDK's cards, rows, kv, tables, bars and lists as text`()
@@ -112,9 +110,9 @@ struct PlainTypeScriptPortTests {
   /// Follows the TypeScript test `plain > el block tags take lines of their own, inline
   /// tags join them`: an el form's block and inline tags.
   ///
-  /// TypeScript's text differs from Rust's in its case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// TypeScript's text differs from Rust's in its case: TypeScript writes a `ul`'s items
+  /// without an indent, Rust indents them by two. `plain` follows Rust, so the test holds
+  /// Rust's text.
   @Test
   func `plain gives an el's block tags their own lines and joins its inline tags`() throws
   {
@@ -170,9 +168,10 @@ struct PlainTypeScriptPortTests {
   /// Follows the TypeScript test `panels, buttons and rich tables > stats and rich
   /// table cells have plain fallbacks`: stats, rich table cells and an empty table.
   ///
-  /// TypeScript's text differs from Rust's in the case "cells", for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// TypeScript's text differs from Rust's in the case "cells": TypeScript writes a dot
+  /// cell as `●` before its text and a badge cell without brackets (`new`), Rust writes
+  /// the dot cell's text alone and the badge as `[new]`. `plain` follows Rust, so the
+  /// test holds Rust's text.
   @Test(arguments: [
     PlainPort.Case(
       "stats", columns: 80,
@@ -235,9 +234,10 @@ struct PlainTypeScriptPortTests {
   /// Follows the TypeScript test `controls, chat and work kinds > new kinds have plain
   /// fallbacks`: each new kind, one case each.
   ///
-  /// TypeScript's text differs from Rust's in the cases "nav", "rule", for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// TypeScript's text differs from Rust's in the cases "nav" (TypeScript joins a nav's
+  /// items with ` | `, Rust with two spaces) and "rule" (TypeScript's rule is at most 40
+  /// columns wide, so at 80 its dashes round the label are fewer than Rust's, which spans
+  /// the width up to 80). `plain` follows Rust, so the test holds Rust's text.
   @Test(arguments: [
     PlainPort.Case(
       "select", columns: 80,
@@ -547,6 +547,7 @@ struct PlainTypeScriptPortTests {
       lines: ["TypeError: x is undefined", "  at run (src/a.ts:3:7)", "  at <anonymous>"]),
     PlainPort.Case(
       "shell", columns: 80,
+      // swiftlint:disable no_print
       view: #"""
           {
             "main": {
@@ -613,6 +614,8 @@ struct PlainTypeScriptPortTests {
             }
           }
         """#,
+      // swiftlint:enable no_print
+      // swiftlint:disable:next no_print
       lines: ["print(\"ready\")  ‹result = ready›  8ms", "×   false  exit 1"]),
     PlainPort.Case(
       "suggestions", columns: 80,
@@ -678,5 +681,3 @@ struct PlainTypeScriptPortTests {
     try plainCase.expect()
   }
 }
-
-// swiftlint:enable no_print

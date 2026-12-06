@@ -7,9 +7,8 @@ import Testing
 /// What the ports' tests assert of a builder's node and of the text `plain` writes for it,
 /// in one test: the props the SDK's builders write, and `plain` of the element.
 ///
-/// `plain` follows the Rust SDK, so each test holds Rust's text where a port writes
-/// another: a table's meter cell has a bar of ten cells, and none when it holds `parts`
-/// and no `value`, as `docs/guides/oracles.md` says under `plain`.
+/// `plain` follows the Rust SDK (the plan's Decision of 2026-12-03), so a test holds Rust's
+/// text where a port's differs; each test says in what.
 struct PlainBuilderPortTests {
   /// A meter cell, the wire it goes out as, and the text `plain` writes for it.
   struct MeterCellCase: Sendable {
@@ -39,10 +38,12 @@ struct PlainBuilderPortTests {
     expectNoDifference(plain(json, columns: 80), "{\n  \"a\": 1\n}\n")
   }
 
-  /// Follows the TypeScript test of a table's meter cells: the wrapper `meter` goes out on
-  /// the wire, and `plain` writes a bar for the value and, where TypeScript writes a bar
-  /// of the parts (`[######--] 75%`, 8 cells), nothing for a meter of parts alone, as Rust
-  /// does.
+  /// Follows the TypeScript test of a table's meter cells: the wrapper `meter` goes out
+  /// on the wire, and `plain` writes a bar for the value. TypeScript's text differs from
+  /// Rust's in its case: TypeScript writes a table cell's bar 8 cells wide (`[####----]
+  /// 50%`, Rust's is 10) and a bar of the parts for a meter of parts alone (`[######--]
+  /// 75%`), where Rust writes nothing. `plain` follows Rust, so the test holds Rust's
+  /// text.
   @Test
   func `a table's meter cell goes out in its wrapper and plain writes its bar`() {
     let value = Table<SampleAction>(
@@ -94,10 +95,14 @@ struct PlainBuilderPortTests {
     expectNoDifference(plain(numbered, columns: 80), "A[2][1] and B[2]\n")
   }
 
-  /// Follows the Go test of the meter cells in the `ui` package: a cell with neither a
-  /// value nor parts, a value of 0 and two parts go out in the wrapper `meter` as they are
-  /// given, and `plain` writes the cell of a row `r` as a bar, or as nothing for the cells
-  /// with no value, where Go writes a bar of dashes and one of the two parts.
+  /// What `plain` writes for the cells of the Go test `TestMeterCellsWrapAndRender` in
+  /// the `ui` package: a meter with neither a value nor parts, one with a value of 0 and
+  /// one with two parts, in the wrapper `meter`, as the SDK's builders write them. Go
+  /// writes a bar of 20 cells for each (dashes for the first, `[--------------------]
+  /// 0%`, a bar of the parts' sum); Rust writes nothing for a meter with no value (the
+  /// first and the third) and a bar of ten cells for 0. `plain` follows Rust (the plan's
+  /// Decision of 2026-12-03), so this test holds what Swift writes, and the ledger line
+  /// of the Go test is `not applicable`.
   @Test(arguments: [
     MeterCellCase(cell: .meter(), wire: ["meter": [:]], text: "\n"),
     MeterCellCase(
@@ -117,10 +122,13 @@ struct PlainBuilderPortTests {
     expectNoDifference(plain(table, columns: 80), meterCase.text)
   }
 
-  /// Follows the Python test of the typed meter cells: a cell of a value goes out as
-  /// `{"meter": {"value": 0.5}}`, and `plain` writes `[#####-----] 50%` for it; for a cell
-  /// of two parts, which Python writes as the same bar, `plain` writes an empty line, as
-  /// Rust does.
+  /// What `plain` writes for the cells of the Python test
+  /// `test_typed_meter_cells_render_values_and_parts`: a meter cell of a value goes out
+  /// as `{"meter": {"value": 0.5}}` and one of two parts as its parts. Python writes the
+  /// bar of the parts' sum for the second (`[#####-----] 50%`); Rust writes nothing for a
+  /// meter with parts and no value. `plain` follows Rust (the plan's Decision of
+  /// 2026-12-03), so this test holds what Swift writes, and the ledger line of the Python
+  /// test is `not applicable`.
   @Test
   func `typed meter cells go out as written and plain writes the bar of a value`() {
     let table = Self.meterTable([

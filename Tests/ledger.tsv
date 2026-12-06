@@ -14,13 +14,13 @@ go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	ported	a messa
 go	go/tern/keys_test.go	TestParserPasteFlushBoundaries	4	ported	a paste's partial end marker stays held through a flush
 go	go/tern/plain_test.go	TestPlain	11	ported	plain of a node tree writes cards, rows, bars, tables and lists as lines
 go	go/tern/plain_test.go	TestPlainDisplayCellAlignment	11	pending
-go	go/tern/plain_test.go	TestPlainElapsedFloorsTenths	11	ported	plain writes an elapsed time from its age or its stop
+go	go/tern/plain_test.go	TestPlainElapsedFloorsTenths	11	not applicable	Swift's plain follows Rust, which writes whole seconds, not Go's tenths and clock format (plan Decision of 2026-12-03)
 go	go/tern/plain_test.go	TestPlainNewKinds	11	ported	plain writes the newer kinds as the Go SDK's cases do
-go	go/tern/plain_test.go	TestPlainOrderedLists	11	ported	plain writes an ordered list's items under its start and nests them
+go	go/tern/plain_test.go	TestPlainOrderedLists	11	not applicable	Swift's plain follows Rust, which writes an ordered list's items with bullets, not Go's numbers (plan Decision of 2026-12-03)
 go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	ported	plain spans a rule across the columns it is given
 go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	pending
 go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	ported	plain writes a slot's child where the parent's prop names it and a chart as a spark
-go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	ported	plain writes a table's wrapped meter cells as bars
+go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars (plan Decision of 2026-12-03)
 go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending
 go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
@@ -63,7 +63,7 @@ go	go/tern/ui/ui_test.go	TestDataAndLayoutKinds	9	ported	avatars, an attachment,
 go	go/tern/ui/ui_test.go	TestElControls	9	ported	an element's tag, text, attributes and children go out as written
 go	go/tern/ui/ui_test.go	TestHandlersReachTheNode	8	ported	a button with a click handler asks for the click action
 go	go/tern/ui/ui_test.go	TestJSONCarriesValueAndOpen	9	ported	a json carries its value and its open levels
-go	go/tern/ui/ui_test.go	TestMeterCellsWrapAndRender	11	ported	a table's meter cell without a value or with parts keeps its wire and plain writes it
+go	go/tern/ui/ui_test.go	TestMeterCellsWrapAndRender	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars (plan Decision of 2026-12-03)
 go	go/tern/ui/ui_test.go	TestNavigationKinds	9	ported	a breadcrumb, a pager, a nav, a menu and a menubar go out as written
 go	go/tern/ui/ui_test.go	TestNewKindsAndCells	9	ported	a button, stats, tabs and a table of every kind of cell go out as written
 go	go/tern/ui/ui_test.go	TestNewSlotsHoistAsKeyedChildren	9	ported	a rule's end and a message's avatar are slots named by their derived ids
@@ -114,7 +114,7 @@ python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_th
 python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	10	pending
 python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handler	11	pending
 python	python/tests/test_regressions.py	test_tty_cannot_be_armed_twice	10	pending
-python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	11	ported	typed meter cells go out as written and plain writes the bar of a value
+python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	11	not applicable	Swift's plain follows Rust, which writes nothing for a meter of parts alone, not Python's bar of the parts (plan Decision of 2026-12-03)
 python	python/tests/test_regressions.py	test_unknown_adopt_deletes_main_once	6	ported	adopting unknown surface resets main once
 python	python/tests/test_regressions.py	test_unknown_kitty_functional_codes_are_not_text	10	pending
 python	python/tests/test_regressions.py	test_windows_console_skips_noncharacters_and_preserves_unicode	10	pending

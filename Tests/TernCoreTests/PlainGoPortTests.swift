@@ -2,17 +2,21 @@ import TernCore
 import TernWire
 import Testing
 
-// swiftlint:disable no_print
-
 /// What the Go SDK's tests of `plain` assert, for the nodes they build, given as the
 /// wire's nodes.
 struct PlainGoPortTests {
   /// Follows the Go test `TestPlain`: a view's kinds as lines.
   ///
-  /// Go's text differs from Rust's in the cases "progress bar", "indeterminate
-  /// progress", "list as bullets", "el blocks and inlines", "el table aligns number
-  /// columns right", "checklist", "elapsed clock", "status groups", for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
+  /// Go's text differs from Rust's in the cases "progress bar" (Go's bar is 20 cells
+  /// wide, Rust's 10), "indeterminate progress" (a bar without a value is dashes in Go,
+  /// dots in Rust), "list as bullets" (Go leaves out a hidden item and puts two spaces
+  /// between an item's label and value, Rust writes the hidden item as `-` and one
+  /// space), "el blocks and inlines" (Go writes an el's button as `[Create]`, Rust as `[
+  /// Create ]`), "el table aligns number columns right" (Go aligns a column of numbers to
+  /// the right, Rust to the left), "checklist" (Go writes a phase's items flush left,
+  /// Rust indents them by two), "elapsed clock" (Go honours `format: clock`, `1:05`, Rust
+  /// writes `1m 5s`) and "status groups" (Go moves a `seg` whose side is right after the
+  /// left one, Rust keeps the order of the children). `plain` follows Rust, so the test
   /// holds Rust's text.
   @Test(arguments: [
     PlainPort.Case(
@@ -224,12 +228,13 @@ struct PlainGoPortTests {
     try plainCase.expect()
   }
 
-  /// Follows the Go test `TestPlainElapsedFloorsTenths`: an elapsed time floors to
-  /// tenths of a second under a minute, and a stop wins over the age.
-  ///
-  /// Go's text differs from Rust's in every case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// What `plain` writes for the views of the Go test `TestPlainElapsedFloorsTenths`, an
+  /// elapsed time from its age or its stop. Go floors a time under a minute to tenths of
+  /// a second (`12.3s`, `0.0s` for none or a negative age), writes `1m 05s` and `1h 02m`,
+  /// and writes `0:12` and `1:02:03` for `format: clock`; Rust writes whole seconds
+  /// (`12s`, `0s`), `1m 5s` and `1h 2m`, and ignores the format. `plain` follows Rust
+  /// (the plan's Decision of 2026-12-03), so this test holds what Swift writes, and the
+  /// ledger line of the Go test is `not applicable`.
   @Test(arguments: [
     PlainPort.Case(
       "{}", columns: 80,
@@ -278,13 +283,17 @@ struct PlainGoPortTests {
     try plainCase.expect()
   }
 
-  /// Follows the Go test `TestPlainOrderedLists`: an ordered list's numbers, its nested
-  /// lists and a restart.
-  ///
-  /// Go's text differs from Rust's in its case, for the causes `docs/guides/oracles.md`
-  /// names under `plain`; `plain` follows Rust, so the test holds Rust's text.
+  /// What `plain` writes for the view of the Go test `TestPlainOrderedLists`, an `ol`
+  /// with a continued item, a nested `ul` and `ol`, and a second `ol`. Go numbers the
+  /// items (`1. first`, `2. second`, a nested list from `1.`) and indents a continued
+  /// line under its number; Rust writes every item of an `ol` and of a `ul` with `- `,
+  /// and a continued line flush left. `plain` follows Rust (the plan's Decision of
+  /// 2026-12-03), so this test holds what Swift writes, and the ledger line of the Go
+  /// test is `not applicable`.
   @Test
-  func `plain writes an ordered list's items under its start and nests them`() throws {
+  func `plain writes the items of an ordered list and of a nested list with bullets`()
+    throws
+  {
     try PlainPort.expect(
       view: #"""
           {
@@ -339,12 +348,13 @@ struct PlainGoPortTests {
       ])
   }
 
-  /// Follows the Go test `TestPlainWrappedMeterCells`: a table's cells that wrap a
-  /// meter, with a value, with parts and with neither.
-  ///
-  /// Go's text differs from Rust's in every case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// What `plain` writes for the views of the Go test `TestPlainWrappedMeterCells`, a
+  /// table's cells that wrap a meter, with a value, with parts and with neither. Go
+  /// writes a bar of 20 cells for each (`[##########----------] 50%`, a bar of the parts'
+  /// sum, and dashes for a meter with neither); Rust writes a bar of ten cells for a
+  /// value, and nothing for a meter with parts and no value or with neither. `plain`
+  /// follows Rust (the plan's Decision of 2026-12-03), so this test holds what Swift
+  /// writes, and the ledger line of the Go test is `not applicable`.
   @Test(arguments: [
     PlainPort.Case(
       "m0", columns: 80,
@@ -413,8 +423,9 @@ struct PlainGoPortTests {
   /// Follows the Go test `TestPlainRuleSpansCols`: a rule fills the 12 columns, with a
   /// label and without.
   ///
-  /// Go's text differs from Rust's in its case, for the causes `docs/guides/oracles.md`
-  /// names under `plain`; `plain` follows Rust, so the test holds Rust's text.
+  /// Go's text differs from Rust's in its case: Go draws a rule with `─` and puts a label
+  /// after two of them, filling the rest, where Rust draws it with `-` and centres the
+  /// label. `plain` follows Rust, so the test holds Rust's text.
   @Test
   func `plain spans a rule across the columns it is given`() throws {
     try PlainPort.expect(
@@ -471,8 +482,10 @@ struct PlainGoPortTests {
   /// Follows the Go test `TestPlainNewKinds`: the newer kinds, one case each.
   ///
   /// Go's text differs from Rust's in the cases "nav brackets the active sub-item's
-  /// parent", "rule with a label and a time", for the causes `docs/guides/oracles.md`
-  /// names under `plain`; `plain` follows Rust, so the test holds Rust's text.
+  /// parent" (Go joins a nav's items with ` | `, Rust with two spaces) and "rule with a
+  /// label and a time" (Go draws a rule with `─` and puts the label after two of them,
+  /// Rust draws it with `-` and centres the label). `plain` follows Rust, so the test
+  /// holds Rust's text.
   @Test(arguments: [
     PlainPort.Case(
       "select shows the option's label", columns: 80,
@@ -770,6 +783,7 @@ struct PlainGoPortTests {
       lines: ["TypeError: x", "  at main (a.ts:3:7)", "  at <anonymous>"]),
     PlainPort.Case(
       "shell", columns: 80,
+      // swiftlint:disable no_print
       view: #"""
           {
             "main": {
@@ -836,6 +850,8 @@ struct PlainGoPortTests {
             }
           }
         """#,
+      // swiftlint:enable no_print
+      // swiftlint:disable:next no_print
       lines: ["print(\"ready\")  ‹result = ready›  8ms", "×   false  exit 1"]),
     PlainPort.Case(
       "suggestions", columns: 80,
@@ -982,8 +998,9 @@ struct PlainGoPortTests {
   /// Follows the Go test `ExamplePlain`: a bar with its label and a list, as the
   /// example prints them.
   ///
-  /// Go's text differs from Rust's in its case, for the causes `docs/guides/oracles.md`
-  /// names under `plain`; `plain` follows Rust, so the test holds Rust's text.
+  /// Go's text differs from Rust's in its case: Go's bar is 20 cells wide
+  /// (`[#####---------------] 25% uploading`), Rust's 10. `plain` follows Rust, so the
+  /// test holds Rust's text.
   @Test
   func `plain writes a bar and a list for a width of zero`() throws {
     try PlainPort.expect(
@@ -1007,5 +1024,3 @@ struct PlainGoPortTests {
       lines: ["[###-------] 25% uploading", "- api", "- web"])
   }
 }
-
-// swiftlint:enable no_print

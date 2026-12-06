@@ -2,20 +2,19 @@ import TernCore
 import TernWire
 import Testing
 
-// swiftlint:disable no_print
-
 /// What the Python SDK's tests of `plain` assert, for the views they build, given as the
 /// wire's nodes.
 struct PlainPythonPortTests {
   /// Follows the Python test `test_plain_covers_the_wave_two_kinds`: the second wave of
   /// kinds in one view, and a marker rule with an end slot.
   ///
-  /// Python's text differs from Rust's in the case "wave two", for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// Python's text differs from Rust's in the case "wave two": Python joins a nav's items
+  /// with ` | `, Rust with two spaces. `plain` follows Rust, so the test holds Rust's
+  /// text.
   @Test(arguments: [
     PlainPort.Case(
       "wave two", columns: 80,
+      // swiftlint:disable no_print
       view: #"""
           {
             "main": {
@@ -247,6 +246,7 @@ struct PlainPythonPortTests {
             }
           }
         """#,
+      // swiftlint:enable no_print
       lines: [
         "Model: Haiku 4.5",
         "[x] Wrap",
@@ -282,6 +282,7 @@ struct PlainPythonPortTests {
         "KeyError: 'x'",
         "  at main (a.py:3:5)",
         "  at <anonymous>",
+        // swiftlint:disable:next no_print
         "print(\"ready\")  ‹result = ready›  8ms",
         "×   false  exit 1",
         "- Fix tests",
@@ -327,9 +328,10 @@ struct PlainPythonPortTests {
   /// Follows the Python test `test_plain_fallbacks_for_new_kinds_and_cells`: a card
   /// with its end slot, a selectable table's rows and rich cells.
   ///
-  /// Python's text differs from Rust's in its case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// Python's text differs from Rust's in its case: Python marks the selected row of a
+  /// selectable table with `>` and writes a dot cell as `●` before its text, so its
+  /// header is indented by the mark; Rust marks no row and writes the dot cell's text
+  /// alone. `plain` follows Rust, so the test holds Rust's text.
   @Test
   func
     `plain writes the Python SDK's card with a slot, a selectable table and rich cells`()
@@ -426,8 +428,8 @@ struct PlainPythonPortTests {
 
   /// Follows the Python test `test_plain_layout_kinds`: the layout kinds in 20 columns.
   ///
-  /// Python's text differs from Rust's in its case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
+  /// Python's text differs from Rust's in its case: Python puts two spaces between a list
+  /// item's label and its value (`- one  1`), Rust one. `plain` follows Rust, so the test
   /// holds Rust's text.
   @Test
   func `plain writes the Python SDK's layout kinds in 20 columns`() throws {
@@ -553,9 +555,10 @@ struct PlainPythonPortTests {
   /// Follows the Python test `test_plain_el_blocks_and_controls`: an el form's controls
   /// and a ul.
   ///
-  /// Python's text differs from Rust's in every case, for the causes
-  /// `docs/guides/oracles.md` names under `plain`; `plain` follows Rust, so the test
-  /// holds Rust's text.
+  /// Python's text differs from Rust's in the cases "form" (Python joins an el form's
+  /// inline controls on one line, `( ) Small (*) Large [ Create ]`, Rust writes each on a
+  /// line of its own) and "list" (Python writes a `ul`'s items without an indent, Rust
+  /// indents them by two). `plain` follows Rust, so the test holds Rust's text.
   @Test(arguments: [
     PlainPort.Case(
       "form", columns: 80,
@@ -622,5 +625,3 @@ struct PlainPythonPortTests {
     try plainCase.expect()
   }
 }
-
-// swiftlint:enable no_print
