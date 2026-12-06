@@ -378,6 +378,11 @@ struct RenderTests {
           ToolButton("b").keyboardShortcut(["esc"]),
           ToolButton("c").keyboardShortcut("cmd", "enter"),
         ]).id("tool")
+        Editor().buttons([
+          EditorButton("a").keyboardShortcut("esc"),
+          EditorButton("b").keyboardShortcut(["esc"]),
+          EditorButton("c").keyboardShortcut("cmd", "enter"),
+        ]).id("editor")
       })
     let nodes = page.render().regions.main?.children ?? []
 
@@ -397,6 +402,7 @@ struct RenderTests {
     expectNoDifference(keys(1, "actions"), list)
     expectNoDifference(keys(2, "items"), list + [[]])
     expectNoDifference(keys(3, "tools"), list)
+    expectNoDifference(keys(4, "buttons"), list)
   }
 
   @Test

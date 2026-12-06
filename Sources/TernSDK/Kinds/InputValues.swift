@@ -343,6 +343,12 @@ public struct EditorButton: Hashable, PropValue, Sendable {
     return copy
   }
 
+  /// This button showing `key` as a keycap after its label (`keys`, a list of one: an
+  /// inset button's `keys` is a list only), for an inset button: `"enter"`. Display only.
+  public func keyboardShortcut(_ key: String) -> Self {
+    keyboardShortcut([key])
+  }
+
   /// This button showing `keys` as keycaps after its label (`keys`), for an inset
   /// button: `["enter"]`. Display only.
   public func keyboardShortcut(_ keys: [String]) -> Self {
