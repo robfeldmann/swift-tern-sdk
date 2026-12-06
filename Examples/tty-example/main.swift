@@ -38,6 +38,7 @@ func counter(_ count: Int) -> Page<Action> {
       let session = try await Session<Action>.connect(
         .init(hello: .init(versions: [1], app: "tty-example")))
     else {
+      // swiftlint:disable:next no_print
       print(plain(counter(0), columns: 80), terminator: "")
       exit(0)
     }
@@ -64,5 +65,6 @@ func counter(_ count: Int) -> Page<Action> {
     exit(1)
   }
 #else
+  // swiftlint:disable:next no_print
   print(plain(counter(0), columns: 80), terminator: "")
 #endif
