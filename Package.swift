@@ -43,6 +43,7 @@ let package = Package(
   products: [
     .library(name: "TernCore", targets: ["TernCore"]),
     .library(name: "TernSDK", targets: ["TernSDK"]),
+    .library(name: "TernTerminal", targets: ["TernTerminal"]),
     .library(name: "TernWire", targets: ["TernWire"]),
   ],
   dependencies: [
@@ -66,13 +67,32 @@ let package = Package(
       swiftSettings: settings
     ),
     .target(
-      name: "TernSDK", dependencies: ["TernCore", "TernWire"], swiftSettings: settings),
+      name: "TernSDK", dependencies: ["TernCore", "TernTerminal", "TernWire"],
+      swiftSettings: settings),
     .testTarget(
       name: "TernSDKTests",
       dependencies: [
         "TernCore",
         "TernSDK",
+        "TernTerminal",
+        "TernTerminalTesting",
         "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      swiftSettings: settings
+    ),
+    .target(
+      name: "TernTerminal", dependencies: ["TernCore", "TernWire"],
+      swiftSettings: settings),
+    // A scripted terminal for the tests of `TernTerminal` and `TernSDK`: not a product.
+    .target(
+      name: "TernTerminalTesting", dependencies: ["TernTerminal"], swiftSettings: settings
+    ),
+    .testTarget(
+      name: "TernTerminalTests",
+      dependencies: [
+        "TernTerminal",
+        "TernTerminalTesting",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
       swiftSettings: settings

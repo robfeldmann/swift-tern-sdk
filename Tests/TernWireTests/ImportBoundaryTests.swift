@@ -7,8 +7,12 @@ import Testing
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
 /// `#if canImport(CryptoKit)`. `TernCore` is held as `TernWire` is: it imports
 /// `TernWire` and nothing else. Neither passes a key path, which Embedded Swift refuses.
-/// `TernSDK` imports `TernCore` and `TernWire` and nothing else, so that a program that
-/// describes its interface brings no framework with it.
+/// `TernSDK` imports `TernCore`, `TernTerminal` and `TernWire` and nothing else, so that a
+/// program that describes its interface brings no framework with it. `TernTerminal`,
+/// which reads the environment, runs `tmux` and writes a recording, imports `Foundation`
+/// for them and `Synchronization` for a wake from another thread, besides `TernCore` and
+/// `TernWire`; how its tty calls the system is not settled yet, and the slice that
+/// settles it adds what that needs here.
 struct ImportBoundaryTests {
   /// What one import of a source is: its line, its module, the conditions of the
   /// `#if` blocks it sits in, outermost first, and the attributes and access level
@@ -38,8 +42,16 @@ struct ImportBoundaryTests {
   /// The modules `Sources/TernCore` may import everywhere: `TernWire` alone.
   private static let coreAllowedModules: Set<String> = ["TernWire"]
 
-  /// The modules `Sources/TernSDK` may import everywhere: `TernCore` and `TernWire`.
-  private static let sdkAllowedModules: Set<String> = ["TernCore", "TernWire"]
+  /// The modules `Sources/TernSDK` may import everywhere: `TernCore`, `TernTerminal` and
+  /// `TernWire`.
+  private static let sdkAllowedModules: Set<String> = [
+    "TernCore", "TernTerminal", "TernWire",
+  ]
+
+  /// The modules `Sources/TernTerminal` may import everywhere.
+  private static let terminalAllowedModules: Set<String> = [
+    "Foundation", "FoundationEssentials", "Synchronization", "TernCore", "TernWire",
+  ]
 
   /// The words that may come between an import's attributes and `import`.
   private static let accessLevels: Set<Substring> = [
@@ -319,12 +331,23 @@ struct ImportBoundaryTests {
       "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
   }
 
-  @Test func `TernSDK imports nothing but TernCore and TernWire`() throws {
+  @Test func `TernSDK imports nothing but TernCore, TernTerminal and TernWire`() throws {
     let offenders = try Self.offenders(
       inTarget: "TernSDK", allowed: Self.sdkAllowedModules, exceptions: [:])
     #expect(
       offenders.isEmpty,
-      "TernSDK imports nothing but TernCore and TernWire, but:\n\(offenders.joined(separator: "\n"))"
+      "TernSDK imports nothing but TernCore, TernTerminal and TernWire, but:\n\(offenders.joined(separator: "\n"))"
+    )
+  }
+
+  @Test func `TernTerminal imports nothing but Foundation, Synchronization and the SDK`()
+    throws
+  {
+    let offenders = try Self.offenders(
+      inTarget: "TernTerminal", allowed: Self.terminalAllowedModules, exceptions: [:])
+    #expect(
+      offenders.isEmpty,
+      "TernTerminal imports nothing but Foundation, Synchronization, TernCore and TernWire, but:\n\(offenders.joined(separator: "\n"))"
     )
   }
 
