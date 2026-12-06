@@ -7,11 +7,11 @@ description: How a kind of the reference becomes a type of TernSDK, where each p
 
 `TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase function named as the tag (`p { "Saved" }`, `input(type: .radio)`), not a type, so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
 
-A page agent writes the kinds of one page of the reference, with that page, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
+A kind is written with its page of the reference, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
 
 ## One file per page
 
-Each page of the reference has one owner and these files, which no other page touches:
+Each page of the reference has these files, and a kind's code goes in its page's, so adding or changing a kind edits no other page's file:
 
 | What                                | Where                                                                            |
 | ----------------------------------- | -------------------------------------------------------------------------------- |
@@ -21,14 +21,14 @@ Each page of the reference has one owner and these files, which no other page to
 
 `<Page>` is the page's file name in `spec/elements/` with a capital: `Chrome`, `Data`, `El`, `Input`, `Layout`, `Lists`, `Motion`, `Text`, `Work`. A page that needs more than one file of kinds adds `Kinds/<Page>+<Topic>.swift`, still its own.
 
-A page agent never edits what the pages share: `AGENTS.md`, another page's files, `Answering.swift`, `BuilderCoverageTests.swift`, `ClosureHandlers.swift`, `docs/index.md`, `docs/log.md`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Package.swift`, `Page.swift`, `PropValues.swift`, `RecordedPage.swift` or `Spans.swift`. What it needs there (a shared value, a common modifier, a fix to the helper) it reports to the lead, with the pages that need it, and works around it meanwhile with `.prop("<name>", <json>)`.
+Adding or changing a kind does not edit what the pages share: `AGENTS.md`, another page's files, `Answering.swift`, `BuilderCoverageTests.swift`, `ClosureHandlers.swift`, `docs/index.md`, `docs/log.md`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Package.swift`, `Page.swift`, `PropValues.swift`, `RecordedPage.swift` or `Spans.swift`. What a kind needs there (a shared value, a common modifier, a fix to the helper) is a change to that file for every page that needs it, made on its own; until then the prop is set with `.prop("<name>", <json>)`.
 
 ## The type
 
 1. Declare `public struct <Kind><Action>: Element` with one stored property, `public var anyElement: AnyElement<Action>`. Nothing else is stored: every prop, child and handler lives in `anyElement`.
 2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id ([Slots](#slots)). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out.
 3. Give the initializer the prop the kind cannot go without (a button's label, a text's string) as an unlabeled first argument, and every other prop a label SwiftUI uses for the same thing (`alignment:`, `spacing:`) or the reference's name.
-4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `mark`, `hidden`, `frame`, `help`, `link`, `role`, `gestures`) is already a modifier on `Element` in `Modifiers.swift`; `.prop(_:_:)` sets any prop the SDK has no modifier for. A `nil` removes a prop, given to a typed modifier (`.mark(nil)`) or to `.prop(name, nil)`. A kind whose `actions` prop is its own list (`attachment`, `message`) keeps it against `gestures(…)`, which leaves a list as it is.
+4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `mark`, `hidden`, `frame`, `help`, `link`, `role`, `gestures`) is already a modifier on `Element` in `Modifiers.swift`; `.prop(_:_:)` sets any prop the SDK has no modifier for. A `nil` removes a prop, given to a typed modifier (`.mark(nil)`) or to `.prop(name, nil)`. A kind whose `actions` prop is its own list (`attachment`, `message`, `picker`) keeps it against `gestures(…)`, which leaves a list as it is.
 5. A prop takes a type that conforms to `PropValue`, the module's internal protocol of a value as the wire carries it (`json`): `Bool`, `Double`, `Int`, `String`, `JSONValue` and an array of these already do. A prop whose values are a closed list of names is a `NamedValue` that also conforms to `PropValue` (`struct Tone: NamedValue, PropValue`), with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A value type a page alone takes is named `<Kind><Prop>`, after the kind and the prop that take it (`AvatarSize`, `CardVariant`, `MeterSize`, `OverlaySize`, `TabsVariant`), never a bare `Size` or `Variant`, which another page would need too; the type of one element of a list takes the prop's singular (`PickerAction` for one of a picker's `actions`, `TabsItem` for one of a `tabs`'s `items`); two kinds of one page that share it take the first one's name (`meter` and `chart`: `MeterSize`).
 6. A prop value is plain data: every public prop-value type is `Hashable` and `Sendable` (`NamedValue` refines both), so a program can compare, keep and send the values it builds a view from. A value may hold a `JSONValue`, which is `Hashable` (`TernWire/JSONValue.swift`): it hashes without recursion, from a scalar's kind and value or an array's or object's kind and count, two levels deep at most, and apart from an object's key order, so equal values hash alike and values that differ only below the second level hash alike too. Such a value takes its `Hashable` by synthesis (`CardPreview`, `ToolPreview`), with no equality or hash of its own. Only nodes, pages, the rendering and the handler table promise nothing ([What no kind promises](#what-no-kind-promises)).
 7. A value that is an object on the wire (a `MenuItem` row, a `TabsItem`) builds its `json` field by field, setting a field only when it has one. Never write `condition ? .bool(true) : nil` into a `[String: JSONValue]`: `JSONValue` is `ExpressibleByNilLiteral`, so that `nil` is JSON `null` and the field goes out inside the value, where nothing removes it. Write `if condition { fields["danger"] = .bool(true) }`, or `optional.map(JSONValue.string)`.
@@ -62,7 +62,7 @@ A `keys` prop, a kind's (`button`, `input`) or a value's (a menu row's), goes ou
 
 ## Shared values
 
-The value types more than one page takes are written once, in `PropValues.swift` and `Spans.swift`. A page agent uses them and never declares a second type for the same values; one it needs that is missing, or a name a type lacks, it reports to the lead with the pages that take it, and writes the prop with `.prop` meanwhile. So when its page and another need the same value type that neither file has, it declares none: it reports the type and both pages, and writes `.prop` until the lead adds the type to `PropValues.swift`. A value set only its page takes is its own, in `<Page>Values.swift`, named `<Kind><Prop>`, even when two of its kinds take it (`meter` and `chart` share `MeterSize`).
+The value types more than one page takes are written once, in `PropValues.swift` and `Spans.swift`. A kind uses them and never declares a second type for the same values; one that is missing, or a name a type lacks, is added there for every page that takes it, and the prop is set with `.prop` until then. So when a page and another need the same value type that neither file has, neither declares it: the type goes to `PropValues.swift` and both pages use it. A value set only its page takes is its own, in `<Page>Values.swift`, named `<Kind><Prop>`, even when two of its kinds take it (`meter` and `chart` share `MeterSize`).
 
 | Type                                                                           | The prop                                                | Pages                                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -176,7 +176,7 @@ The `el` kind is one type, `El`, made by 42 lowercase free functions in `Kinds/E
 A tag function is a global function named as an HTML tag, so a name in scope can hide it, and `TernSDK.<tag> { … }` gets past every case below.
 
 - A local or a parameter named as a tag hides the tag in its scope: `for i in 0..<3 { i { "x" } }`, `let p = "note"; p { … }`, or `b`, `em`, `code`, `label`, `table`, `form`, `section` or `header` as a variable. The error is "cannot call value of non-function type 'Int'", and it does not name the tag. Name locals so they do not shadow a tag called in the same scope.
-- A local holding an element named as its tag (`let label = label { … }`) hides the function from then on: a second `label { … }` fails with "cannot call value of non-function type 'El<Never>'". Name the local by its role (`notice`), not its tag.
+- A local holding an element named as its tag (`let label: El<Action> = label { … }`, with `Action` the page's action type) hides the function from then on: a second `label { … }` fails with "cannot call value of non-function type 'El<Action>'". Name the local by its role (`notice`), not its tag.
 - A method or property of the enclosing type named as a tag, such as `form()` in a type that builds a page, `var header`, or `mark(_:)` in an extension of an `Element`, fails with "use of 'form' refers to instance method rather than global function 'form(content:)' in module 'TernSDK'" and the note "use 'TernSDK.'".
 - `main { … }` in a file with top-level code compiles and calls the tag; inside an `@main` type, whose `main()` is a method, it fails as a method of the type does.
 - `div { … }` beside Foundation's C `div(_:_:)` compiles and calls the tag: the C function takes two integers and no closure.
@@ -245,14 +245,12 @@ extension KindCoverage {
 }
 ```
 
-Each page holds a node of every kind it has a type for, and names in `unwritten` a kind of the reference it has none for, which is empty for every page. The test fails when a kind is in both, in neither, or a sample or an `unwritten` name is of another page's kind or of none. Since each list is in its page's file, nine agents never touch one file.
+Each page holds a node of every kind it has a type for, and names in `unwritten` a kind of the reference it has none for, which is empty for every page. The test fails when a kind is in both, in neither, or a sample or an `unwritten` name is of another page's kind or of none. Each list is in its page's file, so the lists of two pages never share one.
 
 ### The checks
 
-Before it reports, a page agent runs, with no other build running and the first field of `sysctl -n vm.loadavg` under 10:
+Before a change to a kind lands, these run with no other build running and the first field of `sysctl -n vm.loadavg` under 10:
 
 - `mise exec -- swift test --filter TernSDKTests`, which runs its page, the coverage and the render tests;
 - `mise exec -- swift test --filter ImportBoundaryTests`;
 - `mise exec -- hk check --all`, fixing what `hk fix` fixes.
-
-The lead runs the gate, with Swift 6.4, at the merge.
