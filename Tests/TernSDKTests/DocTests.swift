@@ -59,6 +59,7 @@ struct DocTests {
         .jump(DocHeadingJump(heading: 1, n: 2))
         .role("omp.plan.doc")
     )
+    // A hand copy of `DocumentShapesTests.planBody`, the `doc` node omp's plan review sends.
     let sent = try Node(
       json: JSONValue(
         parsing: Array(
@@ -161,5 +162,28 @@ struct DocTests {
           on: "main.doc",
           .toggle(ToggleEvent(surface: "s1", id: "main.doc", collapsed: true))
         )) == nil)
+  }
+
+  @Test func `every prop the wire's doc props hold has a call on Doc`() throws {
+    let node = try #require(
+      Page<Never>(
+        main: Doc("# Plan")
+          .edit().comment()
+          .comments([DocMarginComment(id: "c1", quote: "Plan", at: 2, note: "Name it.")])
+          .jump(DocHeadingJump(heading: 0, n: 1))
+      ).render().regions.main)
+    let props = try #require(node.docProps)
+
+    for child in Mirror(reflecting: props).children {
+      let name = child.label ?? "?"
+      if name == "otherFields" {
+        #expect(
+          (child.value as? [String: JSONValue])?.isEmpty == true, "\(name) is empty")
+      } else if case Optional<Any>.none = child.value {
+        Issue.record("`DocProps.\(name)` is not set by any call on `Doc`")
+      } else if let list = child.value as? [DocComment], list.isEmpty {
+        Issue.record("`DocProps.\(name)` is not set by any call on `Doc`")
+      }
+    }
   }
 }
