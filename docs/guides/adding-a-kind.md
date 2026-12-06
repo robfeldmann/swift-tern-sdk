@@ -249,7 +249,7 @@ Each page holds a node of every kind it has a type for, and names in `unwritten`
 
 ### The checks
 
-Before a change to a kind lands, these run with no other build running and the first field of `sysctl -n vm.loadavg` under 10:
+While a kind is being written, these run with no other build running and the first field of `sysctl -n vm.loadavg` under 10, and before the change lands the whole gate does, which also builds with Swift 6.4 (`AGENTS.md`, "The gate"):
 
 - `mise exec -- swift test --filter TernSDKTests`, which runs its page, the coverage and the render tests;
 - `mise exec -- swift test --filter ImportBoundaryTests`;
