@@ -7,7 +7,7 @@ description: How a kind of the reference becomes a type of TernSDK, where each p
 
 `TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase function named as the tag (`p { "Saved" }`, `input(type: .radio)`), not a type, so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
 
-A kind is written with its page of the reference, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
+One kind is not in the reference: `Doc`, omp's and the wire's (`Kind.doc`, `DocProps`), outside `Kind.reference` since Tern's `hello` does not list it. It is in `Sources/TernSDK/Kinds/Text+Doc.swift` with its values and is held by `Tests/TernSDKTests/DocTests.swift`, which compares its node with the one omp's plan review sends (`DocumentShapesTests`) and the one the TypeScript SDK's test expects, and gives its handlers the payloads a terminal sends; `BuilderCoverageTests` and `KindNamesTests` do not hold it. Every other kind is written with its page of the reference, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
 
 ## One file per page
 
