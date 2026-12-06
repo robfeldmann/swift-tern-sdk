@@ -256,7 +256,8 @@
       #expect(log.entries.last == .restored)
     }
 
-    @Test func `the handshake reads the hello and the capabilities, with raw mode on first`()
+    @Test
+    func `the handshake reads the hello and the capabilities, with raw mode on first`()
       async throws
     {
       let reply =
@@ -296,7 +297,8 @@
       #expect(log.entries.suffix(3) == [.wrote(Self.both.resets), .modes([]), .restored])
     }
 
-    @Test func `the key typed right after DA1 comes out first, then the paste, then the theme`()
+    @Test
+    func `the key typed right after DA1 comes out first, then the paste, then the theme`()
       async throws
     {
       let batch =
@@ -319,7 +321,8 @@
       try await Self.expectNoTernWhenDeviceAttributesComeFirst()
     }
 
-    @Test func `a key and a resize after the reply come out in order, with the new width`()
+    @Test
+    func `a key and a resize after the reply come out in order, with the new width`()
       async throws
     {
       let batch =
@@ -403,10 +406,12 @@
     /// connect after a close goes through, not that a second session is refused. The
     /// terminal's exclusivity is `TtyTests`' `a second open is refused while one holds the
     /// terminal, and a restore frees it`, which this test cannot replace.
-    @Test func `a second connect over a terminal still held is refused, a third succeeds`()
+    @Test
+    func `a second connect over a terminal still held is refused, a third succeeds`()
       async throws
     {
-      let first = ScriptedTerminal.answeringFirstQuery(with: [.bytes(SessionLoop.hello())])
+      let first = ScriptedTerminal.answeringFirstQuery(with: [.bytes(SessionLoop.hello())]
+      )
       let firstLog = first.log
       let refusal: () -> TerminalError? = {
         firstLog.entries.contains(.restored) ? nil : .inUse
@@ -419,7 +424,8 @@
       second.refusal = refusal
       let before = firstLog.entries
       do {
-        _ = try await Self.connecting(ProgramSession.self, ScriptedTerminal(), opening: second)
+        _ = try await Self.connecting(
+          ProgramSession.self, ScriptedTerminal(), opening: second)
         Issue.record("connected")
       } catch {
         #expect(error == .inUse)
@@ -439,7 +445,8 @@
       #expect(third.opened == 1)
     }
 
-    @Test func `no connection comes of TERN_TSP=0, tmux without a pane or a non-terminal`()
+    @Test
+    func `no connection comes of TERN_TSP=0, tmux without a pane or a non-terminal`()
       async throws
     {
       let cases: [([String: String], TerminalError?)] = [
@@ -677,11 +684,13 @@
       #expect(log.entries.last == .restored)
     }
 
-    @Test func `inside tmux, a DA1 answer ahead of the reply does not decide`() async throws {
+    @Test func `inside tmux, a DA1 answer ahead of the reply does not decide`()
+      async throws
+    {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(Self.deviceAttributesAnswer + SessionLoop.hello())])
       let (log, tmux, opening) = (terminal.log, FakeTmux(), Opening())
-      var commandsAtOpen: [String]?
+      var commandsAtOpen: [String] = []
       opening.onOpen = { commandsAtOpen = tmux.lines }
       let result = try await Self.connecting(
         ProgramSession.self, terminal, environment: Self.tmuxEnvironment, tmux: tmux,
