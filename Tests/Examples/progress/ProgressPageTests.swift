@@ -8,6 +8,17 @@ import Testing
 /// The build's page at the steps the TypeScript example's recording shows, its helpers
 /// and the plain path's bar.
 struct ProgressPageTests {
+  /// `(took / 1000).toFixed(1)` as bun printed it for every `took` from 0 to 5,000 ms in
+  /// steps of 50, so every tie and every boundary beside one: a table made once with
+  /// `for (let t = 0; t <= 5000; t += 50) out.push((t / 1000).toFixed(1))`.
+  static let toFixed = """
+    0.0 0.1 0.1 0.1 0.2 0.3 0.3 0.3 0.4 0.5 0.5 0.6 0.6 0.7 0.7 0.8 0.8 0.8 0.9 0.9 1.0 1.1
+    1.1 1.1 1.2 1.3 1.3 1.4 1.4 1.4 1.5 1.6 1.6 1.6 1.7 1.8 1.8 1.9 1.9 1.9 2.0 2.0 2.1 2.1
+    2.2 2.3 2.3 2.4 2.4 2.5 2.5 2.5 2.6 2.6 2.7 2.8 2.8 2.9 2.9 3.0 3.0 3.0 3.1 3.1 3.2 3.3
+    3.3 3.4 3.4 3.5 3.5 3.5 3.6 3.6 3.7 3.8 3.8 3.9 3.9 4.0 4.0 4.0 4.1 4.2 4.2 4.3 4.3 4.3
+    4.4 4.5 4.5 4.5 4.6 4.7 4.7 4.8 4.8 4.8 4.9 5.0 5.0
+    """.split(whereSeparator: \.isWhitespace).map(String.init)
+
   /// The page the build opens with, against the TypeScript recording's first frame: `done` 0, no log.
   @Test
   func
@@ -403,17 +414,6 @@ struct ProgressPageTests {
         "\u{1B}[2m00:00:00\u{1B}[0m Next...",
       ])
   }
-
-  /// `(took / 1000).toFixed(1)` as bun printed it for every `took` from 0 to 5,000 ms in
-  /// steps of 50, so every tie and every boundary beside one: a table made once with
-  /// `for (let t = 0; t <= 5000; t += 50) out.push((t / 1000).toFixed(1))`.
-  private static let toFixed = """
-    0.0 0.1 0.1 0.1 0.2 0.3 0.3 0.3 0.4 0.5 0.5 0.6 0.6 0.7 0.7 0.8 0.8 0.8 0.9 0.9 1.0 1.1
-    1.1 1.1 1.2 1.3 1.3 1.4 1.4 1.4 1.5 1.6 1.6 1.6 1.7 1.8 1.8 1.9 1.9 1.9 2.0 2.0 2.1 2.1
-    2.2 2.3 2.3 2.4 2.4 2.5 2.5 2.5 2.6 2.6 2.7 2.8 2.8 2.9 2.9 3.0 3.0 3.0 3.1 3.1 3.2 3.3
-    3.3 3.4 3.4 3.5 3.5 3.5 3.6 3.6 3.7 3.8 3.8 3.9 3.9 4.0 4.0 4.0 4.1 4.2 4.2 4.3 4.3 4.3
-    4.4 4.5 4.5 4.5 4.6 4.7 4.7 4.8 4.8 4.8 4.9 5.0 5.0
-    """.split(whereSeparator: \.isWhitespace).map(String.init)
 
   @Test func `the done line gives seconds to a tenth as JavaScript's toFixed does`() {
     expectNoDifference(
