@@ -284,4 +284,19 @@ struct SessionRecorderTests {
         .string("plain\ntext"),
       ])
   }
+
+  @Test
+  func `a recorder runs its release once, when it goes`() {
+    final class Count: @unchecked Sendable {
+      var releases = 0
+    }
+    let count = Count()
+    var recorder: SessionRecorder? = SessionRecorder(
+      write: { _ in }, milliseconds: { 0 }, release: { count.releases += 1 })
+    #expect(count.releases == 0)
+    recorder?.received([])
+    recorder = nil
+    #expect(count.releases == 1)
+    _ = recorder
+  }
 }

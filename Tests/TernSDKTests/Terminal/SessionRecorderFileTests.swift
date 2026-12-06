@@ -72,19 +72,61 @@
     }
 
     @Test
-    func `a path that is a folder is refused`() throws {
+    func `a recording that exists keeps its lines and gains the new ones`() throws {
       try Self.inFolder { folder in
-        do throws(TerminalError) {
-          _ = try SessionRecorder(path: folder)
-          Issue.record("a folder opened as a recording")
-        } catch {
-          guard case .system(.record, let code) = error else {
-            Issue.record("another error: \(error)")
-            return
-          }
-          #expect(code != 0)
-        }
+        let path = folder + "/session.jsonl"
+        try "old line\n".write(toFile: path, atomically: true, encoding: .utf8)
+        var recorder = try SessionRecorder(path: path)
+        recorder.sent(try SessionRecorderTests.writes()[0])
+        let lines = try Self.lines(at: path)
+        #expect(lines.count == 2)
+        #expect(lines.first == "old line")
+        #expect(lines.last?.contains("\"verb\":\"q\"") == true)
       }
     }
+
+    @Test
+    func `two recorders on one path lose no line when they write in turn`() throws {
+      try Self.inFolder { folder in
+        let path = folder + "/session.jsonl"
+        let writes = try SessionRecorderTests.writes()
+        var first = try SessionRecorder(path: path)
+        var second = try SessionRecorder(path: path)
+        first.sent(writes[0])
+        second.sent(writes[1])
+        first.sent(writes[2])
+        second.sent(writes[3])
+        first.sent(writes[0])
+        let lines = try SessionRecorderTests.read(Self.lines(at: path))
+        expectNoDifference(
+          lines.map(\.verb), ["q", "o", "b", "f", "q"])
+      }
+    }
+
+    #if !os(Windows)
+      @Test(.enabled(if: getuid() != 0, "root writes where others cannot"))
+      func `a folder that cannot be written is refused with access denied`() throws {
+        try Self.inFolder { folder in
+          let attributes = FileManager.default
+          try attributes.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+          defer {
+            try? attributes.setAttributes(
+              [.posixPermissions: 0o755], ofItemAtPath: folder)
+          }
+          #expect(throws: TerminalError.system(.record, code: Int(EACCES))) {
+            _ = try SessionRecorder(path: folder + "/session.jsonl")
+          }
+        }
+      }
+
+      @Test
+      func `a path that is a folder is refused as a folder`() throws {
+        try Self.inFolder { folder in
+          #expect(throws: TerminalError.system(.record, code: Int(EISDIR))) {
+            _ = try SessionRecorder(path: folder)
+          }
+        }
+      }
+    #endif
   }
 #endif

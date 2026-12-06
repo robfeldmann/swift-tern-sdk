@@ -22,7 +22,8 @@ import TernWire
 /// packets, DA1 answers), a message of a verb that is not `r` or `e`, and one whose body
 /// cannot be read are not recorded, as the Rust SDK does not record them.
 ///
-/// The recorder holds a decoder, so it has one owner.
+/// The recorder holds a decoder, so it has one owner. When it goes, it runs the `release`
+/// it was made with, which a recorder that holds a file uses to close it.
 struct SessionRecorder: ~Copyable {
   /// The parameters of a message that has none.
   private static let noParameters = JSONValue.object([:]).encoded()
@@ -36,11 +37,22 @@ struct SessionRecorder: ~Copyable {
   private let milliseconds: () -> Int
   /// Reads the terminal's bytes.
   private var decoder = TerminalStreamDecoder()
+  /// What to do when the recorder goes.
+  private let release: (() -> Void)?
 
-  /// A recorder that gives each line to `line` and stamps it with `milliseconds()`.
-  init(write line: @escaping (String) -> Void, milliseconds: @escaping () -> Int) {
+  /// A recorder that gives each line to `line` and stamps it with `milliseconds()`, and
+  /// runs `release`, if any, when it goes.
+  init(
+    write line: @escaping (String) -> Void, milliseconds: @escaping () -> Int,
+    release: (() -> Void)? = nil
+  ) {
     self.line = line
     self.milliseconds = milliseconds
+    self.release = release
+  }
+
+  deinit {
+    release?()
   }
 
   /// The body of a message the program sent: its JSON, or a blob's base64 as a string.
