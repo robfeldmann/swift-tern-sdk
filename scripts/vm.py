@@ -277,6 +277,8 @@ scratch="$HOME/.cache/swift-tern-sdk/$checkout/swift-$swift_version"
 marker="$HOME/.local/state/swift-tern-sdk/swift-$swift_version"
 
 source ~/.local/share/swiftly/env.sh
+# Package.swift makes warnings errors only when this is set (mise.toml sets it on the Mac).
+export SWIFT_TERN_SDK_WARNINGS_AS_ERRORS=1
 
 if [[ ! -e "$marker" ]]; then
   swiftly install "$swift_version" --assume-yes || true

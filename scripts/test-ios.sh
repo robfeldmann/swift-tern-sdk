@@ -16,6 +16,9 @@
 # elsewhere. Logs are in .build/test-ios/, and a limit of 10 minutes ends a bundle that
 # hangs (override with TEST_IOS_BUNDLE_SECONDS).
 set -euo pipefail
+# Package.swift makes warnings errors only when this is set; a build of the package's own
+# code never depends on the caller's environment for it (docs/guides/toolchains-and-ci.md).
+export SWIFT_TERN_SDK_WARNINGS_AS_ERRORS=1
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"

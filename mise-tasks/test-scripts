@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then run `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py, scripts/tty-example-check.py)"
+#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then check that the package's own builds keep warnings as errors (scripts/check-warnings-gate.py), and run `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py, scripts/tty-example-check.py)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 scripts/test-build-failures.py
 scripts/test-vm.py
+scripts/check-warnings-gate.py
 swift build --product core-example
 swift build --product tty-example
 scripts/core-example-check.py "$(swift build --show-bin-path)/core-example"
