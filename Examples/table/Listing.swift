@@ -18,8 +18,9 @@ func workingFolder() -> URL {
 }
 
 /// The entries of the folder at `folder` that the example lists: those whose names do not
-/// start with a dot, folders first, then each group by the names shown, compared with
-/// `localizedCompare`.
+/// start with a dot, folders first, then each group in `shownBefore` order. A dangling
+/// link is listed with the link's own size, where the TypeScript example's `statSync`
+/// throws and it exits 1: a departure, kept on purpose.
 func entries(in folder: URL) throws -> [Entry] {
   let items = try FileManager.default.contentsOfDirectory(
     at: folder, includingPropertiesForKeys: [.isDirectoryKey])
@@ -28,8 +29,8 @@ func entries(in folder: URL) throws -> [Entry] {
     guard name.utf8.first != UInt8(ascii: ".") else {
       return nil
     }
-    // A folder is an entry that is itself a folder, not a link to one, and a file's size is
-    // its target's, as the TypeScript example's `statSync` gives it.
+    // A folder is an entry that is itself a folder, not a link to one. A file's size is its
+    // link target's, as `statSync` gives it; a dangling link keeps its own size.
     let values = try item.resourceValues(forKeys: [.isDirectoryKey])
     if values.isDirectory == true {
       return Entry(name: name + "/", isFolder: true, size: "-")
@@ -43,8 +44,16 @@ func entries(in folder: URL) throws -> [Entry] {
     if lhs.isFolder != rhs.isFolder {
       return lhs.isFolder
     }
-    return lhs.name.localizedCompare(rhs.name) == .orderedAscending
+    return shownBefore(lhs.name, rhs.name)
   }
+}
+
+/// Whether the name `lhs` sorts before `rhs` as the TypeScript example's `localeCompare`
+/// sorts them. `compare` with `.literal` and the current locale orders the names that
+/// `localizedCompare` calls equal, such as hiragana and katakana, and a sort keeps the
+/// folder's own order for those.
+func shownBefore(_ lhs: String, _ rhs: String) -> Bool {
+  lhs.compare(rhs, options: .literal, locale: .current) == .orderedAscending
 }
 
 /// A byte count as the TypeScript example's `human` writes it: `312`, `2.1K`, `14M`.
@@ -92,8 +101,7 @@ func listingTable(_ entries: [Entry]) -> Table<Never> {
       TableRow(
         entry.name,
         cells: [
-          "name": .text(
-            entry.name, icon: IconName(rawValue: entry.isFolder ? "folder" : "file")),
+          "name": .text(entry.name, icon: entry.isFolder ? "folder" : "file"),
           "size": TableCell(entry.size),
         ])
     })

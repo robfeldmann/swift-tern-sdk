@@ -43,10 +43,12 @@ struct ListingTests {
   }
 
   /// Hidden entries are left out, and folders come before files, each group in the order
-  /// `localizedCompare` gives the names shown.
+  /// the TypeScript example's `localeCompare` gives the names shown. For `a.txt` and `B.txt`
+  /// that order differs from code-point order.
   @Test func `hidden entries are left out and folders come before files`() throws {
     let folder = try makeFolder(
-      files: [".env": 1, "b.txt": 2, "A.txt": 1], folders: [".git", "src", "Docs"])
+      files: [".env": 1, "B.txt": 2, "a.txt": 1],
+      folders: [".git", "src", "Docs"])
     defer { try? FileManager.default.removeItem(at: folder) }
     expectNoDifference(
       try plainListing(of: folder),
@@ -54,8 +56,8 @@ struct ListingTests {
       Name   Size
       Docs/     -
       src/      -
-      A.txt     1
-      b.txt     2
+      a.txt     1
+      B.txt     2
 
       """)
   }
@@ -92,6 +94,51 @@ struct ListingTests {
         "1024K",
         "1.0T", "9.5M",
       ])
+  }
+  /// `shownBefore` on names that `localizedCompare` calls equal, which `localeCompare`
+  /// orders: hiragana against katakana, and a digraph against the letters it spells.
+  @Test func `names that localizedCompare calls equal sort as localeCompare does`() {
+    #expect(shownBefore("か", "カ"))
+    #expect(!shownBefore("カ", "か"))
+    #expect(shownBefore("dž", "ǆ"))
+    #expect(!shownBefore("ǆ", "dž"))
+  }
+
+  /// The page's main node: a column holding the table, its columns, rows, cells and icons
+  /// as the TypeScript example's page has them.
+  @Test func `the page is a column holding the table, its columns, rows and icons`()
+    throws
+  {
+    let folder = try makeFolder(files: ["a.txt": 5], folders: ["src"])
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let main = try #require(try page(of: folder).render().regions.main)
+    let expected: JSONValue = [
+      "id": "main",
+      "k": "col",
+      "c": [
+        [
+          "id": "main.0",
+          "k": "table",
+          "p": [
+            "cols": [
+              ["id": "name", "head": "Name", "grow": 1.0, "mono": true],
+              ["id": "size", "head": "Size", "align": "end", "mono": true],
+            ],
+            "rows": [
+              [
+                "id": "src/",
+                "cells": ["name": ["text": "src/", "icon": "folder"], "size": "-"],
+              ],
+              [
+                "id": "a.txt",
+                "cells": ["name": ["text": "a.txt", "icon": "file"], "size": "5"],
+              ],
+            ],
+          ],
+        ]
+      ],
+    ]
+    expectNoDifference(main.json, expected)
   }
 }
 
