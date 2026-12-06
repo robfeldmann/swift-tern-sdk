@@ -280,8 +280,9 @@ public final class Session<Action>: AsyncSequence {
   /// Marks `surface` as needing a render, because what its page shows changed, as
   /// ``PageSession/markStale(_:)`` does: a surface that is not open by then is not
   /// marked, and one marked already keeps its place. It writes nothing and wakes
-  /// nothing: the mark is kept for the next call's turn, so a mark made while a
-  /// ``render(_:on:)`` writes outlives that render.
+  /// nothing: the mark is kept for the next call made after it, which applies it in its
+  /// turn before its own change. So a mark made once a ``render(_:on:)`` was called,
+  /// while it waits for its turn or writes, outlives that render.
   public func markStale(_ surface: ProgramSession.SurfaceID) {
     pendingMarks.append(surface)
   }
@@ -293,11 +294,11 @@ public final class Session<Action>: AsyncSequence {
   /// - Throws: ``SessionError/closed`` once the session is closed.
   public func takeStaleSurfaces() async throws(SessionError) -> [ProgramSession.SurfaceID]
   {
+    let marks = takeMarks()
     await takeTurn(isRead: false)
     defer {
       passTurn()
     }
-    let marks = takeMarks()
     return try box.withValue { session in
       for surface in marks {
         session.markStale(surface)
@@ -326,17 +327,19 @@ public final class Session<Action>: AsyncSequence {
   // MARK: Turns
 
   /// Takes a turn and tells the session what `body` does to it, after the marks made
-  /// since the last call's turn.
+  /// before this call.
   private func update<Result>(
     _ body: (inout PageSession<Action>) throws(ProgramSessionError) -> (
       Result, PageSessionResponse<Action>
     )
   ) async throws(SessionError) -> Result {
+    // The marks are taken now, not once the turn comes: a mark made while this call
+    // waits is newer than its change, so the next call applies it.
+    let marks = takeMarks()
     await takeTurn(isRead: false)
     defer {
       passTurn()
     }
-    let marks = takeMarks()
     return try await box.update { session throws(ProgramSessionError) in
       for surface in marks {
         session.markStale(surface)
@@ -345,7 +348,7 @@ public final class Session<Action>: AsyncSequence {
     }
   }
 
-  /// The marks made since the last call's turn, and none left.
+  /// The marks made since the last call began, and none left.
   private func takeMarks() -> [ProgramSession.SurfaceID] {
     let marks = pendingMarks
     pendingMarks = []

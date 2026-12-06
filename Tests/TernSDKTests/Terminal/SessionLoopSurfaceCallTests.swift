@@ -167,15 +167,68 @@ struct SessionLoopSurfaceCallTests {
     let before = log.entries.count
 
     session.markStale(surface)
-    let stale = try await session.takeStaleSurfaces()
+    let stale = try await cooperatively { try await session.takeStaleSurfaces() }
 
     expectNoDifference(stale, [surface])
     #expect(log.entries.count == before)
-    let after = try await session.takeStaleSurfaces()
+    let after = try await cooperatively { try await session.takeStaleSurfaces() }
     expectNoDifference(after, [])
-    try await session.close()
-    let seen = try await reading.value
+    try await cooperatively { try await session.close() }
+    let seen = try await cooperatively { try await reading.value }
     expectNoDifference(seen, [])
+  }
+
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `a mark made while a render waits for its turn outlives that render`()
+    async throws
+  {
+    let watch = ReadWatch()
+    let terminal = SessionLoop.terminal([])
+    let clock = terminal.clock
+    let log = terminal.log
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+    let surface = try await session.open()
+    let other = try await session.open()
+    // A call that holds the turn in its write, so the render waits behind it.
+    let writes = watch.writes
+    watch.holdsWrites = true
+    let holding = Task { @MainActor in
+      try await session.render(Page(main: div { "y" }), on: other)
+    }
+    try await watch.waitForWrites(writes + 1)
+    let before = log.entries.count
+    let calling = Flag()
+    let rendering = Task { @MainActor in
+      calling.isSet = true
+      try await session.render(Page(main: div { "x" }), on: surface)
+    }
+    try await calling.wait()
+
+    session.markStale(surface)
+    watch.holdsWrites = false
+    try await cooperatively { try await holding.value }
+    try await cooperatively { try await rendering.value }
+
+    #expect(log.entries.count == before + 2)
+    let stale = try await cooperatively { try await session.takeStaleSurfaces() }
+    expectNoDifference(stale, [surface])
+  }
+
+  @MainActor
+  @Test
+  func `a mark made before a render is applied before it, so the render takes it`()
+    async throws
+  {
+    let session = try await SessionLoop.connected(SessionLoop.terminal([]))
+    let surface = try await session.open()
+
+    session.markStale(surface)
+    try await session.render(Page(main: div { "x" }), on: surface)
+
+    let stale = try await session.takeStaleSurfaces()
+    expectNoDifference(stale, [])
   }
 
   @MainActor
@@ -196,7 +249,7 @@ struct SessionLoopSurfaceCallTests {
 
     session.markStale(surface)
     watch.holdsWrites = false
-    try await rendering.value
+    try await cooperatively { try await rendering.value }
 
     let stale = try await session.takeStaleSurfaces()
     expectNoDifference(stale, [surface])
@@ -279,11 +332,11 @@ struct SessionLoopSurfaceCallTests {
     }
     try await watch.waitForReads(reads + 1)
 
-    try await session.askForBlobs(["a"])
+    try await cooperatively { try await session.askForBlobs(["a"]) }
 
-    let seen = try await reading.value
+    let seen = try await cooperatively { try await reading.value }
     expectNoDifference(seen, .input(.blobs(.held([], asked: ["a"]))))
-    try await session.close()
+    try await cooperatively { try await session.close() }
   }
 
   @Test
@@ -293,6 +346,23 @@ struct SessionLoopSurfaceCallTests {
 
     await #expect(throws: SessionError.session(.blobsQueryPending)) {
       try await session.askForBlobs(["b"])
+    }
+  }
+}
+
+/// Whether a task reached a point, for a test that waits until it did.
+@MainActor
+private final class Flag {
+  /// Whether the point was reached.
+  var isSet = false
+
+  /// Waits, giving way to other tasks on the main actor, until the flag is set.
+  ///
+  /// - Throws: `CancellationError` when the task is cancelled first.
+  func wait() async throws {
+    while !isSet {
+      try Task.checkCancellation()
+      await Task.yield()
     }
   }
 }

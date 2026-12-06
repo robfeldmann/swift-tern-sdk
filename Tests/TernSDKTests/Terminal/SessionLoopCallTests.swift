@@ -54,6 +54,41 @@ final class ReadWatch {
   }
 }
 
+/// What `operation` gives, run in a task of its own that this waits for cooperatively:
+/// a test's time limit cancels the wait even when the operation waits for its turn on a
+/// continuation no cancellation reaches, so a turn-taking regression fails the test and
+/// never hangs the run.
+///
+/// - Throws: what `operation` throws, or `CancellationError` when the waiting task is
+///   cancelled first.
+@MainActor
+func cooperatively<Value>(
+  _ operation: @escaping @MainActor () async throws -> Value
+) async throws -> Value {
+  let outcome = Outcome<Value>()
+  Task { @MainActor in
+    do {
+      outcome.result = .success(try await operation())
+    } catch {
+      outcome.result = .failure(error)
+    }
+  }
+  while true {
+    if let result = outcome.result {
+      return try result.get()
+    }
+    try Task.checkCancellation()
+    await Task.yield()
+  }
+}
+
+/// What an operation ``cooperatively(_:)`` runs gave, once it finished.
+@MainActor
+private final class Outcome<Value> {
+  /// The operation's value or error, nil while it runs.
+  var result: Result<Value, any Error>?
+}
+
 /// A scripted terminal whose reads note the isolation they run on.
 struct WatchedTerminal: Terminal, ~Copyable {
   /// The terminal under it.
@@ -150,13 +185,15 @@ struct SessionLoopCallTests {
     try await watch.waitForReads(reads + 1)
     let before = log.entries.count
 
-    try await session.render(
-      Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
+    try await cooperatively {
+      try await session.render(
+        Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
+    }
 
     #expect(SessionLoop.written(log.entries.dropFirst(before)).contains("\u{1B}_tsp;f;"))
     try await watch.waitForReads(reads + 2)
-    try await session.close()
-    let seen = try await reading.value
+    try await cooperatively { try await session.close() }
+    let seen = try await cooperatively { try await reading.value }
     expectNoDifference(seen, [])
   }
 
@@ -178,15 +215,17 @@ struct SessionLoopCallTests {
     let before = log.entries.count
 
     // The second call comes as the read is handed the turn back after the first.
-    try await session.render(
-      Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
-    try await session.closeSurface(surface)
+    try await cooperatively {
+      try await session.render(
+        Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
+      try await session.closeSurface(surface)
+    }
 
     let written = SessionLoop.written(log.entries.dropFirst(before))
     #expect(written.hasPrefix("\u{1B}_tsp;f;"))
     #expect(written.contains("\u{1B}_tsp;x;" + #"{"id":"s1","keep":true}"#))
-    try await session.close()
-    let seen = try await reading.value
+    try await cooperatively { try await session.close() }
+    let seen = try await cooperatively { try await reading.value }
     expectNoDifference(seen, [])
   }
 
@@ -207,10 +246,12 @@ struct SessionLoopCallTests {
 
     reading.cancel()
 
-    #expect(try await reading.value == nil)
+    let seen = try await cooperatively { try await reading.value }
+    #expect(seen == nil)
   }
 
-  @Test
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
   func `a refused write is thrown by the call that made it, which can be made again`()
     async throws
   {
@@ -219,23 +260,25 @@ struct SessionLoopCallTests {
       SessionLoop.terminal([], refusing: [opening]))
 
     await #expect(throws: SessionError.terminal(.system(.write, code: 5))) {
-      try await session.open()
+      try await cooperatively { try await session.open() }
     }
     // The refused surface keeps its id, so the second takes the next one.
-    #expect(try await session.open().wireID == "s2")
+    let surface = try await cooperatively { try await session.open() }
+    #expect(surface.wireID == "s2")
   }
 
-  @Test
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
   func `close writes the x, turns the modes off and gives the terminal back`()
     async throws
   {
     let terminal = SessionLoop.terminal([])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal, modes: [.bracketedPaste])
-    _ = try await session.open()
+    _ = try await cooperatively { try await session.open() }
     let before = log.entries.count
 
-    try await session.close()
+    try await cooperatively { try await session.close() }
 
     expectNoDifference(
       Array(log.entries.dropFirst(before)),
@@ -245,12 +288,15 @@ struct SessionLoopCallTests {
         .modes([]),
         .restored,
       ])
-    var loop = session.makeAsyncIterator()
-    #expect(try await loop.next() == nil)
-    await #expect(throws: SessionError.closed) {
-      try await session.open()
+    let next = try await cooperatively {
+      var loop = session.makeAsyncIterator()
+      return try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
     }
-    try await session.close()
+    #expect(next == nil)
+    await #expect(throws: SessionError.closed) {
+      try await cooperatively { try await session.open() }
+    }
+    try await cooperatively { try await session.close() }
     #expect(log.entries.count == before + 4)
   }
 }
