@@ -26,3 +26,8 @@ insert_final_newline = false
 trim_trailing_whitespace = false
 indent_style = unset
 indent_size = unset
+
+# The plain text of the examples is kept byte for byte: a chat ends with a prompt and a space.
+[scripts/config/examples/*.txt]
+insert_final_newline = false
+trim_trailing_whitespace = false
