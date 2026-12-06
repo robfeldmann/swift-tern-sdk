@@ -24,12 +24,14 @@ struct SizeTests {
   private static let count = 25_000
   private static let growth = 8
 
-  /// How much longer than the small size the large one may take: twice what a linear
-  /// reader takes (`growth` times as long), and a quarter of what a quadratic one does
-  /// (`growth` squared). A copy is cheap beside a debug build's per-byte work, so a
-  /// quadratic reader of copies is mostly linear at the small size and still passes the
-  /// large one well over this ratio.
-  private static let allowedRatio = Double(2 * growth)
+  /// How much longer than the small size the large one may take: three times what a
+  /// linear reader takes (`growth` times as long), and well under what a quadratic one
+  /// does (`growth` squared, or more). A reader of arrays and objects already takes about
+  /// `growth + 2` times as long, and a wall clock beside other tests adds to that, so the
+  /// margin is wide. It catches a rescan, or a copy as large as the work beside it; a
+  /// copy that is small beside a debug build's per-byte work belongs to a count, as in
+  /// `GrowthOfBuffersTests`.
+  private static let allowedRatio = Double(3 * growth)
 
   /// How long `work` runs, in the calling thread's processor time where the platform
   /// gives it without a pointer (Apple's), which other threads' use of the machine does
@@ -66,6 +68,11 @@ struct SizeTests {
     return await withCheckedContinuation { continuation in
       let first = First(continuation)
       Thread {
+        // The first run of a body is slower than the rest; the rounds time the rest.
+        guard small() else {
+          first.resume(false)
+          return
+        }
         var quickest = (small: Duration.seconds(1_000), large: Duration.seconds(1_000))
         for _ in 0..<3 {
           var isRight = false
