@@ -4,9 +4,9 @@ import TernSDKTesting
 import Testing
 
 /// The rules of ``Terminal`` that the sessions' tests lean on, as ``ScriptedTerminal``
-/// keeps them: only a read moves the clock, a read may time out early, the end of the
-/// input is final, a wake is kept for the next read, a refused write is refused once and
-/// logged, and a restore writes the resets of the modes last noted.
+/// keeps them: only a read moves the clock, a read may time out or be woken early, the
+/// end of the input is final, a wake is kept for the next read, a refused write is
+/// refused once and logged, and a restore writes the resets of the modes last noted.
 @Suite(.timeLimit(.minutes(1)))
 struct ScriptedTerminalTests {
   /// Every read until one ends the input or times out, as results.
@@ -60,6 +60,21 @@ struct ScriptedTerminalTests {
     let read = try await terminal.read(timeout: .milliseconds(30))
     #expect(read == .timedOut)
     #expect(clock.now.offset == .milliseconds(5))
+  }
+
+  @Test func `a read woken after a while gives the wake once its time has passed`()
+    async throws
+  {
+    var terminal = ScriptedTerminal(steps: [.woken(after: .milliseconds(20))])
+    let clock = terminal.clock
+    var reads: [TerminalRead] = []
+    var offsets: [Duration] = []
+    for _ in 0..<2 {
+      reads.append(try await terminal.read(timeout: .milliseconds(15)))
+      offsets.append(clock.now.offset)
+    }
+    expectNoDifference(reads, [.timedOut, .woken])
+    expectNoDifference(offsets, [.milliseconds(15), .milliseconds(20)])
   }
 
   @Test func `an unbounded read waits through silence, and a failed read ends the input`()
@@ -116,19 +131,24 @@ struct ScriptedTerminalTests {
     let log = terminal.log
     let query = Array("\u{1B}_tsp;q;{}\u{1B}\\".utf8)
     var refusals: [TerminalError] = []
-    for _ in 0..<2 {
+    var reads: [Result<TerminalRead, TerminalError>] = []
+    for attempt in 0..<2 {
       do throws(TerminalError) {
         try await terminal.write(query)
       } catch {
         refusals.append(error)
       }
+      if attempt == 0 {
+        reads += await Self.readAll(&terminal, timeout: .zero)
+      }
     }
     terminal.noteModes([.bracketedPaste, .kittyKeyboard])
-    let reads = await Self.readAll(&terminal, timeout: .zero)
+    reads += await Self.readAll(&terminal, timeout: .zero)
     try? terminal.restore()
     try? terminal.restore()
     expectNoDifference(refusals, [.system(.write, code: 5)])
-    expectNoDifference(reads, [.success(.bytes([0x72])), .success(.timedOut)])
+    expectNoDifference(
+      reads, [.success(.timedOut), .success(.bytes([0x72])), .success(.timedOut)])
     expectNoDifference(
       log.entries,
       [

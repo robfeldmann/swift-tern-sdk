@@ -12,12 +12,14 @@ public import TernSDK
 /// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
 /// it on by the read's timeout and times out, a step's delay moves it on by that delay
 /// (or by the timeout, when that is shorter, and the rest of the delay waits for the
-/// next read), and a wake moves it not at all. So every wait runs at once, and the clock
-/// still says how long each took.
+/// next read), and a wake from another task moves it not at all. So every wait runs at
+/// once, and the clock still says how long each took.
 ///
 /// A read with no timeout waits through ``Step/quiet``. At the end of the script it waits
 /// for a wake when the terminal has a waker, and finds the input ended when it has none,
-/// since nothing could end its wait.
+/// since nothing could end its wait. A task cancelled while it waits for a wake, as a
+/// test's time limit cancels one, finds the input ended too, so a wake that never comes
+/// fails the test instead of hanging it.
 public struct ScriptedTerminal: Terminal, ~Copyable {
   /// One thing the terminal does when the program reads.
   public enum Step: Equatable, Sendable {
@@ -30,6 +32,9 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     /// The read gives ``TerminalRead/timedOut`` once `after` has passed, before its
     /// timeout, as a tty interrupted by a signal does.
     case interrupted(after: Duration)
+    /// The read gives ``TerminalRead/woken`` once `after` has passed, before its
+    /// timeout, as a wake from another task does while the read waits.
+    case woken(after: Duration)
     /// Nothing comes for as long as one read with a timeout waits.
     case quiet
   }
@@ -167,6 +172,13 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
         }
         steps.removeFirst()
         return .timedOut
+      case .woken(let delay):
+        guard waits(delay, within: timeout) else {
+          steps[0] = .woken(after: delay - (timeout ?? .zero))
+          return .timedOut
+        }
+        steps.removeFirst()
+        return .woken
       case .quiet:
         steps.removeFirst()
         if let timeout {
@@ -182,7 +194,10 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     guard let wake else {
       return .closed
     }
-    await wake.waitForWake()
+    guard await wake.waitForWake() else {
+      steps = [.closed]
+      return .closed
+    }
     return .woken
   }
 
@@ -228,18 +243,20 @@ private func contains(_ bytes: [UInt8], _ part: [UInt8]) -> Bool {
 }
 
 /// A scripted terminal's waker: a wake while no read waits is kept for the next read, and
-/// a read that finds none waits for one.
+/// a read that finds none waits for one, or for its task's cancellation.
 private final class ScriptedWaker: TerminalWaker {
-  /// A wake not yet taken, and the read that waits for one.
+  /// A wake not yet taken, whether a waiting read's task was cancelled, and the read that
+  /// waits for a wake: resumed with true for a wake and false for a cancellation.
   private struct State: ~Copyable {
     var woken = false
-    var waiting: CheckedContinuation<Void, Never>?
+    var cancelled = false
+    var waiting: CheckedContinuation<Bool, Never>?
   }
 
   private let state = Mutex(State())
 
   func wake() {
-    let waiting = state.withLock { state -> CheckedContinuation<Void, Never>? in
+    let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
       guard let waiting = state.waiting else {
         state.woken = true
         return nil
@@ -247,7 +264,7 @@ private final class ScriptedWaker: TerminalWaker {
       state.waiting = nil
       return waiting
     }
-    waiting?.resume()
+    waiting?.resume(returning: true)
   }
 
   /// Whether a wake came since the last one taken; takes it.
@@ -260,20 +277,31 @@ private final class ScriptedWaker: TerminalWaker {
     }
   }
 
-  /// Returns at the next wake, or at once for one not yet taken.
-  func waitForWake() async {
-    await withCheckedContinuation { continuation in
-      let woken = state.withLock { state in
-        guard state.woken else {
-          state.waiting = continuation
-          return false
+  /// Returns true at the next wake, or at once for one not yet taken, and false once the
+  /// waiting task is cancelled.
+  func waitForWake() async -> Bool {
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        state.withLock { state in
+          if state.woken {
+            state.woken = false
+            continuation.resume(returning: true)
+          } else if state.cancelled {
+            continuation.resume(returning: false)
+          } else {
+            state.waiting = continuation
+          }
         }
-        state.woken = false
-        return true
       }
-      if woken {
-        continuation.resume()
+    } onCancel: {
+      let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+        state.cancelled = true
+        defer {
+          state.waiting = nil
+        }
+        return state.waiting
       }
+      waiting?.resume(returning: false)
     }
   }
 }

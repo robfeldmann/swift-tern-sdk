@@ -89,8 +89,9 @@ public struct TerminalModes: Hashable, OptionSet, Sendable {
 
   /// The bytes that turn these modes off, as the Rust SDK's `mode_reset` writes them:
   /// the kitty keyboard protocol's pop (`CSI < u`), then bracketed paste's reset
-  /// (`CSI ? 2004 l`).
-  package var resets: [UInt8] {
+  /// (`CSI ? 2004 l`). A terminal's ``Terminal/restore()`` writes them for the modes
+  /// last noted.
+  public var resets: [UInt8] {
     var bytes: [UInt8] = []
     if contains(.kittyKeyboard) {
       bytes += [0x1B, 0x5B, 0x3C, 0x75]
