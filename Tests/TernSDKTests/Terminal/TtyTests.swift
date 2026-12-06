@@ -70,6 +70,34 @@
       let missing = folder.appendingPathComponent("no/such/folder").path
       #expect(tern_tty_open_append(Array(missing.utf8).span) == -ENOENT)
     }
+
+    #if os(Linux)
+      /// The kernel's own list of the process's descriptors: the file opened for appending
+      /// is closed on `exec`, appends, and is gone once closed. Other tests may take the
+      /// number once it is free, so the check is that it no longer names the file.
+      @Test
+      func `an appended file's descriptor closes on exec, and a close ends it`() throws {
+        let path = FileManager.default.temporaryDirectory
+          .appendingPathComponent("tty-tests-\(UUID().uuidString).jsonl").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let descriptor = tern_tty_open_append(Array(path.utf8).span)
+        try #require(descriptor >= 0)
+        let info = try String(
+          contentsOfFile: "/proc/self/fdinfo/\(descriptor)", encoding: .utf8)
+        let flags = info.split(separator: "\n").first { $0.hasPrefix("flags:") }
+          .flatMap {
+            Int(
+              $0.dropFirst("flags:".count).trimmingCharacters(in: .whitespaces), radix: 8)
+          }
+        let wanted = Int(O_CLOEXEC | O_APPEND | O_WRONLY)
+        #expect(flags.map { $0 & wanted } == wanted)
+        let link = "/proc/self/fd/\(descriptor)"
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link) == path)
+        #expect(tern_tty_close_descriptor(descriptor) == 0)
+        #expect(
+          (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != path)
+      }
+    #endif
   }
 #endif
 
