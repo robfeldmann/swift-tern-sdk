@@ -37,6 +37,15 @@ class SessionDriverBox<Action> {
     throw .closed
   }
 
+  /// What `body` gives of the session, which it may change; nothing is written.
+  ///
+  /// - Throws: ``SessionError/closed`` once the session is closed.
+  func withValue<Result>(
+    _ body: (inout PageSession<Action>) -> Result
+  ) throws(SessionError) -> Result {
+    throw .closed
+  }
+
   /// Ends the session and gives the terminal back, as ``TerminalDriver/close()`` does.
   func close() async throws(TerminalError) {}
 }
@@ -94,6 +103,17 @@ final class TerminalDriverBox<
       self.driver = consume driver
       throw .terminal(error)
     }
+    self.driver = consume driver
+    return result
+  }
+
+  override func withValue<Result>(
+    _ body: (inout PageSession<Action>) -> Result
+  ) throws(SessionError) -> Result {
+    guard var driver = driver.take() else {
+      return try super.withValue(body)
+    }
+    let result = body(&driver.value)
     self.driver = consume driver
     return result
   }

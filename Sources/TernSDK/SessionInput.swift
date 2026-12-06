@@ -16,10 +16,6 @@ public enum SessionInput<Action> {
   case key(Key)
 }
 
-extension SessionInput: Equatable where Action: Equatable {}
-
-extension SessionInput: Sendable where Action: Sendable {}
-
 extension SessionInput {
   /// `input` as the read loop gives it, nil for the end of the input.
   init?(_ input: DriverInput<PageSessionInput<Action>>) {

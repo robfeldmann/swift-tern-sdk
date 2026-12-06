@@ -6,11 +6,15 @@ import Testing
 
 @testable import TernSDK
 
-/// What a scripted terminal saw of the isolation its reads ran on, and how many there
-/// were.
+/// What a scripted terminal saw of the isolation its reads ran on, how many reads and
+/// writes there were, and whether its writes wait.
 final class ReadWatch {
   /// The isolation of each read, in order, nil for none.
   private(set) var isolations: [ObjectIdentifier?] = []
+  /// How many writes began.
+  private(set) var writes = 0
+  /// Whether a write that begins waits until this is false again before it is made.
+  var holdsWrites = false
 
   /// How many reads began.
   var reads: Int { isolations.count }
@@ -20,9 +24,31 @@ final class ReadWatch {
     isolations.append(isolation.map { ObjectIdentifier($0) })
   }
 
+  /// Notes a write, and waits while writes are held.
+  func write() async {
+    writes += 1
+    while holdsWrites, !Task.isCancelled {
+      await Task.yield()
+    }
+  }
+
   /// Waits, giving way to other tasks on this isolation, until `count` reads began.
-  func waitForReads(_ count: Int) async {
+  ///
+  /// - Throws: `CancellationError` when the task is cancelled first, as a test's time
+  ///   limit cancels it.
+  func waitForReads(_ count: Int) async throws {
     while reads < count {
+      try Task.checkCancellation()
+      await Task.yield()
+    }
+  }
+
+  /// Waits, giving way to other tasks on this isolation, until `count` writes began.
+  ///
+  /// - Throws: `CancellationError` when the task is cancelled first.
+  func waitForWrites(_ count: Int) async throws {
+    while writes < count {
+      try Task.checkCancellation()
       await Task.yield()
     }
   }
@@ -46,6 +72,7 @@ struct WatchedTerminal: Terminal, ~Copyable {
   }
 
   mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
+    await watch.write()
     try await base.write(bytes)
   }
 
@@ -118,15 +145,46 @@ struct SessionLoopCallTests {
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
     let surface = try await session.open()
+    let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
-    await watch.waitForReads(2)
+    try await watch.waitForReads(reads + 1)
     let before = log.entries.count
 
     try await session.render(
       Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
 
     #expect(SessionLoop.written(log.entries.dropFirst(before)).contains("\u{1B}_tsp;f;"))
-    await watch.waitForReads(3)
+    try await watch.waitForReads(reads + 2)
+    try await session.close()
+    let seen = try await reading.value
+    expectNoDifference(seen, [])
+  }
+
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `two calls back to back while the loop waits both take their turns, in order`()
+    async throws
+  {
+    let watch = ReadWatch()
+    let terminal = SessionLoop.terminal([], wakes: true)
+    let clock = terminal.clock
+    let log = terminal.log
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+    let surface = try await session.open()
+    let reads = watch.reads
+    let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
+    try await watch.waitForReads(reads + 1)
+    let before = log.entries.count
+
+    // The second call comes as the read is handed the turn back after the first.
+    try await session.render(
+      Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
+    try await session.closeSurface(surface)
+
+    let written = SessionLoop.written(log.entries.dropFirst(before))
+    #expect(written.hasPrefix("\u{1B}_tsp;f;"))
+    #expect(written.contains("\u{1B}_tsp;x;" + #"{"id":"s1","keep":true}"#))
     try await session.close()
     let seen = try await reading.value
     expectNoDifference(seen, [])
@@ -140,11 +198,12 @@ struct SessionLoopCallTests {
     let clock = terminal.clock
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
+    let reads = watch.reads
     let reading = Task { @MainActor in
       var loop = session.makeAsyncIterator()
-      return try await loop.next(isolation: MainActor.shared)
+      return try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
     }
-    await watch.waitForReads(2)
+    try await watch.waitForReads(reads + 1)
 
     reading.cancel()
 

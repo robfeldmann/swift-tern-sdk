@@ -1,4 +1,5 @@
 public import TernCore
+public import TernWire
 
 /// A program's session with a terminal whose surfaces draw pages: a ``PageSession`` driven
 /// over the terminal, which writes what each call gives back, reads what the terminal
@@ -49,6 +50,9 @@ public final class Session<Action>: AsyncSequence {
   private var inHand: [SessionInput<Action>] = []
   /// Whether the input ended, or the session was closed.
   private var inputEnded = false
+  /// The surfaces marked stale since the last turn of a call, in the order they were
+  /// marked; the next call's turn marks them in the session before its own change.
+  private var pendingMarks: [ProgramSession.SurfaceID] = []
   /// Whether a call or a read has its turn.
   private var hasTurn = false
   /// Whether the turn is a read's, from the moment it is handed the turn.
@@ -129,6 +133,179 @@ public final class Session<Action>: AsyncSequence {
     }
   }
 
+  /// Sends `operations` on `surface` as they are, after the view's own, in the next
+  /// frame, as ``PageSession/send(_:on:)`` does: at once with credit, or once an `ack`
+  /// returns it.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/send(_:on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func send(
+    _ operations: [FrameOperation], on surface: ProgramSession.SurfaceID
+  ) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.send(operations, on: surface))
+    }
+  }
+
+  /// Moves the focus of `surface` to `node`, or clears it when nil, in the next frame,
+  /// as ``PageSession/focus(_:on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/focus(_:on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func focus(
+    _ node: String?, on surface: ProgramSession.SurfaceID
+  ) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.focus(node, on: surface))
+    }
+  }
+
+  /// Scrolls `node` into view at `position`, a `reveal` operation in the next frame, as
+  /// ``PageSession/reveal(_:at:on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/reveal(_:at:on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func reveal(
+    _ node: String, at position: RevealPosition, on surface: ProgramSession.SurfaceID
+  ) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.reveal(node, at: position, on: surface))
+    }
+  }
+
+  /// Scrolls `node` by `amount`, a `scroll` operation in the next frame, as
+  /// ``PageSession/scroll(_:by:on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/scroll(_:by:on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func scroll(
+    _ node: String, by amount: ScrollAmount, on surface: ProgramSession.SurfaceID
+  ) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.scroll(node, by: amount, on: surface))
+    }
+  }
+
+  /// Settles `node`, which will not change again, a `settle` operation in the next
+  /// frame, as ``PageSession/settle(_:on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/settle(_:on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func settle(
+    _ node: String, on surface: ProgramSession.SurfaceID
+  ) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.settle(node, on: surface))
+    }
+  }
+
+  /// Asks the terminal to stop drawing `surface` until ``resume(on:)``, a `suspend`
+  /// operation in the next frame, as ``PageSession/suspend(on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/suspend(on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func suspend(on surface: ProgramSession.SurfaceID) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.suspend(on: surface))
+    }
+  }
+
+  /// Asks the terminal to draw `surface` again, a `resume` operation in the next frame,
+  /// as ``PageSession/resume(on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/resume(on:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails; ``SessionError/closed`` once the session is closed.
+  public func resume(on surface: ProgramSession.SurfaceID) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.resume(on: surface))
+    }
+  }
+
+  /// Sets the stylesheet `name` of `surface` to `css`, or removes it when `css` is nil,
+  /// and writes its `s` at once, credit or not, as
+  /// ``PageSession/setStylesheet(_:to:on:)`` does.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what
+  ///   ``PageSession/setStylesheet(_:to:on:)`` throws, and nothing is written;
+  ///   ``SessionError/terminal(_:)`` when a write fails; ``SessionError/closed`` once
+  ///   the session is closed.
+  public func setStylesheet(
+    _ name: String, to css: String?, on surface: ProgramSession.SurfaceID
+  ) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.setStylesheet(name, to: css, on: surface))
+    }
+  }
+
+  /// Offers `blob` and writes its `b`, unless this session sent the same bytes before,
+  /// as ``PageSession/offer(_:)`` does.
+  ///
+  /// - Returns: the blob's id, the lowercase hex SHA-256 of its bytes that `image`
+  ///   nodes name.
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/offer(_:)``
+  ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails, and the bytes go out again when they are offered again;
+  ///   ``SessionError/closed`` once the session is closed.
+  public func offer(_ blob: Blob) async throws(SessionError) -> String {
+    try await update { session throws(ProgramSessionError) in
+      let (id, response) = try session.offer(blob)
+      return (id, response)
+    }
+  }
+
+  /// Asks which of `ids` the terminal holds and writes the `blobs` query, as
+  /// ``PageSession/askForBlobs(_:)`` does, returning once it is written. The answer
+  /// reaches the read loop, as every reply does: ``SessionInput/input(_:)`` with
+  /// ``TernCore/ProgramSessionInput/blobs(_:)``, which holds the ids the terminal
+  /// holds, or none as unanswered once the wait for the reply runs out.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/askForBlobs(_:)``
+  ///   throws (``TernCore/ProgramSessionError/blobsQueryPending`` while an earlier
+  ///   query waits), and nothing is written; ``SessionError/terminal(_:)`` when a write
+  ///   fails, and the answer reaching the loop is unanswered;
+  ///   ``SessionError/closed`` once the session is closed.
+  public func askForBlobs(_ ids: [String]) async throws(SessionError) {
+    try await update { session throws(ProgramSessionError) in
+      ((), try session.askForBlobs(ids))
+    }
+  }
+
+  /// Marks `surface` as needing a render, because what its page shows changed, as
+  /// ``PageSession/markStale(_:)`` does: a surface that is not open by then is not
+  /// marked, and one marked already keeps its place. It writes nothing and wakes
+  /// nothing: the mark is kept for the next call's turn, so a mark made while a
+  /// ``render(_:on:)`` writes outlives that render.
+  public func markStale(_ surface: ProgramSession.SurfaceID) {
+    pendingMarks.append(surface)
+  }
+
+  /// The open surfaces marked as needing a render, in the order they were first marked,
+  /// and no mark left on them, as ``PageSession/takeStaleSurfaces()`` gives them. It
+  /// takes its turn, as a call does, and writes nothing.
+  ///
+  /// - Throws: ``SessionError/closed`` once the session is closed.
+  public func takeStaleSurfaces() async throws(SessionError) -> [ProgramSession.SurfaceID]
+  {
+    await takeTurn(isRead: false)
+    defer {
+      passTurn()
+    }
+    let marks = takeMarks()
+    return try box.withValue { session in
+      for surface in marks {
+        session.markStale(surface)
+      }
+      return session.takeStaleSurfaces()
+    }
+  }
+
   /// Ends the session: writes what closes its surfaces, turns the terminal's modes off,
   /// reads what still arrives for a moment and gives the terminal back. The read loop
   /// then ends, and every later call is refused with ``SessionError/closed``; a second
@@ -148,7 +325,8 @@ public final class Session<Action>: AsyncSequence {
 
   // MARK: Turns
 
-  /// Takes a turn and tells the session what `body` does to it.
+  /// Takes a turn and tells the session what `body` does to it, after the marks made
+  /// since the last call's turn.
   private func update<Result>(
     _ body: (inout PageSession<Action>) throws(ProgramSessionError) -> (
       Result, PageSessionResponse<Action>
@@ -158,7 +336,20 @@ public final class Session<Action>: AsyncSequence {
     defer {
       passTurn()
     }
-    return try await box.update(body)
+    let marks = takeMarks()
+    return try await box.update { session throws(ProgramSessionError) in
+      for surface in marks {
+        session.markStale(surface)
+      }
+      return try body(&session)
+    }
+  }
+
+  /// The marks made since the last call's turn, and none left.
+  private func takeMarks() -> [ProgramSession.SurfaceID] {
+    let marks = pendingMarks
+    pendingMarks = []
+    return marks
   }
 
   /// What the read loop gives next.
