@@ -1,5 +1,5 @@
 port	file	test	slice	status	note
-go	go/tern/example_test.go	ExampleAsk	11	pending
+go	go/tern/example_test.go	ExampleAsk	11	ported	without Tern ask is unsupported, with nothing drawn
 go	go/tern/example_test.go	ExampleConnect	10	ported	a process whose terminal is not a terminal gets no connection
 go	go/tern/example_test.go	ExampleHandlers	9	ported	a button element with a click handler asks for the click action
 go	go/tern/example_test.go	ExampleParser	10	ported	the protocol's messages come out between the keys the decoder names
@@ -23,7 +23,7 @@ go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	ported	plain writes a slot's
 go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars
 go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	ported	an ack's frame that the terminal refused reaches next, and a retry follows
 go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
-go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
+go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	ported	a handled submit is returned after its handler ran and its page is drawn
 go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a reply that comes after its query timed out is dropped, and the next query gets its own
 go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	not applicable	Swift has no reader task to join, since the session reads the terminal on the caller's actor inside next, so a close leaves nothing running
 go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	ported	close resets the modes and restores when only the mode reset is refused
@@ -34,7 +34,7 @@ go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDea
 go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	ported	the end of the input comes after what is in hand, and again
 go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	ported	a refused raw mode throws its code, keeps the modes and frees the terminal
 go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	ported	a click and a double click whose acts carry values answer those values
-go	go/tern/session_test.go	TestAsk	11	pending
+go	go/tern/session_test.go	TestAsk	11	ported	ask returns the submit action with its values, after the events before
 go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
 go	go/tern/session_test.go	TestCloseSequence	10	ported	close sends the waiting frame, each x with its keep, and the resets
 go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
@@ -85,9 +85,9 @@ python	python/tests/test_design_kinds.py	test_open_sends_font_only_when_given	6	
 python	python/tests/test_design_kinds.py	test_plain_covers_the_wave_two_kinds	11	ported	plain covers the second wave of kinds as the Python SDK's test does
 python	python/tests/test_design_kinds.py	test_plain_fallbacks_for_new_kinds_and_cells	11	ported	plain writes the Python SDK's card with a slot, a selectable table and rich cells
 python	python/tests/test_design_kinds.py	test_slot_nodes_become_children_named_by_derived_id	9	ported	a slot's node becomes a child keyed by the slot and named by its derived id
-python	python/tests/test_helpers.py	test_ask_is_dismissed_by_escape_and_ctrl_c_or_d	11	pending
-python	python/tests/test_helpers.py	test_ask_returns_the_submitting_action	11	pending
-python	python/tests/test_helpers.py	test_ask_without_tsp_is_unsupported	11	pending
+python	python/tests/test_helpers.py	test_ask_is_dismissed_by_escape_and_ctrl_c_or_d	11	ported	Escape, Control-C and Control-D cancel the form, which stays on screen
+python	python/tests/test_helpers.py	test_ask_returns_the_submitting_action	11	ported	ask returns the submit action with its values, after the events before
+python	python/tests/test_helpers.py	test_ask_without_tsp_is_unsupported	11	ported	without Tern ask is unsupported, with nothing drawn
 python	python/tests/test_helpers.py	test_plain_el_blocks_and_controls	11	ported	plain writes an el form's controls and a ul as the Python test does
 python	python/tests/test_helpers.py	test_plain_layout_kinds	11	ported	plain writes the Python SDK's layout kinds in 20 columns
 python	python/tests/test_helpers.py	test_plain_tables_align_columns	11	ported	plain aligns the columns of a table and of an el table as the Python test does
@@ -112,7 +112,7 @@ python	python/tests/test_regressions.py	test_nested_props_are_snapshotted	5	port
 python	python/tests/test_regressions.py	test_nonblocking_poll_dispatches_available_ack	10	ported	short polls do not flush input, and a poll releases an acknowledged frame
 python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_thirty_ms	10	ported	short polls leave a held Escape its 30 ms, counted from its bytes
 python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	10	not applicable	a signal ends the program through the tty's own handler, which restores the terminal itself, so no signal runs a session's close and its drain
-python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handler	11	pending
+python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handler	11	ported	a handled submit is returned after its handler ran and its page is drawn
 python	python/tests/test_regressions.py	test_tty_cannot_be_armed_twice	10	ported	a second open is refused while one holds the terminal, and a restore frees it
 python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	11	not applicable	Swift's plain follows Rust, which writes nothing for a meter of parts alone, not Python's bar of the parts
 python	python/tests/test_regressions.py	test_unknown_adopt_deletes_main_once	6	ported	adopting unknown surface resets main once
@@ -186,8 +186,8 @@ python	python/tests/test_wire.py	test_split_keeps_body_with_semicolons_and_equal
 python	python/tests/test_wire.py	test_twelve_ops	4	ported	every operation of a frame is an array that its name leads
 rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	13	pending
 rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	13	pending
-rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	pending
-rust	rust/src/helpers.rs	doctest ask	11	pending
+rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	ported	a handled submit is returned after its handler ran and its page is drawn
+rust	rust/src/helpers.rs	doctest ask	11	ported	the documented form returns the values it was submitted with
 rust	rust/src/helpers.rs	doctest print	11	pending
 rust	rust/src/input.rs	clipboard_packet_inside_paste_stays_keys	4	ported	a clipboard packet inside a paste passes through as the paste's bytes
 rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	not applicable	a clipboard packet passes through unread, as bytes
@@ -327,10 +327,10 @@ typescript	typescript/test/session.test.ts	connect > inside tmux > sends hello a
 typescript	typescript/test/session.test.ts	connect > inside tmux > titles that stay on mean no TSP	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
 typescript	typescript/test/session.test.ts	connect > modes can be left off	10	ported	the modes can be left off
 typescript	typescript/test/session.test.ts	connect > no answer within the timeout means no TSP	10	ported	no reply in time means no Tern, and the terminal comes back restored
-typescript	typescript/test/session.test.ts	helpers > ask returns null on Escape and Ctrl+C	11	pending
-typescript	typescript/test/session.test.ts	helpers > ask returns the first handled submit after its handler runs	11	pending
-typescript	typescript/test/session.test.ts	helpers > ask returns the submit action with its values	11	pending
-typescript	typescript/test/session.test.ts	helpers > ask without TSP is unsupported	11	pending
+typescript	typescript/test/session.test.ts	helpers > ask returns null on Escape and Ctrl+C	11	ported	Escape, Control-C and Control-D cancel the form, which stays on screen
+typescript	typescript/test/session.test.ts	helpers > ask returns the first handled submit after its handler runs	11	ported	a handled submit is returned after its handler ran and its page is drawn
+typescript	typescript/test/session.test.ts	helpers > ask returns the submit action with its values	11	ported	ask returns the submit action with its values, after the events before
+typescript	typescript/test/session.test.ts	helpers > ask without TSP is unsupported	11	ported	without Tern ask is unsupported, with nothing drawn
 typescript	typescript/test/session.test.ts	helpers > print outside Tern writes the plain text, or the fallback	11	pending
 typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	pending
 typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	not applicable	a handler gives an action, and its closure, if it has one, cannot throw, so no handler error can reject a read
