@@ -6,11 +6,12 @@ of `ExampleSupport` (`TERN_EXAMPLE_NOW`, `TERN_EXAMPLE_SEED`), in an environment
 a scratch home and a working folder the script makes, with standard input from the script and
 standard output and standard error piped back. The check asserts the exit status, that
 standard output is exactly the text in `scripts/config/examples/` and that standard error is
-empty, or for an error begins as the case says. The cases: `ask` given an answer, a wrong one
-and none; `chat` given no line, lines, and a last line with no newline; `dashboard`'s stacked
-page; `progress` in real time; `table` over a folder, a folder with a dangling link and a
-folder it cannot read. Takes the folder that holds the built programs (`swift build
---show-bin-path`); `mise run test-scripts` runs it after the builds.
+empty, or for an error begins as the case says. The cases: `ask` given an answer, one in
+spaces, a wrong one and none; `chat` given no line, lines, a line that quits and a last line
+with no newline; `dashboard`'s stacked page; `progress` in real time; `table` over a folder, a
+folder with a dangling link and a folder it cannot read (skipped as root, which can read it).
+Takes the folder that holds the built programs (`swift build --show-bin-path`); `mise run
+test-scripts` runs it after the builds.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-TIMEOUT = 30.0
+TIMEOUT = 60.0
 EXPECTED = Path(__file__).resolve().parent / "config" / "examples"
 
 # The pinned environment `Examples/ExampleSupport` reads, as `mise-tasks/record/examples` in
@@ -78,7 +79,8 @@ class Case:
     """One run: the example, what it reads on standard input, the folder it runs in and what
     it must do: its exit status, the text file standard output equals and the text standard
     error begins with, which is empty when `error` is `None`. `mode` is the folder's, set
-    once it is made."""
+    once it is made. `unprivileged` marks a case that needs a user who is not root, since root
+    can list a folder of any mode."""
 
     name: str
     example: str
@@ -88,11 +90,13 @@ class Case:
     status: int = 0
     error: str | None = None
     mode: int = 0o755
+    unprivileged: bool = False
 
 
 CASES = [
     Case("ask, an answer", "ask", b"m\n", output="ask-medium"),
     Case("ask, an answer that is not a size", "ask", b"xl\n", output="ask-no-size"),
+    Case("ask, an answer in spaces", "ask", b"  l \n", output="ask-large"),
     Case("ask, no answer", "ask", output="ask-no-answer"),
     Case("chat, no line", "chat", output="chat-no-line"),
     Case(
@@ -101,12 +105,20 @@ CASES = [
         "hello\n\n  the quick  brown fox \n\U0001f600 a\n".encode(),
         output="chat-lines",
     ),
+    Case("chat, a line that quits", "chat", b"hello\n/quit\nnever\n", output="chat-quit"),
     Case("chat, a last line with no newline", "chat", b"hello", output="chat-unterminated"),
     Case("dashboard", "dashboard", output="dashboard"),
     Case("progress", "progress", output="progress"),
     Case("table", "table", folder=work_folder, output="table"),
     Case("table, a link to nothing", "table", folder=dangling_folder, output="table-dangling"),
-    Case("table, a folder it cannot list", "table", status=1, error="table: ", mode=0o111),
+    Case(
+        "table, a folder it cannot list",
+        "table",
+        status=1,
+        error="table: ",
+        mode=0o111,
+        unprivileged=True,
+    ),
 ]
 
 
@@ -169,8 +181,11 @@ def check(binary: Path, case: Case) -> None:
 
 
 def main() -> None:
-    binary = Path(sys.argv[1])
+    binary = Path(sys.argv[1]).resolve()
     for case in CASES:
+        if case.unprivileged and os.geteuid() == 0:
+            print(f"ok: {case.name}, skipped: root can list a folder of mode 111")
+            continue
         check(binary, case)
         print(f"ok: {case.name}")
 

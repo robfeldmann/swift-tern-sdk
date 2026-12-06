@@ -1,0 +1,3 @@
+Type a message and press Enter. Escape quits.
+> tern: You said hello (1 word).
+> 
