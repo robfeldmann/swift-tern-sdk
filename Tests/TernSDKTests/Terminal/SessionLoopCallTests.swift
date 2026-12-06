@@ -11,6 +11,8 @@ import Testing
 final class ReadWatch {
   /// The isolation of each read, in order, nil for none.
   private(set) var isolations: [ObjectIdentifier?] = []
+  /// How many entries the terminal's log held when each read began, in order.
+  private(set) var entriesAtRead: [Int] = []
   /// How many writes began.
   private(set) var writes = 0
   /// Whether a write that begins waits until this is false again before it is made.
@@ -19,9 +21,10 @@ final class ReadWatch {
   /// How many reads began.
   var reads: Int { isolations.count }
 
-  /// Notes a read on `isolation`.
-  func record(_ isolation: (any Actor)?) {
+  /// Notes a read on `isolation` that began with `entries` entries in the log.
+  func record(_ isolation: (any Actor)?, entries: Int) {
     isolations.append(isolation.map { ObjectIdentifier($0) })
+    entriesAtRead.append(entries)
   }
 
   /// Notes a write, and waits while writes are held.
@@ -89,7 +92,8 @@ private final class Outcome<Value> {
   var result: Result<Value, any Error>?
 }
 
-/// A scripted terminal whose reads note the isolation they run on.
+/// A scripted terminal whose reads note the isolation they run on and how much the log
+/// held.
 struct WatchedTerminal: Terminal, ~Copyable {
   /// The terminal under it.
   private var base: ScriptedTerminal
@@ -112,7 +116,7 @@ struct WatchedTerminal: Terminal, ~Copyable {
   }
 
   mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
-    watch.record(#isolation)
+    watch.record(#isolation, entries: base.log.entries.count)
     return try await base.read(timeout: timeout)
   }
 
@@ -307,9 +311,11 @@ struct SessionLoopCallTests {
   func `close sends the waiting frame, each surface's x with its keep, the resets, and ends the session`()
     async throws
   {
-    let terminal = ScriptedTerminal(steps: [.bytes(SessionLoop.hello(credits: 1))])
+    let terminal = ScriptedTerminal(steps: [.bytes(SessionLoop.hello(credits: 1))], wakes: true)
     let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
-    let session = try await SessionLoop.connected(terminal, modes: [.bracketedPaste])
+    let watch = ReadWatch()
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock, modes: [.bracketedPaste])
     func page(_ text: String) -> Page<SessionLoop.Action> {
       Page(main: div { text }.id("n"))
     }
@@ -320,6 +326,10 @@ struct SessionLoopCallTests {
     try await session.render(page("one"), on: kept)
     try await session.render(page("two"), on: kept)
     let late = SessionLoop.event(#"{"ev":"ack","sf":"s1","s":1}"#) + Array("late".utf8)
+    // A `next` that waits across the close ends with nil, and is handed nothing.
+    let reads = watch.reads
+    let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
+    try await watch.waitForReads(reads + 1)
     pending.steps += [.bytes(late, after: .milliseconds(10))]
     let before = log.entries.count
     let start = clock.now
@@ -341,6 +351,8 @@ struct SessionLoopCallTests {
     #expect(pending.steps.isEmpty)
     #expect(clock.now == start.advanced(by: .milliseconds(50)))
     _ = discarded
+    let waited = try await cooperatively { try await reading.value }
+    expectNoDifference(waited, [])
     let next = try await cooperatively {
       var loop = session.makeAsyncIterator()
       return try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
@@ -397,9 +409,9 @@ struct SessionLoopCallTests {
       .bytes(SessionLoop.hello(credits: 2)), .bytes(Array("a".utf8)),
     ])
     let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
-    let snapshots = ReadSnapshots()
+    let watch = ReadWatch()
     let session = try await SessionLoop.connected(
-      SnapshotTerminal(terminal, snapshots: snapshots), clock: clock)
+      WatchedTerminal(terminal, watch: watch), clock: clock)
     let surface = try await session.open()
     func page(_ text: String) -> Page<SessionLoop.Action> {
       Page(main: div { text }.id("n"))
@@ -409,61 +421,29 @@ struct SessionLoopCallTests {
     var loop = session.makeAsyncIterator()
     var seen = try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
     #expect(seen == .key("a"))
+    let before = log.entries.count
     try await session.render(page("coalesced"), on: surface)
     try await session.focus("main.n", on: surface)
-    let before = log.entries.count
-    #expect(!SessionLoop.written(log.entries.dropFirst(before)).contains("_tsp;f;"))
+    // With no credit left, neither call wrote a frame.
+    #expect(log.entries.count == before)
     pending.steps += [
       .bytes(SessionLoop.event(#"{"ev":"ack","sf":"s1","s":2}"#)),
       .bytes(Array("z".utf8)),
     ]
-    let reads = snapshots.written.count
+    let reads = watch.reads
 
     seen = try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
 
     #expect(seen == .key("z"))
     // One read took the ack, and the read for another key found its frame written.
-    expectNoDifference(snapshots.written.count - reads, 2)
-    #expect(!snapshots.written[reads].contains(#""s":3"#))
-    #expect(snapshots.written[reads + 1].contains(#""s":3"#))
-    #expect(snapshots.written[reads + 1].contains(#"["focus","main.n"]"#))
-  }
-}
-
-/// What a ``SnapshotTerminal`` wrote when each of its reads began.
-final class ReadSnapshots {
-  /// The text written so far, at each read, in order.
-  var written: [String] = []
-}
-
-/// A scripted terminal that notes what was written so far at each read.
-struct SnapshotTerminal: Terminal, ~Copyable {
-  private var base: ScriptedTerminal
-  private let snapshots: ReadSnapshots
-
-  var waker: (any TerminalWaker)? { base.waker }
-
-  var size: TerminalSize? { base.size }
-
-  init(_ base: consuming ScriptedTerminal, snapshots: ReadSnapshots) {
-    self.base = base
-    self.snapshots = snapshots
-  }
-
-  mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
-    try await base.write(bytes)
-  }
-
-  mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
-    snapshots.written.append(SessionLoop.written(base.log.entries))
-    return try await base.read(timeout: timeout)
-  }
-
-  mutating func noteModes(_ modes: TerminalModes) {
-    base.noteModes(modes)
-  }
-
-  mutating func restore() throws(TerminalError) {
-    try base.restore()
+    expectNoDifference(watch.reads - reads, 2)
+    let atAck = watch.entriesAtRead[reads]
+    let atWait = watch.entriesAtRead[reads + 1]
+    #expect(atAck == before)
+    expectNoDifference(
+      SessionLoop.written(log.entries[atAck..<atWait]),
+      "\u{1B}_tsp;f;"
+        + #"{"ops":[["text","main","replace","coalesced"],["focus","main.n"]],"s":3,"sf":"s1"}"#
+        + "\u{1B}\\")
   }
 }

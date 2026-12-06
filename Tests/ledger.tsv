@@ -95,7 +95,7 @@ python	python/tests/test_helpers.py	test_show_sends_one_static_flow_surface	11	p
 python	python/tests/test_helpers.py	test_show_without_tsp_prints_plain_or_fallback	11	pending
 python	python/tests/test_regressions.py	test_adopt_reuses_last_sent_main_and_sequence	6	ported	adopting reuses main and sequence but not live regions
 python	python/tests/test_regressions.py	test_ask_example_reads_only_submit_values	13	pending
-python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	10	pending
+python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	10	not applicable	Swift follows Rust, whose next hands out buffered input before any read, so a frame an ack releases waits only until the keys of that one read are out
 python	python/tests/test_regressions.py	test_chat_draft_edits_code_points	13	pending
 python	python/tests/test_regressions.py	test_cleanup_is_armed_before_raw_setup_and_rolls_back	10	ported	a refused raw mode throws its code, keeps the modes and frees the terminal
 python	python/tests/test_regressions.py	test_close_attempts_x_and_all_resets_after_write_errors	10	ported	close writes x and restores when the last frame and the resets fail
@@ -347,7 +347,7 @@ typescript	typescript/test/session.test.ts	surfaces > a view with two siblings o
 typescript	typescript/test/session.test.ts	surfaces > adopt retains main and sequence but drops dock and layer	6	ported	adopting keeps main and sequence but drops dock and layer
 typescript	typescript/test/session.test.ts	surfaces > an ack covers every frame up to it	6	ported	an ack past the first frame sends the next one the view holds
 typescript	typescript/test/session.test.ts	surfaces > blocked renders coalesce into one frame when an ack returns credit	6	ported	renders while blocked coalesce into one frame on ack
-typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	10	ported	a refused frame keeps the sequence and the view sent, so a retry goes out as the first try would
+typescript	typescript/test/session.test.ts	surfaces > failed frames retain sequence, sent view and queued ops for retry	10	ported	a frame an ack released and the terminal refused reaches next, and its operations wait for a retry
 typescript	typescript/test/session.test.ts	surfaces > frames number from 1 and the first view adds main	6	ported	the first frame numbers 1 and adds main after the open message
 typescript	typescript/test/session.test.ts	surfaces > hour12 follows the hello reply and defaults to 24-hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 typescript	typescript/test/session.test.ts	surfaces > listen:false surfaces send at once	6	ported	listen false sends without acks

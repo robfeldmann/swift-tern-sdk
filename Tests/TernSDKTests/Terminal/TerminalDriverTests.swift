@@ -490,6 +490,8 @@ struct TerminalDriverTests {
     #expect(sent[1].contains(#""s":2"#) && sent[1].contains(#"["text","main.t","append","!"]"#))
   }
 
+  /// Go's `TestAckWriteFailureReachesNext` and TypeScript's `failed frames retain sequence, sent
+  /// view and queued ops for retry`.
   @Test
   func `a frame an ack released and the terminal refused reaches next, and its operations wait for a retry`()
     async throws
@@ -523,6 +525,19 @@ struct TerminalDriverTests {
     #expect(frames[1].contains(#""s":2"#))
     #expect(
       frames[1].contains(#"[["text","main.t","append","bc"],["focus","main.t"]]"#))
+
+    // A frame the terminal refuses with credit to spare keeps its number and view too.
+    pending.steps.append(.bytes(Self.event(#"{"ev":"ack","sf":"s1","s":2}"#)))
+    _ = try await driver.next(timeout: .seconds(1))
+    pending.refusals += [Array("\u{1B}_tsp;f;".utf8)]
+    await #expect(throws: TerminalError.system(.write, code: 5)) {
+      try await driver.write(driver.value.render(Self.textView("abcd"), on: flow))
+    }
+    try await driver.write(driver.value.render(Self.textView("abcde"), on: flow))
+    let last = try #require(
+      Self.since(count, in: log).last { $0.contains("_tsp;f;") })
+    #expect(last.hasPrefix("wrote ") && last.contains(#""s":3"#))
+    #expect(last.contains(#""ops":[["text","main.t","append","de"]]"#))
   }
 
   @Test func `short polls do not flush input, and a poll releases an acknowledged frame`()
@@ -813,12 +828,12 @@ struct TerminalDriverTests {
     }
     #expect(up.name == "up" && up.modifiers == .control)
     pending.steps += [
-      .bytes(Array("\u{1B}[200~\u{1B}[20".utf8)),
+      .bytes(Array("\u{1B}[200~😀\u{1B}[20".utf8)),
       .bytes(Array("1~z".utf8), after: .milliseconds(40)),
     ]
     try await Self.expectNext(
       &driver, timeout: .seconds(1),
-      [.key(Key(name: "paste", text: "")), .key(Key(name: "z", text: "z"))])
+      [.key(Key(name: "paste", text: "😀")), .key(Key(name: "z", text: "z"))])
   }
 
   /// Go's `TestIdleFlushAndQueuedInputUnderExpiredDeadline`: a key handed back is still
