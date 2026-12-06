@@ -19,7 +19,7 @@ extension PlainText {
     var out = ""
     for value in values {
       let at = span > 0 ? ((value - lo) / span * top).rounded() : 0
-      out.append(sparks[at.isNaN ? 0 : Int(clamp(at, 0, top))])
+      out.append(sparks[count(saturating: clamp(at, 0, top))])
     }
     return out
   }
@@ -62,7 +62,7 @@ extension PlainText {
       return [summary]
     }
     let series = node.props.listProp("series")
-    switch node.props.stringProp("kind") {
+    switch node.props.stringProp("kind").map(ScalarString.init(value:)) {
     case "line", "area":
       let several = series.filter { $0.member("values")?.arrayValue != nil }
       if several.isEmpty {
@@ -86,7 +86,7 @@ extension PlainText {
           continue
         }
         let shown: String
-        if currencies.contains(unit) {
+        if currencies.containsScalars(of: unit) {
           // A currency symbol leads the number, after any minus sign.
           shown = (value < 0 ? "−" : "") + unit + DecimalText.display(value.magnitude)
         } else {
@@ -109,7 +109,9 @@ extension PlainText {
     let cols = node.props.listProp("cols").filter {
       if case .object = $0 { true } else { false }
     }
-    let right = cols.map { $0.member("align")?.stringValue == "end" }
+    let right = cols.map {
+      $0.member("align")?.stringValue.hasSameScalars(as: "end") ?? false
+    }
     var rows: [[String]] = []
     if cols.contains(where: { !($0.member("head")?.shown ?? "").isEmpty }) {
       rows.append(cols.map { $0.member("head")?.shown ?? "" })
@@ -250,7 +252,7 @@ extension PlainText {
     case .integer(let integer):
       out += String(integer)
     case .number(let number):
-      out += DecimalText.scientific(number, plusSign: false)
+      out += DecimalText.scientific(number)
     case .string(let string):
       quote(string, &out)
     case .array(let elements):

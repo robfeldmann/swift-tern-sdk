@@ -23,9 +23,9 @@ enum DecimalText {
 
   /// `value` in plain decimal when its magnitude is at least `1e-5` and below `1e16`, with
   /// `.0` when it is whole (`100.0`, `0.00001`, `9500000000000000.0`), and otherwise with
-  /// an exponent (`1e16`, `1.5e-10`), which carries a `+` when `plusSign`; zero is `0.0`
-  /// or `-0.0`. `serde_json` writes a number so, without the `+`.
-  static func scientific(_ value: Double, plusSign: Bool) -> String {
+  /// an exponent that carries its sign (`1e+16`, `1.5e-10`); zero is `0.0` or `-0.0`.
+  /// `serde_json` writes a number so, in a key as in a `json` node's text.
+  static func scientific(_ value: Double) -> String {
     guard value.isFinite else {
       return value.description
     }
@@ -47,7 +47,7 @@ enum DecimalText {
     let fraction = length > 1 ? "." + digits.dropFirst() : ""
     let power = point - 1
     return sign + digits.prefix(1) + fraction + "e"
-      + (power < 0 ? "-" : plusSign ? "+" : "")
+      + (power < 0 ? "-" : "+")
       + String(power.magnitude)
   }
 

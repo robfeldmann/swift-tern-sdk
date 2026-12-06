@@ -5,19 +5,22 @@ import Testing
 
 /// `plain` held to the Rust SDK's: the text of `Tests/Vectors/plain-text-rust.jsonl` for
 /// the last document of each page of `elements-documents.jsonl` at 40, 80 and 120
-/// columns, and for each case of `Oracles/plain-cases.json` at its widths.
+/// columns, and for each case of `Oracles/plain-cases.json` at its widths. Every line is
+/// compared scalar for scalar; the Rust program sorts a `json` node's keys, as `plain`
+/// does, so the lines of such a view agree whole.
 ///
-/// A line of the vector is compared scalar for scalar, but where the view holds a `json`
-/// node: the Rust SDK writes an object's keys in the order it was built, which a Swift
-/// object does not keep, so `plain` writes them in UTF-8 order and such a view's lines
-/// are compared as a sorted list of lines, each without a comma that ends it.
-///
-/// `unknown-kind-children` is the one case whose `follow` is neither port; `plain` writes
-/// a node of a kind it does not know as Rust does, its children twice, and is held to
-/// Rust's line.
+/// `unknown-kind-children` is the one case whose `follow` is `neither`: Rust writes the
+/// child of a kind `plain` does not know twice, and `plain` once, so the case is held to
+/// the text `plain` is meant to write, `unknownKindText`, and to no line of the vector.
+/// The page `work` holds the same kind and is held to the Rust vector with that child's
+/// line once.
 struct PlainTextVectorTests {
   /// The widths of a page, and of a case that names none.
   private static let widths = [40, 80, 120]
+
+  /// What `plain` writes for `unknown-kind-children`, a kind it does not know holding an
+  /// `ansi` child: the child once.
+  private static let unknownKindText = "acme  api-1  1/1\nafter\n"
 
   /// The Rust vector's text, by case or page name and width.
   private static func expectedTexts() throws -> [String: String] {
@@ -38,40 +41,28 @@ struct PlainTextVectorTests {
     return texts
   }
 
-  /// Whether a node, or one under it, is of kind `json`.
-  private static func holdsJSON(_ node: Node?) -> Bool {
-    guard let node else {
-      return false
-    }
-    return node.kind.rawValue == "json" || node.children.contains { holdsJSON($0) }
-  }
-
-  /// The lines of `text` without the comma that may end each, sorted: the lines of a
-  /// text whose objects' keys may come in another order, a comma following whichever
-  /// member comes last.
-  private static func sortedLines(_ text: String) -> [[UInt8]] {
-    text.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
-      .map { line in
-        Array(line.last == UInt8(ascii: ",") ? line.dropLast() : line[...])
-      }
-      .sorted { $0.lexicographicallyPrecedes($1) }
-  }
-
   /// Holds `regions`' `plain` at `columns` to the Rust SDK's text, and counts it as held.
   private static func hold(
     _ regions: SurfaceRegions, name: String, columns: Int, expected: [String: String],
-    held: inout Int
+    held: inout Int, follows: String = "rust"
   ) {
     let key = "\(name)@\(columns)"
-    guard let want = expected[key] else {
+    guard let vector = expected[key] else {
       Issue.record("\(key): the Rust vector has no such line")
       return
     }
+    var want = vector
+    if Array(follows.utf8) == Array("neither".utf8) {
+      want = Self.unknownKindText
+    } else if Array(name.utf8) == Array("page-work".utf8) {
+      // The page holds a `block`, a kind `plain` does not know, with a child that Rust
+      // writes twice: the vector's two lines are the one that `plain` writes.
+      let twice = "acme  api-1  1/1\nacme  api-1  1/1\n"
+      #expect(vector.contains(twice), "\(key): the Rust vector writes the child twice")
+      want = vector.replacingOccurrences(of: twice, with: "acme  api-1  1/1\n")
+    }
     let got = plain(regions, columns: columns)
-    let json = [regions.main, regions.dock, regions.layer].contains { holdsJSON($0) }
-    let same =
-      json
-      ? sortedLines(got) == sortedLines(want) : Array(got.utf8) == Array(want.utf8)
+    let same = Array(got.utf8) == Array(want.utf8)
     #expect(
       same, "\(key): plain wrote \(got.debugDescription), Rust \(want.debugDescription)")
     held += 1
@@ -120,6 +111,7 @@ struct PlainTextVectorTests {
     var held = 0
     for entry in cases {
       let name = try ReconcilerVectors.string("case", of: entry)
+      let follows = try ReconcilerVectors.string("follow", of: entry)
       var columnsList = Self.widths
       if case .object(let fields) = entry, case .array(let given)? = fields["cols"] {
         columnsList = given.compactMap { value in
@@ -132,9 +124,9 @@ struct PlainTextVectorTests {
       for columns in columnsList {
         Self.hold(
           reconciler.document.regions, name: name, columns: columns, expected: expected,
-          held: &held)
+          held: &held, follows: follows)
       }
     }
-    #expect(held == 210)
+    #expect(held == 213)
   }
 }

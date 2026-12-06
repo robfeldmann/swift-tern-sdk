@@ -14,6 +14,11 @@ public import TernWire
 /// padded by its count of Unicode scalars, not by display width, as the Rust SDK pads it.
 /// A node that fills a slot of its parent (`head` of a card) is the child keyed by the
 /// slot's name that the parent's prop of that name names by id.
+///
+/// A `json` node is its value as indented JSON, its keys written in the order the wire
+/// sends them, sorted by their UTF-8, where the Rust SDK keeps the order they were built
+/// in. A node of a kind `plain` does not know is its `text` (its `spans`, when it has them)
+/// and then each of its children once, where the Rust SDK writes the children twice.
 public func plain(_ regions: SurfaceRegions, columns: Int) -> String {
   var lines: [String] = []
   for root in [regions.main, regions.dock, regions.layer] {
@@ -58,7 +63,7 @@ enum PlainText {
     if props.isTrue("hidden") {
       return
     }
-    switch node.kind.rawValue {
+    switch ScalarString(value: node.kind.rawValue) {
     case "col", "split", "scroll":
       for child in node.children {
         block(child, columns, &out)
@@ -195,7 +200,7 @@ enum PlainText {
     let rows = node.props.listProp("items").map { item in
       [item.member("k")?.shown ?? "", item.member("v")?.shown ?? ""]
     }
-    guard node.props.stringProp("layout") == "inline" else {
+    guard node.props.stringProp("layout").hasSameScalars(as: "inline") else {
       align(rows, [], &out)
       return
     }
@@ -212,7 +217,7 @@ enum PlainText {
       }
       for item in phase.member("items")?.arrayValue ?? [] {
         let mark =
-          switch item.member("status")?.stringValue {
+          switch item.member("status")?.stringValue.map(ScalarString.init(value:)) {
           case "done": "[x]"
           case "active": "[>]"
           case "dropped": "[-]"
@@ -228,7 +233,7 @@ enum PlainText {
   /// children.
   private static func controlBlock(_ node: Node, _ columns: Int, _ out: inout [String]) {
     let props = node.props
-    switch node.kind.rawValue {
+    switch ScalarString(value: node.kind.rawValue) {
     case "select":
       select(node, &out)
     case "switch":
@@ -251,7 +256,8 @@ enum PlainText {
         [names, props.textProp("label") ?? ""].filter { !$0.isEmpty }.joined(
           separator: " "))
     case "breadcrumb":
-      let separator = props.stringProp("variant") == "path" ? " / " : " › "
+      let separator =
+        props.stringProp("variant").hasSameScalars(as: "path") ? " / " : " › "
       out.append(
         props.listProp("items").compactMap { crumb in
           guard let id = crumb.member("id"), id.isStringOrNumber else {
@@ -272,7 +278,7 @@ enum PlainText {
     case "calendar", "date":
       if let value = props.value(named: "value") {
         out.append(dateText(value))
-      } else if node.kind.rawValue == "date",
+      } else if node.kind.rawValue.hasSameScalars(as: "date"),
         let placeholder = props.textProp("placeholder")
       {
         out.append(placeholder)
@@ -293,7 +299,7 @@ enum PlainText {
       if !node.children.isEmpty {
         let last = Double(node.children.count - 1)
         let index = clamp(props.numberProp("index") ?? 0, 0, last)
-        block(node.children[Int(index)], columns, &out)
+        block(node.children[count(saturating: index)], columns, &out)
       }
     case "message":
       message(node, columns, &out)
@@ -313,7 +319,10 @@ enum PlainText {
     case "questions":
       questions(node, &out)
     default:
-      let line = inline(node)
+      // A kind `plain` does not know has its own text here and each child once, as a block.
+      // Rust writes such a child twice, in the line and as a block, and this is the one
+      // place `plain` follows neither port; a kind it knows keeps Rust's line.
+      let line = inline(node, unknownChildren: false)
       if !line.isEmpty {
         pushText(line, &out)
       }
@@ -358,7 +367,8 @@ enum PlainText {
     }
     let unit = props.stringProp("unit") ?? ""
     out.append(
-      labeled(label, withUnit(shown, unit, attached: sliderUnits.contains(unit))))
+      labeled(
+        label, withUnit(shown, unit, attached: sliderUnits.containsScalars(of: unit))))
   }
 
   /// A field: its label, its control, and its error, warning or hint under it.
@@ -394,7 +404,7 @@ enum PlainText {
   /// A one-time code: what was typed, masked, then `_` for each digit left.
   private static func otp(_ node: Node, _ out: inout [String]) {
     let props = node.props
-    let length = Int(clamp(props.numberProp("length") ?? 6, 1, 12))
+    let length = count(saturating: clamp(props.numberProp("length") ?? 6, 1, 12))
     let typed = (props.stringProp("text") ?? "").unicodeScalars.prefix(length)
     let dot: Unicode.Scalar?
     switch props.value(named: "mask") {

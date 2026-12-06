@@ -12,12 +12,35 @@ extension String {
   }
 }
 
+extension Optional where Wrapped == String {
+  /// Whether this is a string with the same scalars as `other`; nil has none.
+  func hasSameScalars(as other: String) -> Bool {
+    self?.hasSameScalars(as: other) ?? false
+  }
+}
+
+extension Sequence where Element == String {
+  /// Whether an element has the same scalars as `other`.
+  func containsScalars(of other: String) -> Bool {
+    contains { $0.hasSameScalars(as: other) }
+  }
+}
+
 /// A string that equals another only with the same scalars, for a set or a dictionary of
 /// ids. It hashes as the string does, which canonical equivalence decides, so two equal
 /// ones hash alike.
-struct ScalarString: Hashable {
+struct ScalarString: Hashable, ExpressibleByStringLiteral {
   /// The string.
   var value: String
+
+  init(value: String) {
+    self.value = value
+  }
+
+  /// The string `literal`, so a `switch` on a `ScalarString` matches its cases by scalars.
+  init(stringLiteral literal: String) {
+    value = literal
+  }
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.value.hasSameScalars(as: rhs.value)

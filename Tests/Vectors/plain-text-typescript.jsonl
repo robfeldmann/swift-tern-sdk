@@ -100,9 +100,9 @@
 {"name":"text-hidden","group":"text","follow":"rust","cols":40,"text":"shown\nkept\n\nafter"}
 {"name":"text-hidden","group":"text","follow":"rust","cols":80,"text":"shown\nkept\n\nafter"}
 {"name":"text-hidden","group":"text","follow":"rust","cols":120,"text":"shown\nkept\n\nafter"}
-{"name":"text-unknown-kind","group":"text","follow":"rust","cols":40,"text":"child\nkid"}
-{"name":"text-unknown-kind","group":"text","follow":"rust","cols":80,"text":"child\nkid"}
-{"name":"text-unknown-kind","group":"text","follow":"rust","cols":120,"text":"child\nkid"}
+{"name":"text-unknown-kind","group":"text","follow":"rust","cols":40,"text":"kid"}
+{"name":"text-unknown-kind","group":"text","follow":"rust","cols":80,"text":"kid"}
+{"name":"text-unknown-kind","group":"text","follow":"rust","cols":120,"text":"kid"}
 {"name":"ansi-strip","group":"text","follow":"rust","cols":40,"text":"red plain\ttab\nnextafterlinkapc\u0007 x\u0001ctl\n\n\n\na\nb\n\n"}
 {"name":"ansi-strip","group":"text","follow":"rust","cols":80,"text":"red plain\ttab\nnextafterlinkapc\u0007 x\u0001ctl\n\n\n\na\nb\n\n"}
 {"name":"ansi-strip","group":"text","follow":"rust","cols":120,"text":"red plain\ttab\nnextafterlinkapc\u0007 x\u0001ctl\n\n\n\na\nb\n\n"}
@@ -124,9 +124,9 @@
 {"name":"chart-donut","group":"data","follow":"rust","cols":40,"text":"a 10  b 2.5  3  gap  4\nin $51.4  out −$7.25  $3\nx −€1\na 40%  b 60%\n20.5°\nw 3 kg\n\n\n"}
 {"name":"chart-donut","group":"data","follow":"rust","cols":80,"text":"a 10  b 2.5  3  gap  4\nin $51.4  out −$7.25  $3\nx −€1\na 40%  b 60%\n20.5°\nw 3 kg\n\n\n"}
 {"name":"chart-donut","group":"data","follow":"rust","cols":120,"text":"a 10  b 2.5  3  gap  4\nin $51.4  out −$7.25  $3\nx −€1\na 40%  b 60%\n20.5°\nw 3 kg\n\n\n"}
-{"name":"kv","group":"data","follow":"rust","cols":40,"text":"name        tsp\nlonger key  spans\ncount       5\nflag\nnone\nlist\n            no key\nno value\n1.5         x\na: 1  b: 2\n\na  1"}
-{"name":"kv","group":"data","follow":"rust","cols":80,"text":"name        tsp\nlonger key  spans\ncount       5\nflag\nnone\nlist\n            no key\nno value\n1.5         x\na: 1  b: 2\n\na  1"}
-{"name":"kv","group":"data","follow":"rust","cols":120,"text":"name        tsp\nlonger key  spans\ncount       5\nflag\nnone\nlist\n            no key\nno value\n1.5         x\na: 1  b: 2\n\na  1"}
+{"name":"kv","group":"data","follow":"rust","cols":40,"text":"name        tsp\nlonger key  spans\ncount       5\nflag\nnone\nlist\n            no key\nno value\n1.5         x\nbig         1e+21\nsmall       1.5e-10\nneg         -1e+22\na: 1  b: 2\n\na  1"}
+{"name":"kv","group":"data","follow":"rust","cols":80,"text":"name        tsp\nlonger key  spans\ncount       5\nflag\nnone\nlist\n            no key\nno value\n1.5         x\nbig         1e+21\nsmall       1.5e-10\nneg         -1e+22\na: 1  b: 2\n\na  1"}
+{"name":"kv","group":"data","follow":"rust","cols":120,"text":"name        tsp\nlonger key  spans\ncount       5\nflag\nnone\nlist\n            no key\nno value\n1.5         x\nbig         1e+21\nsmall       1.5e-10\nneg         -1e+22\na: 1  b: 2\n\na  1"}
 {"name":"table","group":"data","follow":"rust","cols":40,"text":"Name      N  Bar\nalpha     1  [##------] 25%  ▁█▅\nbeta     22  [--------]      ▃▆   new\ngamma  [Go]                       [Run]\n                             txt  5\n\nx  y\nA\nNothing here\nA\n1\nNo rows prop\nA\n"}
 {"name":"table","group":"data","follow":"rust","cols":80,"text":"Name      N  Bar\nalpha     1  [##------] 25%  ▁█▅\nbeta     22  [--------]      ▃▆   new\ngamma  [Go]                       [Run]\n                             txt  5\n\nx  y\nA\nNothing here\nA\n1\nNo rows prop\nA\n"}
 {"name":"table","group":"data","follow":"rust","cols":120,"text":"Name      N  Bar\nalpha     1  [##------] 25%  ▁█▅\nbeta     22  [--------]      ▃▆   new\ngamma  [Go]                       [Run]\n                             txt  5\n\nx  y\nA\nNothing here\nA\n1\nNo rows prop\nA\n"}
@@ -163,9 +163,9 @@
 {"name":"unknown-kind-children","group":"work","follow":"neither","cols":40,"text":"acme  api-1  1/1\nafter"}
 {"name":"unknown-kind-children","group":"work","follow":"neither","cols":80,"text":"acme  api-1  1/1\nafter"}
 {"name":"unknown-kind-children","group":"work","follow":"neither","cols":120,"text":"acme  api-1  1/1\nafter"}
-{"name":"tree-json","group":"data","follow":"rust","cols":40,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
-{"name":"tree-json","group":"data","follow":"rust","cols":80,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
-{"name":"tree-json","group":"data","follow":"rust","cols":120,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
+{"name":"tree-json","group":"data","follow":"rust","cols":40,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n{\n  \"big\": 1e+21,\n  \"small\": 1.5e-10,\n  \"mid\": 10000000000000000,\n  \"whole\": 100,\n  \"list\": [\n    1e+21,\n    -1e+22,\n    9007199254740992\n  ]\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
+{"name":"tree-json","group":"data","follow":"rust","cols":80,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n{\n  \"big\": 1e+21,\n  \"small\": 1.5e-10,\n  \"mid\": 10000000000000000,\n  \"whole\": 100,\n  \"list\": [\n    1e+21,\n    -1e+22,\n    9007199254740992\n  ]\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
+{"name":"tree-json","group":"data","follow":"rust","cols":120,"text":"- root\n  - a\n    - a1\n    - a2\n  - b\n  -\n- second\n{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n    {\n      \"c\": null\n    }\n  ],\n  \"d\": \"s\",\n  \"e\": {}\n}\n{\n  \"big\": 1e+21,\n  \"small\": 1.5e-10,\n  \"mid\": 10000000000000000,\n  \"whole\": 100,\n  \"list\": [\n    1e+21,\n    -1e+22,\n    9007199254740992\n  ]\n}\n[]\n\"str\"\nnull\nnull\n1.5\n\"日本語\""}
 {"name":"list-item-picker","group":"lists","follow":"rust","cols":40,"text":"- One  d1  v1\n- Two\nplain text\na b\nx\n- alone  detail\n-\nPick\n  - A\n  - B\n  -\n  - c\n- x"}
 {"name":"list-item-picker","group":"lists","follow":"rust","cols":80,"text":"- One  d1  v1\n- Two\nplain text\na b\nx\n- alone  detail\n-\nPick\n  - A\n  - B\n  -\n  - c\n- x"}
 {"name":"list-item-picker","group":"lists","follow":"rust","cols":120,"text":"- One  d1  v1\n- Two\nplain text\na b\nx\n- alone  detail\n-\nPick\n  - A\n  - B\n  -\n  - c\n- x"}
@@ -193,6 +193,9 @@
 {"name":"spinner-elapsed-block","group":"inline","follow":"rust","cols":40,"text":"Working\n\n1s\n2 x/s\na+b\n[b]\na: 1\n[A]\nlow\nt\n[i]\n[p]\ns"}
 {"name":"spinner-elapsed-block","group":"inline","follow":"rust","cols":80,"text":"Working\n\n1s\n2 x/s\na+b\n[b]\na: 1\n[A]\nlow\nt\n[i]\n[p]\ns"}
 {"name":"spinner-elapsed-block","group":"inline","follow":"rust","cols":120,"text":"Working\n\n1s\n2 x/s\na+b\n[b]\na: 1\n[A]\nlow\nt\n[i]\n[p]\ns"}
+{"name":"saturating-numbers","group":"inline","follow":"rust","cols":40,"text":"a[1e+30]b[1e+300]c[9223372036854776000]d[18446744073709552000]e[18446744073709552000]f[10000000000000000000]g[1]\n123456789012\n1\n1\n••__________\nthird\nfirst\nsecond\n2.7777777777777778e+293h 41m\n2.7777777777777778e+293h 41m\n5124095576030h 25m\n[####################] 100%\n[--------------------] 0%\nundefined▁▁"}
+{"name":"saturating-numbers","group":"inline","follow":"rust","cols":80,"text":"a[1e+30]b[1e+300]c[9223372036854776000]d[18446744073709552000]e[18446744073709552000]f[10000000000000000000]g[1]\n123456789012\n1\n1\n••__________\nthird\nfirst\nsecond\n2.7777777777777778e+293h 41m\n2.7777777777777778e+293h 41m\n5124095576030h 25m\n[####################] 100%\n[--------------------] 0%\nundefined▁▁"}
+{"name":"saturating-numbers","group":"inline","follow":"rust","cols":120,"text":"a[1e+30]b[1e+300]c[9223372036854776000]d[18446744073709552000]e[18446744073709552000]f[10000000000000000000]g[1]\n123456789012\n1\n1\n••__________\nthird\nfirst\nsecond\n2.7777777777777778e+293h 41m\n2.7777777777777778e+293h 41m\n5124095576030h 25m\n[####################] 100%\n[--------------------] 0%\nundefined▁▁"}
 {"name":"controls","group":"controls","follow":"rust","cols":40,"text":"Region: Europe\nzz\nus\n3\nL: Choose\n\nspans: x\n[x] Wrap\n[ ] Off\n[ ]\nVol: 72%\nSize: 13 px\n10–20°\n0.6\nNone\n\nempty:\ns: xx\n2\n1–2.5\n1e+21\n0\n12__\n______\n••••\n**_\nab_\nz\n1___________\né日_\nab\n[OK] [Cancel] []\n\nAB\n\nA, B +3\nonly label\nA\n"}
 {"name":"controls","group":"controls","follow":"rust","cols":80,"text":"Region: Europe\nzz\nus\n3\nL: Choose\n\nspans: x\n[x] Wrap\n[ ] Off\n[ ]\nVol: 72%\nSize: 13 px\n10–20°\n0.6\nNone\n\nempty:\ns: xx\n2\n1–2.5\n1e+21\n0\n12__\n______\n••••\n**_\nab_\nz\n1___________\né日_\nab\n[OK] [Cancel] []\n\nAB\n\nA, B +3\nonly label\nA\n"}
 {"name":"controls","group":"controls","follow":"rust","cols":120,"text":"Region: Europe\nzz\nus\n3\nL: Choose\n\nspans: x\n[x] Wrap\n[ ] Off\n[ ]\nVol: 72%\nSize: 13 px\n10–20°\n0.6\nNone\n\nempty:\ns: xx\n2\n1–2.5\n1e+21\n0\n12__\n______\n••••\n**_\nab_\nz\n1___________\né日_\nab\n[OK] [Cancel] []\n\nAB\n\nA, B +3\nonly label\nA\n"}

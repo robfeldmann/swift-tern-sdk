@@ -172,6 +172,6 @@ enum IdentityDerivation {
   /// when it is whole (`100.0`, `0.00001`, `9500000000000000.0`), and otherwise with an
   /// exponent that carries its sign (`1e+16`, `1.5e-10`); zero is `0.0` or `-0.0`.
   static func decimal(_ value: Double) -> String {
-    DecimalText.scientific(value, plusSign: true)
+    DecimalText.scientific(value)
   }
 }

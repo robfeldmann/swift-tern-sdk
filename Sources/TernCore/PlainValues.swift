@@ -41,7 +41,7 @@ extension JSONValue {
     case .string(let text): text
     case .array(let spans): PlainText.spansText(spans)
     case .integer(let integer): String(integer)
-    case .number(let number): DecimalText.scientific(number, plusSign: false)
+    case .number(let number): DecimalText.scientific(number)
     case .bool(let flag): flag ? "true" : "false"
     default: ""
     }

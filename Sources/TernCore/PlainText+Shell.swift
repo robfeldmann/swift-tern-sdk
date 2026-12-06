@@ -8,7 +8,7 @@ extension PlainText {
     }
     let view = presentation.field("preferences").field("view").stringValue ?? "pseudo"
     var out = (presentation.member("rows")?.arrayValue ?? []).map {
-      shellRow($0, raw: view == "raw")
+      shellRow($0, raw: view.hasSameScalars(as: "raw"))
     }
     if let output = nonEmpty(presentation.field("output").stringValue) {
       out += output.splitAtNewlines()

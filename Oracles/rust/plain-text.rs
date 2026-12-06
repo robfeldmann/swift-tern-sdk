@@ -15,6 +15,10 @@
 //! way a program builds it (the builder of its kind fills each slot, `ui::Col` over the node
 //! sets the other props and the children), and a prop is a slot when it holds the id of the
 //! child keyed by its name, which is how the wire form says it.
+//!
+//! The Rust SDK keeps the order in which an object's keys were built and writes a `json`
+//! node in it; a Swift object has no order, so the program sorts each `json` value's keys
+//! (`sort_all_objects`) before `plain`, and `plain` in Swift writes them sorted.
 
 #[path = "common.rs"]
 mod common;
@@ -99,7 +103,17 @@ fn node(value: &Value, id: &str) -> Node {
     }
     let mut builder = Col::from(made);
     for (name, value) in props {
-        if !filled.contains(&name.as_str()) {
+        if filled.contains(&name.as_str()) {
+            continue;
+        }
+        if kind == "json" && name == "value" {
+            // The Rust SDK writes an object's keys in the order it was built, which a
+            // Swift object does not keep: `plain` there writes them sorted, so the
+            // vector is of the same view with its keys sorted.
+            let mut sorted = value.clone();
+            sorted.sort_all_objects();
+            builder = builder.prop(name, &sorted);
+        } else {
             builder = builder.prop(name, value);
         }
     }
