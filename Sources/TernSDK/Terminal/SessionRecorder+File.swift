@@ -10,15 +10,20 @@
     /// goes on.
     ///
     /// - Throws: ``TerminalError/system(_:code:)`` with ``TerminalError/Step/record``
-    ///   when the system refuses to open the file: the code is the `errno` it gave, or 0
-    ///   when it gave none.
+    ///   when the path is a folder (`EISDIR`, which Windows would open) or the system
+    ///   refuses to open the file: the code is the `errno` it gave, or 0 when it gave
+    ///   none.
     init(path: String) throws(TerminalError) {
+      let url = URL(fileURLWithPath: path)
+      if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+        throw .system(.record, code: Int(EISDIR))
+      }
       let handle: FileHandle
       do {
         if !FileManager.default.fileExists(atPath: path) {
           _ = FileManager.default.createFile(atPath: path, contents: nil)
         }
-        handle = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
+        handle = try FileHandle(forWritingTo: url)
       } catch {
         throw .system(.record, code: Self.systemCode(of: error))
       }
