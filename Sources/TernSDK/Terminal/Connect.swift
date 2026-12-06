@@ -120,12 +120,25 @@
     }
   }
 
+  /// Polls `process` until it has ended or `seconds` have passed.
+  private func waitForExit(_ process: Process, upTo seconds: Double) {
+    let limit = Date(timeIntervalSinceNow: seconds)
+    while process.isRunning, Date() < limit {
+      Thread.sleep(forTimeInterval: 0.005)
+    }
+  }
+
   /// Runs `command` with `arguments`, found on the `PATH` of the environment as the shell
   /// finds it, and waits up to `timeout` for it.
   ///
   /// - Returns: what the command wrote to its standard output, nil when it is not found,
   ///   fails, outlives `timeout` (and is then killed) or prints what is not UTF-8. Its
   ///   standard input is empty and its standard error is dropped.
+  ///
+  /// It returns within `timeout` and about 0.4 s more, whatever the command does. Only the
+  /// command itself is signalled (SIGTERM, then SIGKILL); the processes it started are
+  /// not, and nothing waits for them, so one that outlives its parent may run on, and
+  /// may keep the command's own children's standard output open.
   func runCommand(_ command: String, _ arguments: [String], timeout: Duration) -> String?
   {
     #if os(Windows)
@@ -170,16 +183,18 @@
         // SIGTERM first, a short grace, then SIGKILL for a child that ignores it. On
         // Windows `terminate()` already ends the process unconditionally.
         process.terminate()
-        let grace = Date(timeIntervalSinceNow: 0.2)
-        while process.isRunning, Date() < grace {
-          Thread.sleep(forTimeInterval: 0.005)
-        }
+        waitForExit(process, upTo: 0.2)
         #if !os(Windows)
           if process.isRunning {
             kill(process.processIdentifier, SIGKILL)
           }
         #endif
-        process.waitUntilExit()
+        // Never `waitUntilExit()`: on Linux, swift-corelibs-foundation's `Process` learns
+        // of the exit when the socket whose child end the process was started with is
+        // closed, and a descendant that inherited that end (`sh -c "sleep 30"` under
+        // dash, which forks `sleep`) keeps it open, so `isRunning` stays true, and the
+        // wait with it, until the descendant ends, though the child is dead.
+        waitForExit(process, upTo: 0.2)
         return nil
       }
       Thread.sleep(forTimeInterval: 0.005)
