@@ -20,7 +20,10 @@ import TernCore
 /// 2. The session's undecided input and the key decoder's pending bytes share one hold:
 ///    the last bytes read plus 30 ms. At it the driver times the session's undecided
 ///    input out, feeds what that gives to the key decoder and flushes it, at once, so a
-///    lone Escape is a key 30 ms after its bytes.
+///    lone Escape is a key 30 ms after its bytes. Bytes the session hands the key
+///    decoder later, as when the handshake gives up the input it held, are held to the
+///    same instant, so an Escape typed during a handshake that times out is a key of its
+///    own, handed out with the handshake's end when its 30 ms have passed by then.
 /// 3. Before every read the driver reads the clock and fires every instant that has
 ///    passed. If inputs are in hand, ``next(timeout:)`` returns them. If the caller's
 ///    instant has passed and the call has read once, it returns. Otherwise it reads: a
@@ -37,7 +40,9 @@ import TernCore
 ///
 /// It has one owner, which calls it on its own isolation: nothing writes while a read
 /// waits. A task cancelled while ``next(timeout:)`` reads wakes the terminal, which ends
-/// the read as a wake; a terminal with no waker reads on.
+/// the read as a wake; a terminal with no waker reads on. ``close()`` reads for 50 ms on
+/// the clock from the start of its drain, through wakes and reads that time out early,
+/// and ends sooner only when the input ends or a read fails.
 struct TerminalDriver<
   Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
 >: ~Copyable {
@@ -56,6 +61,8 @@ struct TerminalDriver<
   private var waits: [ProgramSessionWait.Reason: C.Instant] = [:]
   /// The instant the undecided input and the key decoder's pending bytes are decided.
   private var hold: C.Instant?
+  /// The instant the last bytes were read, from which the hold runs.
+  private var lastRead: C.Instant?
   /// What the next call of ``next(timeout:)`` returns.
   private var inHand: [Input] = []
   private var modesAreOn = false
@@ -81,20 +88,23 @@ struct TerminalDriver<
   }
 
   /// Reads what the terminal still sends for 50 ms after the close, so late replies never
-  /// reach the shell, as the Rust, Python and Go SDKs drain it, and gives it to the
-  /// recording.
+  /// reach the shell, and gives it to the recording. A wake or an early timeout reads
+  /// again until the 50 ms are up, as the Python SDK drains; the Rust SDK stops at either,
+  /// so a wake left from another task would let a late reply through. Each wake a read
+  /// returns is one the terminal took, so wakes cannot hold the drain past its end.
   private static func drain(
     _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
   ) async {
     let until = clock.now.advanced(by: .milliseconds(50))
     while clock.now < until {
-      guard
-        case .bytes(let bytes) = try? await terminal.read(
-          timeout: clock.now.duration(to: until))
-      else {
+      switch try? await terminal.read(timeout: clock.now.duration(to: until)) {
+      case .bytes(let bytes):
+        recorder?.received(bytes)
+      case .timedOut, .woken:
+        continue
+      case .closed, nil:
         return
       }
-      recorder?.received(bytes)
     }
   }
 
@@ -218,10 +228,12 @@ struct TerminalDriver<
         waits[reason] = nil
         try await apply(value.timeOut(reason))
       } else {
-        hold = nil
         let response = value.timeOut(.undecidedInput)
         defer {
+          // The flush decides all the key decoder holds, so a hold the response armed
+          // has nothing left to decide.
           inHand += keys.flush().map(Input.init)
+          hold = nil
         }
         try await apply(response)
       }
@@ -273,6 +285,7 @@ struct TerminalDriver<
   /// undecided.
   private mutating func received(_ bytes: [UInt8]) async throws(TerminalError) {
     let arrived = clock.now
+    lastRead = arrived
     recorder?.received(bytes)
     let response = value.read(bytes.span)
     let undecided = response.waits.contains { $0.reason == .undecidedInput }
@@ -310,6 +323,9 @@ struct TerminalDriver<
       }
     }
     let now = clock.now
+    if keys.hasPending, hold == nil {
+      hold = (lastRead ?? now).advanced(by: ProgramSession.undecidedInputDelay)
+    }
     for wait in named where wait.reason != .undecidedInput {
       waits[wait.reason] = now.advanced(by: wait.duration)
     }
