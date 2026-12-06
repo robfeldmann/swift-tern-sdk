@@ -81,6 +81,42 @@ let package = Package(
       path: "Examples/tty-example",
       swiftSettings: settings
     ),
+    // The "Which size?" form of the `ask` example on `TernSDK`, as a program's author
+    // writes it: not a product.
+    .executableTarget(
+      name: "ask",
+      dependencies: ["TernSDK"],
+      path: "Examples/ask",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "AskExampleTests",
+      dependencies: [
+        "ask",
+        "TernSDK",
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/ask",
+      swiftSettings: settings
+    ),
+    // The chat of the TypeScript SDK's `chat` example on `TernSDK` alone: not a product.
+    .executableTarget(
+      name: "chat",
+      dependencies: ["TernSDK"],
+      path: "Examples/chat",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "ChatExampleTests",
+      dependencies: [
+        "chat",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/chat",
+      swiftSettings: settings
+    ),
     // The current folder as a `table` on `TernSDK`, as a program's author writes it: not a
     // product.
     .executableTarget(
