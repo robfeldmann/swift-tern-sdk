@@ -72,11 +72,15 @@ let package = Package(
       dependencies: [
         "TernCore",
         "TernSDK",
+        "TernSDKTesting",
         "TernWire",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
       swiftSettings: settings
     ),
+    // A scripted terminal and a clock its tests move, for the tests of `TernSDK`'s
+    // terminal: not a product.
+    .target(name: "TernSDKTesting", dependencies: ["TernSDK"], swiftSettings: settings),
     .target(name: "TernWire", swiftSettings: settings),
     .testTarget(
       name: "TernWireTests",

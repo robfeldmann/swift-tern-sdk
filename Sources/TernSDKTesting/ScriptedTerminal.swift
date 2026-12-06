@@ -1,0 +1,307 @@
+import Synchronization
+public import TernSDK
+
+/// A terminal a test scripts, which a session reads from and writes to as it would a tty.
+///
+/// Its input is a list of ``Step``s, which reads take in order. Every write is kept in
+/// the ``Log``, which the test holds after the session takes the terminal; a write that
+/// begins with one of the refused prefixes is refused once, and a write the terminal
+/// takes may queue an answer.
+///
+/// Time is a ``ManualClock`` the terminal shares with the code under test, and only a
+/// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
+/// it on by the read's timeout and times out, a step's delay moves it on by that delay
+/// (or by the timeout, when that is shorter, and the rest of the delay waits for the
+/// next read), and a wake from another task moves it not at all. So every wait runs at
+/// once, and the clock still says how long each took.
+///
+/// A read with no timeout waits through ``Step/quiet``. At the end of the script it waits
+/// for a wake when the terminal has a waker, and finds the input ended when it has none,
+/// since nothing could end its wait. A task cancelled while it waits for a wake, as a
+/// test's time limit cancels one, finds the input ended too, so a wake that never comes
+/// fails the test instead of hanging it.
+public struct ScriptedTerminal: Terminal, ~Copyable {
+  /// One thing the terminal does when the program reads.
+  public enum Step: Equatable, Sendable {
+    /// The terminal writes these bytes once `after` has passed.
+    case bytes([UInt8], after: Duration = .zero)
+    /// The input ends; every later read finds it ended.
+    case closed
+    /// The read fails, which ends the input as ``closed`` does.
+    case failure(TerminalError)
+    /// The read gives ``TerminalRead/timedOut`` once `after` has passed, before its
+    /// timeout, as a tty interrupted by a signal does.
+    case interrupted(after: Duration)
+    /// The read gives ``TerminalRead/woken`` once `after` has passed, before its
+    /// timeout, as a wake from another task does while the read waits.
+    case woken(after: Duration)
+    /// Nothing comes for as long as one read with a timeout waits.
+    case quiet
+  }
+
+  /// What the program did to the terminal, in order, shared between the terminal and the
+  /// test.
+  public final class Log {
+    /// One thing the program did.
+    public enum Entry: Equatable, Sendable {
+      /// The terminal took a write, the resets a restore writes included.
+      case wrote([UInt8])
+      /// The terminal refused a write.
+      case refused([UInt8])
+      /// The program noted the input modes it turned on.
+      case modes(TerminalModes)
+      /// The program restored the terminal.
+      case restored
+    }
+
+    /// Everything the program did, in order.
+    public internal(set) var entries: [Entry] = []
+
+    /// Every byte the terminal took, in order.
+    public var written: [UInt8] {
+      entries.flatMap { entry -> [UInt8] in
+        if case .wrote(let bytes) = entry {
+          return bytes
+        }
+        return []
+      }
+    }
+
+    init() {}
+  }
+
+  /// What the program did to the terminal.
+  public let log = Log()
+
+  /// The clock the terminal's reads move.
+  public let clock: ManualClock
+
+  /// The terminal's size.
+  public let size: TerminalSize?
+
+  private let wake: ScriptedWaker?
+  private var steps: [Step]
+  private var refusals: [[UInt8]]
+  private let answer: ([UInt8]) -> [Step]
+  private var modes: TerminalModes = []
+  private var restored = false
+
+  /// The waker that ends this terminal's reads, when it has one.
+  public var waker: (any TerminalWaker)? {
+    wake
+  }
+
+  /// A terminal whose reads take `steps` and move `clock`, which refuses once each write
+  /// that begins with one of `refusing`, and which adds what `answer` gives for a write
+  /// it takes to the end of its steps. With `wakes` it has a waker.
+  public init(
+    steps: [Step] = [],
+    refusing: [[UInt8]] = [],
+    size: TerminalSize? = nil,
+    wakes: Bool = false,
+    clock: ManualClock = ManualClock(),
+    answer: @escaping ([UInt8]) -> [Step] = { _ in [] }
+  ) {
+    self.steps = steps
+    self.refusals = refusing
+    self.size = size
+    self.wake = wakes ? ScriptedWaker() : nil
+    self.clock = clock
+    self.answer = answer
+  }
+
+  /// A terminal that answers the first query the program writes (`ESC _ tsp;q;`) with
+  /// `answer`, as Tern answers `hello`, after `steps`.
+  public static func answeringFirstQuery(
+    with answer: [Step],
+    after steps: [Step] = [],
+    refusing: [[UInt8]] = [],
+    size: TerminalSize? = nil,
+    wakes: Bool = false,
+    clock: ManualClock = ManualClock()
+  ) -> Self {
+    let query = Array("\u{1B}_tsp;q;".utf8)
+    var answered = false
+    return Self(
+      steps: steps, refusing: refusing, size: size, wakes: wakes, clock: clock
+    ) { bytes in
+      guard !answered, contains(bytes, query) else {
+        return []
+      }
+      answered = true
+      return answer
+    }
+  }
+
+  /// Takes `bytes`, or refuses them when they begin with a refused prefix.
+  public mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
+    if let index = refusals.firstIndex(where: { bytes.starts(with: $0) }) {
+      refusals.remove(at: index)
+      log.entries.append(.refused(bytes))
+      throw .system(.write, code: 5)
+    }
+    log.entries.append(.wrote(bytes))
+    steps += answer(bytes)
+  }
+
+  /// Takes the next step, as the type's summary says.
+  public mutating func read(timeout: Duration?) async throws(TerminalError)
+    -> TerminalRead
+  {
+    if let wake, wake.takeWake() {
+      return .woken
+    }
+    while let step = steps.first {
+      switch step {
+      case .bytes(let bytes, let delay):
+        guard waits(delay, within: timeout) else {
+          steps[0] = .bytes(bytes, after: delay - (timeout ?? .zero))
+          return .timedOut
+        }
+        steps.removeFirst()
+        return .bytes(bytes)
+      case .closed:
+        return .closed
+      case .failure(let error):
+        steps = [.closed]
+        throw error
+      case .interrupted(let delay):
+        guard waits(delay, within: timeout) else {
+          steps[0] = .interrupted(after: delay - (timeout ?? .zero))
+          return .timedOut
+        }
+        steps.removeFirst()
+        return .timedOut
+      case .woken(let delay):
+        guard waits(delay, within: timeout) else {
+          steps[0] = .woken(after: delay - (timeout ?? .zero))
+          return .timedOut
+        }
+        steps.removeFirst()
+        return .woken
+      case .quiet:
+        steps.removeFirst()
+        if let timeout {
+          clock.advance(by: timeout)
+          return .timedOut
+        }
+      }
+    }
+    if let timeout {
+      clock.advance(by: timeout)
+      return .timedOut
+    }
+    guard let wake else {
+      return .closed
+    }
+    guard await wake.waitForWake() else {
+      steps = [.closed]
+      return .closed
+    }
+    return .woken
+  }
+
+  /// Logs the modes, which a restore turns off.
+  public mutating func noteModes(_ modes: TerminalModes) {
+    self.modes = modes
+    log.entries.append(.modes(modes))
+  }
+
+  /// Logs the resets of the modes last noted, if any, and the first restore; later ones
+  /// do nothing, as the protocol asks.
+  public mutating func restore() throws(TerminalError) {
+    guard !restored else {
+      return
+    }
+    restored = true
+    if !modes.isEmpty {
+      log.entries.append(.wrote(modes.resets))
+    }
+    log.entries.append(.restored)
+  }
+
+  /// Moves the clock on by `delay` and says so when a read with `timeout` lasts that
+  /// long; otherwise moves it on by the whole timeout and says not.
+  private func waits(_ delay: Duration, within timeout: Duration?) -> Bool {
+    guard let timeout, timeout < delay else {
+      clock.advance(by: delay)
+      return true
+    }
+    clock.advance(by: timeout)
+    return false
+  }
+}
+
+/// Whether `bytes` holds `part` anywhere.
+private func contains(_ bytes: [UInt8], _ part: [UInt8]) -> Bool {
+  guard !part.isEmpty, bytes.count >= part.count else {
+    return part.isEmpty
+  }
+  return (0...(bytes.count - part.count)).contains { start in
+    bytes[start..<(start + part.count)].elementsEqual(part)
+  }
+}
+
+/// A scripted terminal's waker: a wake while no read waits is kept for the next read, and
+/// a read that finds none waits for one, or for its task's cancellation.
+private final class ScriptedWaker: TerminalWaker {
+  /// A wake not yet taken, whether a waiting read's task was cancelled, and the read that
+  /// waits for a wake: resumed with true for a wake and false for a cancellation.
+  private struct State: ~Copyable {
+    var woken = false
+    var cancelled = false
+    var waiting: CheckedContinuation<Bool, Never>?
+  }
+
+  private let state = Mutex(State())
+
+  func wake() {
+    let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+      guard let waiting = state.waiting else {
+        state.woken = true
+        return nil
+      }
+      state.waiting = nil
+      return waiting
+    }
+    waiting?.resume(returning: true)
+  }
+
+  /// Whether a wake came since the last one taken; takes it.
+  func takeWake() -> Bool {
+    state.withLock { state in
+      defer {
+        state.woken = false
+      }
+      return state.woken
+    }
+  }
+
+  /// Returns true at the next wake, or at once for one not yet taken, and false once the
+  /// waiting task is cancelled.
+  func waitForWake() async -> Bool {
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        state.withLock { state in
+          if state.woken {
+            state.woken = false
+            continuation.resume(returning: true)
+          } else if state.cancelled {
+            continuation.resume(returning: false)
+          } else {
+            state.waiting = continuation
+          }
+        }
+      }
+    } onCancel: {
+      let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+        state.cancelled = true
+        defer {
+          state.waiting = nil
+        }
+        return state.waiting
+      }
+      waiting?.resume(returning: false)
+    }
+  }
+}
