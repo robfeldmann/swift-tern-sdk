@@ -1,6 +1,17 @@
 import TernWire
 
 extension PlainText {
+  /// Where the last scan of each kind of string sequence stopped without ending its
+  /// sequence. A scan that starts before that stop meets the same stop, and fails the same
+  /// way, so it is not made again: an unended introducer would otherwise rescan the rest
+  /// of the string, and a string of them cost its length squared.
+  private struct FailedScans {
+    /// The stop of the last OSC scan that failed; -1 before one.
+    var osc = -1
+    /// The stop of the last DCS, SOS, PM or APC scan that failed; -1 before one.
+    var string = -1
+  }
+
   /// The eighths blocks a sparkline is drawn with, low to high.
   private static let sparks: [Character] = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
 
@@ -222,9 +233,10 @@ extension PlainText {
     }
     let scalars = Array(text.unicodeScalars)
     var out = String.UnicodeScalarView()
+    var failed = FailedScans()
     var index = 0
     while index < scalars.count {
-      if let end = sequenceEnd(scalars, from: index) {
+      if let end = sequenceEnd(scalars, from: index, failed: &failed) {
         index = end
         continue
       }
@@ -240,7 +252,9 @@ extension PlainText {
   }
 
   /// The index after the escape sequence that starts at `start`, or nil when none does.
-  private static func sequenceEnd(_ scalars: [Unicode.Scalar], from start: Int) -> Int? {
+  private static func sequenceEnd(
+    _ scalars: [Unicode.Scalar], from start: Int, failed: inout FailedScans
+  ) -> Int? {
     let first = scalars[start].value
     guard first == 0x1B || (0x90...0x9F).contains(first) else {
       return nil
@@ -260,14 +274,17 @@ extension PlainText {
     // OSC: a payload without BEL, ESC or ST, ended by BEL, ESC \ or ST.
     if first == 0x9D || (first == esc && second == 0x5D) {
       var at = start + (first == esc ? 2 : 1)
-      while at < scalars.count, ![0x07, esc, st].contains(scalars[at].value) { at += 1 }
-      if at < scalars.count {
-        if scalars[at].value != esc {
-          return at + 1
+      if at > failed.osc {
+        while at < scalars.count, ![0x07, esc, st].contains(scalars[at].value) { at += 1 }
+        if at < scalars.count {
+          if scalars[at].value != esc {
+            return at + 1
+          }
+          if at + 1 < scalars.count, scalars[at + 1] == "\\" {
+            return at + 2
+          }
         }
-        if at + 1 < scalars.count, scalars[at + 1] == "\\" {
-          return at + 2
-        }
+        failed.osc = at
       }
     }
     // DCS, SOS, PM and APC: a payload without ESC or ST, ended by ESC \ or ST.
@@ -276,14 +293,17 @@ extension PlainText {
       || (first == esc && [0x50, 0x58, 0x5E, 0x5F].contains(second ?? 0))
     if introduces {
       var at = start + (first == esc ? 2 : 1)
-      while at < scalars.count, ![esc, st].contains(scalars[at].value) { at += 1 }
-      if at < scalars.count {
-        if scalars[at].value == st {
-          return at + 1
+      if at > failed.string {
+        while at < scalars.count, ![esc, st].contains(scalars[at].value) { at += 1 }
+        if at < scalars.count {
+          if scalars[at].value == st {
+            return at + 1
+          }
+          if at + 1 < scalars.count, scalars[at + 1] == "\\" {
+            return at + 2
+          }
         }
-        if at + 1 < scalars.count, scalars[at + 1] == "\\" {
-          return at + 2
-        }
+        failed.string = at
       }
     }
     // Two characters: ESC, intermediates, a final byte.
