@@ -51,7 +51,8 @@
         return SessionRecorder(write: { recording.lines.append($0) }, milliseconds: { 0 })
       }
       return try await Session<Action>.connect(
-        SessionLoop.configuration, environment: environment, tmux: { _ in nil },
+        SessionLoop.configuration, environment: environment, isTerminal: { true },
+        tmux: { _ in nil },
         terminal: { () throws(TerminalError) -> T in
           guard let taken = held.take() else {
             throw .notATerminal

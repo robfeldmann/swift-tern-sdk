@@ -95,19 +95,21 @@
         environment: tmuxEnvironment.merging(["TERN_TSP": "0"]) { _, new in new }),
     ]
 
-    /// `connect` over `terminal`, which it opens at most once.
+    /// `connect` over `terminal`, which it opens at most once, as a terminal when
+    /// `isTerminal` says so.
     static func connecting<Value: TerminalSessionValue & ~Copyable>(
       _ value: Value.Type, _ terminal: consuming ScriptedTerminal,
       environment: [String: String] = [:], tmux: FakeTmux = FakeTmux(),
       opening: Opening = Opening(), failing: TerminalError? = nil,
       configuration: ProgramSession.Configuration = SessionLoop.configuration,
-      modes: TerminalModes = both
+      modes: TerminalModes = both, isTerminal: Bool = true
     ) async throws(TerminalError) -> Connected<Value>? {
       let clock = terminal.clock
       tmux.log = terminal.log
       var held: ScriptedTerminal? = terminal
       return try await connect(
-        configuration, as: value, environment: environment, tmux: tmux.run,
+        configuration, as: value, environment: environment, isTerminal: { isTerminal },
+        tmux: tmux.run,
         terminal: { () throws(TerminalError) -> ScriptedTerminal in
           opening.opened += 1
           opening.onOpen?()
@@ -615,6 +617,22 @@
       #expect(none)
       #expect(opening.opened == 1)
       #expect(tmux.calls.isEmpty)
+    }
+
+    @Test func `inside tmux, a process with no terminal runs no tmux and opens nothing`()
+      async throws
+    {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let (log, tmux, opening) = (terminal.log, FakeTmux(), Opening())
+      let result = try await Self.connecting(
+        ProgramSession.self, terminal, environment: Self.tmuxEnvironment, tmux: tmux,
+        opening: opening, isTerminal: false)
+      let none = Self.isNone(result)
+      #expect(none)
+      #expect(opening.opened == 0)
+      #expect(tmux.calls.isEmpty)
+      #expect(log.written.isEmpty)
     }
 
     @Test func `a terminal another session owns is an error`() async throws {

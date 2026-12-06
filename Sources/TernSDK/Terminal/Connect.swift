@@ -224,11 +224,37 @@
     ProcessInfo.processInfo.environment
   }
 
-  /// Connects to the Tern that draws `open`'s terminal, if there is one: decides from
-  /// `environment` whether to speak TSP at all (``probe(environment:tmux:)``, which asks
-  /// `tmux` only inside tmux), opens the terminal, starts a session of `Value` on
-  /// `configuration` with the probe's answer for its `probe`, and reads until the
-  /// handshake ends.
+  /// Whether the process's standard input and standard output are both terminals, as
+  /// a session needs them, found without opening either.
+  var processHasTerminal: Bool {
+    Tty.isTerminal(0) && Tty.isTerminal(1)
+  }
+
+  /// Writes `text` to standard output through the C library's stream, as Swift's `print`
+  /// does, and then flushes every output stream, so what another route writes later
+  /// (a `FileHandle`, a child process that inherits the descriptor) comes out after it
+  /// even when standard output is a pipe or a file.
+  func writeStandardOutput(_ text: String) {
+    // swiftlint:disable:next no_print
+    print(text, terminator: "")
+    fflush(nil)
+  }
+
+  /// The file name of the process's executable without its extension, as the Rust SDK
+  /// names a program in `hello` when its owner names none; nil when the system gives none.
+  var executableName: String? {
+    let name = ProcessInfo.processInfo.processName
+    guard let dot = name.lastIndex(of: "."), dot != name.startIndex else {
+      return name.isEmpty ? nil : name
+    }
+    return String(name[..<dot])
+  }
+
+  /// Connects to the Tern that draws `open`'s terminal, if there is one: asks
+  /// `isTerminal` whether there is a terminal at all, decides from `environment` whether
+  /// to speak TSP (``probe(environment:tmux:)``, which asks `tmux` only inside tmux),
+  /// opens the terminal, starts a session of `Value` on `configuration` with the probe's
+  /// answer for its `probe`, and reads until the handshake ends.
   ///
   /// Inside tmux, the pane's `allow-set-title` goes off before `hello`, which goes out
   /// alone (``TmuxTitledTerminal``). Keys, clipboard packets and events that arrive
@@ -237,9 +263,11 @@
   ///
   /// It ends one of these ways, each with the terminal as it found it:
   ///
-  /// - nil, with nothing written: the environment says not to speak TSP (and `open` is
-  ///   not called); `open` threw ``TerminalError/notATerminal``; or inside tmux the
-  ///   pane's titles could not be turned off (and the terminal is restored).
+  /// - nil, with nothing written: `isTerminal` says there is no terminal (and neither
+  ///   `tmux` nor `open` is called), as the Rust SDK checks for one before its probe; the
+  ///   environment says not to speak TSP (and `open` is not called); `open` threw
+  ///   ``TerminalError/notATerminal``; or inside tmux the pane's titles could not be
+  ///   turned off (and the terminal is restored).
   /// - ``Connection/notTern(_:_:)``: the terminal is not Tern; it comes back restored.
   /// - ``Connection/connected(_:)``.
   /// - A throw: the terminal is restored, the pane's titles back, and the session
@@ -256,6 +284,8 @@
   /// or the program's plain path, and then the terminal is restored.
   ///
   /// - Parameters:
+  ///   - isTerminal: Whether the input and the output `open` would open are terminals,
+  ///     found without opening them.
   ///   - tmux: Runs a `tmux` command and gives its standard output, nil when it fails.
   ///   - open: Opens the terminal, in raw mode; it runs only once the environment lets
   ///     the session speak TSP.
@@ -270,6 +300,7 @@
     _ configuration: ProgramSession.Configuration,
     as value: Value.Type,
     environment: [String: String],
+    isTerminal: () -> Bool,
     tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
     clock: C,
@@ -277,7 +308,7 @@
     record: (String) throws(TerminalError) -> SessionRecorder = SessionRecorder.init(
       path:)
   ) async throws(TerminalError) -> Connection<Value, TmuxTitledTerminal<T>, C>? {
-    guard !Task.isCancelled else {
+    guard !Task.isCancelled, isTerminal() else {
       return nil
     }
     guard let decided = probe(environment: environment, tmux: tmux) else {

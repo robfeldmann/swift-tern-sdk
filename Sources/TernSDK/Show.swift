@@ -1,0 +1,103 @@
+#if os(macOS) || os(Linux) || os(Windows)
+  import TernCore
+
+  /// Shows `page` as output that stays in the terminal's scrollback, as a command's
+  /// output does, and returns once it is shown.
+  ///
+  /// It connects as ``Session/connect(_:)`` does, naming the program by its executable's
+  /// file name and turning no input mode on. In Tern it opens a `flow` surface that does
+  /// not listen, sets `stylesheet` as the surface's sheet `main` when one is given, draws
+  /// `page` in one frame, and ends the session, which closes the surface keeping what it
+  /// drew. Where there is no Tern, it writes `fallback`, or the page's plain text
+  /// (``plain(_:columns:)-(Page<Action>,_)``) at the width of the terminal standard
+  /// output writes to (80 columns when it writes to none), to standard output, with a
+  /// newline after it unless it ends with one, and flushes it, so the text comes out
+  /// before anything written later, a child process's output included.
+  ///
+  /// - Throws: ``SessionError/session(_:)`` when the session refuses the page, as two
+  ///   siblings that derive one id make it, once the session is ended;
+  ///   ``SessionError/terminal(_:)`` when the terminal cannot be opened or put back, or a
+  ///   write to it fails, as ``Session/connect(_:)`` and ``Session/close()`` say.
+  public func show<Action>(
+    _ page: Page<Action>, stylesheet: String? = nil, fallback: String? = nil
+  ) async throws(SessionError) {
+    try await show(
+      page, stylesheet: stylesheet, fallback: fallback,
+      configuration: .init(hello: .init(versions: [1], app: executableName)),
+      environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
+      terminal: { () throws(TerminalError) -> Tty in try Tty() },
+      clock: ContinuousClock(),
+      columns: { Tty.columns(of: 1) },
+      output: writeStandardOutput)
+  }
+
+  /// Shows `element` as the body of a page, as
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page.
+  ///
+  /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
+  public func show(
+    _ element: some Element, stylesheet: String? = nil, fallback: String? = nil
+  ) async throws(SessionError) {
+    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+  }
+
+  /// Shows `element`, which has no actions, as the body of a page, as
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page: a kind whose
+  /// `Action` nothing else names, as `Badge("deployed")`, is shown without spelling out
+  /// `Never`.
+  ///
+  /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
+  public func show(
+    _ element: some Element<Never>, stylesheet: String? = nil, fallback: String? = nil
+  ) async throws(SessionError) {
+    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+  }
+
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` over any terminal on any clock,
+  /// which the tests give a scripted terminal and a manual one, with `environment`, an
+  /// `isTerminal` and a `tmux` that run no process, the width of standard output in
+  /// `columns` and its writes in `output`.
+  ///
+  /// The terminal is read on the caller's isolation, as the session's own reads are.
+  func show<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
+    _ page: Page<Action>, stylesheet: String?, fallback: String?,
+    configuration: ProgramSession.Configuration, environment: [String: String],
+    isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
+    terminal open: () throws(TerminalError) -> T,
+    clock: C, columns: () -> Int?, output: (String) -> Void
+  ) async throws(SessionError) {
+    let connected: Session<Action>?
+    do {
+      connected = try await Session<Action>.connect(
+        configuration, environment: environment, isTerminal: isTerminal, tmux: tmux,
+        terminal: open, clock: clock, modes: [])
+    } catch {
+      throw .terminal(error)
+    }
+    guard let session = connected else {
+      var text = fallback ?? plain(page, columns: columns() ?? 80)
+      if text.utf8.last != UInt8(ascii: "\n") {
+        text += "\n"
+      }
+      output(text)
+      return
+    }
+    do {
+      let surface = try await session.open(.init(mode: .flow, listen: false))
+      if let stylesheet {
+        try await session.setStylesheet("main", to: stylesheet, on: surface)
+      }
+      try await session.render(page, on: surface)
+    } catch {
+      // The page's error is the one reported; the session still ends, as the Rust SDK's
+      // ends when its value is dropped.
+      try? await session.close()
+      throw error
+    }
+    do {
+      try await session.close()
+    } catch {
+      throw .terminal(error)
+    }
+  }
+#endif
