@@ -100,6 +100,55 @@ let package = Package(
       path: "Tests/Examples/ask",
       swiftSettings: settings
     ),
+    // The chat of the TypeScript SDK's `chat` example on `TernSDK` alone: not a product.
+    .executableTarget(
+      name: "chat",
+      dependencies: ["TernSDK"],
+      path: "Examples/chat",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "ChatExampleTests",
+      dependencies: [
+        "chat",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/chat",
+      swiftSettings: settings
+    ),
+    // The current folder as a `table` on `TernSDK`, as a program's author writes it: not a
+    // product.
+    .executableTarget(
+      name: "table",
+      dependencies: ["TernSDK"],
+      path: "Examples/table",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "TableExampleTests",
+      dependencies: [
+        "table",
+        "TernCore",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/table",
+      swiftSettings: settings
+    ),
+    // The clock and random numbers the examples read, as `scripts/examples/clock.ts` pins
+    // them: a library, not a product, and not on `TernSDK`.
+    .target(
+      name: "ExampleSupport",
+      path: "Examples/ExampleSupport",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "ExampleSupportTests",
+      dependencies: ["ExampleSupport"],
+      path: "Tests/Examples/support",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",

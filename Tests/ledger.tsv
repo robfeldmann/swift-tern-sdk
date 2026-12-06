@@ -6,8 +6,8 @@ go	go/tern/example_test.go	ExampleParser	10	ported	the protocol's messages come 
 go	go/tern/example_test.go	ExamplePlain	11	ported	plain writes a bar and a list for a width of zero
 go	go/tern/example_test.go	ExamplePrint	11	ported	outside Tern a done card of pairs is written as its head and aligned pairs
 go	go/tern/example_test.go	ExampleReconciler	5	ported	a text that grows is appended, and a child that is new is added
-go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	pending
-go	go/tern/examples/table/main_test.go	TestDirectoryViewPlainAlignsSizes	13	pending
+go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	ported	a draft deletes and inserts whole code points, keeping a combining mark
+go	go/tern/examples/table/main_test.go	TestDirectoryViewPlainAlignsSizes	13	ported	plain text aligns the sizes of a folder's entries
 go	go/tern/keys_test.go	TestKeyDecoderFlushBoundaries	10	ported	a flush drops an incomplete sequence and leaves a paste's end marker waiting
 go	go/tern/keys_test.go	TestKeyDecoderRegressions	10	ported	Control, CSI, SS3 and kitty keys decode the same cut at any byte, then flushed
 go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	ported	a message over the cap is dropped whole however it is cut
@@ -94,9 +94,9 @@ python	python/tests/test_helpers.py	test_plain_tables_align_columns	11	ported	pl
 python	python/tests/test_helpers.py	test_show_sends_one_static_flow_surface	11	ported	in Tern it writes a flow surface that does not listen, its sheet, a frame, x
 python	python/tests/test_helpers.py	test_show_without_tsp_prints_plain_or_fallback	11	ported	outside Tern it writes the plain text, or the fallback, ended by a newline
 python	python/tests/test_regressions.py	test_adopt_reuses_last_sent_main_and_sequence	6	ported	adopting reuses main and sequence but not live regions
-python	python/tests/test_regressions.py	test_ask_example_reads_only_submit_values	13	pending
+python	python/tests/test_regressions.py	test_ask_example_reads_only_submit_values	13	ported	the ask example reads only the submitted values
 python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	10	not applicable	Swift follows Rust, whose next hands out buffered input before any read, so a frame an ack releases waits only until the keys of that one read are out
-python	python/tests/test_regressions.py	test_chat_draft_edits_code_points	13	pending
+python	python/tests/test_regressions.py	test_chat_draft_edits_code_points	13	ported	a draft's caret steps over a surrogate pair, and backspace takes it whole
 python	python/tests/test_regressions.py	test_cleanup_is_armed_before_raw_setup_and_rolls_back	10	ported	a refused raw mode throws its code, keeps the modes and frees the terminal
 python	python/tests/test_regressions.py	test_close_attempts_x_and_all_resets_after_write_errors	10	ported	close writes x and restores when the last frame and the resets fail
 python	python/tests/test_regressions.py	test_close_records_late_replies_without_dispatch	10	ported	a next cancelled while it waits loses no line, and close records the drain
@@ -184,8 +184,8 @@ python	python/tests/test_wire.py	test_parser_drops_an_oversized_message_and_reco
 python	python/tests/test_wire.py	test_parser_holds_partial_paste_end	4	ported	a paste's partial end marker waits for the rest of it
 python	python/tests/test_wire.py	test_split_keeps_body_with_semicolons_and_equals	4	ported	a message body keeps its semicolons and equals signs
 python	python/tests/test_wire.py	test_twelve_ops	4	ported	every operation of a frame is an array that its name leads
-rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	13	pending
-rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	13	pending
+rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	13	ported	a composer edits by code point and reports its caret in UTF-16
+rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	13	ported	a file named head does not collide with the header
 rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	ported	a handled submit is returned after its handler ran and its page is drawn
 rust	rust/src/helpers.rs	doctest ask	11	ported	the documented form returns the values it was submitted with
 rust	rust/src/helpers.rs	doctest print	11	ported	outside Tern a badge's page and then a card are written one after another
@@ -277,8 +277,8 @@ rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans 
 rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	ported	short polls do not flush input, and a poll releases an acknowledged frame
 rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	ported	silence times the handshake out and restores the terminal
 rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	8	ported	an action event's item reaches the action its handler makes
-typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
-typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
+typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	ported	pasted emoji moves the caret by code point, with UTF-16 cursors
+typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	ported	renders an entry named head without colliding with its header
 typescript	typescript/test/jsx.test.tsx	TSX > <span> inside <text> builds styled spans	9	ported	spans among a text's runs are styled, pulsing and linked as written
 typescript	typescript/test/jsx.test.tsx	TSX > TSX and the ui builders build the same nodes	9	not applicable	no JSX exists, and the builders are the only way to write a node
 typescript	typescript/test/jsx.test.tsx	TSX > a fragment renders into main	9	not applicable	no JSX fragments exist, and a page takes its main element as the root
