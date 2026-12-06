@@ -156,6 +156,27 @@ let package = Package(
       path: "Tests/Examples/table",
       swiftSettings: settings
     ),
+    // The build of the TypeScript SDK's `progress` example on `TernSDK`: not a product.
+    .executableTarget(
+      name: "progress",
+      dependencies: ["TernSDK", "ExampleSupport"],
+      path: "Examples/progress",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "ProgressExampleTests",
+      dependencies: [
+        "progress",
+        "ExampleSupport",
+        "TernCore",
+        "TernSDK",
+        "TernSDKTesting",
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/progress",
+      swiftSettings: settings
+    ),
     // The clock and random numbers the examples read, as `scripts/examples/clock.ts` pins
     // them: a library, not a product, and not on `TernSDK`.
     .target(
