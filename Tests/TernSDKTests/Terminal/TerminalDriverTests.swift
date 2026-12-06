@@ -46,19 +46,20 @@ struct TerminalDriverTests {
   }
 
   private static func driver(
-    _ terminal: consuming ScriptedTerminal, configuration: ProgramSession.Configuration
+    _ terminal: consuming ScriptedTerminal, configuration: ProgramSession.Configuration,
+    recorder: consuming SessionRecorder? = nil
   ) -> Driver {
     let clock = terminal.clock
     return Driver(
       value: ProgramSession(configuration), terminal: terminal, clock: clock,
-      modes: both, recorder: nil)
+      modes: both, recorder: recorder)
   }
 
   /// A driver whose handshake `terminal` answered, and what that handed out.
   private static func connected(
-    _ terminal: consuming ScriptedTerminal
+    _ terminal: consuming ScriptedTerminal, recorder: consuming SessionRecorder? = nil
   ) async throws(TerminalError) -> Driver {
-    var driver = driver(terminal, configuration: configuration())
+    var driver = driver(terminal, configuration: configuration(), recorder: recorder)
     try await driver.start()
     _ = try await driver.next(timeout: .seconds(10))
     return driver
@@ -456,6 +457,37 @@ struct TerminalDriverTests {
     #expect(clock.now == before.advanced(by: .milliseconds(50)))
   }
 
+  @Test func `a wake left pending at close is read through, and the drain records`()
+    async throws
+  {
+    let lines = RecordedLines()
+    let recorder = SessionRecorder(write: { lines.lines.append($0) }, milliseconds: { 0 })
+    let terminal = Self.answering(credits: 2, wakes: true)
+    let (pending, clock) = (terminal.pending, terminal.clock)
+    let driver = try await Self.connected(terminal, recorder: recorder)
+    let before = clock.now
+    driver.waker?.wake()
+    pending.steps.append(
+      .bytes(Self.event(#"{"e":"close","id":"a"}"#), after: .milliseconds(10)))
+    try await driver.close()
+    #expect(pending.steps.isEmpty)
+    #expect(lines.lines.last?.contains(#""id":"a""#) == true)
+    #expect(clock.now == before.advanced(by: .milliseconds(50)))
+  }
+
+  @Test func `wakes that keep coming do not hold the drain past 50 ms`() async throws {
+    // Each read that gives a wake takes it, and the scripted terminal moves its clock by
+    // the wake's delay, as a tty's read lasts until the wake comes.
+    let terminal = Self.answering(credits: 2, wakes: true)
+    let (pending, clock) = (terminal.pending, terminal.clock)
+    let driver = try await Self.connected(terminal)
+    let before = clock.now
+    pending.steps += Array(repeating: .woken(after: .milliseconds(10)), count: 10)
+    try await driver.close()
+    #expect(pending.steps.count == 5)
+    #expect(clock.now == before.advanced(by: .milliseconds(50)))
+  }
+
   // MARK: Keys
 
   @Test func `the hold on undecided input runs from the last bytes read`() async throws {
@@ -531,6 +563,11 @@ struct TerminalDriverTests {
     let inputs = try await reader.readKey()
     expectNoDifference(inputs, [.key(Key(name: "x", text: "x"))])
   }
+}
+
+/// The lines a test's recorder wrote.
+private final class RecordedLines {
+  var lines: [String] = []
 }
 
 /// An actor that drives a session on itself.

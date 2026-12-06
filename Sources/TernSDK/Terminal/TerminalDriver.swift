@@ -40,7 +40,9 @@ import TernCore
 ///
 /// It has one owner, which calls it on its own isolation: nothing writes while a read
 /// waits. A task cancelled while ``next(timeout:)`` reads wakes the terminal, which ends
-/// the read as a wake; a terminal with no waker reads on.
+/// the read as a wake; a terminal with no waker reads on. ``close()`` reads for 50 ms on
+/// the clock from the start of its drain, through wakes and reads that time out early,
+/// and ends sooner only when the input ends or a read fails.
 struct TerminalDriver<
   Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
 >: ~Copyable {
@@ -86,20 +88,23 @@ struct TerminalDriver<
   }
 
   /// Reads what the terminal still sends for 50 ms after the close, so late replies never
-  /// reach the shell, as the Rust, Python and Go SDKs drain it, and gives it to the
-  /// recording.
+  /// reach the shell, and gives it to the recording. A wake or an early timeout reads
+  /// again until the 50 ms are up, as the Python SDK drains; the Rust SDK stops at either,
+  /// so a wake left from another task would let a late reply through. Each wake a read
+  /// returns is one the terminal took, so wakes cannot hold the drain past its end.
   private static func drain(
     _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
   ) async {
     let until = clock.now.advanced(by: .milliseconds(50))
     while clock.now < until {
-      guard
-        case .bytes(let bytes) = try? await terminal.read(
-          timeout: clock.now.duration(to: until))
-      else {
+      switch try? await terminal.read(timeout: clock.now.duration(to: until)) {
+      case .bytes(let bytes):
+        recorder?.received(bytes)
+      case .timedOut, .woken:
+        continue
+      case .closed, nil:
         return
       }
-      recorder?.received(bytes)
     }
   }
 
