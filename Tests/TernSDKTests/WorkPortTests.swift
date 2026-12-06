@@ -280,8 +280,8 @@ struct WorkPortTests {
   /// Follows the Go test of the work kinds: a message with a side, a reveal, a pending
   /// flag, reactions and a button; a trace's card with its fold shut; a stack trace with the
   /// code of a frame; suggestions with no keys; a questionnaire with an empty hint and an
-  /// open answer; a tool asking with scopes and an approval, and a message's act answered.
-  /// Its `doc` case is left out: the SDK has no builder of that kind.
+  /// open answer; a doc with its flags, a comment and a jump; a tool asking with scopes and
+  /// an approval, and a message's act answered.
   @Test
   func
     `a message, a trace, a stack trace, suggestions, questions and a tool go out as written`()
@@ -361,6 +361,17 @@ struct WorkPortTests {
             "prompt": "Which DB?",
           ]
         ],
+      ])
+
+    expectNoDifference(
+      Port.props(
+        Doc<SampleAction>("# A").edit().comment()
+          .comments([DocMarginComment(id: "c1", quote: "A", at: 2, note: "why?")])
+          .jump(DocHeadingJump(heading: 0, n: 1))),
+      [
+        "comment": true,
+        "comments": [["at": 2, "id": "c1", "note": "why?", "quote": "A"]],
+        "edit": true, "jump": ["heading": 0, "n": 1], "text": "# A",
       ])
 
     expectNoDifference(

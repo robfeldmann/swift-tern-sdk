@@ -7,7 +7,7 @@ description: How a kind of the reference becomes a type of TernSDK, where each p
 
 `TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase function named as the tag (`p { "Saved" }`, `input(type: .radio)`), not a type, so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
 
-A kind is written with its page of the reference, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
+One kind is not in the reference: `Doc`, omp's and the wire's (`Kind.doc`, `DocProps`), outside `Kind.reference` since Tern's `hello` does not list it. It is in `Sources/TernSDK/Kinds/Text+Doc.swift` with its values and is held by `Tests/TernSDKTests/DocTests.swift`, which compares its node with the one omp's plan review sends (`DocumentShapesTests`) and the one the TypeScript SDK's test expects, and gives its handlers the payloads a terminal sends; `BuilderCoverageTests` and `KindNamesTests` do not hold it. Every other kind is written with its page of the reference, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
 
 ## One file per page
 
@@ -58,7 +58,7 @@ Card(item.title, meta: item.notes) { … }
 
 ## Keys
 
-A `keys` prop, a kind's (`button`, `input`) or a value's (a menu row's), goes out in the form it was given, as the recordings hold both: a `String` as the string, an array as a list even of one key, and two or more keys written one by one as a list. Each takes the three as `keyboardShortcut` overloads, `(_ key: String)`, `(_ keys: [String])` and `(_ first: String, _ second: String, _ more: String...)`, so no call changes the form: `.keyboardShortcut("esc")` sends `"esc"`, `.keyboardShortcut(["D"])` sends `["D"]` and `.keyboardShortcut("cmd", "enter")` sends `["cmd", "enter"]`. `Button` and `MenuItem` are the pattern.
+What a `keys` prop goes out as depends on what the reference types it as, so look it up before writing the overloads. Where it allows a string or a list (a menu row's `keys`, an `input`'s), it goes out in the form it was given, as the recordings hold both: a `String` as the string, an array as a list even of one key, and two or more keys written one by one as a list. `MenuItem` and `Input` are the pattern: `.keyboardShortcut("esc")` sends `"esc"`, `.keyboardShortcut(["D"])` sends `["D"]` and `.keyboardShortcut("cmd", "enter")` sends `["cmd", "enter"]`. Where it allows only a list (a `button`'s, and the buttons of a `table`, `picker`, `tool`, `suggestions` and an `editor`, which the views read as a list and show no keycap for a string), the same three overloads exist, all of them send a list, and none is left out: `.keyboardShortcut("esc")` sends `["esc"]`, so the string is a way to write a list of one. `Button` is the pattern.
 
 ## Shared values
 

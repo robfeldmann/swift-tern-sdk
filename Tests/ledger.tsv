@@ -152,7 +152,7 @@ python	python/tests/test_ui.py	test_action_and_event_handlers_route_by_event	9	p
 python	python/tests/test_ui.py	test_click_handler_names_the_click_action_unless_the_node_does	8	ported	a click, a double click and a menu row name their acts in the node's actions
 python	python/tests/test_ui.py	test_code_bars_folds_and_overview	9	ported	a code's marks, folds, hover cards and overview go out as given
 python	python/tests/test_ui.py	test_common_props_and_untyped_extras	8	ported	a prop given by name is added beside the modifiers' and wins when given later
-python	python/tests/test_ui.py	test_doc_props_and_handlers	9	pending
+python	python/tests/test_ui.py	test_doc_props_and_handlers	9	ported	a doc's props go out as written and its comment, uncomment and editing answer
 python	python/tests/test_ui.py	test_el_builders	9	ported	an element's tag, text, attributes and children go out as written
 python	python/tests/test_ui.py	test_extended_kinds_take_their_new_props	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
 python	python/tests/test_ui.py	test_handlers_follow_derived_ids	8	ported	the table holds the id of each node with a handler
@@ -231,7 +231,7 @@ rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	pending
 rust	rust/src/ui/html.rs	doctest (module)	9	ported	an element's tag, text, attributes and children go out as written
 rust	rust/src/ui/mod.rs	agent_statuses_have_their_own_vocabulary	9	ported	an agent goes out in each status, and in one the reference has not named
 rust	rust/src/ui/mod.rs	code_bars_folds_and_overview_serialize	9	ported	a code's marks, folds, hover cards and overview go out as given
-rust	rust/src/ui/mod.rs	docs_take_comments_and_jumps	9	pending
+rust	rust/src/ui/mod.rs	docs_take_comments_and_jumps	9	ported	a doc takes comments and a jump
 rust	rust/src/ui/mod.rs	doctest (module)	9	ported	a card of markdown and a progress builds a page's main
 rust	rust/src/ui/mod.rs	doctest nodes	9	ported	a column holds markdown, a rule and a badge as three children
 rust	rust/src/ui/mod.rs	doctest spans	9	ported	a string and a strong run are two spans of a text
@@ -296,7 +296,7 @@ typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their
 typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	11	pending
 typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	9	not applicable	a page takes its main, dock and layer as elements, and no list is wrapped in a col
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	not applicable	a text takes spans, not nodes, so a node child cannot be written and the compiler refuses it
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	pending
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	ported	a doc takes its source, comments, a jump and doc handlers
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	11	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds and extended props go on the wire as typed	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	pending

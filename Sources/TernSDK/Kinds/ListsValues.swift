@@ -884,23 +884,10 @@ public struct PickerColumn: Hashable, PropValue, Sendable {
 /// A button of a `picker`'s action bar (`actions`). Clicking it sends an `action` event
 /// whose act is its id.
 public struct PickerAction: Hashable, PropValue, Sendable {
-  /// Keys in the form they were given: a string as a string, a list as a list.
-  enum Keys: Hashable, Sendable {
-    case one(String)
-    case several([String])
-
-    var json: JSONValue {
-      switch self {
-      case .one(let key): .string(key)
-      case .several(let keys): .array(keys.map(JSONValue.string))
-      }
-    }
-  }
-
   /// The action's id, which is the act its click sends.
   let id: String
   let label: String?
-  var keys: Keys?
+  var keys: [String]?  // swiftlint:disable:this discouraged_optional_collection
   var primary: Bool?  // swiftlint:disable:this discouraged_optional_boolean
   var end: Bool?  // swiftlint:disable:this discouraged_optional_boolean
   var danger: Bool?  // swiftlint:disable:this discouraged_optional_boolean
@@ -910,7 +897,7 @@ public struct PickerAction: Hashable, PropValue, Sendable {
   var json: JSONValue {
     var fields: [String: JSONValue] = ["id": .string(id)]
     fields["label"] = label.map(JSONValue.string)
-    fields["keys"] = keys?.json
+    fields["keys"] = keys.map { .array($0.map(JSONValue.string)) }
     fields["primary"] = primary.map(JSONValue.bool)
     fields["end"] = end.map(JSONValue.bool)
     fields["danger"] = danger.map(JSONValue.bool)
@@ -925,11 +912,11 @@ public struct PickerAction: Hashable, PropValue, Sendable {
     self.label = label
   }
 
-  /// This action naming `key` in its tooltip (`keys`, one string): `"esc"`. An action
-  /// with `esc` or `escape` is what the backdrop sends. Display only.
+  /// This action naming `key` in its tooltip (`keys`, a list of one): `["esc"]`. An
+  /// action with `esc` or `escape` is what the backdrop sends. Display only.
   public func keyboardShortcut(_ key: String) -> Self {
     var copy = self
-    copy.keys = .one(key)
+    copy.keys = [key]
     return copy
   }
 
@@ -937,7 +924,7 @@ public struct PickerAction: Hashable, PropValue, Sendable {
   /// `["esc"]`.
   public func keyboardShortcut(_ keys: [String]) -> Self {
     var copy = self
-    copy.keys = .several(keys)
+    copy.keys = keys
     return copy
   }
 
@@ -947,7 +934,7 @@ public struct PickerAction: Hashable, PropValue, Sendable {
     -> Self
   {
     var copy = self
-    copy.keys = .several([first, second] + more)
+    copy.keys = [first, second] + more
     return copy
   }
 

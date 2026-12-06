@@ -226,15 +226,13 @@ struct DataPortTests {
         )
         .disabled(reason: "busy")),
       go)
-    withKnownIssue("a button's single key goes out as a bare string, not a list of one") {
-      expectNoDifference(
-        Port.props(
-          Button<SampleAction>("Go").keyboardShortcut("r").variant(.primary).controlSize(
-            .sm
-          )
-          .disabled(reason: "busy")),
-        go)
-    }
+    expectNoDifference(
+      Port.props(
+        Button<SampleAction>("Go").keyboardShortcut("r").variant(.primary).controlSize(
+          .sm
+        )
+        .disabled(reason: "busy")),
+      go)
     expectNoDifference(
       Port.props(Button<SampleAction>("Go").disabled()), ["text": "Go", "disabled": true])
     expectNoDifference(

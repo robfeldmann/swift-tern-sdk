@@ -9,6 +9,58 @@ import Testing
 /// A run without a style, an effect, a link or a citation goes out as the bare string
 /// where the Rust and Python SDKs write `{"t": …}` of it, as `SpansTests` holds.
 struct TextPortTests {
+  /// A page of a doc given `onComment`, `onUncomment` and `onEditing` reads a comment on a
+  /// quote, an uncomment and an editing event as the action each names, and gives back the
+  /// change event as one the page does not answer.
+  private static func expectDocHandlersAnswer() throws {
+    var session = Port.connectedSession()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(
+      Page<SampleAction>(
+        main: Doc<SampleAction>("# A")
+          .onComment { request in
+            switch request {
+            case .new(let quote, let at, let note):
+              SampleAction(stringLiteral: "comment \(quote) \(at) \(note)")
+            case .note(let id, let note):
+              SampleAction(stringLiteral: "note \(id) \(note)")
+            }
+          }
+          .onUncomment { SampleAction(stringLiteral: "uncomment " + $0) }
+          .onEditing { SampleAction(stringLiteral: "editing \($0)") }),
+      on: surface)
+    let response = session.read(
+      Port.eventBytes(
+        #"{"ev":"comment","sf":"s1","id":"main","quote":"A","at":2,"note":"n"}"#)
+        + Port.eventBytes(
+          #"{"ev":"comment","sf":"s1","id":"main","comment":"c1","note":"m"}"#)
+        + Port.eventBytes(#"{"ev":"uncomment","sf":"s1","id":"main","comment":"c1"}"#)
+        + Port.eventBytes(#"{"ev":"editing","sf":"s1","id":"main","on":true}"#)
+        + Port.eventBytes(#"{"ev":"change","sf":"s1","id":"main","text":"x"}"#))
+
+    var taken: [SampleAction] = []
+    var left: [RoutedEvent] = []
+    for input in response.inputs {
+      switch input {
+      case .action(let action, _): taken.append(action)
+      case .input(.event(let event)): left.append(event)
+      case .input: break
+      }
+    }
+    expectNoDifference(
+      taken,
+      [
+        "comment A 2 n", "note c1 m", "uncomment c1", "editing true",
+      ])
+    expectNoDifference(
+      left,
+      [
+        RoutedEvent(
+          surface: surface, node: "main",
+          event: .change(ChangeEvent(surface: "s1", id: "main", text: "x")))
+      ])
+  }
+
   /// Follows the Rust test that a `text` takes a string or spans and the Python test of
   /// the same: a string is the `text` prop, spans go out in a mix of bare strings and
   /// objects with their styles joined by a space, their effect and their link, and a
@@ -117,5 +169,71 @@ struct TextPortTests {
     expectNoDifference(
       Port.props(Text<SampleAction>("Waiting for ", TextSpan("CI", .strong)))["spans"],
       ["Waiting for ", ["t": "CI", "s": "strong"]])
+  }
+
+  /// Follows the Python test of a doc's props and handlers: its source, its flags, a
+  /// comment and a jump go out as written, and a comment, an uncomment and an editing event
+  /// answer a handler each while a change event, which has none, comes out as an event.
+  @Test
+  func `a doc's props go out as written and its comment, uncomment and editing answer`()
+    throws
+  {
+    let doc = Doc<SampleAction>("# A").edit().comment()
+      .comments([DocMarginComment(id: "c1", quote: "A", at: 2, note: "why?")])
+      .jump(DocHeadingJump(heading: 0, n: 1))
+    expectNoDifference(
+      Port.json(doc),
+      [
+        "k": "doc",
+        "p": [
+          "text": "# A", "edit": true, "comment": true,
+          "comments": [["id": "c1", "quote": "A", "at": 2, "note": "why?"]],
+          "jump": ["heading": 0, "n": 1],
+        ],
+      ])
+    try Self.expectDocHandlersAnswer()
+  }
+
+  /// Follows the Rust test of a doc's comments and jump: the source with a blank line, a
+  /// comment with its offset and a jump to the first heading go out as written.
+  @Test
+  func `a doc takes comments and a jump`() {
+    expectNoDifference(
+      Port.json(
+        Doc<SampleAction>("# A\n\nHi").edit().comment()
+          .comments([DocMarginComment(id: "c1", quote: "Hi", at: 5, note: "why?")])
+          .jump(DocHeadingJump(heading: 0, n: 1))),
+      [
+        "k": "doc",
+        "p": [
+          "text": "# A\n\nHi", "edit": true, "comment": true,
+          "comments": [["id": "c1", "quote": "Hi", "at": 5, "note": "why?"]],
+          "jump": ["heading": 0, "n": 1],
+        ],
+      ])
+  }
+
+  /// Follows the TypeScript test of a doc: its source, flags, comments and jump go out as
+  /// written, the comment, uncomment and editing handlers it is given answer, and a doc of
+  /// a bare source carries that text alone. The test's last check, that `plain` reads the
+  /// doc as its source, belongs to the slice that ports `plain`.
+  @Test
+  func `a doc takes its source, comments, a jump and doc handlers`() throws {
+    let doc = Doc<SampleAction>("# Plan\nShip it").edit().comment()
+      .comments([DocMarginComment(id: "c1", quote: "Ship", at: 8, note: "when?")])
+      .jump(DocHeadingJump(heading: 0, n: 1))
+    expectNoDifference(
+      Port.json(doc),
+      [
+        "k": "doc",
+        "p": [
+          "edit": true, "comment": true,
+          "comments": [["id": "c1", "quote": "Ship", "at": 8, "note": "when?"]],
+          "jump": ["heading": 0, "n": 1], "text": "# Plan\nShip it",
+        ],
+      ])
+    expectNoDifference(
+      Port.json(Doc<SampleAction>("a")), ["k": "doc", "p": ["text": "a"]])
+    try Self.expectDocHandlersAnswer()
   }
 }
