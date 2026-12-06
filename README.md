@@ -11,7 +11,7 @@ Stencil's own SDKs are the reference for what a program's half does; the protoco
 
 ## Modules
 
-Three modules exist, and `TernSDK` is what a program's author imports.
+Three modules exist, and `TernSDK` is what a program's author imports: it re-exports the other two, so `import TernSDK` alone names the wire's types (`HelloQuery`, `Blob`) and the session's (`ProgramSession.Configuration`) that its calls take.
 
 | Module     | What it is                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
