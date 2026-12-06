@@ -5,6 +5,7 @@ okf_version: '0.2'
 # Work
 
 - [Start the package](plans/start-the-package.md): the repository's tooling, `TernWire`, and its tests.
+- [Give a test on the Windows runner its own time](plans/give-a-test-on-the-windows-runner-its-own-time.md): proposed; on CI's Windows runner every test starts at once and a test of microseconds reports 20 seconds or more.
 
 # Guides
 
