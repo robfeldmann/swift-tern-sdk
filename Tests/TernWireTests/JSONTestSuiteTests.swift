@@ -8,9 +8,10 @@ import Testing
 /// case must not, and an `i_` case may go either way; none may crash or hang the reader,
 /// and what is read writes back and reads again equal.
 ///
-/// The time limit applies to each case, and is a guard against a case that never ends, not
-/// a bound on speed: a busy machine that runs every case at once keeps each one for as
-/// long as the whole run takes. Five minutes is the limit of the size tests' suites.
+/// The time limit applies to each case and bounds no speed: a busy machine that runs
+/// every case at once keeps each one for as long as the whole run takes, so the limit is
+/// the five minutes of the size tests' suites. A case that runs past it records a
+/// time-limit issue; it does not end a case still waiting for a reader to start.
 @Suite(.timeLimit(.minutes(5)))
 struct JSONTestSuiteTests {
   /// What reading one case gave.
@@ -64,12 +65,14 @@ struct JSONTestSuiteTests {
   /// case takes microseconds, so this only bounds a hang and measures no speed: a runner
   /// that holds the thread back for seconds, as a busy one does with hundreds of threads
   /// started at once, must not fail a reader that reads. It is far under the suite's time
-  /// limit, so that a reader that hangs fails its own case first.
+  /// limit, so a reader that hangs fails its own case before that limit is reached.
   private static let hangLimit = Duration.seconds(20)
 
-  /// Reads `bytes` on a thread of its own. A reader that has run for `hangLimit` without
-  /// finishing fails the case instead of the run; one the machine has not yet started
-  /// has hung nothing, and the suite's time limit bounds the wait for it.
+  /// Reads `bytes` on a thread of its own and waits for it. A reader that has started
+  /// and has run for `hangLimit` without finishing fails the case instead of the run; a
+  /// reader the machine has not started yet has hung nothing, and the case waits for it
+  /// however long that takes. The wait polls because the limit counts from the moment the
+  /// reader begins, which is only known once it has.
   private static func read(_ bytes: [UInt8]) async -> Outcome {
     await withCheckedContinuation { continuation in
       let first = First(continuation)
