@@ -18,14 +18,8 @@ func askOnStandardInput() -> [String: JSONValue] {
   /// The values the user submitted in Tern, none when the user cancelled, or the plain
   /// path's values where Tern is not there.
   func pickedValues() async throws(SessionError) -> [String: JSONValue] {
-    switch try await ask(askPage(), stylesheet: stylesheet) {
-    case .cancelled:
-      return [:]
-    case .submitted(let event, _):
-      return event.values
-    case .unsupported:
-      return askOnStandardInput()
-    }
+    let answer = try await ask(askPage(), stylesheet: stylesheet)
+    return values(of: answer) ?? askOnStandardInput()
   }
 
   do {

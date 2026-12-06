@@ -70,3 +70,19 @@ func answerLine(_ values: [String: JSONValue]) -> String {
   }
   return "Picked \(size.label) (\(picked))."
 }
+
+#if os(macOS) || os(Linux) || os(Windows)
+  /// The values `answerLine` reads from an answer: a submit's values, none when the user
+  /// cancelled, and nil when there is no Tern to ask in, where the plain path asks
+  /// instead.
+  func values(of answer: Answer<Never>) -> [String: JSONValue]? {
+    switch answer {
+    case .cancelled:
+      return [:]
+    case .submitted(let event, _):
+      return event.values
+    case .unsupported:
+      return nil
+    }
+  }
+#endif

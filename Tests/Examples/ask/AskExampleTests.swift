@@ -15,11 +15,12 @@ func nodes(of node: Node) -> [Node] {
   [node] + node.children.flatMap { nodes(of: $0) }
 }
 
-/// The `ask` example's form and its answer line, with no Tern and no terminal.
+/// The `ask` example's form, and the values and line it takes from an answer, with no
+/// Tern and no terminal.
 @Suite struct AskExampleTests {
   /// What the form submits, and the line the example prints for it: the three sizes, and
   /// the values that name none.
-  static let submitted: [[String: JSONValue]] = [
+  static let submissions: [[String: JSONValue]] = [
     ["size": .string("s")],
     ["size": .string("m")],
     ["size": .string("l")],
@@ -28,7 +29,7 @@ func nodes(of node: Node) -> [Node] {
     ["size": .string("xl")],
   ]
 
-  /// The line for each of `submitted`, in the same order.
+  /// The line for each of `submissions`, in the same order.
   static let lines: [String] = [
     "Picked Small (s).",
     "Picked Medium (m).",
@@ -52,19 +53,36 @@ func nodes(of node: Node) -> [Node] {
       ])
   }
 
-  /// The example reads only the values a submit carries: its three radios send nothing
-  /// of their own, and each submitted value gives its line or `No size picked.`.
-  @Test(arguments: zip(Self.submitted, Self.lines))
-  func `the ask example reads only the submitted values`(
-    values: [String: JSONValue], line: String
-  ) throws {
-    let rendering = askPage().render()
-    let radios = nodes(of: try #require(rendering.regions.main))
-      .filter { $0.props["type"] == .string("radio") }
-    #expect(radios.count == 3)
-    for radio in radios {
-      #expect(!rendering.handlers.ids.contains(radio.id))
+  #if os(macOS) || os(Linux) || os(Windows)
+    /// The example reads only the values a submit carries: its three radios send nothing
+    /// of their own, and each submitted value gives its line or `No size picked.`.
+    @Test(arguments: zip(Self.submissions, Self.lines))
+    func `the ask example reads only the submitted values`(
+      formValues: [String: JSONValue], line: String
+    ) throws {
+      let rendering = askPage().render()
+      let radios = nodes(of: try #require(rendering.regions.main))
+        .filter { $0.props["type"] == .string("radio") }
+      #expect(radios.count == 3)
+      for radio in radios {
+        #expect(!rendering.handlers.ids.contains(radio.id))
+      }
+      let submit = ActionEvent(
+        surface: "s1", id: "main.ask.go", act: "submit", values: formValues)
+      let answered = try #require(values(of: .submitted(submit, action: nil)))
+      #expect(answerLine(answered) == line)
     }
-    expectNoDifference(answerLine(values), line)
-  }
+
+    /// A cancelled form has no values, so the example prints `No size picked.`.
+    @Test func `the ask example prints no size when the form is cancelled`() throws {
+      let cancelled = try #require(values(of: .cancelled))
+      #expect(cancelled.isEmpty)
+      #expect(answerLine(cancelled) == "No size picked.")
+    }
+
+    /// Without Tern there are no values, and the example asks on standard input instead.
+    @Test func `the ask example asks on standard input when there is no Tern`() {
+      #expect(values(of: .unsupported) == nil)
+    }
+  #endif
 }
