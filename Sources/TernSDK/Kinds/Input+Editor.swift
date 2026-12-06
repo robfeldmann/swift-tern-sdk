@@ -118,8 +118,8 @@ public struct Editor<Action>: Element {
     setting("typeahead", typeahead)
   }
 
-  /// This editor's look (`variant`): ``EditorVariant/field`` or ``EditorVariant/well``; the
-  /// field with a button or addon, else the well.
+  /// This editor's look (`variant`): ``EditorVariant/field`` or ``EditorVariant/well``;
+  /// the field with a button or addon, else the well.
   public func variant(_ variant: EditorVariant) -> Self {
     setting("variant", variant)
   }
@@ -130,7 +130,7 @@ public struct Editor<Action>: Element {
   }
 
   /// This editor sending `action` when the user clicks into it unfocused (the `focus`
-  /// event).
+  /// event). The later of two handlers for one event wins.
   public func onFocus(_ action: Action) -> Self {
     answering(.focus) { event in
       guard case .focus = event else {
@@ -143,6 +143,7 @@ public struct Editor<Action>: Element {
   /// This editor sending what `action` makes of an edit the terminal applied to its
   /// selection (the `edit` event: the replaced range, the new text, the caret and the
   /// text length the edit was computed against).
+  /// The later of two handlers for one event wins.
   public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
     answering(.edit) { event in
       guard case .edit(let edit) = event else {
@@ -153,6 +154,7 @@ public struct Editor<Action>: Element {
   }
 
   /// This editor sending `action` when the user asks to undo (the `undo` event).
+  /// The later of two handlers for one event wins.
   public func onUndo(_ action: Action) -> Self {
     answering(.undo) { event in
       guard case .undo = event else {
@@ -163,7 +165,7 @@ public struct Editor<Action>: Element {
   }
 
   /// This editor sending what `action` makes of the text its owner sent it atomically
-  /// (the `send` event's `text`).
+  /// (the `send` event's `text`). The later of two handlers for one event wins.
   public func onSend(_ action: @escaping (String) -> Action) -> Self {
     answering(.send) { event in
       guard case .send(let send) = event else {
@@ -174,10 +176,10 @@ public struct Editor<Action>: Element {
   }
 }
 
-/// A one-line text field the program owns (`input`): a search box, a command line, a
-/// URL, a secret. It takes the same text, caret, decoration and editing-event modifiers as ``Editor``, and addons: an icon,
-/// a key hint, a clear button, a prefix, a suffix, a unit, a stepper, an eye and buttons.
-/// Not the `el` page's HTML `input` tag.
+/// A one-line text field the program owns (`input`): a search box, a command line, a URL,
+/// a secret. It takes the same text, caret, decoration and editing-event modifiers as
+/// ``Editor``, and addons: an icon, a key hint, a clear button, a prefix, a suffix, a
+/// unit, a stepper, an eye and buttons. Not the `el` page's HTML `input` tag.
 public struct Input<Action>: Element {
   /// This input, as a node of any kind.
   public var anyElement: AnyElement<Action>
@@ -259,18 +261,19 @@ public struct Input<Action>: Element {
   }
 
   /// This input sending `action` when its × is clicked (`action` `clear`).
+  /// The later of two handlers for one event wins.
   public func onClear(_ action: Action) -> Self {
     onAction("clear", action: action)
   }
 
-  /// This input sending `action` when the upper half of its stepper is clicked
-  /// (`action` `inc`).
+  /// This input sending `action` when the upper half of its stepper is clicked (`action`
+  /// `inc`). The later of two handlers for one event wins.
   public func onIncrement(_ action: Action) -> Self {
     onAction("inc", action: action)
   }
 
-  /// This input sending `action` when the lower half of its stepper is clicked
-  /// (`action` `dec`).
+  /// This input sending `action` when the lower half of its stepper is clicked (`action`
+  /// `dec`). The later of two handlers for one event wins.
   public func onDecrement(_ action: Action) -> Self {
     onAction("dec", action: action)
   }
@@ -339,8 +342,8 @@ public struct Input<Action>: Element {
     setting("typeahead", typeahead)
   }
 
-  /// This input's look (`variant`): ``EditorVariant/field`` or ``EditorVariant/well``; the
-  /// field with a button or addon, else the well.
+  /// This input's look (`variant`): ``EditorVariant/field`` or ``EditorVariant/well``;
+  /// the field with a button or addon, else the well.
   public func variant(_ variant: EditorVariant) -> Self {
     setting("variant", variant)
   }
@@ -351,7 +354,7 @@ public struct Input<Action>: Element {
   }
 
   /// This input sending `action` when the user clicks into it unfocused (the `focus`
-  /// event).
+  /// event). The later of two handlers for one event wins.
   public func onFocus(_ action: Action) -> Self {
     answering(.focus) { event in
       guard case .focus = event else {
@@ -364,6 +367,7 @@ public struct Input<Action>: Element {
   /// This input sending what `action` makes of an edit the terminal applied to its
   /// selection (the `edit` event: the replaced range, the new text, the caret and the
   /// text length the edit was computed against).
+  /// The later of two handlers for one event wins.
   public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
     answering(.edit) { event in
       guard case .edit(let edit) = event else {
@@ -374,6 +378,7 @@ public struct Input<Action>: Element {
   }
 
   /// This input sending `action` when the user asks to undo (the `undo` event).
+  /// The later of two handlers for one event wins.
   public func onUndo(_ action: Action) -> Self {
     answering(.undo) { event in
       guard case .undo = event else {
@@ -383,8 +388,8 @@ public struct Input<Action>: Element {
     }
   }
 
-  /// This input sending what `action` makes of the text its owner sent it atomically
-  /// (the `send` event's `text`).
+  /// This input sending what `action` makes of the text its owner sent it atomically (the
+  /// `send` event's `text`). The later of two handlers for one event wins.
   public func onSend(_ action: @escaping (String) -> Action) -> Self {
     answering(.send) { event in
       guard case .send(let send) = event else {

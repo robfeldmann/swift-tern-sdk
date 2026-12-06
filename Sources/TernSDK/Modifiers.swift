@@ -71,8 +71,9 @@ extension Element {
     setting("title", text)
   }
 
-  /// This node with `card` as a richer tooltip: a floating card drawn from a node tree with
-  /// no ids and no handlers, opened while the pointer rests on the node (`hovercard`).
+  /// This node with `card` as a richer tooltip: a floating card drawn from a node tree
+  /// with no ids and no handlers, opened while the pointer rests on the node
+  /// (`hovercard`).
   public func hovercard(_ card: some Element<Never>) -> Self {
     setting("hovercard", card.anyElement.tree)
   }
@@ -166,28 +167,27 @@ extension Element {
 
 extension Element {
   /// This node sending `action` when clicked: its `actions.click`, which is `click` when
-  /// the node names no act of its own. Of two handlers on one node for the same event,
-  /// the later wins, so this replaces a kind's own `action:` given before it. A click
-  /// whose act the terminal runs itself (`gestures(click: .open)`) sends no event, and
-  /// this handler never fires.
+  /// the node names no act of its own. The later of two handlers for one event wins. This
+  /// replaces a kind's own `action:` given before it. A click whose act the terminal runs
+  /// itself (`gestures(click: .open)`) sends no event, and this handler never fires.
   public func onClick(_ action: Action) -> Self {
     modified { $0.handle(.click, .send(action)) }
   }
 
   /// This node sending `action` when double-clicked: its `actions.dblclick`, which is
-  /// `dblclick` when the node names no act of its own. Of two handlers on one node for
-  /// the same event, the later wins; a double click whose act the terminal runs itself
-  /// sends no event.
+  /// `dblclick` when the node names no act of its own.
+  /// The later of two handlers for one event wins. A double click whose act the terminal
+  /// runs itself sends no event.
   public func onDoubleClick(_ action: Action) -> Self {
     modified { $0.handle(.doubleClick, .send(action)) }
   }
 
   /// This node sending `action` when the row of its right-click menu that runs `act` is
   /// chosen; the row, labeled `label` or else with the act, is added to `actions.menu`
-  /// unless a row runs it already. Of two handlers on one node for the same act, the
-  /// later wins, with its row if the node lists none of its own. Acts are compared scalar
-  /// for scalar, so two spelled alike by canonical equivalence are two acts, each with
-  /// its row and its handler.
+  /// unless a row runs it already. The later of two handlers for one event wins. Its row
+  /// goes with it if the node lists none of its own. Acts are compared scalar for scalar,
+  /// so two spelled alike by canonical equivalence are two acts, each with its row and
+  /// its handler.
   public func onMenu(_ act: Act, label: String? = nil, action: Action) -> Self {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
@@ -197,9 +197,10 @@ extension Element {
   /// This node sending `action` when the row of its hold menu that runs `act` is chosen,
   /// the menu a long press on a touch screen offers (`actions.hold`); the row, labeled
   /// `label` or else with the act, is added to `actions.hold` unless a row runs it
-  /// already, and `actions.menu` is left as it is. Of two handlers on one node for the
-  /// same act, the later wins, with its row if the node lists none of its own, whether
-  /// the other is given by `onMenu`, `onAction` or this.
+  /// already, and `actions.menu` is left as it is.
+  /// The later of two handlers for one event wins. That holds whether the other is given
+  /// by `onMenu`, `onAction` or this, and its row goes with it if the node lists none of
+  /// its own.
   public func onHold(_ act: Act, label: String? = nil, action: Action) -> Self {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
@@ -208,21 +209,21 @@ extension Element {
 
   /// This node sending `action` when the terminal sends an `action` event of `act` on it,
   /// from whatever runs it: a pointer action, a menu or hold row, a control. An act
-  /// written `name=value` answers that value alone, and wins over `name`. Of two
-  /// handlers on one node for the same act, the later wins, whether given by `onClick`,
-  /// `onMenu`, `onHold` or this.
+  /// written `name=value` answers that value alone, and wins over `name`.
+  /// The later of two handlers for one event wins. That holds whether the other is given
+  /// by `onClick`, `onMenu`, `onHold` or this.
   ///
   /// The acts the terminal runs itself send no `action` event, so a handler of one never
-  /// fires: `copy`, `open` and `zoom` send nothing, and `toggle`, `select` and
-  /// `activate` send events of their own names (`protocol/input.md`).
+  /// fires: `copy`, `open` and `zoom` send nothing, and `toggle`, `select` and `activate`
+  /// send events of their own names (`protocol/input.md`).
   public func onAction(_ act: Act, action: Action) -> Self {
     modified { $0.handle(.act(act), .send(action)) }
   }
 
   /// This node sending what `action` makes of the `action` event of `act` the terminal
   /// sends on it: its value, its checked state, the form's values. It answers as the
-  /// `onAction` that sends one action does: the later of two handlers for one act wins,
-  /// and an act the terminal runs itself sends no `action` event.
+  /// `onAction` that sends one action does. The later of two handlers for one event wins.
+  /// An act the terminal runs itself sends no `action` event.
   public func onAction(_ act: Act, action: @escaping (ActionEvent) -> Action) -> Self {
     answering(act: act, action)
   }

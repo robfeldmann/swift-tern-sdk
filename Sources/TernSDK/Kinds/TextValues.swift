@@ -123,15 +123,16 @@ public struct CodeMark: Hashable, PropValue, Sendable {
     return .object(fields)
   }
 
-  /// The line `line`, counted in the gutter's numbering (from `start`, or `nums`), given a
-  /// bar and number in `tone` (`accent` when nil and neither `heat` nor `wash` is given; any tone but `accent` also tints the
-  /// row, and `accent` marks stay muted whatever the theme's accent, as search matches).
-  /// `heat` is a score from 0 to 1 that washes the row on a ramp from untinted to a strong
-  /// amber-to-red in ten steps. `wash` is a list of such scores, each clamped to 0 to 1,
-  /// that washes the row as a gradient from left to right in place of the tone's tint (one
-  /// value washes it flat; none, the default, sends no wash); it replaces `heat`'s flat wash.
-  /// A mark with `heat` or `wash` and no `tone` draws no bar. `ranges` are byte offsets
-  /// into the line's UTF-8, each from its first byte up to, not including, its last.
+  /// The line `line`, counted in the gutter's numbering (from `start`, or `nums`), given
+  /// a bar and number in `tone` (`accent` when nil and neither `heat` nor `wash` is
+  /// given; any tone but `accent` also tints the row, and `accent` marks stay muted
+  /// whatever the theme's accent, as search matches). `heat` is a score from 0 to 1 that
+  /// washes the row on a ramp from untinted to a strong amber-to-red in ten steps. `wash`
+  /// is a list of such scores, each clamped to 0 to 1, that washes the row as a gradient
+  /// from left to right in place of the tone's tint (one value washes it flat; none, the
+  /// default, sends no wash); it replaces `heat`'s flat wash. A mark with `heat` or
+  /// `wash` and no `tone` draws no bar. `ranges` are byte offsets into the line's UTF-8,
+  /// each from its first byte up to, not including, its last.
   public init(
     line: Int, tone: Tone? = nil, heat: Double? = nil, wash: [Double] = [],
     ranges: [Range<Int>] = []
@@ -210,8 +211,8 @@ public struct CodeFold: Hashable, PropValue, Sendable {
     self.hovercard = hovercard
   }
 
-  /// This fold open or folded as it starts (`open`). `true` only opens a fold that was not
-  /// drawn before; the open state is then Tern's.
+  /// This fold open or folded as it starts (`open`). `true` only opens a fold that was
+  /// not drawn before; the open state is then Tern's.
   public func open(_ open: Bool = true) -> Self {
     var copy = self
     copy.opening = open

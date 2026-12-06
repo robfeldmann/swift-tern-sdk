@@ -4,12 +4,13 @@ import TernWire
 /// its children, then its children, of any kinds.
 ///
 /// A tag is written as a lowercase function named as the tag, `p { "Saved" }`,
-/// `label { input(type: .checkbox, name: "notify"); span { "Notify me" } }`; a tag with no
-/// function is written `El("video") { … }`, which the terminal draws as a `div` and
+/// `label { input(type: .checkbox, name: "notify"); span { "Notify me" } }`; a tag with
+/// no function is written `El("video") { … }`, which the terminal draws as a `div` and
 /// reports as an unknown tag. The strings an element's content starts with are its
-/// `text`, and a string after a child is a `span` of its own, so `p { "Runs: "; b { "b" } }`
-/// is a `p` whose text is `Runs: ` with a `b` after it. An element takes no spans: a
-/// styled run is a ``Text`` among its children (`p { Text(TextSpan("prod", .strong)) }`).
+/// `text`, and a string after a child is a `span` of its own, so
+/// `p { "Runs: "; b { "b" } }` is a `p` whose text is `Runs: ` with a `b` after it. An
+/// element takes no spans: a styled run is a ``Text`` among its children
+/// (`p { Text(TextSpan("prod", .strong)) }`).
 public struct El<Action>: Element {
   /// This element, as a node of any kind.
   public var anyElement: AnyElement<Action>
@@ -49,8 +50,8 @@ public struct El<Action>: Element {
   /// the `values` of the `action` event of its `actions.click`, which is `click` when the
   /// element names no act of its own (`gestures(click:)`). Inside an `el` `form`, the
   /// values are the form's controls as drawn when clicked; outside every form they are
-  /// empty. Of two handlers on one node for the same event the later wins, so this
-  /// replaces an ``Element/onClick(_:)`` given before it.
+  /// empty. The later of two handlers for one event wins. This replaces an
+  /// ``Element/onClick(_:)`` given before it.
   public func onSubmit(_ action: @escaping (FormValues) -> Action) -> Self {
     answering(.click) { payload in
       action(FormValues(payload.values))
@@ -58,8 +59,8 @@ public struct El<Action>: Element {
   }
 }
 
-/// A checkbox or a radio (`el` of tag `input`): a control that flips when clicked, or when
-/// its `label` is, and sends `change`. It takes no focus and no keys, and holds no
+/// A checkbox or a radio (`el` of tag `input`): a control that flips when clicked, or
+/// when its `label` is, and sends `change`. It takes no focus and no keys, and holds no
 /// children and no text: put its label beside it inside a `label`.
 public struct ElInput<Action>: Element {
   /// This control, as a node of any kind.
@@ -88,7 +89,7 @@ public struct ElInput<Action>: Element {
   }
 
   /// This control sending what `action` makes of its new checked state when the user
-  /// flips it (`change`). Of two `change` handlers on one node the later wins.
+  /// flips it (`change`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Bool) -> Action) -> Self {
     onChange { checked, _ in action(checked) }
   }
@@ -96,7 +97,7 @@ public struct ElInput<Action>: Element {
   /// This control sending what `action` makes of its new checked state and its form's
   /// values after the flip when the user flips it (`change`); outside every `el` `form`
   /// the values are empty. A radio checked by the flip has unchecked its group first, so
-  /// the values hold the new pick. Of two `change` handlers on one node the later wins.
+  /// the values hold the new pick. The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Bool, FormValues) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, let checked = change.checked else {
@@ -347,8 +348,8 @@ public enum ElBuilder<Action> {
 
   /// A string: the element's `text` before its first child, a `span` after one.
   ///
-  /// Generic rather than `String`, as ``ElementBuilder``'s is, so that a misspelled action
-  /// in a handler is reported on its own line.
+  /// Generic rather than `String`, as ``ElementBuilder``'s is, so that a misspelled
+  /// action in a handler is reported on its own line.
   public static func buildExpression(_ text: some StringProtocol) -> ElContent<Action> {
     ElContent(parts: [.text(String(text))])
   }

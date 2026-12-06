@@ -20,7 +20,7 @@ public struct Tabs<Action>: Element {
   }
 
   /// These tabs sending what `action` makes of the id of the tab the user picks (the
-  /// `select` event's `item`).
+  /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -50,8 +50,9 @@ public struct Breadcrumb<Action>: Element {
     setting("variant", variant)
   }
 
-  /// This trail showing at most `crumbs` crumbs, the first and the last `crumbs - 1`, with
-  /// the ones between folded into a menu (`max`). Without it, or at `0`, it never folds.
+  /// This trail showing at most `crumbs` crumbs, the first and the last `crumbs - 1`,
+  /// with the ones between folded into a menu (`max`). Without it, or at `0`, it never
+  /// folds.
   public func max(_ crumbs: Int?) -> Self {
     setting("max", crumbs)
   }
@@ -69,6 +70,7 @@ public struct Breadcrumb<Action>: Element {
 
   /// This trail sending what `action` makes of the id of the crumb the user picks, in a
   /// shown crumb or in the fold's menu (the `select` event's `item`).
+  /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (BreadcrumbID) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event,
@@ -89,7 +91,8 @@ public struct Pager<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// A pager at the 1-based `page`, of `pages` pages, else `total` items in pages of
-  /// `size`, called `label` (`"rows"`) after the counts. A page clamps into the page count.
+  /// `size`, called `label` (`"rows"`) after the counts. A page clamps into the page
+  /// count.
   public init(
     page: Int? = nil, pages: Int? = nil, total: Int? = nil, size: Int? = nil,
     label: String? = nil
@@ -116,6 +119,7 @@ public struct Pager<Action>: Element {
 
   /// This pager sending what `action` makes of the page the user pages to (the `change`
   /// event's `value`, 1-based and in range).
+  /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Int) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event else {
@@ -157,7 +161,7 @@ public struct Nav<Action>: Element {
   }
 
   /// This nav sending what `action` makes of the id of the item or sub-item the user
-  /// picks (the `select` event's `item`).
+  /// picks (the `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -208,7 +212,7 @@ public struct List<Action>: Element {
   }
 
   /// This list sending what `action` makes of the id of the item the user clicks (the
-  /// `select` event's `item`).
+  /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -220,7 +224,7 @@ public struct List<Action>: Element {
   }
 
   /// This list sending what `action` makes of the id of the item the user double-clicks
-  /// (the `activate` event's `item`).
+  /// (the `activate` event's `item`). The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
     answering(.activate) { event in
       guard case .activate(let selection) = event,
@@ -286,6 +290,7 @@ public struct Item<Action>: Element {
   /// `id` is then this item's own). Inside a list the event carries the list's id, so the
   /// list's ``List/onSelect(_:)`` answers it and this handler is never reached; an item
   /// with its own `onClick` sends that in `select`'s place.
+  /// The later of two handlers for one event wins.
   public func onSelect(_ action: Action) -> Self {
     modified { $0.handle(.event(.select), .send(action)) }
   }
@@ -294,6 +299,7 @@ public struct Item<Action>: Element {
   /// (`activate`). Inside a list the event carries the list's id, so the list's
   /// ``List/onActivate(_:)`` answers it and this handler is never reached; an item with
   /// its own `onDoubleClick` sends that in `activate`'s place.
+  /// The later of two handlers for one event wins.
   public func onActivate(_ action: Action) -> Self {
     modified { $0.handle(.event(.activate), .send(action)) }
   }
@@ -362,7 +368,7 @@ public struct Menu<Action>: Element {
   }
 
   /// This menu sending what `action` makes of whether its popover is now open (the
-  /// `toggle` event's `open`).
+  /// `toggle` event's `open`). The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     answering(.toggle) { event in
       guard case .toggle(let toggle) = event, let open = toggle.open else {
@@ -408,8 +414,9 @@ public struct Menubar<Action>: Element {
     setting("active", active)
   }
 
-  /// This menubar sending what `action` makes of the id of the menu that opened or
-  /// closed and whether it is now open (the `toggle` event's `item` and `open`).
+  /// This menubar sending what `action` makes of the id of the menu that opened or closed
+  /// and whether it is now open (the `toggle` event's `item` and `open`).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (_ menu: String, _ open: Bool) -> Action)
     -> Self
   {

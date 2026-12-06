@@ -47,8 +47,8 @@ enum TextOrNumber: Hashable, Sendable {
   }
 }
 
-/// A crumb's id (`id` of an `items` entry of a `breadcrumb`): a string, or a number, which
-/// the `select` event sends back as it was written.
+/// A crumb's id (`id` of an `items` entry of a `breadcrumb`): a string, or a number,
+/// which the `select` event sends back as it was written.
 public enum BreadcrumbID: ExpressibleByIntegerLiteral, ExpressibleByStringLiteral,
   Hashable, PropValue, Sendable
 {
@@ -302,8 +302,8 @@ public struct MenuVariant: NamedValue, PropValue {
   }
 }
 
-/// The edge of its trigger a `menu`'s popover lines up with (`align`). Any other name reads
-/// as ``start``.
+/// The edge of its trigger a `menu`'s popover lines up with (`align`). Any other name
+/// reads as ``start``.
 public struct MenuAlign: NamedValue, PropValue {
   /// The trigger's left edge, the default.
   public static let start = Self(rawValue: "start")
@@ -549,8 +549,8 @@ public struct PickerMark: Hashable, PropValue, Sendable {
 public enum PickerFact: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
   ExpressibleByStringLiteral, Hashable, PropValue, Sendable
 {
-  /// A number: compact (`272k`), a meter from 0 to 1 in a ``PickerFormat/bar`` column, the
-  /// milliseconds so far in an ``PickerFormat/elapsed`` one.
+  /// A number: compact (`272k`), a meter from 0 to 1 in a ``PickerFormat/bar`` column,
+  /// the milliseconds so far in an ``PickerFormat/elapsed`` one.
   case number(Double)
   /// Text.
   case text(Spans)
@@ -702,8 +702,8 @@ public struct PickerItem: Hashable, PropValue, Sendable {
     self.label = label.spans
   }
 
-  /// This row with `detail` after its label, on its own line in the ``PickerLayout/cards``
-  /// layout (`detail`).
+  /// This row with `detail` after its label, on its own line in the
+  /// ``PickerLayout/cards`` layout (`detail`).
   public func detail(_ detail: some SpansConvertible) -> Self {
     var copy = self
     copy.detail = detail.spans
@@ -933,7 +933,8 @@ public struct PickerAction: Hashable, PropValue, Sendable {
     return copy
   }
 
-  /// This action naming `keys` in its tooltip (`keys`, a list, even of one key): `["esc"]`.
+  /// This action naming `keys` in its tooltip (`keys`, a list, even of one key):
+  /// `["esc"]`.
   public func keyboardShortcut(_ keys: [String]) -> Self {
     var copy = self
     copy.keys = .several(keys)
@@ -1073,8 +1074,8 @@ public struct PickerScope: Hashable, PropValue, Sendable {
   }
 }
 
-/// A tab over a `picker`'s rows (`tabs`). Clicking it sends an `action` event with the act
-/// `tab` and the tab's id as its `value`.
+/// A tab over a `picker`'s rows (`tabs`). Clicking it sends an `action` event with the
+/// act `tab` and the tab's id as its `value`.
 public struct PickerTab: Hashable, PropValue, Sendable {
   /// The tab's id.
   let id: String
@@ -1095,8 +1096,8 @@ public struct PickerTab: Hashable, PropValue, Sendable {
   }
 }
 
-/// A switch chip of a `picker`'s strip (`items` of a ``PickerStrip``). Clicking it sends an
-/// `action` event with the act `strip` and the chip's id as its `value`.
+/// A switch chip of a `picker`'s strip (`items` of a ``PickerStrip``). Clicking it sends
+/// an `action` event with the act `strip` and the chip's id as its `value`.
 public struct PickerStripItem: Hashable, PropValue, Sendable {
   /// The chip's id.
   let id: String
@@ -1156,8 +1157,8 @@ public struct PickerStrip: Hashable, PropValue, Sendable {
   }
 }
 
-/// A confirm strip over a `picker`'s selected row (`confirm`): a question, a danger button
-/// and `Keep`.
+/// A confirm strip over a `picker`'s selected row (`confirm`): a question, a danger
+/// button and `Keep`.
 public struct PickerConfirm: Hashable, PropValue, Sendable {
   /// The question.
   let text: String

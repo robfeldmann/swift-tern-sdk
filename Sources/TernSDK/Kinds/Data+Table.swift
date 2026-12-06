@@ -80,7 +80,7 @@ public struct Table<Action>: Element {
   /// This table sending what `action` makes of the id of the row the user clicks (the
   /// `select` event's `item`). The event's node is the table, so the handler is the
   /// table's. A table picked with `multi` that is also selectable sends it after
-  /// `change`.
+  /// `change`. The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event,
@@ -94,7 +94,7 @@ public struct Table<Action>: Element {
 
   /// This table sending what `action` makes of the id of the row the user double-clicks
   /// (the `activate` event's `item`). The event's node is the table, so the handler is
-  /// the table's.
+  /// the table's. The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
     answering(.activate) { event in
       guard case .activate(let activation) = event,
@@ -106,8 +106,9 @@ public struct Table<Action>: Element {
     }
   }
 
-  /// This table sending what `action` makes of the ids of the picked rows when the
-  /// picks change (the `change` event's `value`, a list, or an empty object after Clear).
+  /// This table sending what `action` makes of the ids of the picked rows when the picks
+  /// change (the `change` event's `value`, a list, or an empty object after Clear).
+  /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping ([String]) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event else {
@@ -134,9 +135,9 @@ public struct Table<Action>: Element {
 
   /// This table sending what `action` makes of the sort a click on the header of a
   /// `sortable` column asks for (the `sort` action's `value`, `{col, dir}`). The program
-  /// sorts the rows and sends the sort back with ``sort(_:)``. Of two handlers for the
-  /// same act, the later wins. A `sort` without a string `col` is declined, and any `dir` but
-  /// `desc` reads as ascending.
+  /// sorts the rows and sends the sort back with ``sort(_:)``. A `sort` without a string
+  /// `col` is declined, and any `dir` but `desc` reads as ascending.
+  /// The later of two handlers for one event wins.
   public func onSort(_ action: @escaping (TableSort) -> Action) -> Self {
     answering(act: "sort") { payload in
       guard case .object(let fields) = payload.value,

@@ -384,7 +384,8 @@ struct ListsPageTests {
             MenuItem("new", label: "New host…").keyboardShortcut(["N"]),
           ]),
         MenubarMenu(
-          "Logs", id: "logs", items: [MenuItem("tail", label: "Tail logs", icon: "list")]),
+          "Logs", id: "logs",
+          items: [MenuItem("tail", label: "Tail logs", icon: "list")]),
         MenubarMenu(
           "Settings", id: "settings",
           items: [MenuItem("prefs", label: "Preferences").keyboardShortcut("cmd", ",")]),

@@ -1,6 +1,6 @@
-/// Collects a node's children, of any kinds, whose handlers send `Action`: nodes, `if` and
-/// `else`, `if let`, `switch` and `for`. A string is a `text` child, as the reference's
-/// builders make one of a string among a container's children.
+/// Collects a node's children, of any kinds, whose handlers send `Action`: nodes, `if`
+/// and `else`, `if let`, `switch` and `for`. A string is a `text` child, as the
+/// reference's builders make one of a string among a container's children.
 @resultBuilder
 public enum ElementBuilder<Action> {
   /// One child, of any kind.
@@ -12,10 +12,11 @@ public enum ElementBuilder<Action> {
 
   /// A `text` child holding `text`.
   ///
-  /// Generic rather than `String` on purpose: with a concrete `String` overload, a misspelled
-  /// action in a container's handler modifier is reported on a correct node higher in the page
-  /// as "cannot convert … to expected argument type 'String'"; with this one it is reported on
-  /// its own line as "type 'Action' has no member …", on Swift 6.3 and 6.4.
+  /// Generic rather than `String` on purpose: with a concrete `String` overload, a
+  /// misspelled action in a container's handler modifier is reported on a correct node
+  /// higher in the page as "cannot convert … to expected argument type 'String'"; with
+  /// this one it is reported on its own line as "type 'Action' has no member …", on Swift
+  /// 6.3 and 6.4.
   public static func buildExpression(_ text: some StringProtocol) -> [AnyElement<Action>]
   {
     [Text(String(text)).anyElement]

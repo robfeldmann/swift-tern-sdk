@@ -221,8 +221,8 @@ public struct Media<Action>: Element {
   /// The file at `path` (`path`): absolute, or relative to the pane's working directory.
   /// With `rev` (`rev`: a commit-ish, or `:0` for the index) it shows the version git
   /// stores instead of the file on disk. `compare` sets the prop `link`, an id of the
-  /// program's own (not the `link` modifier's address): media of one surface with the same
-  /// one pan and zoom together, as a before and after pair does.
+  /// program's own (not the `link` modifier's address): media of one surface with the
+  /// same one pan and zoom together, as a before and after pair does.
   public init(_ path: String, rev: String? = nil, compare: String? = nil) {
     anyElement = AnyElement(kind: "media")
     anyElement.set("path", path)
@@ -311,15 +311,15 @@ public struct Attachment<Action>: Element {
     setting("actions", actions)
   }
 
-  /// This attachment sending `action` when its × is clicked: the `remove` act. Of two
-  /// handlers for the same act, the later wins.
+  /// This attachment sending `action` when its × is clicked: the `remove` act.
+  /// The later of two handlers for one event wins.
   public func onRemove(_ action: Action) -> Self {
     onAction("remove", action: action)
   }
 
   /// This attachment sending `action` when the retry an error adds, or one listed in its
-  /// `actions`, is clicked: the `retry` act. Of two handlers for the same act, the later
-  /// wins.
+  /// `actions`, is clicked: the `retry` act.
+  /// The later of two handlers for one event wins.
   public func onRetry(_ action: Action) -> Self {
     onAction("retry", action: action)
   }
@@ -358,8 +358,8 @@ public struct Carousel<Action>: Element {
     setting("h", height)
   }
 
-  /// This carousel sending what `action` makes of the index of the slide the user
-  /// moves to (the `change` event's `value`).
+  /// This carousel sending what `action` makes of the index of the slide the user moves
+  /// to (the `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Int) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event else {
@@ -389,6 +389,7 @@ public struct Tree<Action>: Element {
   /// This tree sending what `action` makes of the id of the item whose chevron the user
   /// clicks and whether it is now folded (the `toggle` event's `key` and `collapsed`).
   /// The event's `id` is the tree: the handler is the tree's, not an item's.
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (String, Bool) -> Action) -> Self {
     answering(.toggle) { event in
       guard case .toggle(let toggle) = event, let key = toggle.key,

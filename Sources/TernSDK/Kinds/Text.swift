@@ -2,8 +2,9 @@ import TernWire
 
 /// Text in one or more styles (`text`): a plain string, or spans.
 ///
-/// `Text("Saved")` and `Text(file.name)` are plain text; `Text(TextSpan("2 min", .muted), " ago")`
-/// and `Text(["Deploy ", TextSpan("prod", .strong)])` are spans.
+/// `Text("Saved")` and `Text(file.name)` are plain text;
+/// `Text(TextSpan("2 min", .muted), " ago")` and
+/// `Text(["Deploy ", TextSpan("prod", .strong)])` are spans.
 public struct Text<Action>: Element {
   /// This text, as a node of any kind.
   public var anyElement: AnyElement<Action>
@@ -77,14 +78,15 @@ public struct Md<Action>: Element {
   }
 
   /// This Markdown with its source still arriving, or not (`stream`): the last block is
-  /// provisional, drawn at 86% opacity with a pulsing caret, and a mermaid fence left open
-  /// shows as code until it closes.
+  /// provisional, drawn at 86% opacity with a pulsing caret, and a mermaid fence left
+  /// open shows as code until it closes.
   public func stream(_ streaming: Bool = true) -> Self {
     setting("stream", streaming)
   }
 
   /// This Markdown with `marks` drawn in place of their literal text wherever it occurs
-  /// in prose (`marks`), always sent as a list. At each point the earliest match wins, the longest on a tie.
+  /// in prose (`marks`), always sent as a list. At each point the earliest match wins,
+  /// the longest on a tie.
   public func marks(_ marks: some SpansConvertible) -> Self {
     let spans = marks.spans
     let list = spans.plain.map { Spans([TextSpan($0)]) } ?? spans

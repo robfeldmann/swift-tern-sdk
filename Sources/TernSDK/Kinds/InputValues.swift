@@ -93,8 +93,8 @@ public enum SliderTicks: Hashable, PropValue, Sendable {
 }
 
 /// An option of a `select` (`options`): a value, and what the menu and the trigger show
-/// for it. An option that is only a value goes out as the bare string, whose label is that
-/// string, so a string literal is an option.
+/// for it. An option that is only a value goes out as the bare string, whose label is
+/// that string, so a string literal is an option.
 public struct SelectOption: ExpressibleByStringLiteral, Hashable, PropValue, Sendable {
   /// What `value`, `active` and the `change` event carry.
   let value: String
@@ -456,7 +456,8 @@ public struct CalendarMark: ExpressibleByStringLiteral, Hashable, PropValue, Sen
 }
 
 /// A preset of a `calendar`'s `week` variant (`presets`, one entry): a range the user can
-/// pick from the column beside the strip. Choosing one sends a `select` event with its id.
+/// pick from the column beside the strip. Choosing one sends a `select` event with its
+/// id.
 public struct CalendarPreset: Hashable, PropValue, Sendable {
   /// The preset's id.
   let id: String

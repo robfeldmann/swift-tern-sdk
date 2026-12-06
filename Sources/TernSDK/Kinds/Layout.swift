@@ -133,7 +133,8 @@ public struct Card<Action>: Element {
   }
 
   /// This card sending what `action` makes of whether the user folded it (`true`) or
-  /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
+  /// unfolded it (the `toggle` event's `collapsed`).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     answeringCollapsed(action)
   }

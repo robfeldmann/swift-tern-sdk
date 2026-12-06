@@ -159,7 +159,7 @@ public struct Switch<Action>: Element {
   }
 
   /// This switch sending what `action` makes of its new state when the user flips it (the
-  /// `change` event's `value`).
+  /// `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Bool) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, case .bool(let isOn)? = change.value else {
@@ -243,8 +243,8 @@ public struct Slider<Action>: Element {
     setting("disabled", reason)
   }
 
-  /// This slider sending what `action` makes of its new value when the user moves its
-  /// one thumb (the `change` event's `value`).
+  /// This slider sending what `action` makes of its new value when the user moves its one
+  /// thumb (the `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Double) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, let value = change.value?.asDouble else {
@@ -256,6 +256,7 @@ public struct Slider<Action>: Element {
 
   /// This range slider sending what `action` makes of its new values, low to high, when
   /// the user moves a thumb (the `change` event's `value`, a pair).
+  /// The later of two handlers for one event wins.
   public func onRangeChange(_ action: @escaping (ClosedRange<Double>) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, case .array(let pair)? = change.value,
@@ -359,6 +360,7 @@ public struct Select<Action>: Element {
 
   /// This select sending what `action` makes of the value of the option the user picks
   /// (the `change` event's `value`), only when it differs from the value shown.
+  /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, case .string(let value)? = change.value
@@ -371,6 +373,7 @@ public struct Select<Action>: Element {
 
   /// This select sending what `action` makes of whether the menu is now open when the
   /// pointer opens or closes it (the `toggle` event's `open`).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     answering(.toggle) { event in
       guard case .toggle(let toggle) = event, let isOpen = toggle.open else {
@@ -445,7 +448,7 @@ public struct Otp<Action>: Element {
 
   /// This code sending what `action` makes of the cell the caret went to when the user
   /// clicks a cell (the `action` event `focus`'s `value`): the clicked one, or the first
-  /// empty cell.
+  /// empty cell. The later of two handlers for one event wins.
   public func onFocus(_ action: @escaping (Int) -> Action) -> Self {
     answering(act: "focus") { event in
       guard case .integer(let cell)? = event.value else {
@@ -482,8 +485,8 @@ public struct Field<Action>: Element {
     setting("hint", hint.spans)
   }
 
-  /// This field with `message` as an error note (`error`: a string or spans) and a ring on
-  /// its control. It wins over a warning.
+  /// This field with `message` as an error note (`error`: a string or spans) and a ring
+  /// on its control. It wins over a warning.
   public func error(_ message: some SpansConvertible) -> Self {
     setting("error", message.spans)
   }

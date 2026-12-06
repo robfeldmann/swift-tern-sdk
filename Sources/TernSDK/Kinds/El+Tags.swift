@@ -334,7 +334,8 @@ public func hr<Action>() -> El<Action> {
 /// A checkbox or a radio (`el`, tag `input`) of `type`, named `name` in its form's values
 /// and its radio group, with the value `value` it reports in `change` and in the values
 /// (`"on"` when it has none). It takes no text and no children: put it inside a `label`
-/// beside its text, `label { input(type: .checkbox, name: "notify"); span { "Notify me" } }`.
+/// beside its text,
+/// `label { input(type: .checkbox, name: "notify"); span { "Notify me" } }`.
 public func input<Action>(type: ElType, name: String? = nil, value: String? = nil)
   -> ElInput<Action>
 {

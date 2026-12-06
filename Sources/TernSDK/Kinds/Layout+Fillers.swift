@@ -65,8 +65,8 @@ public struct Rule<Action>: Element {
   }
 }
 
-/// A fixed block of vertical space (`spacer`). For flexible space inside a `Row` or `Col`,
-/// give an empty stack `grow()`.
+/// A fixed block of vertical space (`spacer`). For flexible space inside a `Row` or
+/// `Col`, give an empty stack `grow()`.
 public struct Spacer<Action>: Element {
   /// This spacer, as a node of any kind.
   public var anyElement: AnyElement<Action>

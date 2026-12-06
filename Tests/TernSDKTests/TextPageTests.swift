@@ -68,7 +68,10 @@ struct TextPageTests {
       .wrap(.word)
       .id("word")
       Text(
-        "Character wrap breaks anywhere, even inside abcdefghijklmnopqrstuvwxyz0123456789 ",
+        """
+        Character wrap breaks anywhere, even inside \
+        abcdefghijklmnopqrstuvwxyz0123456789\u{20}
+        """,
         "and paths like src/routes/users.ts."
       )
       .wrap(.char)
@@ -77,8 +80,14 @@ struct TextPageTests {
         .wrap(.none)
         .id("none")
       Text(
-        "A paragraph of prose is easier to read when its lines stop at a comfortable length, ",
-        "so this one is set with the prose measure and wraps well before the edge of a wide pane."
+        """
+        A paragraph of prose is easier to read when its lines stop at a \
+        comfortable length,\u{20}
+        """,
+        """
+        so this one is set with the prose measure and wraps well before the edge of a \
+        wide pane.
+        """
       )
       .measure(.prose)
       .wrap(.word)
@@ -424,7 +433,8 @@ struct TextPageTests {
 
   @Test func `diff`() {
     let hunk =
-      "@@ -3,4 +3,4 @@ function start(cfg)\n local port = cfg.port\n-local host = cfg.host\n"
+      "@@ -3,4 +3,4 @@ function start(cfg)\n local port = cfg.port\n"
+      + "-local host = cfg.host\n"
       + "+local host = cfg.host or \"127.0.0.1\"\n log(\"on \" .. port)\n"
     page.expect(screen: "diff") {
       Diff(

@@ -37,8 +37,8 @@ public struct ShimmerMode: NamedValue, PropValue {
 }
 
 /// The three colors of a `shimmer`'s sweep (`palette`), each a span token that names a
-/// color (`.muted`, `.accent`, a theme token such as `"toolDiffAdded"`). A color left out,
-/// unknown or naming no color (`.strong`) is the theme's text color.
+/// color (`.muted`, `.accent`, a theme token such as `"toolDiffAdded"`). A color left
+/// out, unknown or naming no color (`.strong`) is the theme's text color.
 public struct ShimmerPalette: Hashable, PropValue, Sendable {
   /// The color at the band's edges and outside it.
   let low: SpanToken?
@@ -289,8 +289,8 @@ public struct ChartBar: Hashable, PropValue, Sendable {
 }
 
 /// One point of a `line` or `area` chart (`series`), or of one series' `values`. A point
-/// written as a number alone, `182` or `nil` for a gap, goes out as that number or `null`;
-/// one with a label or a title goes out as an object.
+/// written as a number alone, `182` or `nil` for a gap, goes out as that number or
+/// `null`; one with a label or a title goes out as an object.
 public struct ChartValue: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral,
   ExpressibleByNilLiteral, Hashable, PropValue, Sendable
 {

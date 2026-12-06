@@ -31,6 +31,7 @@ public struct CalendarView<Action>: Element {
 
   /// This calendar sending what `action` makes of the id of the preset the user chooses
   /// (the `select` event's `item`). Set `value` and `preset` to apply it.
+  /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -90,6 +91,7 @@ public struct CalendarView<Action>: Element {
 
   /// This calendar sending what `action` makes of the selection the user picks (the
   /// `change` event's `value`): a day, or a range's two ends, sorted.
+  /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (CalendarValue) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, let selection = CalendarValue(change.value)
@@ -100,8 +102,9 @@ public struct CalendarView<Action>: Element {
     }
   }
 
-  /// This calendar sending what `action` makes of the month, `"YYYY-MM"`, the user stepped
-  /// to with ‹ › (`action` `month`'s `value`). Load that month's marks if you draw them.
+  /// This calendar sending what `action` makes of the month, `"YYYY-MM"`, the user
+  /// stepped to with ‹ › (`action` `month`'s `value`). Load that month's marks if you
+  /// draw them. The later of two handlers for one event wins.
   public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
     answering(act: "month") { event in
       guard case .string(let month)? = event.value else {
@@ -152,6 +155,7 @@ public struct DateView<Action>: Element {
 
   /// This date field sending what `action` makes of whether its popover is now open when
   /// it opens or closes (the `toggle` event's `collapsed`, negated).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     answering(.toggle) { event in
       guard case .toggle(let toggle) = event, let collapsed = toggle.collapsed else {
@@ -203,13 +207,15 @@ public struct DateView<Action>: Element {
     setting("cursor", day)
   }
 
-  /// This date field with `note` as a muted line under its days (`note`): a count, a hint.
+  /// This date field with `note` as a muted line under its days (`note`): a count, a
+  /// hint.
   public func note(_ note: String) -> Self {
     setting("note", note)
   }
 
   /// This date field sending what `action` makes of the selection the user picks (the
   /// `change` event's `value`): a day, or a range's two ends, sorted.
+  /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (CalendarValue) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, let selection = CalendarValue(change.value)
@@ -220,8 +226,9 @@ public struct DateView<Action>: Element {
     }
   }
 
-  /// This date field sending what `action` makes of the month, `"YYYY-MM"`, the user stepped
-  /// to with ‹ › (`action` `month`'s `value`). Load that month's marks if you draw them.
+  /// This date field sending what `action` makes of the month, `"YYYY-MM"`, the user
+  /// stepped to with ‹ › (`action` `month`'s `value`). Load that month's marks if you
+  /// draw them. The later of two handlers for one event wins.
   public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
     answering(act: "month") { event in
       guard case .string(let month)? = event.value else {

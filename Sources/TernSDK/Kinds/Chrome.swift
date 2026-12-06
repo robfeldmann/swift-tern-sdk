@@ -85,8 +85,8 @@ public struct Toast<Action>: Element {
   /// (`action` names `act`, `label` the button's text, else the act's name, labeled). The
   /// toast then stays 6 s, and a press takes it down and sends an `action` event of `act`
   /// on the toast, which this answers. The reference's page does not list this prop pair
-  /// or its event; Stencil's four SDKs send both. Of two handlers for one act, the later
-  /// wins; the props are the later call's.
+  /// or its event; Stencil's four SDKs send both.
+  /// The later of two handlers for one event wins. The props are the later call's.
   public func onAction(_ act: Act, label: String? = nil, action: Action) -> Self {
     modified { element in
       element.set("action", act.rawValue)
@@ -95,11 +95,11 @@ public struct Toast<Action>: Element {
     }
   }
 
-  /// This toast with one button after its text, as the value form
-  /// sets it, which sends what `action` makes of the `action` event of `act` a press
-  /// sends: its value (a toast whose act is written `undo=3` sends `undo` with the value
-  /// `"3"`). It replaces the common `onAction(_:action:)` on a toast, which sets no
-  /// button.
+  /// This toast with one button after its text, as the value form sets it, which sends
+  /// what `action` makes of the `action` event of `act` a press sends: its value (a toast
+  /// whose act is written `undo=3` sends `undo` with the value `"3"`). It replaces the
+  /// common `onAction(_:action:)` on a toast, which sets no button.
+  /// The later of two handlers for one event wins.
   public func onAction(
     _ act: Act, label: String? = nil, action: @escaping (ActionEvent) -> Action
   ) -> Self {

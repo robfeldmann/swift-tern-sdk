@@ -183,7 +183,7 @@ public struct Picker<Action>: Element {
   }
 
   /// This picker sending what `action` makes of the id of the row the user clicks (the
-  /// `select` event's `item`).
+  /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -196,6 +196,7 @@ public struct Picker<Action>: Element {
 
   /// This picker sending what `action` makes of the id of the row the user activates:
   /// clicks again or double-clicks, never a disabled one (the `activate` event's `item`).
+  /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
     answering(.activate) { event in
       guard case .activate(let selection) = event,
@@ -207,23 +208,23 @@ public struct Picker<Action>: Element {
     }
   }
 
-  /// This picker sending what `action` makes of the id of the scope the user clicks
-  /// (the `action` event of the act `scope`, its `value`). A value that is not a string
-  /// sends nothing.
+  /// This picker sending what `action` makes of the id of the scope the user clicks (the
+  /// `action` event of the act `scope`, its `value`). A value that is not a string sends
+  /// nothing. The later of two handlers for one event wins.
   public func onScope(_ action: @escaping (String) -> Action) -> Self {
     onValue(of: "scope", action)
   }
 
   /// This picker sending what `action` makes of the id of the tab the user clicks (the
   /// `action` event of the act `tab`, its `value`). A value that is not a string sends
-  /// nothing.
+  /// nothing. The later of two handlers for one event wins.
   public func onTab(_ action: @escaping (String) -> Action) -> Self {
     onValue(of: "tab", action)
   }
 
   /// This picker sending what `action` makes of the id of the strip chip the user clicks
   /// (the `action` event of the act `strip`, its `value`). A value that is not a string
-  /// sends nothing.
+  /// sends nothing. The later of two handlers for one event wins.
   public func onStrip(_ action: @escaping (String) -> Action) -> Self {
     onValue(of: "strip", action)
   }

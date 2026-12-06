@@ -194,8 +194,8 @@ public struct ControlSize: NamedValue, PropValue {
 }
 
 /// The state of a piece of work (`status`), drawn as a `card`'s chip and as the glyph and
-/// tint of a `tool` or a `trace`; each kind's page lists the states it draws. An `agent`'s
-/// states are its own.
+/// tint of a `tool` or a `trace`; each kind's page lists the states it draws. An
+/// `agent`'s states are its own.
 public struct WorkStatus: NamedValue, PropValue {
   /// Waiting for the person's approval: a `tool` draws its approval panel; a `card`
   /// shows no chip.
@@ -412,8 +412,8 @@ public struct MenuItem: ExpressibleByStringLiteral, Hashable, Sendable {
     changing { $0.keys = .one(key) }
   }
 
-  /// This row showing `keys` at its right, display only (`keys`, a list, even of one key):
-  /// `["D"]`.
+  /// This row showing `keys` at its right, display only (`keys`, a list, even of one
+  /// key): `["D"]`.
   public func keyboardShortcut(_ keys: [String]) -> Self {
     changing { $0.keys = .several(keys) }
   }
