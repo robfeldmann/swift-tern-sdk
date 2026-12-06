@@ -323,5 +323,70 @@
       var tty = try pty.open()
       try tty.restore()
     }
+
+    /// A terminal whose other end has gone ends the input.
+    @Test
+    func `a read finds the input ended when the terminal goes`() async throws {
+      let pty = tern_tty_pty_open()
+      try #require(pty.code == 0)
+      defer { _ = tern_tty_close_descriptor(pty.device) }
+      var tty = try Tty(input: pty.device, output: pty.device)
+      defer { try? tty.restore() }
+      #expect(tern_tty_close_descriptor(pty.controller) == 0)
+      #expect(try await tty.read(timeout: .seconds(5)) == .closed)
+    }
+
+    /// The core example's check of the signals that end a program: before the signal ends
+    /// it, the resets are written and raw mode is undone. The signal goes to the process, as
+    /// a terminal's or a shell's does, so whichever thread does not block it takes it.
+    @Test(arguments: [SIGINT, SIGTERM, SIGHUP, SIGQUIT])
+    func `a signal that ends the program restores the terminal first`(signal: Int32)
+      async throws
+    {
+      let pty = try Pty()
+      let before = pty.modes
+      let exit = ExitTest.Condition.signal(signal)
+      await #expect(processExitsWith: exit) { [number = pty.number as Int32, signal] in
+        var tty = try Tty(
+          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+        tty.noteModes([.bracketedPaste, .kittyKeyboard])
+        _ = kill(getpid(), signal)
+        while true {
+          _ = pause()
+        }
+      }
+      expectNoDifference(pty.written(), Self.bothResets)
+      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+    }
+
+    /// A program that exits with its tty open restores the terminal as it ends.
+    @Test
+    func `an exit restores the terminal`() async throws {
+      let pty = try Pty()
+      let before = pty.modes
+      await #expect(processExitsWith: .exitCode(3)) { [number = pty.number as Int32] in
+        var tty = try Tty(
+          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+        tty.noteModes([.bracketedPaste, .kittyKeyboard])
+        exit(3)
+      }
+      expectNoDifference(pty.written(), Self.bothResets)
+      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+    }
+
+    /// A program that crashes with its tty open restores the terminal before it ends.
+    @Test
+    func `a crash restores the terminal`() async throws {
+      let pty = try Pty()
+      let before = pty.modes
+      await #expect(processExitsWith: .failure) { [number = pty.number as Int32] in
+        var tty = try Tty(
+          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+        tty.noteModes([.bracketedPaste, .kittyKeyboard])
+        fatalError("the test's crash")
+      }
+      expectNoDifference(pty.written(), Self.bothResets)
+      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+    }
   }
 #endif
