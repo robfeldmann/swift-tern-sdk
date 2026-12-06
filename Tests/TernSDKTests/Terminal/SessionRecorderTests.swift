@@ -31,7 +31,7 @@ struct SessionRecorderTests {
   }
 
   /// A `hello` reply with a field this package does not read.
-  private static let helloReply =
+  static let helloReply =
     #"\#u{1B}_tsp;r;{"r":"hello","v":1,"term":"tern","kinds":["col","text"],"#
     + #""features":["blobs"],"apc":65536,"credits":2,"future":[1,2]}\#u{1B}\"#
 
@@ -47,10 +47,11 @@ struct SessionRecorderTests {
   }
 
   /// The lines as JSON, read the way a fixture's list is: by `verb`, `params` and `body`.
-  private static func read(_ lines: [String]) throws -> [Line] {
+  static func read(_ lines: [String]) throws -> [Line] {
     try lines.map { text in
       guard case .object(let fields) = try JSONValue(parsing: Array(text.utf8)),
-        case .integer(let time)? = fields["t"], case .string(let direction)? = fields["dir"],
+        case .integer(let time)? = fields["t"],
+        case .string(let direction)? = fields["dir"],
         case .string(let verb)? = fields["verb"], let parameters = fields["params"],
         let body = fields["body"]
       else {
@@ -61,7 +62,7 @@ struct SessionRecorderTests {
     }
   }
 
-  private static func bytes(_ text: String) -> [UInt8] {
+  static func bytes(_ text: String) -> [UInt8] {
     Array(text.utf8)
   }
 
@@ -71,7 +72,7 @@ struct SessionRecorderTests {
 
   /// The writes of a session that is started and answered, then opens a surface, offers
   /// a blob and renders a page: a `hello` query, an `o`, a `b` and an `f`.
-  private static func writes() throws -> [ProgramSessionWrite] {
+  static func writes() throws -> [ProgramSessionWrite] {
     var session = ProgramSession(configuration())
     var writes = session.start().writes
     _ = session.read(bytes(helloReply))
@@ -133,7 +134,7 @@ struct SessionRecorderTests {
     var recorder = Self.recorder(sink)
     recorder.received(Self.bytes(Self.helloReply))
     recorder.received(
-      Self.bytes(#"\#u{1B}_tsp;e;{"e":"ack","sf":"s1","s":3,"x-new":true}\#u{1B}\"#))
+      Self.bytes(#"\#u{1B}_tsp;e;{"ev":"ack","sf":"s1","s":3,"x-new":true}\#u{1B}\"#))
     let lines = try Self.read(sink.lines)
     expectNoDifference(
       lines,
@@ -147,7 +148,7 @@ struct SessionRecorderTests {
         Line(
           time: 1_001, direction: "in", verb: "e", parameters: .object([:]),
           body: .object([
-            "e": .string("ack"), "sf": .string("s1"), "s": .integer(3),
+            "ev": .string("ack"), "sf": .string("s1"), "s": .integer(3),
             "x-new": .bool(true),
           ])),
       ])
@@ -173,16 +174,16 @@ struct SessionRecorderTests {
     let sink = Sink()
     var recorder = Self.recorder(sink)
     var bytes = Self.bytes("ab")
-    bytes += Self.bytes(#"\#u{1B}_tsp;e;{"e":"ack","sf":"s1","s":1}\#u{1B}\"#)
+    bytes += Self.bytes(#"\#u{1B}_tsp;e;{"ev":"ack","sf":"s1","s":1}\#u{1B}\"#)
     bytes += Self.bytes("\u{1B}[A")
-    bytes += Self.bytes(#"\#u{1B}_tsp;e;{"e":"ack","sf":"s1","s":2}\#u{07}"#)
+    bytes += Self.bytes(#"\#u{1B}_tsp;e;{"ev":"ack","sf":"s1","s":2}\#u{07}"#)
     recorder.received(bytes)
     let lines = try Self.read(sink.lines)
     expectNoDifference(
       lines.map(\.body),
       [
-        .object(["e": .string("ack"), "sf": .string("s1"), "s": .integer(1)]),
-        .object(["e": .string("ack"), "sf": .string("s1"), "s": .integer(2)]),
+        .object(["ev": .string("ack"), "sf": .string("s1"), "s": .integer(1)]),
+        .object(["ev": .string("ack"), "sf": .string("s1"), "s": .integer(2)]),
       ])
   }
 
@@ -195,13 +196,14 @@ struct SessionRecorderTests {
     recorder.received(Self.bytes("\u{1B}]5522;type=read;Zm9v\u{1B}\\"))
     recorder.received(
       Self.bytes(
-        "\u{1B}[200~" + #"\#u{1B}_tsp;e;{"e":"ack","sf":"s1","s":1}\#u{1B}\"#
+        "\u{1B}[200~" + #"\#u{1B}_tsp;e;{"ev":"ack","sf":"s1","s":1}\#u{1B}\"#
           + "\u{1B}[201~"))
     #expect(sink.lines.isEmpty)
   }
 
   @Test
-  func `a message of an unknown verb, and one whose body is not JSON, are not recorded`() {
+  func `a message of an unknown verb, and one whose body is not JSON, are not recorded`()
+  {
     let sink = Sink()
     var recorder = Self.recorder(sink)
     recorder.received(Self.bytes(#"\#u{1B}_tsp;z;{"z":1}\#u{1B}\"#))
@@ -217,7 +219,24 @@ struct SessionRecorderTests {
     let sink = Sink()
     var recorder = Self.recorder(sink)
     recorder.received([0x1B])
-    recorder.received(Self.bytes(#"_tsp;e;{"e":"ack","sf":"s1","s":1}\#u{1B}\"#))
+    recorder.received(Self.bytes(#"_tsp;e;{"ev":"ack","sf":"s1","s":1}\#u{1B}\"#))
     #expect(try Self.read(sink.lines).map(\.verb) == ["e"])
+  }
+
+  @Test
+  func `a reply or an event this package does not know is recorded as it came`() throws {
+    let sink = Sink()
+    var recorder = Self.recorder(sink)
+    recorder.received(Self.bytes(#"\#u{1B}_tsp;r;{"r":"future","n":[1]}\#u{1B}\"#))
+    recorder.received(Self.bytes(#"\#u{1B}_tsp;e;{"ev":"tomorrow","x":{"y":2}}\#u{1B}\"#))
+    expectNoDifference(
+      try Self.read(sink.lines).map { [JSONValue.string($0.verb), $0.body] },
+      [
+        [.string("r"), .object(["r": .string("future"), "n": .array([.integer(1)])])],
+        [
+          .string("e"),
+          .object(["ev": .string("tomorrow"), "x": .object(["y": .integer(2)])]),
+        ],
+      ])
   }
 }

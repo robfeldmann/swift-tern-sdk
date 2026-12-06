@@ -24,6 +24,12 @@ import TernWire
 ///
 /// The recorder holds a decoder, so it has one owner.
 struct SessionRecorder: ~Copyable {
+  /// The parameters of a message that has none.
+  private static let noParameters = JSONValue.object([:]).encoded()
+
+  /// The `"` that opens and closes a JSON string.
+  private static let quote = UInt8(ascii: "\"")
+
   /// Takes one line of the recording, without its line terminator.
   private let line: (String) -> Void
   /// The wall clock, in milliseconds since 1970.
@@ -35,6 +41,25 @@ struct SessionRecorder: ~Copyable {
   init(write line: @escaping (String) -> Void, milliseconds: @escaping () -> Int) {
     self.line = line
     self.milliseconds = milliseconds
+  }
+
+  /// The body of a message the program sent: its JSON, or a blob's base64 as a string.
+  private static func body(of message: ProgramMessage) -> [UInt8] {
+    switch message {
+    case .blob:
+      // Base64 holds no character that JSON escapes.
+      return [Self.quote] + message.encodedBody() + [Self.quote]
+    case .other(let unknown):
+      // A message this package does not know keeps its body unread: JSON as it is, and
+      // anything else as text, as the Go SDK writes it.
+      guard (try? JSONValue(parsing: unknown.body)) != nil else {
+        // swiftlint:disable:next optional_data_string_conversion
+        return JSONValue.string(String(decoding: unknown.body, as: UTF8.self)).encoded()
+      }
+      return unknown.body
+    case .close, .frame, .open, .query, .stylesheet:
+      return message.encodedBody()
+    }
   }
 
   /// Records the message of `write`, the program's.
@@ -71,35 +96,18 @@ struct SessionRecorder: ~Copyable {
     received(bytes.span)
   }
 
-  private static let noParameters = JSONValue.object([:]).encoded()
-
-  /// The body of a message the program sent: its JSON, or a blob's base64 as a string.
-  private static func body(of message: ProgramMessage) -> [UInt8] {
-    switch message {
-    case .blob:
-      return JSONValue.string(String(decoding: message.encodedBody(), as: UTF8.self))
-        .encoded()
-    case .other(let unknown):
-      // A message this package does not know keeps its body unread: JSON as it is, and
-      // anything else as text, as the Go SDK writes it.
-      guard (try? JSONValue(parsing: unknown.body)) != nil else {
-        return JSONValue.string(String(decoding: unknown.body, as: UTF8.self)).encoded()
-      }
-      return unknown.body
-    case .close, .frame, .open, .query, .stylesheet:
-      return message.encodedBody()
-    }
-  }
-
   /// Gives `line` the message as one line: the keys in the order the SDKs write them, the
   /// parameters and the body as JSON already.
   private func record(
     direction: String, verb: String, parameters: [UInt8], body: [UInt8]
   ) {
-    var text = "{\"t\":\(milliseconds()),\"dir\":\"\(direction)\",\"verb\":"
-    text += String(decoding: JSONValue.string(verb).encoded(), as: UTF8.self)
-    text += ",\"params\":" + String(decoding: parameters, as: UTF8.self)
-    text += ",\"body\":" + String(decoding: body, as: UTF8.self) + "}"
-    line(text)
+    var text = Array("{\"t\":\(milliseconds()),\"dir\":\"\(direction)\",\"verb\":".utf8)
+    text += JSONValue.string(verb).encoded()
+    text += Array(",\"params\":".utf8) + parameters
+    text += Array(",\"body\":".utf8) + body
+    text.append(UInt8(ascii: "}"))
+    // Every part is JSON this recorder or `TernWire` wrote, so the bytes are UTF-8.
+    // swiftlint:disable:next optional_data_string_conversion
+    line(String(decoding: text, as: UTF8.self))
   }
 }
