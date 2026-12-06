@@ -53,6 +53,98 @@ private func took(_ seconds: Int) -> String {
 }
 
 extension Dashboard {
+  private var columns: [TableColumn] {
+    switch view {
+    case .services:
+      [
+        TableColumn("name", head: "Service", priority: 9, grow: 1),
+        TableColumn("health", head: "Health", priority: 6),
+        TableColumn("version", head: "Version", priority: 4, monospaced: true),
+        TableColumn("rps", head: "Req/s", alignment: .end, priority: 8, monospaced: true),
+        TableColumn("p95", head: "p95", alignment: .end, priority: 7, monospaced: true),
+        TableColumn("trend", head: "Trend", priority: 2),
+        TableColumn("cpu", head: "CPU", priority: 3),
+      ]
+    case .deploys:
+      [
+        TableColumn("change", head: "Change", priority: 9, grow: 1),
+        TableColumn("service", head: "Service", priority: 7),
+        TableColumn("version", head: "Version", priority: 4, monospaced: true),
+        TableColumn("status", head: "Status", priority: 8),
+        TableColumn("took", head: "Took", alignment: .end, priority: 5, monospaced: true),
+        TableColumn(
+          "at", head: "Started", alignment: .end, priority: 6, monospaced: true),
+      ]
+    case .incidents:
+      [
+        TableColumn("title", head: "Incident", priority: 9, grow: 1),
+        TableColumn("service", head: "Service", priority: 7),
+        TableColumn("severity", head: "Severity", priority: 8),
+        TableColumn("status", head: "Status", priority: 5),
+        TableColumn(
+          "opened", head: "Opened", alignment: .end, priority: 6, monospaced: true),
+      ]
+    }
+  }
+
+  private var rows: [TableRow] {
+    switch view {
+    case .services:
+      services.map { service in
+        let health = service.health
+        return TableRow(
+          service.id,
+          cells: [
+            "name": .text(service.name, dot: health.tone),
+            "health": .badge(health.label, tone: health.tone),
+            "version": TableCell(service.version),
+            "rps": TableCell(grouped(service.rps)),
+            "p95": [run("\(service.p95) ms", service.p95 > 500 ? [.warning] : [])],
+            "trend": .spark(service.history.map(Double.init), tone: health.tone),
+            "cpu": .meter(service.cpu, thresholds: Thresholds(warn: 0.7, bad: 0.9)),
+          ],
+          menu: ["restart", "rollback"])
+      }
+    case .deploys:
+      deploys.map { deploy in
+        let status = deploy.status
+        return TableRow(
+          deploy.id,
+          cells: [
+            "change": .text(deploy.change, dot: status.tone),
+            "service": TableCell(service(deploy.service)?.name ?? deploy.service),
+            "version": TableCell(deploy.version),
+            "status": .badge(status.label, tone: status.tone),
+            "took": [run(took(deploy.took), deploy.took == 0 ? [.muted] : [])],
+            "at": [run(ago(deploy.at), .muted)],
+          ])
+      }
+    case .incidents:
+      incidents.map { incident in
+        let severity = incident.severity
+        let status: TableCell =
+          incident.acknowledged ? [run("Acknowledged", .muted)] : "Open"
+        return TableRow(
+          incident.id,
+          cells: [
+            "title": .text(incident.title, dot: severity.tone),
+            "service": TableCell(service(incident.service)?.name ?? incident.service),
+            "severity": .badge(severity.label, tone: severity.tone),
+            "status": status,
+            "opened": [run(ago(incident.opened), .muted)],
+          ])
+      }
+    }
+  }
+
+  private var empty: String {
+    switch view {
+    case .services: "No services yet."
+    case .deploys: "No deploys yet."
+    case .incidents: "No open incidents. Every service is serving traffic."
+    }
+  }
+
   private func restartAction(_ service: Service) -> RowAction {
     RowAction(label: "Restart", key: "s", icon: "repeat", action: .restart(service.id))
   }
@@ -147,108 +239,6 @@ extension Dashboard {
         KVItem("Service p95", [run("\(service.p95) ms", .mono)]),
       ],
       primary: primary, more: [restartAction(service)], danger: rollbackAction(service))
-  }
-
-  // MARK: Tables
-
-  private var columns: [TableColumn] {
-    switch view {
-    case .services:
-      [
-        TableColumn("name", head: "Service", priority: 9, grow: 1),
-        TableColumn("health", head: "Health", priority: 6),
-        TableColumn("version", head: "Version", priority: 4, monospaced: true),
-        TableColumn("rps", head: "Req/s", alignment: .end, priority: 8, monospaced: true),
-        TableColumn("p95", head: "p95", alignment: .end, priority: 7, monospaced: true),
-        TableColumn("trend", head: "Trend", priority: 2),
-        TableColumn("cpu", head: "CPU", priority: 3),
-      ]
-    case .deploys:
-      [
-        TableColumn("change", head: "Change", priority: 9, grow: 1),
-        TableColumn("service", head: "Service", priority: 7),
-        TableColumn("version", head: "Version", priority: 4, monospaced: true),
-        TableColumn("status", head: "Status", priority: 8),
-        TableColumn("took", head: "Took", alignment: .end, priority: 5, monospaced: true),
-        TableColumn(
-          "at", head: "Started", alignment: .end, priority: 6, monospaced: true),
-      ]
-    case .incidents:
-      [
-        TableColumn("title", head: "Incident", priority: 9, grow: 1),
-        TableColumn("service", head: "Service", priority: 7),
-        TableColumn("severity", head: "Severity", priority: 8),
-        TableColumn("status", head: "Status", priority: 5),
-        TableColumn(
-          "opened", head: "Opened", alignment: .end, priority: 6, monospaced: true),
-      ]
-    }
-  }
-
-  private var rows: [TableRow] {
-    switch view {
-    case .services:
-      services.map { service in
-        let health = service.health
-        return TableRow(
-          service.id,
-          cells: [
-            "name": .text(service.name, dot: health.tone),
-            "health": .badge(health.label, tone: health.tone),
-            "version": TableCell(service.version),
-            "rps": TableCell(grouped(service.rps)),
-            "p95": [run("\(service.p95) ms", service.p95 > 500 ? [.warning] : [])],
-            "trend": .spark(service.history.map(Double.init), tone: health.tone),
-            "cpu": .meter(service.cpu, thresholds: Thresholds(warn: 0.7, bad: 0.9)),
-          ],
-          menu: ["restart", "rollback"])
-      }
-    case .deploys:
-      deploys.map { deploy in
-        let status = deploy.status
-        return TableRow(
-          deploy.id,
-          cells: [
-            "change": .text(deploy.change, dot: status.tone),
-            "service": TableCell(service(deploy.service)?.name ?? deploy.service),
-            "version": TableCell(deploy.version),
-            "status": .badge(status.label, tone: status.tone),
-            "took": [run(took(deploy.took), deploy.took == 0 ? [.muted] : [])],
-            "at": [run(ago(deploy.at), .muted)],
-          ])
-      }
-    case .incidents:
-      incidents.map { incident in
-        let severity = incident.severity
-        let status: TableCell =
-          incident.acknowledged ? [run("Acknowledged", .muted)] : "Open"
-        return TableRow(
-          incident.id,
-          cells: [
-            "title": .text(incident.title, dot: severity.tone),
-            "service": TableCell(service(incident.service)?.name ?? incident.service),
-            "severity": .badge(severity.label, tone: severity.tone),
-            "status": status,
-            "opened": [run(ago(incident.opened), .muted)],
-          ])
-      }
-    }
-  }
-
-  private var empty: String {
-    switch view {
-    case .services: "No services yet."
-    case .deploys: "No deploys yet."
-    case .incidents: "No open incidents. Every service is serving traffic."
-    }
-  }
-
-  private var label: String {
-    switch view {
-    case .services: "Services"
-    case .deploys: "Deploys"
-    case .incidents: "Incidents"
-    }
   }
 
   private func count(of view: ViewID) -> Int {

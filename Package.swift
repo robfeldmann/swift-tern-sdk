@@ -137,6 +137,25 @@ let package = Package(
       path: "Tests/Examples/dashboard",
       swiftSettings: settings
     ),
+    // The current folder as a `table` on `TernSDK`, as a program's author writes it: not a
+    // product.
+    .executableTarget(
+      name: "table",
+      dependencies: ["TernSDK"],
+      path: "Examples/table",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "TableExampleTests",
+      dependencies: [
+        "table",
+        "TernCore",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/table",
+      swiftSettings: settings
+    ),
     // The clock and random numbers the examples read, as `scripts/examples/clock.ts` pins
     // them: a library, not a product, and not on `TernSDK`.
     .target(

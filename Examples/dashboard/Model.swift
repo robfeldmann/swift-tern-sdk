@@ -4,7 +4,7 @@ import TernSDK
 
 /// How a service is doing.
 enum Health: Equatable {
-  case healthy, degraded, awaiting, failed
+  case awaiting, degraded, failed, healthy
 
   /// The words for it.
   var label: String {
@@ -29,7 +29,7 @@ enum Health: Equatable {
 
 /// Where a deploy is.
 enum DeployStatus: Equatable {
-  case awaiting, shipped, failed, rolledBack
+  case awaiting, failed, rolledBack, shipped
 
   /// The words for it.
   var label: String {
@@ -75,10 +75,14 @@ enum Severity: Equatable {
   }
 }
 
+// The cases are in the tabs' order, which `allCases` gives and the views cycle by, so they
+// are not sorted.
+// swiftlint:disable sorted_enum_cases
 /// A view of the dashboard, which is a tab.
 enum ViewID: String, CaseIterable, Equatable {
   case services, deploys, incidents
 }
+// swiftlint:enable sorted_enum_cases
 
 /// A service and its live numbers.
 struct Service: Equatable {
@@ -131,42 +135,49 @@ struct Confirmation: Equatable {
 }
 
 /// What the page can ask for: every handler of the page, and the meaning of each key.
-enum Action: Equatable, Sendable {
-  /// A tab was picked (a view's name).
-  case pick(String)
-  /// The next view (1) or the one before (-1).
-  case cycle(Int)
-  /// A row was selected.
-  case select(String)
-  /// The selection moves down (1) or up (-1) the rows.
-  case move(Int)
+enum Action: Equatable {
+  /// A service's incident was acknowledged (an incident's id).
+  case acknowledge(String)
   /// A row was activated: its primary action, else just selected.
   case activate(String)
-  /// The key named `name` runs the selected row's action bound to it.
-  case shortcut(String)
+  /// A service waiting for approval was approved (a service's id).
+  case approve(String)
   /// Asks first, before an approval or a rollback of a service.
   case ask(ConfirmKind, String)
-  /// The confirm strip's go.
-  case confirm
   /// The confirm strip's cancel.
   case cancel
-  case approve(String)
-  case restart(String)
-  case rollback(String)
-  case acknowledge(String)
-  case resolve(String)
-  /// Refresh was asked for.
-  case refresh
-  /// The 600 ms after `refresh` passed.
-  case finishRefresh
-  /// One second of live numbers passed.
-  case tick
+  /// The confirm strip's go.
+  case confirm
   /// Enter: confirms a confirm strip, else activates the selected row.
   case enter
   /// Escape: backs out of a confirm strip, else quits.
   case escape
+  /// The 600 ms after `refresh` passed.
+  case finishRefresh
+  /// The selection moves down (1) or up (-1) the rows.
+  case move(Int)
+  /// The next view, after the last the first.
+  case nextView
+  /// A tab was picked (a view's name).
+  case pick(String)
+  /// The view before, before the first the last.
+  case previousView
   /// `q` and Control-C.
   case quit
+  /// Refresh was asked for.
+  case refresh
+  /// An incident was resolved (an incident's id).
+  case resolve(String)
+  /// A service was restarted (a service's id).
+  case restart(String)
+  /// A service was rolled back to the release before (a service's id).
+  case rollback(String)
+  /// A row was selected.
+  case select(String)
+  /// The key named `name` runs the selected row's action bound to it.
+  case shortcut(String)
+  /// One second of live numbers passed.
+  case tick
 
   /// What a key means: Control-C and `q` quit; Escape backs out of a confirm or quits;
   /// Enter confirms or runs the selected row's primary action; up and `k`, down and `j`
@@ -183,9 +194,9 @@ enum Action: Equatable, Sendable {
       case "enter": self = .enter
       case "up", "k": self = .move(-1)
       case "down", "j": self = .move(1)
-      case "tab": self = .cycle(key.modifiers.contains(.shift) ? -1 : 1)
-      case "]": self = .cycle(1)
-      case "[": self = .cycle(-1)
+      case "tab": self = key.modifiers.contains(.shift) ? .previousView : .nextView
+      case "]": self = .nextView
+      case "[": self = .previousView
       case "r": self = .refresh
       default: self = .shortcut(name)
       }
@@ -213,7 +224,7 @@ func grouped(_ value: Int) -> String {
   let digits = String(abs(value))
   var out = ""
   for (index, digit) in digits.enumerated() {
-    if index > 0 && (digits.count - index) % 3 == 0 {
+    if index > 0 && (digits.count - index).isMultiple(of: 3) {
       out.append(",")
     }
     out.append(digit)
@@ -235,19 +246,33 @@ private func history(_ base: Double) -> [Int] {
   /// Where `tick`'s numbers come from.
   var random: ExampleRandom
 
+  /// The services, in the order the table lists them.
   var services: [Service]
+  /// The deploys, newest first.
   var deploys: [Deploy]
+  /// The open incidents; a resolved one leaves the list.
   var incidents: [Incident]
 
+  /// The active view.
   var view = ViewID.services
   /// The selected row of each view.
   var selected: [ViewID: String] = [
     .services: "api", .deploys: "d-412", .incidents: "inc-88",
   ]
+  /// Whether a refresh is running.
   var refreshing = false
+  /// The approval or rollback the confirm strip asks about, if one is open.
   var confirmation: Confirmation?
+  /// The last thing that was done, shown on the right of the legend.
   var note = ""
   var updated: Date
+
+  /// The selected row of the active view, kept on a row that exists.
+  var current: String {
+    let ids = ids(of: view)
+    let id = selected[view] ?? ""
+    return ids.contains(id) ? id : (ids.first ?? "")
+  }
 
   /// The dashboard as it opens, at the clock's `now`.
   init(clock: ExampleClock, random: ExampleRandom) {
@@ -316,6 +341,7 @@ private func history(_ base: Double) -> [Int] {
     ]
   }
 
+  /// The service `id` names.
   func service(_ id: String) -> Service? {
     services.first { $0.id == id }
   }
@@ -341,20 +367,14 @@ private func history(_ base: Double) -> [Int] {
     }
   }
 
-  /// The selected row of the active view, kept on a row that exists.
-  var current: String {
-    let ids = ids(of: view)
-    let id = selected[view] ?? ""
-    return ids.contains(id) ? id : (ids.first ?? "")
-  }
-
   /// Applies `action` to the state; the caller renders afterwards, and acts on what is
   /// returned.
   @discardableResult
   func apply(_ action: Action) -> Outcome {
     switch action {
     case .pick(let id): pick(id)
-    case .cycle(let by): cycle(by)
+    case .nextView: step(1)
+    case .previousView: step(-1)
     case .select(let id): select(id)
     case .move(let by): move(by)
     case .activate(let id): return activate(id)
@@ -392,7 +412,8 @@ private func history(_ base: Double) -> [Int] {
     confirmation = nil
   }
 
-  private func cycle(_ by: Int) {
+  /// The view `by` places on, round the tabs; `by` is 1 or -1.
+  private func step(_ by: Int) {
     let all = ViewID.allCases
     let at = all.firstIndex(of: view) ?? 0
     pick(all[(at + by + all.count) % all.count].rawValue)
