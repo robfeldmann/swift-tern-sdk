@@ -131,6 +131,7 @@ let package = Package(
         "dashboard",
         "ExampleSupport",
         "TernSDK",
+        "TernSDKTesting",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
       path: "Tests/Examples/dashboard",
