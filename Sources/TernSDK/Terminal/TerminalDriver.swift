@@ -80,8 +80,9 @@ struct TerminalDriver<
     self.recorder = recorder
   }
 
-  /// Reads what the terminal still sends for 50 ms after the close, for the recording
-  /// only, as the Rust SDK drains it.
+  /// Reads what the terminal still sends for 50 ms after the close, so late replies never
+  /// reach the shell, as the Rust, Python and Go SDKs drain it, and gives it to the
+  /// recording.
   private static func drain(
     _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
   ) async {
@@ -155,8 +156,8 @@ struct TerminalDriver<
 
   /// Ends the session: writes what the session's close gives, going on past a write the
   /// terminal refuses, then the resets of the modes it turned on; reads what still
-  /// arrives for 50 ms, for the recording; and gives the terminal back. Throws the first
-  /// error once every step ran.
+  /// arrives for 50 ms, so late replies never reach the shell, and records it; and gives
+  /// the terminal back. Throws the first error once every step ran.
   consuming func close() async throws(TerminalError) {
     var first: TerminalError?
     let response = value.close()
@@ -248,12 +249,16 @@ struct TerminalDriver<
 
   // MARK: Reading and writing
 
-  /// Reads once, waking the terminal if the task is cancelled meanwhile.
+  /// Reads once, on the caller's isolation, waking the terminal if the task is cancelled
+  /// meanwhile.
   private mutating func read(
-    timeout: Duration?
+    timeout: Duration?, isolation: isolated (any Actor)? = #isolation
   ) async -> Result<TerminalRead, TerminalError> {
     let waker = terminal.waker
     return await withTaskCancellationHandler {
+      // Swift 6.3 runs the operation off the caller's actor unless it captures the
+      // isolation, and the terminal's read belongs on the caller's actor.
+      _ = isolation
       do throws(TerminalError) {
         return .success(try await terminal.read(timeout: timeout))
       } catch {

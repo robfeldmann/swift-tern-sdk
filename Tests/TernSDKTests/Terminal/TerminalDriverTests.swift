@@ -387,4 +387,178 @@ struct TerminalDriverTests {
     try await Self.expectNext(&driver, timeout: nil, [.ended])
     try await Self.expectNext(&driver, timeout: nil, [.ended])
   }
+
+  @Test
+  func `close drains what arrives for 50 ms, so late replies never reach the shell`()
+    async throws
+  {
+    let terminal = Self.answering(credits: 2)
+    let (pending, clock) = (terminal.pending, terminal.clock)
+    let driver = try await Self.connected(terminal)
+    let before = clock.now
+    pending.steps += [
+      .bytes(Self.event(#"{"e":"close","id":"a"}"#), after: .milliseconds(10)),
+      .bytes(Array("x".utf8), after: .milliseconds(60)),
+    ]
+    try await driver.close()
+    #expect(pending.steps == [.bytes(Array("x".utf8), after: .milliseconds(20))])
+    #expect(clock.now == before.advanced(by: .milliseconds(50)))
+  }
+
+  // MARK: Keys
+
+  @Test func `the hold on undecided input runs from the last bytes read`() async throws {
+    let terminal = Self.answering(credits: 2)
+    let (pending, clock) = (terminal.pending, terminal.clock)
+    var driver = try await Self.connected(terminal)
+    let before = clock.now
+    pending.steps += [
+      .bytes(Self.escape), .bytes(Array("[".utf8), after: .milliseconds(20)),
+      .bytes(Array("A".utf8), after: .milliseconds(20)),
+    ]
+    try await Self.expectNext(&driver, timeout: .seconds(1), [.key(Key(name: "up"))])
+    #expect(clock.now == before.advanced(by: .milliseconds(40)))
+  }
+
+  @Test func `an Escape held when the handshake times out never reaches the program`()
+    async throws
+  {
+    // The Rust SDK's connect gives no session when nothing answers, so the keys typed
+    // during the handshake go with it.
+    let terminal = ScriptedTerminal(steps: [
+      .bytes(Self.escape, after: .milliseconds(100))
+    ])
+    let clock = terminal.clock
+    var driver = Self.driver(terminal, configuration: Self.configuration())
+    try await driver.start()
+    try await Self.expectNext(
+      &driver, timeout: nil, [.session(.handshake(.notTern(.unanswered)))])
+    #expect(clock.now == .init(offset: .seconds(1)))
+    try await Self.expectNext(&driver, timeout: nil, [.ended])
+  }
+
+  @Test func `key bytes still undecided when the input ends are dropped`() async throws {
+    // As the Rust and Python SDKs do; the Go SDK flushes them as keys first.
+    let terminal = Self.answering(credits: 2)
+    let pending = terminal.pending
+    var driver = try await Self.connected(terminal)
+    pending.steps += [.bytes(Array("q\u{1B}".utf8)), .closed]
+    try await Self.expectNext(&driver, timeout: nil, [.key(Key(name: "q", text: "q"))])
+    try await Self.expectNext(&driver, timeout: nil, [.ended])
+  }
+
+  // MARK: Cancellation
+
+  /// What a driver hands out for an unbounded `next` in a task the test cancels, once
+  /// `connected` or, with `waiting`, a little after the call began, and whether the
+  /// close after it drained a late byte.
+  private static func cancelledNext(waiting: Bool) async throws -> ([Driver.Input], Bool)
+  {
+    let (connected, connecting) = AsyncStream<Void>.makeStream()
+    let (gate, _) = AsyncStream<Void>.makeStream()
+    let task = Task {
+      let terminal = Self.answering(credits: 2, wakes: true)
+      let pending = terminal.pending
+      var driver = try await Self.connected(terminal)
+      connecting.yield()
+      if !waiting {
+        // Ends when the task is cancelled.
+        for await _ in gate {}
+      }
+      let inputs = try await driver.next(timeout: nil)
+      pending.steps.append(.bytes(Array("x".utf8), after: .milliseconds(10)))
+      try await driver.close()
+      return (inputs, pending.steps.isEmpty)
+    }
+    for await _ in connected {
+      break
+    }
+    if waiting {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    task.cancel()
+    return try await task.value
+  }
+
+  @Test func `a next cancelled while it waits hands out nothing, and close still drains`()
+    async throws
+  {
+    let (inputs, drained) = try await Self.cancelledNext(waiting: true)
+    expectNoDifference(inputs, [])
+    #expect(drained)
+  }
+
+  @Test
+  func `a next called in a cancelled task hands out nothing, and close still drains`()
+    async throws
+  {
+    let (inputs, drained) = try await Self.cancelledNext(waiting: false)
+    expectNoDifference(inputs, [])
+    #expect(drained)
+  }
+
+  // MARK: Isolation
+
+  /// Connects over a scripted terminal that checks, at every read, that it runs on
+  /// `actor`, then reads a key; the key.
+  fileprivate static func readKey(
+    on actor: any Actor, isolation: isolated (any Actor)? = #isolation
+  ) async throws -> [DriverInput<ProgramSessionInput>] {
+    let terminal = OnActorTerminal(scripted: Self.answering(credits: 2), actor: actor)
+    let (pending, clock) = (terminal.scripted.pending, terminal.scripted.clock)
+    var driver = TerminalDriver(
+      value: ProgramSession(Self.configuration()), terminal: terminal, clock: clock,
+      modes: Self.both, recorder: nil)
+    try await driver.start()
+    _ = try await driver.next(timeout: .seconds(10))
+    pending.steps.append(.bytes(Array("x".utf8)))
+    let inputs = try await driver.next(timeout: nil)
+    try await driver.close()
+    return inputs
+  }
+
+  @MainActor
+  @Test func `the terminal reads on the caller's main actor`() async throws {
+    let inputs = try await Self.readKey(on: MainActor.shared)
+    expectNoDifference(inputs, [.key(Key(name: "x", text: "x"))])
+  }
+
+  @Test func `the terminal reads on the caller's own actor`() async throws {
+    let reader = KeyReader()
+    let inputs = try await reader.readKey()
+    expectNoDifference(inputs, [.key(Key(name: "x", text: "x"))])
+  }
+}
+
+/// An actor that drives a session on itself.
+private actor KeyReader {
+  func readKey() async throws -> [DriverInput<ProgramSessionInput>] {
+    try await TerminalDriverTests.readKey(on: self)
+  }
+}
+
+/// A scripted terminal whose reads stop the test unless they run on `actor`.
+private struct OnActorTerminal: Terminal, ~Copyable {
+  var scripted: ScriptedTerminal
+  let actor: any Actor
+
+  var waker: (any TerminalWaker)? { scripted.waker }
+  var size: TerminalSize? { scripted.size }
+
+  mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
+    try await scripted.write(bytes)
+  }
+
+  mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
+    actor.preconditionIsolated("the terminal read off the caller's actor")
+    return try await scripted.read(timeout: timeout)
+  }
+
+  mutating func noteModes(_ modes: TerminalModes) {
+    scripted.noteModes(modes)
+  }
+
+  mutating func restore() throws(TerminalError) {
+    try scripted.restore()
+  }
 }

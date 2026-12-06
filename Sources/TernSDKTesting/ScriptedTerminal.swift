@@ -20,8 +20,9 @@ public import TernSDK
 /// A read with no timeout waits through ``Step/quiet``. At the end of the script it waits
 /// for a wake when the terminal has a waker, and finds the input ended when it has none,
 /// since nothing could end its wait. A task cancelled while it waits for a wake, as a
-/// test's time limit cancels one, finds the input ended too, so a wake that never comes
-/// fails the test instead of hanging it.
+/// test's time limit cancels one, finds its read woken, and every later read with no
+/// timeout returns woken at once, so a wake that never comes fails the test instead of
+/// hanging it.
 public struct ScriptedTerminal: Terminal, ~Copyable {
   /// One thing the terminal does when the program reads.
   public enum Step: Equatable, Sendable {
@@ -228,10 +229,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     guard let wake else {
       return .closed
     }
-    guard await wake.waitForWake() else {
-      steps = [.closed]
-      return .closed
-    }
+    await wake.waitForWake()
     return .woken
   }
 
@@ -280,29 +278,39 @@ private func contains(_ bytes: [UInt8], _ part: [UInt8]) -> Bool {
   }
 }
 
-/// A scripted terminal's waker: a wake while no read waits is kept for the next read, and
-/// a read that finds none waits for one, or for its task's cancellation.
+/// A scripted terminal's waker: a wake while no read waits is kept for the next read, a
+/// read that finds none waits for one, and its task's cancellation ends that wait as a
+/// wake that stays set, ending every later wait at once.
+///
+/// A client's own terminal gives a cancelled `next` the same empty answer without this:
+/// the driver wakes the terminal's waker when its task is cancelled, so the terminal
+/// must end a read that waits with ``TerminalRead/woken`` on a wake, and return it at
+/// once from the next read when the wake came while none waited, never `closed`.
 private final class ScriptedWaker: TerminalWaker {
   /// A wake not yet taken, whether a waiting read's task was cancelled, and the read that
-  /// waits for a wake: resumed with true for a wake and false for a cancellation.
+  /// waits for a wake.
   private struct State: ~Copyable {
     var woken = false
     var cancelled = false
-    var waiting: CheckedContinuation<Bool, Never>?
+    var waiting: CheckedContinuation<Void, Never>?
   }
 
   private let state = Mutex(State())
 
+  /// Ends the waiting read, or keeps the wake for the next one; once cancelled, every
+  /// wait ends at once already, so the wake is not kept for a timed read to find.
   func wake() {
-    let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+    let waiting = state.withLock { state -> CheckedContinuation<Void, Never>? in
       guard let waiting = state.waiting else {
-        state.woken = true
+        if !state.cancelled {
+          state.woken = true
+        }
         return nil
       }
       state.waiting = nil
       return waiting
     }
-    waiting?.resume(returning: true)
+    waiting?.resume()
   }
 
   /// Whether a wake came since the last one taken; takes it.
@@ -315,31 +323,29 @@ private final class ScriptedWaker: TerminalWaker {
     }
   }
 
-  /// Returns true at the next wake, or at once for one not yet taken, and false once the
-  /// waiting task is cancelled.
-  func waitForWake() async -> Bool {
+  /// Returns at the next wake or the waiting task's cancellation, and at once for a wake
+  /// not yet taken or a cancellation already seen.
+  func waitForWake() async {
     await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
         state.withLock { state in
-          if state.woken {
+          if state.woken || state.cancelled {
             state.woken = false
-            continuation.resume(returning: true)
-          } else if state.cancelled {
-            continuation.resume(returning: false)
+            continuation.resume()
           } else {
             state.waiting = continuation
           }
         }
       }
     } onCancel: {
-      let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+      let waiting = state.withLock { state -> CheckedContinuation<Void, Never>? in
         state.cancelled = true
         defer {
           state.waiting = nil
         }
         return state.waiting
       }
-      waiting?.resume(returning: false)
+      waiting?.resume()
     }
   }
 }
