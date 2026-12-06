@@ -1,0 +1,337 @@
+#if os(macOS) || os(Linux) || os(Windows)
+  import Foundation
+  import TernCore
+
+  /// How a handshake over a terminal ended.
+  enum Connection<
+    Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
+  >: ~Copyable {
+    /// The terminal answered the `hello` query, or the session starts on assumed
+    /// capabilities: the driver is started, has turned the input modes on, and holds the
+    /// keys, clipboard packets and other inputs that came with the reply or before it,
+    /// in order, for the owner's first ``TerminalDriver/next(timeout:)``.
+    case connected(TerminalDriver<Value, T, C>)
+    /// No Tern is there: a DA1 answer came before the reply, no reply came in time, the
+    /// input ended or the task was cancelled first. The terminal comes back restored, as
+    /// it was before the connection, to draw on without Tern; the keys typed during the
+    /// handshake are dropped, as the Rust SDK drops them.
+    case notTern(ProgramSession.NotTernReason, T)
+  }
+
+  /// A terminal inside tmux, with the pane's `allow-set-title` option turned off while the
+  /// session speaks TSP.
+  ///
+  /// tmux gives every APC string to the pane's title (`set-option allow-set-title`
+  /// decides whether it may), so with the option on, each TSP message would rename the
+  /// pane. ``turnTitlesOff()`` sets the option off for the pane, before the `hello` query
+  /// goes out, and the option is unset, back to its inherited value, once the terminal is
+  /// restored, whichever way that happens: ``restore()``, which the driver calls when the
+  /// session ends or finds no Tern, or the end of the value, so a driver dropped without
+  /// its close, or by a thrown error, puts it back too. It is put back after the
+  /// terminal inside restored, by the same `tmux` command that turned it off.
+  ///
+  /// A death by a signal or a crash leaves the option off: only the tty's handler runs
+  /// then, and it knows nothing of tmux. The Rust, Go, Python and TypeScript SDKs
+  /// leave it off there as well.
+  ///
+  /// Without a pane it forwards everything and runs no command.
+  struct TmuxTitledTerminal<Inner: Terminal & ~Copyable>: Terminal, ~Copyable {
+    private var inner: Inner
+    private let pane: String?
+    private let tmux: ([String]) -> String?
+    private var titlesAreOff = false
+
+    /// What wakes a waiting read, as the terminal inside gives it.
+    var waker: (any TerminalWaker)? {
+      inner.waker
+    }
+
+    /// The size of the terminal inside.
+    var size: TerminalSize? {
+      inner.size
+    }
+
+    /// `inner` in the tmux pane `pane` (`TMUX_PANE`, like `%3`), or on its own when `pane`
+    /// is nil; `tmux` runs a `tmux` command and gives its output, nil when it fails.
+    init(
+      _ inner: consuming Inner, pane: String?, tmux: @escaping ([String]) -> String?
+    ) {
+      self.inner = inner
+      self.pane = pane
+      self.tmux = tmux
+    }
+
+    /// Turns the pane's `allow-set-title` off; nothing to do without a pane.
+    ///
+    /// - Returns: false when tmux refused, and nothing will be put back: the session must
+    ///   not speak TSP then.
+    mutating func turnTitlesOff() -> Bool {
+      guard let pane else {
+        return true
+      }
+      guard tmux(["set-option", "-p", "-t", pane, "allow-set-title", "off"]) != nil else {
+        return false
+      }
+      titlesAreOff = true
+      return true
+    }
+
+    /// Unsets the pane's `allow-set-title` once, if ``turnTitlesOff()`` turned it off.
+    private mutating func putTitlesBack() {
+      guard titlesAreOff, let pane else {
+        return
+      }
+      titlesAreOff = false
+      _ = tmux(["set-option", "-pu", "-t", pane, "allow-set-title"])
+    }
+
+    /// Writes `bytes` to the terminal inside.
+    mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
+      try await inner.write(bytes)
+    }
+
+    /// Reads from the terminal inside.
+    mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
+      try await inner.read(timeout: timeout)
+    }
+
+    /// Notes `modes` in the terminal inside.
+    mutating func noteModes(_ modes: TerminalModes) {
+      inner.noteModes(modes)
+    }
+
+    /// Restores the terminal inside, then puts the pane's titles back, whether the
+    /// restore threw or not.
+    mutating func restore() throws(TerminalError) {
+      defer {
+        putTitlesBack()
+      }
+      try inner.restore()
+    }
+
+    deinit {
+      // A deinit may consume what it holds, which a mutating call on it may not.
+      var leaving = inner
+      try? leaving.restore()
+      if titlesAreOff, let pane {
+        _ = tmux(["set-option", "-pu", "-t", pane, "allow-set-title"])
+      }
+    }
+  }
+
+  /// Runs `command` with `arguments`, found on the `PATH` of the environment as the shell
+  /// finds it, and waits up to `timeout` for it.
+  ///
+  /// - Returns: what the command wrote to its standard output, nil when it is not found,
+  ///   fails, outlives `timeout` (and is then killed) or prints what is not UTF-8. Its
+  ///   standard input is empty and its standard error is dropped.
+  func runCommand(_ command: String, _ arguments: [String], timeout: Duration) -> String? {
+    #if os(Windows)
+      let separator: Character = ";"
+      let names = [command + ".exe", command]
+    #else
+      let separator: Character = ":"
+      let names = [command]
+    #endif
+    let environment = ProcessInfo.processInfo.environment
+    let folders = (environment["PATH"] ?? "").split(separator: separator)
+    var executable: String?
+    search: for folder in folders {
+      for name in names {
+        let path = URL(filePath: String(folder)).appending(path: name).path
+        if FileManager.default.isExecutableFile(atPath: path) {
+          executable = path
+          break search
+        }
+      }
+    }
+    guard let executable else {
+      return nil
+    }
+    let process = Process()
+    process.executableURL = URL(filePath: executable)
+    process.arguments = arguments
+    process.standardInput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    let output = Pipe()
+    process.standardOutput = output
+    do {
+      try process.run()
+    } catch {
+      return nil
+    }
+    let (seconds, attoseconds) = timeout.components
+    let deadline = Date(
+      timeIntervalSinceNow: Double(seconds) + Double(attoseconds) / 1e18)
+    while process.isRunning {
+      if Date() >= deadline {
+        process.terminate()
+        process.waitUntilExit()
+        return nil
+      }
+      Thread.sleep(forTimeInterval: 0.005)
+    }
+    guard process.terminationStatus == 0,
+      let data = try? output.fileHandleForReading.readToEnd()
+    else {
+      return nil
+    }
+    return String(validating: data, as: UTF8.self)
+  }
+
+  /// Runs a `tmux` command: its standard output, nil when it fails or takes longer than
+  /// half a second.
+  func runTmux(_ arguments: [String]) -> String? {
+    runCommand("tmux", arguments, timeout: .milliseconds(500))
+  }
+
+  /// The input modes a session turns on once Tern answers, unless its owner says
+  /// otherwise: bracketed paste and the kitty keyboard protocol's first flag.
+  let defaultConnectionModes: TerminalModes = [.bracketedPaste, .kittyKeyboard]
+
+  /// Connects to the process's own terminal: the Tern that draws it, if there is one.
+  ///
+  /// It is ``connect(_:as:environment:tmux:terminal:clock:modes:recorder:)`` over the
+  /// process's `Tty` on the `ContinuousClock`, asking `tmux` through the `tmux` program.
+  ///
+  /// - Returns: nil when the session must not speak TSP: the environment says so, or the
+  ///   process's input or output is not a terminal. Nothing has been written, and the
+  ///   terminal is as it was.
+  /// - Throws: ``TerminalError/inUse`` while another `Tty` of this process is open,
+  ///   ``TerminalError/system(_:code:)`` when raw mode or a write fails.
+  func connect<Value: TerminalSessionValue & ~Copyable>(
+    _ configuration: ProgramSession.Configuration,
+    as value: Value.Type,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    modes: TerminalModes = defaultConnectionModes,
+    recorder: consuming SessionRecorder? = nil
+  ) async throws(TerminalError) -> Connection<
+    Value, TmuxTitledTerminal<Tty>, ContinuousClock
+  >? {
+    try await connect(
+      configuration, as: value, environment: environment, tmux: runTmux,
+      terminal: { () throws(TerminalError) -> Tty in try Tty() },
+      clock: ContinuousClock(), modes: modes, recorder: recorder)
+  }
+
+  /// Connects to the Tern that draws `open`'s terminal, if there is one: decides from
+  /// `environment` whether to speak TSP at all (``probe(environment:tmux:)``, which asks
+  /// `tmux` only inside tmux), opens the terminal, starts a session of `Value` on
+  /// `configuration` with the probe's answer for its `probe`, and reads until the
+  /// handshake ends.
+  ///
+  /// Inside tmux, the pane's `allow-set-title` goes off before `hello`, which goes out
+  /// alone (``TmuxTitledTerminal``). Keys, clipboard packets and events that arrive
+  /// before or with the reply are not lost: the connected driver hands them out first,
+  /// in their order.
+  ///
+  /// It ends one of these ways, each with the terminal as it found it:
+  ///
+  /// - nil, with nothing written: the environment says not to speak TSP (and `open` is
+  ///   not called); `open` threw ``TerminalError/notATerminal``; or inside tmux the
+  ///   pane's titles could not be turned off (and the terminal is restored).
+  /// - ``Connection/notTern(_:_:)``: the terminal is not Tern; it comes back restored.
+  /// - ``Connection/connected(_:)``.
+  /// - A throw: the terminal is restored, the pane's titles back, and the session
+  ///   dropped. A write the terminal refuses, `hello` and the modes included, throws its
+  ///   error, as the four SDKs do.
+  ///
+  /// A session whose ``ProgramSession/Configuration/start`` assumes capabilities is
+  /// connected as soon as `hello` is written, without waiting for the reply.
+  ///
+  /// A task cancelled while it waits for the reply ends the handshake as unanswered.
+  ///
+  /// - Parameters:
+  ///   - tmux: Runs a `tmux` command and gives its standard output, nil when it fails.
+  ///   - open: Opens the terminal, in raw mode; it runs only once the environment lets
+  ///     the session speak TSP.
+  ///   - modes: The input modes turned on once the terminal answers.
+  ///   - recorder: Where each write and read goes, if anywhere.
+  func connect<
+    Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
+  >(
+    _ configuration: ProgramSession.Configuration,
+    as value: Value.Type,
+    environment: [String: String],
+    tmux: @escaping ([String]) -> String?,
+    terminal open: () throws(TerminalError) -> T,
+    clock: C,
+    modes: TerminalModes = defaultConnectionModes,
+    recorder: consuming SessionRecorder? = nil
+  ) async throws(TerminalError) -> Connection<Value, TmuxTitledTerminal<T>, C>? {
+    guard let decided = probe(environment: environment, tmux: tmux) else {
+      return nil
+    }
+    let opened: T
+    do {
+      opened = try open()
+    } catch {
+      if error == .notATerminal {
+        return nil
+      }
+      throw error
+    }
+    var titled = TmuxTitledTerminal(
+      opened, pane: decided == .alone ? environment["TMUX_PANE"] : nil, tmux: tmux)
+    guard titled.turnTitlesOff() else {
+      try titled.restore()
+      return nil
+    }
+    var configuration = configuration
+    configuration.probe = decided
+    var driver = TerminalDriver(
+      value: Value(configuration), terminal: titled, clock: clock, modes: modes,
+      recorder: recorder)
+    try await driver.start()
+    guard driver.value.phase == .waiting else {
+      return .connected(driver)
+    }
+    func handshake(_ input: DriverInput<Value.Response.Input>) -> ProgramSession.Phase? {
+      guard case .session(let input) = input,
+        case .handshake(let phase)? = Value.Response.programInput(input)
+      else {
+        return nil
+      }
+      return phase
+    }
+    func isCapabilities(_ input: DriverInput<Value.Response.Input>) -> Bool {
+      guard case .session(let input) = input,
+        case .capabilities? = Value.Response.programInput(input)
+      else {
+        return false
+      }
+      return true
+    }
+    var early: [DriverInput<Value.Response.Input>] = []
+    while true {
+      var inputs = try await driver.next(timeout: nil)
+      for index in inputs.indices {
+        guard let phase = handshake(inputs[index]) else {
+          continue
+        }
+        // The reply's capabilities follow the end of the handshake; both are the answer,
+        // which the owner reads off the value.
+        let next = index + 1
+        inputs.removeSubrange(
+          index..<(next < inputs.endIndex && isCapabilities(inputs[next]) ? next + 1 : next))
+        guard case .notTern(let reason) = phase else {
+          driver.handBack(early + inputs)
+          return .connected(driver)
+        }
+        return .notTern(reason, driver.takeTerminal())
+      }
+      early += inputs
+      let ended = inputs.contains {
+        if case .ended = $0 {
+          return true
+        }
+        return false
+      }
+      if ended || Task.isCancelled {
+        var terminal = driver.takeTerminal()
+        try terminal.restore()
+        return .notTern(.unanswered, terminal)
+      }
+    }
+  }
+#endif
