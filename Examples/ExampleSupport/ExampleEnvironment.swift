@@ -2,55 +2,70 @@ public import Foundation
 
 /// The clock an example reads. Unpinned, `now` is the system's. Pinned by
 /// `TERN_EXAMPLE_NOW` (ISO 8601, with an offset), it starts at that instant and moves
-/// only when the example sleeps for 100 ms or more, by the length of that sleep. A sleep
-/// waits its whole duration in real time, as `scripts/examples/clock.ts` keeps its timers
-/// real. So a pinned example's frames come at the pace of the TypeScript one's. `every`
-/// never fires when pinned.
+/// only when the example sleeps for 100 ms or more, by the whole milliseconds of that
+/// sleep, as `clock.ts` adds its timeouts. A sleep waits its whole duration in real
+/// time, as `scripts/examples/clock.ts` keeps its timers real. So a pinned example's
+/// frames come at the pace of the TypeScript one's. `every` never fires when pinned.
 @MainActor public final class ExampleClock {
-  /// The instant `now` reads while pinned, or nil while the clock is the system's.
-  private var pinned: Date?
+  /// The instant the pinned clock started at, or nil while the clock is the system's.
+  private var pinnedStart: Date?
+  /// The whole milliseconds the pinned clock has moved by since `pinnedStart`.
+  private var elapsed = Duration.zero
   /// Waits for a duration: `Task.sleep` unless the clock was given another.
   private let sleeper: @MainActor (Duration) async throws -> Void
 
-  /// The current time: the pinned instant, or the system's clock.
-  public var now: Date { pinned ?? Date() }
+  /// The current time: `pinnedStart` moved by `elapsed`, or the system's clock.
+  public var now: Date {
+    guard let pinnedStart else {
+      return Date()
+    }
+    let (seconds, attoseconds) = elapsed.components
+    return pinnedStart.addingTimeInterval(Double(seconds) + Double(attoseconds) / 1e18)
+  }
 
   /// A clock for `environment`: pinned when `TERN_EXAMPLE_NOW` names an instant, and
   /// unpinned when it is unset or is not an ISO 8601 instant with an offset. `sleep`
-  /// waits for a duration; a test passes one that returns at once.
+  /// waits for a duration: `Task.sleep` when it is nil, and a test passes one that
+  /// returns at once.
   public init(
     environment: [String: String],
-    sleep: @escaping @MainActor (Duration) async throws -> Void = {
-      try await Task.sleep(for: $0)
-    }
+    sleep: (@MainActor (Duration) async throws -> Void)? = nil
   ) {
-    pinned = environment["TERN_EXAMPLE_NOW"].flatMap(parseISO8601Instant)
-    sleeper = sleep
+    pinnedStart = environment["TERN_EXAMPLE_NOW"].flatMap(parseISO8601Instant)
+    if let sleep {
+      sleeper = sleep
+    } else {
+      sleeper = { try await Task.sleep(for: $0) }
+    }
   }
 
   /// Waits for `duration` through the sleeper, then, when pinned and `duration` is 100 ms
-  /// or more, moves `now` by `duration`. Cancellation throws out of the sleeper, so `now`
-  /// does not move for a sleep that was cancelled.
+  /// or more, moves `now` by the whole milliseconds of `duration`. Cancellation throws
+  /// out of the sleeper before the clock moves, so a cancelled sleep leaves `now` alone.
   public func sleep(for duration: Duration) async throws {
     try await sleeper(duration)
-    guard let start = pinned, duration >= .milliseconds(100) else {
+    guard pinnedStart != nil, duration >= .milliseconds(100) else {
       return
     }
     let (seconds, attoseconds) = duration.components
-    pinned = start.addingTimeInterval(Double(seconds) + Double(attoseconds) / 1e18)
+    let milliseconds = Int(seconds) * 1_000 + Int(attoseconds / 1_000_000_000_000_000)
+    elapsed += .milliseconds(milliseconds)
   }
 
-  /// Runs `tick` every `interval` until the returned task is cancelled. Pinned, the task
-  /// has already finished and `tick` never runs, as `clock.ts` turns `setInterval` off.
+  /// Runs `tick` every `interval`, waiting through the sleeper, until the returned
+  /// task is cancelled. A tick that throws ends the ticker with that error. Pinned,
+  /// the task has already finished and `tick` never runs, as `clock.ts` turns
+  /// `setInterval` off.
   public func every(
     _ interval: Duration, _ tick: @escaping @MainActor () async throws -> Void
   ) -> Task<Void, any Error> {
-    guard pinned == nil else {
+    guard pinnedStart == nil else {
       return Task<Void, any Error> {}
     }
+    let wait = sleeper
     return Task<Void, any Error> {
       while true {
-        try await Task.sleep(for: interval)
+        try await wait(interval)
         try await tick()
       }
     }
