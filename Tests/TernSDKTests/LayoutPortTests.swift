@@ -98,9 +98,8 @@ struct LayoutPortTests {
 
   /// Follows the Go test that a zero value is sent when it is written: a progress at
   /// zero, a code starting at zero, an editor with its cursor at zero, a shrink of zero
-  /// beside a grow of one, and a tool collapsible and not collapsed. Swift has no
-  /// builder for a node's layout transition, so the last of the Go test's cases, a
-  /// column's transition, is written through `prop(_:_:)`.
+  /// beside a grow of one, a column's transition, written through `prop(_:_:)` as the
+  /// layout transition's test says, and a tool collapsible and not collapsed.
   @Test
   func `a value of zero or false is sent when it is written`() {
     expectNoDifference(Port.props(ProgressView(0)), ["value": 0.0])
@@ -117,6 +116,23 @@ struct LayoutPortTests {
     expectNoDifference(
       Port.props(Tool("read").collapsible().collapsed(false)),
       ["collapsed": false, "collapsible": true, "name": "read"])
+  }
+
+  /// Follows the Python, Rust and TypeScript tests that a node's layout transition props
+  /// keep their wire names: `transition`, `transitionMs` and `motionKey` of a column. No
+  /// page of the reference lists these props, so the SDK has no builder for them and a prop
+  /// given by name, which every node takes, is how they are written.
+  @Test
+  func `a node's layout transition props keep their wire names`() {
+    expectNoDifference(
+      Port.json(
+        Col<SampleAction> {}
+          .prop("transition", "layout").prop("transitionMs", 300.0)
+          .prop("motionKey", "card-7")),
+      [
+        "k": "col",
+        "p": ["transition": "layout", "transitionMs": 300.0, "motionKey": "card-7"],
+      ])
   }
 
   /// Follows the Go test of slots and the Python test of slot nodes: a card's head and end
@@ -158,28 +174,83 @@ struct LayoutPortTests {
   }
 
   /// Follows the Go and TypeScript tests of the newer slots: a rule's end and a message's
-  /// avatar become children keyed by the slot's name and named by the derived id.
+  /// avatar become children keyed by the slot's name and named by the derived id, the
+  /// whole of each node compared with its ids, as Go keyed by the page's own keys (a note
+  /// rule with a label and a message of markdown with an avatar of its text) and as
+  /// TypeScript by places (a message of a text with an avatar of a status, and a pinned
+  /// rule with a label and a button).
   @Test
   func `a rule's end and a message's avatar are slots named by their derived ids`() {
-    let page = Col<SampleAction> {
-      Rule("Checkpoint") { Button("Restore") }.variant(.note).id("r")
-      Message(
-        author: "Sam", content: { Md("hi") }, avatar: { Avatar("Sam") }
-      ).id("m")
-    }
-    let main = Port.node(page)
-    let rule = main.children[0]
-    #expect(rule.props["end"] == "main.r.end")
     expectNoDifference(
-      Port.json(of: rule.children[0]),
-      ["k": "button", "p": ["text": "Restore", "key": "end"]])
+      Port.json(
+        of: Port.node(
+          Col<SampleAction> {
+            Rule("Checkpoint") { Button("Restore") }.variant(.note).id("r")
+            Message(
+              author: "Sam", content: { Md("hi") }, avatar: { Avatar("Sam") }
+            ).id("m")
+          }), ids: true),
+      [
+        "id": "main", "k": "col",
+        "c": [
+          [
+            "id": "main.r", "k": "rule",
+            "p": [
+              "variant": "note", "label": "Checkpoint", "end": "main.r.end", "key": "r",
+            ],
+            "c": [
+              [
+                "id": "main.r.end", "k": "button",
+                "p": ["text": "Restore", "key": "end"],
+              ]
+            ],
+          ],
+          [
+            "id": "main.m", "k": "message",
+            "p": ["author": "Sam", "avatar": "main.m.avatar", "key": "m"],
+            "c": [
+              ["id": "main.m.0", "k": "md", "p": ["text": "hi"]],
+              [
+                "id": "main.m.avatar", "k": "avatar",
+                "p": ["text": "Sam", "key": "avatar"],
+              ],
+            ],
+          ],
+        ],
+      ])
 
-    let message = main.children[1]
-    #expect(message.props["avatar"] == "main.m.avatar")
-    expectNoDifference(message.children.map(\.id), ["main.m.0", "main.m.avatar"])
     expectNoDifference(
-      Port.json(of: message.children[1]),
-      ["k": "avatar", "p": ["text": "Sam", "key": "avatar"]])
+      Port.json(
+        of: Port.node(
+          Col<SampleAction> {
+            Message(
+              author: "Ana", content: { Text("Hi") },
+              avatar: { Avatar("Ana").status(.success) })
+            Rule("Restored") { Button("Undo") }.variant(.pin)
+          }), ids: true),
+      [
+        "id": "main", "k": "col",
+        "c": [
+          [
+            "id": "main.0", "k": "message",
+            "p": ["author": "Ana", "avatar": "main.0.avatar"],
+            "c": [
+              ["id": "main.0.0", "k": "text", "p": ["text": "Hi"]],
+              [
+                "id": "main.0.avatar", "k": "avatar",
+                "p": ["text": "Ana", "status": "success", "key": "avatar"],
+              ],
+            ],
+          ],
+          [
+            "id": "main.1", "k": "rule",
+            "p": ["variant": "pin", "label": "Restored", "end": "main.1.end"],
+            "c": [
+              ["id": "main.1.end", "k": "button", "p": ["text": "Undo", "key": "end"]]
+            ],
+          ],
+        ],
+      ])
   }
 
   /// Follows the Rust module's example: a card headed, running, answering a menu row, and

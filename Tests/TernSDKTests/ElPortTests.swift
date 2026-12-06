@@ -74,18 +74,54 @@ struct ElPortTests {
       button { "Create" }.gestures(click: "submit").id("go")
     }
     .class("ask").id("ask")
-    let node = Port.node(book)
-    #expect(node.id == "main")
-    #expect(node.children.count == 3)
-    let sizes = node.children[1]
-    #expect(sizes.id == "main.sizes")
+    func size(_ key: String, _ text: String) -> JSONValue {
+      [
+        "id": .string("main.ask.sizes.\(key)"), "k": "el",
+        "p": ["tag": "label", "key": .string(key)],
+        "c": [
+          [
+            "id": .string("main.ask.sizes.\(key).r"), "k": "el",
+            "p": [
+              "tag": "input", "key": "r", "type": "radio", "name": "size",
+              "value": .string(key),
+            ],
+          ],
+          [
+            "id": .string("main.ask.sizes.\(key).t"), "k": "el",
+            "p": ["tag": "span", "key": "t", "text": .string(text)],
+          ],
+        ],
+      ]
+    }
     expectNoDifference(
-      sizes.children.map(\.id), ["main.sizes.s", "main.sizes.m"])
-    expectNoDifference(
-      sizes.children[1].children.map(\.id), ["main.sizes.m.r", "main.sizes.m.t"])
-    expectNoDifference(
-      node.children[2].props,
-      ["tag": "button", "text": "Create", "actions": ["click": "submit"], "key": "go"])
+      Port.json(of: Port.node(Col { book }), ids: true),
+      [
+        "id": "main", "k": "col",
+        "c": [
+          [
+            "id": "main.ask", "k": "el",
+            "p": ["tag": "form", "key": "ask", "class": "ask"],
+            "c": [
+              [
+                "id": "main.ask.q", "k": "el",
+                "p": ["tag": "p", "key": "q", "text": "Which size?"],
+              ],
+              [
+                "id": "main.ask.sizes", "k": "el",
+                "p": ["tag": "div", "key": "sizes", "class": "sizes"],
+                "c": [size("s", "Small"), size("m", "Medium")],
+              ],
+              [
+                "id": "main.ask.go", "k": "el",
+                "p": [
+                  "tag": "button", "key": "go", "actions": ["click": "submit"],
+                  "text": "Create",
+                ],
+              ],
+            ],
+          ]
+        ],
+      ])
   }
 
   /// Follows the Go example of handlers: a button element with a click handler goes out

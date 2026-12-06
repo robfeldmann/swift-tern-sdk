@@ -24,15 +24,18 @@ enum Port {
     json(of: node(element))
   }
 
-  /// `node` as the wire's `{k, p, c}` object without ids; an empty `p` and `c` are left
-  /// out.
-  static func json(of node: Node) -> JSONValue {
+  /// `node` as the wire's `{k, p, c}` object, with its id and its children's when `ids`
+  /// is true; an empty `p` and `c` are left out.
+  static func json(of node: Node, ids: Bool = false) -> JSONValue {
     var object: [String: JSONValue] = ["k": .string(node.kind.rawValue)]
+    if ids {
+      object["id"] = .string(node.id)
+    }
     if !node.props.isEmpty {
       object["p"] = .object(node.props)
     }
     if !node.children.isEmpty {
-      object["c"] = .array(node.children.map { json(of: $0) })
+      object["c"] = .array(node.children.map { json(of: $0, ids: ids) })
     }
     return .object(object)
   }
@@ -57,6 +60,23 @@ enum Port {
     _ page: Page<SampleAction>, _ event: Event, on node: String
   ) -> SampleAction? {
     page.render().action(for: RoutedEvent(surface: nil, node: node, event: event))
+  }
+
+  /// A session whose `hello` reply grants eight credits.
+  static func connectedSession() -> PageSession<SampleAction> {
+    var session = PageSession<SampleAction>(
+      ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "test")))
+    _ = session.start()
+    let hello =
+      #"{"r":"hello","v":1,"term":"tern","ver":"0.4.3","kinds":[],"features":[],"#
+      + #""apc":65536,"credits":8,"cols":100,"dark":false,"reduceMotion":false}"#
+    _ = session.read(Array("\u{1B}_tsp;r;\(hello)\u{1B}\\".utf8))
+    return session
+  }
+
+  /// The bytes of an event the terminal writes, `body` being its JSON.
+  static func eventBytes(_ body: String) -> [UInt8] {
+    Array("\u{1B}_tsp;e;\(body)\u{1B}\\".utf8)
   }
 
   /// The kinds of the children of the node `element` renders to.

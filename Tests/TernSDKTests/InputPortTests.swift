@@ -62,14 +62,53 @@ struct InputPortTests {
 
     let field = Field<SampleAction>("Port", variant: .grid) { Input("0") }
       .error("Must be 1–65535").required().labelWidth(.characters(14))
-    let node = Port.node(field)
     expectNoDifference(
-      node.props,
+      Port.json(field),
       [
-        "label": "Port", "variant": "grid", "error": "Must be 1–65535", "required": true,
-        "labelWidth": "14ch",
+        "k": "field",
+        "p": [
+          "label": "Port", "variant": "grid", "error": "Must be 1–65535",
+          "required": true,
+          "labelWidth": "14ch",
+        ],
+        "c": [["k": "input", "p": ["text": "0"]]],
       ])
-    #expect(node.children.count == 1)
+
+    // Python's own values: the whole node of each, a field's child included.
+    expectNoDifference(
+      Port.json(
+        Select<SampleAction>(
+          ["opus", SelectOption("haiku", label: "Haiku 4.5", group: "Fast")],
+          selection: "opus"
+        ).open()),
+      [
+        "k": "select",
+        "p": [
+          "options": [
+            "opus", ["value": "haiku", "label": "Haiku 4.5", "group": "Fast"],
+          ],
+          "value": "opus", "open": true,
+        ],
+      ])
+    expectNoDifference(
+      Port.props(Switch<SampleAction>("Wrap", isOn: true).labels(off: "Off", on: "On")),
+      ["label": "Wrap", "on": true, "labels": ["Off", "On"]])
+    expectNoDifference(
+      Port.props(Slider<SampleAction>(values: 200...1_200, in: 0...2_000).unit("ms")),
+      ["value": [200.0, 1_200.0], "min": 0.0, "max": 2_000.0, "unit": "ms"])
+    expectNoDifference(
+      Port.json(
+        Field<SampleAction>("Name", variant: .grid) { Input("x") }.error()
+          .labelWidth(.characters(14))),
+      [
+        "k": "field",
+        "p": ["label": "Name", "error": true, "labelWidth": "14ch", "variant": "grid"],
+        "c": [["k": "input", "p": ["text": "x"]]],
+      ])
+    expectNoDifference(
+      Port.props(
+        Otp<SampleAction>("12", length: 4).withoutCursor().mask(.character("*"))),
+      ["text": "12", "length": 4, "cursor": false, "mask": "*"])
     expectNoDifference(
       Port.props(Field<SampleAction> { Switch("", isOn: false) }.warning()),
       ["warning": true])

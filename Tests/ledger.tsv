@@ -152,7 +152,7 @@ python	python/tests/test_ui.py	test_action_and_event_handlers_route_by_event	9	p
 python	python/tests/test_ui.py	test_click_handler_names_the_click_action_unless_the_node_does	8	ported	a click, a double click and a menu row name their acts in the node's actions
 python	python/tests/test_ui.py	test_code_bars_folds_and_overview	9	ported	a code's marks, folds, hover cards and overview go out as given
 python	python/tests/test_ui.py	test_common_props_and_untyped_extras	8	ported	a prop given by name is added beside the modifiers' and wins when given later
-python	python/tests/test_ui.py	test_doc_props_and_handlers	9	not applicable	the reference has no doc section and the SDK has no doc builder, so no doc node is written
+python	python/tests/test_ui.py	test_doc_props_and_handlers	9	pending
 python	python/tests/test_ui.py	test_el_builders	9	ported	an element's tag, text, attributes and children go out as written
 python	python/tests/test_ui.py	test_extended_kinds_take_their_new_props	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
 python	python/tests/test_ui.py	test_handlers_follow_derived_ids	8	ported	the table holds the id of each node with a handler
@@ -161,7 +161,7 @@ python	python/tests/test_ui.py	test_input_and_editor_addons	9	ported	an input's 
 python	python/tests/test_ui.py	test_input_kinds_map_their_props	9	ported	the controls and the field addons go out as written
 python	python/tests/test_ui.py	test_json_value_and_open	9	ported	a json carries its value and its open levels
 python	python/tests/test_ui.py	test_layout_and_data_kinds	9	ported	a kind's own sizes, limits, titles and actions go out beside the common ones
-python	python/tests/test_ui.py	test_layout_transition_props_use_wire_names	9	not applicable	the reference has no layout transition props and the SDK has no builder for them, so none is written
+python	python/tests/test_ui.py	test_layout_transition_props_use_wire_names	9	ported	a node's layout transition props keep their wire names
 python	python/tests/test_ui.py	test_menu_handlers_add_their_names_once	8	ported	a menu row is added once, beside the rows the node lists
 python	python/tests/test_ui.py	test_navigation_kinds	9	ported	a breadcrumb, a pager, a nav, a menu and a menubar go out as written
 python	python/tests/test_ui.py	test_non_json_props_are_refused	8	not applicable	props are typed JSONValue, so a value that is not JSON cannot be written, and the compiler refuses it
@@ -231,7 +231,7 @@ rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	pending
 rust	rust/src/ui/html.rs	doctest (module)	9	ported	an element's tag, text, attributes and children go out as written
 rust	rust/src/ui/mod.rs	agent_statuses_have_their_own_vocabulary	9	ported	an agent goes out in each status, and in one the reference has not named
 rust	rust/src/ui/mod.rs	code_bars_folds_and_overview_serialize	9	ported	a code's marks, folds, hover cards and overview go out as given
-rust	rust/src/ui/mod.rs	docs_take_comments_and_jumps	9	not applicable	the reference has no doc section and the SDK has no doc builder, so no doc node is written
+rust	rust/src/ui/mod.rs	docs_take_comments_and_jumps	9	pending
 rust	rust/src/ui/mod.rs	doctest (module)	9	ported	a card of markdown and a progress builds a page's main
 rust	rust/src/ui/mod.rs	doctest nodes	9	ported	a column holds markdown, a rule and a badge as three children
 rust	rust/src/ui/mod.rs	doctest spans	9	ported	a string and a strong run are two spans of a text
@@ -240,7 +240,7 @@ rust	rust/src/ui/mod.rs	form_controls_serialize_their_props	9	ported	the control
 rust	rust/src/ui/mod.rs	json_carries_its_value_and_open_levels	9	ported	a json carries its value and its open levels
 rust	rust/src/ui/mod.rs	kind_specific_props_replace_common_meanings	9	ported	a kind's own title, max and actions go out in place of the common ones
 rust	rust/src/ui/mod.rs	kinds_with_their_own_min_max_title_and_actions_keep_them	9	ported	a kind's own sizes, limits, titles and actions go out beside the common ones
-rust	rust/src/ui/mod.rs	layout_transition_props_serialize	9	not applicable	the reference has no layout transition props and the SDK has no builder for them, so none is written
+rust	rust/src/ui/mod.rs	layout_transition_props_serialize	9	ported	a node's layout transition props keep their wire names
 rust	rust/src/ui/mod.rs	list_props_append	9	ported	a kv's pairs and a kbd's keys go out as written
 rust	rust/src/ui/mod.rs	menu_entries_serialize_as_strings_headers_and_items	9	ported	a breadcrumb, a pager, a nav, a menu and a menubar go out as written
 rust	rust/src/ui/mod.rs	table_meter_cells_keep_the_wire_wrapper	9	ported	a table's meter cells keep the wire's wrapper
@@ -292,11 +292,11 @@ typescript	typescript/test/jsx.test.tsx	TSX > intrinsic kinds take typed props; 
 typescript	typescript/test/jsx.test.tsx	TSX > json carries its value and open levels and prints pretty	11	pending
 typescript	typescript/test/jsx.test.tsx	TSX > keyed fragment components retain their children and text parts	8	not applicable	no JSX components exist, and a node keyed by id(_:) keeps its children by that key
 typescript	typescript/test/jsx.test.tsx	TSX > kind-specific props, agent statuses and picker reasons survive the builders	9	ported	a kind's own title, max and actions go out in place of the common ones
-typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their wire names	9	not applicable	the reference has no layout transition props and the SDK has no builder for them, so none is written
+typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their wire names	9	ported	a node's layout transition props keep their wire names
 typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	11	pending
 typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	9	not applicable	a page takes its main, dock and layer as elements, and no list is wrapped in a col
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	not applicable	a text takes spans, not nodes, so a node child cannot be written and the compiler refuses it
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	not applicable	the reference has no doc section and the SDK has no doc builder, so no doc node is written
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	11	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds and extended props go on the wire as typed	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	pending

@@ -210,19 +210,31 @@ struct DataPortTests {
 
   /// Follows the Go test of the new kinds and cells: a button with a key, a variant, a size
   /// and a reason, one that is only disabled, stats, tabs of a variant, and a table of every
-  /// kind of cell, a selection, an empty text, a monospaced column and a row's menu. A single
-  /// key goes out as a bare string, and tabs of none still send their empty `items`.
+  /// kind of cell, a selection, an empty text, a monospaced column and a row's menu. Tabs
+  /// of none still send their empty `items`. Go's button takes its key as a list, so a
+  /// single key is a list of one; the call that gives one key goes out as a bare string
+  /// today, which is a known issue until `Button` sends the list the reference asks for.
   @Test
   func `a button, stats, tabs and a table of every kind of cell go out as written`() {
+    let go: [String: JSONValue] = [
+      "text": "Go", "keys": ["r"], "variant": "primary", "size": "sm", "disabled": "busy",
+    ]
     expectNoDifference(
       Port.props(
-        Button<SampleAction>("Go").keyboardShortcut("r").variant(.primary).controlSize(
+        Button<SampleAction>("Go").keyboardShortcut(["r"]).variant(.primary).controlSize(
           .sm
         )
         .disabled(reason: "busy")),
-      [
-        "text": "Go", "keys": "r", "variant": "primary", "size": "sm", "disabled": "busy",
-      ])
+      go)
+    withKnownIssue("a button's single key goes out as a bare string, not a list of one") {
+      expectNoDifference(
+        Port.props(
+          Button<SampleAction>("Go").keyboardShortcut("r").variant(.primary).controlSize(
+            .sm
+          )
+          .disabled(reason: "busy")),
+        go)
+    }
     expectNoDifference(
       Port.props(Button<SampleAction>("Go").disabled()), ["text": "Go", "disabled": true])
     expectNoDifference(
@@ -360,6 +372,9 @@ struct DataPortTests {
           "scope": "once",
         ],
       ])
+    expectNoDifference(
+      Port.props(Tool<SampleAction>("bash", status: .done).approved(.session)),
+      ["name": "bash", "status": "done", "approved": "session"])
 
     let rule = Port.node(
       Rule<SampleAction>("Checkpoint", time: "14:02") { Button("Restore") }.variant(.pin)

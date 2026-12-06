@@ -48,6 +48,51 @@ struct ListsPortTests {
         "active": "api", "variant": "links",
       ])
 
+    // Python's crumb id and a nav entry's detail are whole numbers.
+    expectNoDifference(
+      Port.props(
+        Breadcrumb<SampleAction>([
+          BreadcrumbItem("repo", id: "root"), BreadcrumbItem("src", id: 2),
+        ]).variant(.path).max(3)),
+      [
+        "items": [["id": "root", "label": "repo"], ["id": 2, "label": "src"]],
+        "variant": "path", "max": 3,
+      ])
+    expectNoDifference(
+      Port.props(
+        Nav<SampleAction>(
+          [NavItem("docs", id: "docs").items([NavSubitem("API", id: "api").detail(3)])],
+          active: "api"
+        ).open("docs"))["items"],
+      [
+        [
+          "id": "docs", "label": "docs",
+          "items": [["id": "api", "label": "API", "detail": 3]],
+        ]
+      ])
+
+    // A menu's action row answers an event that carries `checked: false`.
+    let release = Menu<SampleAction>(
+      "Release",
+      items: [.header("Release"), MenuItem("follow").checked(), .separator, "drop"]
+    ).caret().align(.end).onAction("follow") {
+      SampleAction(stringLiteral: "follow \($0.checked == false)")
+    }
+    expectNoDifference(
+      Port.props(release),
+      [
+        "text": "Release", "caret": true, "align": "end",
+        "items": [
+          ["header": "Release"], ["id": "follow", "checked": true], "-", "drop",
+        ],
+      ])
+    let page = Page<SampleAction>(main: release)
+    #expect(
+      Port.route(
+        page,
+        .action(ActionEvent(surface: "s1", id: "main", act: "follow", checked: false)),
+        on: "main") == "follow true")
+
     expectNoDifference(
       Port.props(
         Nav<SampleAction>([NavItem("docs", id: "docs")], active: "api").open("docs"))[
@@ -161,65 +206,94 @@ struct ListsPortTests {
       ])
   }
 
-  /// Follows the Go test that a prefs' control carries its kind: a switch, an action and a
-  /// choice among the rows of a section.
+  /// Follows the Go test that a prefs' control carries its kind: a switch, an action with
+  /// nothing set, which is only its kind, and a choice among the rows of a section; and a
+  /// second section whose action row names its act and label.
   @Test
   func `a prefs' rows carry the kind of their control`() {
     expectNoDifference(
       Port.props(
         Prefs<SampleAction>(sections: [
           PrefsSection(
-            id: "s", title: "S",
+            id: "s", title: nil,
             rows: [
-              PrefsRow("a", label: "A", control: .switch(on: true)),
-              PrefsRow("b", label: "B", control: .action(act: "go", label: "Go")),
+              PrefsRow("a", label: nil, control: .switch(on: true)),
+              PrefsRow("b", label: nil, control: .action()),
               PrefsRow(
-                "c", label: "C",
+                "c", label: nil,
                 control: .choice(value: "x", options: [PrefsOption("x")])),
-            ])
+            ]),
+          PrefsSection(
+            id: "t", title: "T",
+            rows: [PrefsRow("d", label: "D", control: .action(act: "go", label: "Go"))]),
         ]))["sections"],
       [
         [
-          "id": "s", "title": "S",
+          "id": "s",
           "rows": [
-            ["id": "a", "label": "A", "control": ["k": "switch", "on": true]],
+            ["id": "a", "control": ["k": "switch", "on": true]],
+            ["id": "b", "control": ["k": "action"]],
             [
-              "id": "b", "label": "B",
-              "control": ["k": "action", "act": "go", "label": "Go"],
-            ],
-            [
-              "id": "c", "label": "C",
+              "id": "c",
               "control": ["k": "choice", "value": "x", "options": [["value": "x"]]],
             ],
           ],
-        ]
+        ],
+        [
+          "id": "t", "title": "T",
+          "rows": [
+            [
+              "id": "d", "label": "D",
+              "control": ["k": "action", "act": "go", "label": "Go"],
+            ]
+          ],
+        ],
       ])
   }
 
-  /// Follows the Python test that handlers consume their events: a button's click, menu
-  /// row and hold row, and a list's selected item, each answered by its own handler, and
-  /// an act no handler names answered by none.
+  /// Follows the Python test that handlers consume their events, through a session: a
+  /// button's click, menu row and hold row, and a list's selected item are each taken by
+  /// their own handler and answered with its action, and the one act no handler names is
+  /// the only input that comes back as an event.
   @Test
-  func `a button's click, menu and hold and a list's select answer their own events`() {
-    let page = Page<SampleAction>(
-      main: Col {
-        button { "Go" }.onClick("clicked").onMenu("rerun", action: "menu")
-          .onHold("copy", action: "hold").id("go")
-        List { Item("one").id("a") }.onSelect {
-          SampleAction(stringLiteral: "picked " + $0)
-        }.id("l")
-      })
-    func act(_ act: String) -> Event {
-      .action(ActionEvent(surface: "s1", id: "main.go", act: act))
+  func `a button's click, menu and hold and a list's select answer their own events`()
+    throws
+  {
+    var session = Port.connectedSession()
+    let (surface, _) = try session.openSurface()
+    _ = try session.render(
+      Page<SampleAction>(
+        main: Col {
+          button { "Go" }.onClick("clicked").onMenu("rerun", action: "menu")
+            .onHold("copy", action: "hold").id("go")
+          List { Item("one").id("a") }.onSelect {
+            SampleAction(stringLiteral: "picked " + $0)
+          }.id("l")
+        }), on: surface)
+    func act(_ act: String) -> [UInt8] {
+      Port.eventBytes(#"{"ev":"action","sf":"s1","id":"main.go","act":"\#(act)"}"#)
     }
-    #expect(Port.route(page, act("click"), on: "main.go") == "clicked")
-    #expect(Port.route(page, act("rerun"), on: "main.go") == "menu")
-    #expect(Port.route(page, act("copy"), on: "main.go") == "hold")
-    #expect(Port.route(page, act("other"), on: "main.go") == nil)
-    #expect(
-      Port.route(
-        page, .select(ItemEvent(surface: "s1", id: "main.l", item: "main.l.a")),
-        on: "main.l")
-        == "picked main.l.a")
+    let response = session.read(
+      act("click") + act("rerun") + act("copy")
+        + Port.eventBytes(#"{"ev":"select","sf":"s1","id":"main.l","item":"main.l.a"}"#)
+        + act("other"))
+
+    var taken: [SampleAction] = []
+    var left: [RoutedEvent] = []
+    for input in response.inputs {
+      switch input {
+      case .action(let action, _): taken.append(action)
+      case .input(.event(let event)): left.append(event)
+      case .input: break
+      }
+    }
+    expectNoDifference(taken, ["clicked", "menu", "hold", "picked main.l.a"])
+    expectNoDifference(
+      left,
+      [
+        RoutedEvent(
+          surface: surface, node: "main.go",
+          event: .action(ActionEvent(surface: "s1", id: "main.go", act: "other")))
+      ])
   }
 }

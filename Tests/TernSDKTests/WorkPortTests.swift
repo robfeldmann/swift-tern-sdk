@@ -87,6 +87,13 @@ struct WorkPortTests {
       Port.props(tool),
       ["name": "read", "title": "Deploy", "key": "tool", "actions": ["click": "click"]])
     #expect(Port.answer(tool) == "clicked")
+    // Go's tool also names its click act, which the handler then answers.
+    let named = Tool<SampleAction>("read", title: "Deploy").id("tool")
+      .gestures(click: "open").onClick("clicked")
+    expectNoDifference(
+      Port.props(named),
+      ["name": "read", "title": "Deploy", "key": "tool", "actions": ["click": "open"]])
+    #expect(Port.answer(named, "open") == "clicked")
     let prefs = Prefs<SampleAction>(title: "Settings").id("prefs").onClick("clicked")
       .prop("title", "Override")
     expectNoDifference(
@@ -207,12 +214,21 @@ struct WorkPortTests {
     let message = Message<SampleAction>(
       side: .end, author: "Ann", content: { Md("hi") }, avatar: { Avatar("Ann") }
     ).reactions([MessageReaction("👍", count: 2)]).id("m")
-    let node = Port.node(message)
-    #expect(node.props["avatar"] == .string(node.id + ".avatar"))
-    #expect(node.children.map(\.id) == [node.id + ".0", node.id + ".avatar"])
-    expectNoDifference(node.props["reactions"], [["text": "👍", "count": 2]])
-    expectNoDifference(node.props["author"], "Ann")
-    expectNoDifference(node.props["side"], "end")
+    expectNoDifference(
+      Port.json(of: Port.node(message), ids: true),
+      [
+        "id": "main", "k": "message",
+        "p": [
+          "author": "Ann", "side": "end", "reactions": [["text": "👍", "count": 2]],
+          "avatar": "main.avatar", "key": "m",
+        ],
+        "c": [
+          ["id": "main.0", "k": "md", "p": ["text": "hi"]],
+          ["id": "main.avatar", "k": "avatar", "p": ["text": "Ann", "key": "avatar"]],
+        ],
+      ])
+    let inList = Port.node(Col<SampleAction> { message })
+    #expect(inList.children[0].props["avatar"] == "main.m.avatar")
 
     let lines = [TraceLine(id: "s1", title: "Searched").status(.done)]
     let trace = Trace<SampleAction>(status: .running, lines: lines) {
