@@ -1,0 +1,196 @@
+import CustomDump
+@testable import TernSDK
+import TernCore
+import TernSDKTesting
+import TernWire
+import Testing
+
+/// What a scripted terminal saw of the isolation its reads ran on, and how many there
+/// were.
+final class ReadWatch {
+  /// The isolation of each read, in order, nil for none.
+  private(set) var isolations: [ObjectIdentifier?] = []
+
+  /// How many reads began.
+  var reads: Int { isolations.count }
+
+  /// Notes a read on `isolation`.
+  func record(_ isolation: (any Actor)?) {
+    isolations.append(isolation.map { ObjectIdentifier($0) })
+  }
+
+  /// Waits, giving way to other tasks on this isolation, until `count` reads began.
+  func waitForReads(_ count: Int) async {
+    while reads < count {
+      await Task.yield()
+    }
+  }
+}
+
+/// A scripted terminal whose reads note the isolation they run on.
+struct WatchedTerminal: Terminal, ~Copyable {
+  /// The terminal under it.
+  private var base: ScriptedTerminal
+  /// Where its reads are noted.
+  private let watch: ReadWatch
+
+  var waker: (any TerminalWaker)? { base.waker }
+
+  var size: TerminalSize? { base.size }
+
+  /// `base`, its reads noted in `watch`.
+  init(_ base: consuming ScriptedTerminal, watch: ReadWatch) {
+    self.base = base
+    self.watch = watch
+  }
+
+  mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
+    try await base.write(bytes)
+  }
+
+  mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
+    watch.record(#isolation)
+    return try await base.read(timeout: timeout)
+  }
+
+  mutating func noteModes(_ modes: TerminalModes) {
+    base.noteModes(modes)
+  }
+
+  mutating func restore() throws(TerminalError) {
+    try base.restore()
+  }
+}
+
+/// An actor of a test's own that runs a session's read loop.
+actor SessionLoopReader {
+  /// What the read loop of a session over a terminal playing `steps` gives, and whether
+  /// every read of the terminal ran on this actor.
+  func readAll(_ steps: [ScriptedTerminal.Step]) async throws -> (
+    [SessionLoop.Seen], Bool
+  ) {
+    let watch = ReadWatch()
+    let terminal = SessionLoop.terminal(steps)
+    let clock = terminal.clock
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+    let seen = try await SessionLoop.readAll(session)
+    return (seen, watch.isolations.allSatisfy { $0 == ObjectIdentifier(self) })
+  }
+}
+
+/// A ``Session``'s calls and its read loop on one isolation: the loop never leaves the
+/// caller's actor, a call made while it waits takes its turn, a failed write is thrown
+/// by the call that made it, and closing gives the terminal back.
+struct SessionLoopCallTests {
+  @MainActor
+  @Test
+  func `the loop reads on the main actor when the main actor runs it`() async throws {
+    let watch = ReadWatch()
+    let terminal = SessionLoop.terminal([.bytes(Array("ab".utf8))])
+    let clock = terminal.clock
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+
+    let seen = try await SessionLoop.readAll(session)
+
+    expectNoDifference(seen, [.key("a"), .key("b")])
+    #expect(watch.reads > 1)
+    #expect(watch.isolations.allSatisfy { $0 == ObjectIdentifier(MainActor.shared) })
+  }
+
+  @Test
+  func `the loop reads on the actor that runs it`() async throws {
+    let (seen, onActor) = try await SessionLoopReader().readAll([.bytes(Array("a".utf8))])
+
+    expectNoDifference(seen, [.key("a")])
+    #expect(onActor)
+  }
+
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `a render while the loop waits wakes the read and takes its turn`() async throws {
+    let watch = ReadWatch()
+    let terminal = SessionLoop.terminal([], wakes: true)
+    let clock = terminal.clock
+    let log = terminal.log
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+    let surface = try await session.open()
+    let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
+    await watch.waitForReads(2)
+    let before = log.entries.count
+
+    try await session.render(
+      Page(main: button { "Go" }.onClick(SessionLoop.Action.go)), on: surface)
+
+    #expect(SessionLoop.written(log.entries.dropFirst(before)).contains("\u{1B}_tsp;f;"))
+    await watch.waitForReads(3)
+    try await session.close()
+    let seen = try await reading.value
+    expectNoDifference(seen, [])
+  }
+
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `cancelling the task while the loop waits ends it with nil`() async throws {
+    let watch = ReadWatch()
+    let terminal = SessionLoop.terminal([], wakes: true)
+    let clock = terminal.clock
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+    let reading = Task { @MainActor in
+      var loop = session.makeAsyncIterator()
+      return try await loop.next(isolation: MainActor.shared)
+    }
+    await watch.waitForReads(2)
+
+    reading.cancel()
+
+    #expect(try await reading.value == nil)
+  }
+
+  @Test
+  func `a refused write is thrown by the call that made it, which can be made again`()
+    async throws
+  {
+    let opening = Array("\u{1B}_tsp;o;".utf8)
+    let session = try await SessionLoop.connected(
+      SessionLoop.terminal([], refusing: [opening]))
+
+    await #expect(throws: SessionError.terminal(.system(.write, code: 5))) {
+      try await session.open()
+    }
+    // The refused surface keeps its id, so the second takes the next one.
+    #expect(try await session.open().wireID == "s2")
+  }
+
+  @Test
+  func `close writes the x, turns the modes off and gives the terminal back`()
+    async throws
+  {
+    let terminal = SessionLoop.terminal([])
+    let log = terminal.log
+    let session = try await SessionLoop.connected(terminal, modes: [.bracketedPaste])
+    _ = try await session.open()
+    let before = log.entries.count
+
+    try await session.close()
+
+    expectNoDifference(
+      Array(log.entries.dropFirst(before)),
+      [
+        .wrote(Array(("\u{1B}_tsp;x;" + #"{"id":"s1","keep":true}"# + "\u{1B}\\").utf8)),
+        .wrote(TerminalModes.bracketedPaste.resets),
+        .modes([]),
+        .restored,
+      ])
+    var loop = session.makeAsyncIterator()
+    #expect(try await loop.next() == nil)
+    await #expect(throws: SessionError.closed) {
+      try await session.open()
+    }
+    try await session.close()
+    #expect(log.entries.count == before + 4)
+  }
+}
