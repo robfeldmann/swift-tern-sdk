@@ -81,6 +81,25 @@ let package = Package(
       path: "Examples/tty-example",
       swiftSettings: settings
     ),
+    // The "Which size?" form of the `ask` example on `TernSDK`, as a program's author
+    // writes it: not a product.
+    .executableTarget(
+      name: "ask",
+      dependencies: ["TernSDK"],
+      path: "Examples/ask",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "AskExampleTests",
+      dependencies: [
+        "ask",
+        "TernSDK",
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/ask",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",
