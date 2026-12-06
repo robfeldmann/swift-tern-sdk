@@ -46,9 +46,10 @@ private func nodes(of node: Node) -> [Node] {
 }
 
 /// The page's two regions, with whole numbers.
-@MainActor private func regions(_ dashboard: Dashboard) -> (main: Node, dock: Node) {
+@MainActor private func regions(_ dashboard: Dashboard) throws -> (main: Node, dock: Node)
+{
   let regions = dashboard.page().render().regions
-  return (whole(regions.main!), whole(regions.dock!))
+  return (whole(try #require(regions.main)), whole(try #require(regions.dock)))
 }
 
 /// What the page sends when the node `id` of `dashboard`'s page gets `event`.
@@ -74,7 +75,7 @@ private func nodes(of node: Node) -> [Node] {
 /// The dashboard against the TypeScript example's recording, with no Tern and no terminal.
 @MainActor @Suite struct DashboardExampleTests {
   @Test func `the page as first rendered is the recording's first frame`() throws {
-    let page = regions(opened())
+    let page = try regions(opened())
     expectNoDifference(page.main, try tree(Recorded.openingMain))
     expectNoDifference(page.dock, try tree(Recorded.openingDock))
   }
@@ -85,7 +86,7 @@ private func nodes(of node: Node) -> [Node] {
   @Test func `the page after each step of the scenario is the recording's`() throws {
     let dashboard = opened()
     func expect(_ step: String, _ main: String, _ dock: String) throws {
-      let page = regions(dashboard)
+      let page = try regions(dashboard)
       expectNoDifference(page.main, try tree(main), "\(step): main")
       expectNoDifference(page.dock, try tree(dock), "\(step): dock")
     }
@@ -116,7 +117,7 @@ private func nodes(of node: Node) -> [Node] {
 
   @Test func `the stacked page is what the TypeScript source builds for it`() throws {
     let regions = Page(main: opened().main(stacked: true)).render().regions
-    expectNoDifference(whole(regions.main!), try tree(Recorded.stackedMain))
+    expectNoDifference(whole(try #require(regions.main)), try tree(Recorded.stackedMain))
   }
 
   /// Two ticks with seed 1, against the numbers `bun` gives when it runs the example's
@@ -188,19 +189,19 @@ private func nodes(of node: Node) -> [Node] {
     #expect(action("k") == .move(-1))
     #expect(action("down") == .move(1))
     #expect(action("j") == .move(1))
-    #expect(action("tab") == .cycle(1))
-    #expect(action("]") == .cycle(1))
-    #expect(action("tab", .shift) == .cycle(-1))
-    #expect(action("[") == .cycle(-1))
+    #expect(action("tab") == .nextView)
+    #expect(action("]") == .nextView)
+    #expect(action("tab", .shift) == .previousView)
+    #expect(action("[") == .previousView)
     #expect(action("r") == .refresh)
     #expect(action("a") == .shortcut("a"))
   }
 
   @Test func `a view cycles round both ways`() {
     let dashboard = opened()
-    dashboard.apply(.cycle(-1))
+    dashboard.apply(.previousView)
     #expect(dashboard.view == .incidents)
-    dashboard.apply(.cycle(1))
+    dashboard.apply(.nextView)
     #expect(dashboard.view == .services)
   }
 
@@ -259,7 +260,7 @@ private func nodes(of node: Node) -> [Node] {
     dashboard.apply(.ask(.approve, "api"))
     #expect(dashboard.confirmation == nil)
     dashboard.apply(.approve("api"))
-    #expect(dashboard.note == "")
+    #expect(dashboard.note.isEmpty)
     dashboard.apply(.approve("auth"))
     #expect(dashboard.service("auth")?.health == .healthy)
     #expect(dashboard.deploys.first { $0.id == "d-411" }?.status == .shipped)
@@ -285,9 +286,9 @@ private func nodes(of node: Node) -> [Node] {
     #expect(dashboard.current == "inc-88")
     dashboard.apply(.resolve("inc-88"))
     #expect(dashboard.incidents.isEmpty)
-    #expect(dashboard.selected[.incidents] == "")
+    #expect(dashboard.selected[.incidents]?.isEmpty == true)
     let status = try #require(
-      nodes(of: regions(dashboard).main).first { $0.id == "main.head.end.status" })
+      nodes(of: try regions(dashboard).main).first { $0.id == "main.head.end.status" })
     #expect(status.props["text"] == .string("All clear"))
   }
 
@@ -321,6 +322,141 @@ private func nodes(of node: Node) -> [Node] {
     dashboard.apply(.escape)
     press("enter", dashboard)
     #expect(dashboard.confirmation == Confirmation(kind: .approve, service: "auth"))
+  }
+
+  @Test func `a plain c is a key like any other, and only Control-C quits`() {
+    #expect(Action(key: Key(name: "c")) == .shortcut("c"))
+    let dashboard = opened()
+    #expect(dashboard.apply(Action(key: Key(name: "c"))) == .carryOn)
+  }
+
+  /// `rollback` of `auth` (version `v1.9.0`, no patch to go back to), then `billing` twice,
+  /// against what the TypeScript's `rollback` leaves, run under `clock.ts` with bun.
+  @Test func `a rollback heals the service and marks the deploy that is live`() throws {
+    let dashboard = opened()
+    func statuses() -> [String] {
+      dashboard.deploys.map { "\($0.id):\($0.status.label)" }
+    }
+    dashboard.apply(.ask(.rollback, "auth"))
+    press("enter", dashboard)
+    let auth = try #require(dashboard.service("auth"))
+    #expect(auth.version == "v1.9.0")
+    #expect(auth.health == .healthy)
+    #expect(auth.deployed == dashboard.clock.now)
+    #expect(dashboard.note == "auth rolled back to v1.9.0.")
+    expectNoDifference(
+      statuses(),
+      [
+        "d-412:Awaiting approval", "d-411:Rolled back", "d-410:Shipped", "d-409:Shipped",
+        "d-408:Failed", "d-407:Shipped",
+      ])
+    dashboard.apply(.rollback("billing"))
+    #expect(dashboard.service("billing")?.version == "v3.2.0")
+    #expect(dashboard.service("billing")?.health == .healthy)
+    expectNoDifference(
+      statuses(),
+      [
+        "d-412:Awaiting approval", "d-411:Rolled back", "d-410:Shipped",
+        "d-409:Rolled back",
+        "d-408:Failed", "d-407:Shipped",
+      ])
+    dashboard.apply(.rollback("billing"))
+    #expect(dashboard.service("billing")?.version == "v3.2.0")
+    expectNoDifference(
+      statuses(),
+      [
+        "d-412:Awaiting approval", "d-411:Rolled back", "d-410:Shipped",
+        "d-409:Rolled back",
+        "d-408:Rolled back", "d-407:Shipped",
+      ])
+  }
+
+  @Test func `the head counts the open incidents in the singular and the plural`() throws
+  {
+    let dashboard = opened()
+    func status() throws -> JSONValue? {
+      try #require(
+        nodes(of: try regions(dashboard).main).first { $0.id == "main.head.end.status" }
+      )
+      .props["text"]
+    }
+    #expect(try status() == .string("2 open incidents"))
+    dashboard.apply(.resolve("inc-87"))
+    #expect(try status() == .string("1 open incident"))
+  }
+
+  @Test func `any move to another view, row or action closes the confirm strip`() {
+    let opens: [(String, (Dashboard) -> Void)] = [
+      ("nextView", { $0.apply(.nextView) }),
+      ("previousView", { $0.apply(.previousView) }),
+      ("pick", { $0.apply(.pick("deploys")) }),
+      ("select", { $0.apply(.select("billing")) }),
+      ("move down", { $0.apply(.move(1)) }),
+      ("move up", { $0.apply(.move(-1)) }),
+      ("activate a row with no primary action", { $0.apply(.activate("billing")) }),
+    ]
+    for (name, run) in opens {
+      let dashboard = opened()
+      dashboard.apply(.ask(.rollback, "api"))
+      #expect(dashboard.confirmation != nil, "\(name): the strip opens")
+      run(dashboard)
+      #expect(dashboard.confirmation == nil, "\(name)")
+    }
+  }
+
+  @Test func `a row that does not exist is never selected, asked about or drawn`() throws
+  {
+    let dashboard = opened()
+    dashboard.apply(.select("nowhere"))
+    #expect(dashboard.current == "api")
+    dashboard.apply(.ask(.rollback, "nowhere"))
+    dashboard.apply(.ask(.approve, "nowhere"))
+    #expect(dashboard.confirmation == nil)
+    dashboard.confirmation = Confirmation(kind: .rollback, service: "nowhere")
+    let dock = try regions(dashboard).dock
+    #expect(!nodes(of: dock).contains { $0.id == "dock.confirm" })
+  }
+
+  @Test func `tick keeps at least one request a second`() {
+    let dashboard = opened()
+    for index in dashboard.services.indices {
+      dashboard.services[index].rps = 0
+    }
+    dashboard.apply(.tick)
+    #expect(dashboard.services.map(\.rps) == [1, 1, 1, 1, 1])
+  }
+
+  /// `tick` on the first tick of seed 1 on which each of its limits binds, against bun
+  /// running the TypeScript's `tick`: the floor of `cpu`, its ceiling, and the floor of `p95`.
+  @Test(arguments: [Recorded.cpufloor, Recorded.cpuceil, Recorded.p95floor])
+  func `tick holds cpu between 5 and 99 percent and p95 above 20 ms`(
+    recorded: (ticks: Int, services: [(String, Int, Int, Double, [Int])])
+  ) {
+    let dashboard = opened()
+    for _ in 0..<recorded.ticks {
+      dashboard.apply(.tick)
+    }
+    expectNoDifference(
+      dashboard.services.map { "\($0.id) \($0.rps) \($0.p95) \($0.cpu) \($0.history)" },
+      recorded.services.map { "\($0.0) \($0.1) \($0.2) \($0.3) \($0.4)" })
+  }
+
+  /// Three incidents, resolved from the middle, then the last, then the first: the
+  /// selection takes the next one down, then the last, then none, as the TypeScript does.
+  @Test func `resolving an incident selects the one that took its place`() {
+    let dashboard = opened()
+    dashboard.incidents.append(
+      Incident(
+        id: "inc-86", title: "t", service: "api", severity: .sev3,
+        opened: dashboard.clock.now,
+        acknowledged: false))
+    dashboard.apply(.pick("incidents"))
+    dashboard.apply(.resolve("inc-87"))
+    #expect(dashboard.selected[.incidents] == "inc-86")
+    dashboard.apply(.resolve("inc-86"))
+    #expect(dashboard.selected[.incidents] == "inc-88")
+    dashboard.apply(.resolve("inc-88"))
+    #expect(dashboard.selected[.incidents]?.isEmpty == true)
   }
 
   @Test func `the numbers group by thousands and round as JavaScript does`() {

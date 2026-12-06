@@ -9,4 +9,5 @@ let dashboard = Dashboard(
   clock: ExampleClock(environment: environment),
   random: ExampleRandom(environment: environment))
 let width = Int(environment["COLUMNS"] ?? "") ?? 100
+// swiftlint:disable:next no_print
 print(plain(dashboard.main(stacked: true), columns: width), terminator: "")
