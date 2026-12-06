@@ -20,6 +20,29 @@ struct TerminalDriverRecordingTests {
 
   private static let deviceAttributesAnswer = Array("\u{1B}[?62;22c".utf8)
 
+  /// What the whole session records: the keys, the answer to DA1 and the mode writes are
+  /// not the protocol's, so they are not here; the frame the terminal refused is, since
+  /// it was written to; and the event that arrives while `close` drains is, after the
+  /// `x` it follows.
+  private static let wholeSession = [
+    #"{"t":0,"dir":"out","verb":"q","params":{},"body":{"app":"demo","q":"hello","v":[1]}}"#,
+    #"{"t":5,"dir":"in","verb":"r","params":{},"body":{"apc":65536,"cols":100,"#
+      + #""credits":2,"dark":false,"features":["flow","styles","blobs"],"#
+      + #""kinds":["col","text","el"],"r":"hello","reduceMotion":false,"term":"tern","#
+      + #""v":1,"ver":"0.4.3"}}"#,
+    #"{"t":5,"dir":"out","verb":"o","params":{},"body":{"id":"s1","mode":"flow"}}"#,
+    #"{"t":5,"dir":"out","verb":"f","params":{},"body":{"ops":[["add","main","s1",null,"#
+      + #"{"c":[{"id":"main.t","k":"text","p":{"key":"t","text":"hi"}}],"#
+      + #""id":"main","k":"col"}]],"s":1,"sf":"s1"}}"#,
+    #"{"t":20,"dir":"in","verb":"e","params":{},"body":{"dark":true,"ev":"theme"}}"#,
+    #"{"t":20,"dir":"out","verb":"f","params":{},"#
+      + #""body":{"ops":[["text","main.t","append","!"]],"s":2,"sf":"s1"}}"#,
+    #"{"t":20,"dir":"out","verb":"f","params":{},"#
+      + #""body":{"ops":[["text","main.t","append","!"]],"s":2,"sf":"s1"}}"#,
+    #"{"t":20,"dir":"out","verb":"x","params":{},"body":{"id":"s1","keep":true}}"#,
+    #"{"t":40,"dir":"in","verb":"e","params":{},"body":{"dark":false,"ev":"theme"}}"#,
+  ]
+
   private static func hello(credits: Int) -> [UInt8] {
     Array(
       (#"\#u{1B}_tsp;r;{"r":"hello","v":1,"term":"tern","ver":"0.4.3","#
@@ -92,29 +115,6 @@ struct TerminalDriverRecordingTests {
     try await driver.close()
     expectNoDifference(sink.lines, Self.wholeSession)
   }
-
-  /// What the session above records: the keys, the answer to DA1 and the mode writes are
-  /// not the protocol's, so they are not here; the frame the terminal refused is, since
-  /// it was written to; and the event that arrives while `close` drains is, after the
-  /// `x` it follows.
-  private static let wholeSession = [
-    #"{"t":0,"dir":"out","verb":"q","params":{},"body":{"app":"demo","q":"hello","v":[1]}}"#,
-    #"{"t":5,"dir":"in","verb":"r","params":{},"body":{"apc":65536,"cols":100,"#
-      + #""credits":2,"dark":false,"features":["flow","styles","blobs"],"#
-      + #""kinds":["col","text","el"],"r":"hello","reduceMotion":false,"term":"tern","#
-      + #""v":1,"ver":"0.4.3"}}"#,
-    #"{"t":5,"dir":"out","verb":"o","params":{},"body":{"id":"s1","mode":"flow"}}"#,
-    #"{"t":5,"dir":"out","verb":"f","params":{},"body":{"ops":[["add","main","s1",null,"#
-      + #"{"c":[{"id":"main.t","k":"text","p":{"key":"t","text":"hi"}}],"#
-      + #""id":"main","k":"col"}]],"s":1,"sf":"s1"}}"#,
-    #"{"t":20,"dir":"in","verb":"e","params":{},"body":{"dark":true,"ev":"theme"}}"#,
-    #"{"t":20,"dir":"out","verb":"f","params":{},"#
-      + #""body":{"ops":[["text","main.t","append","!"]],"s":2,"sf":"s1"}}"#,
-    #"{"t":20,"dir":"out","verb":"f","params":{},"#
-      + #""body":{"ops":[["text","main.t","append","!"]],"s":2,"sf":"s1"}}"#,
-    #"{"t":20,"dir":"out","verb":"x","params":{},"body":{"id":"s1","keep":true}}"#,
-    #"{"t":40,"dir":"in","verb":"e","params":{},"body":{"dark":false,"ev":"theme"}}"#,
-  ]
 
   @Test
   func `a next cancelled while it waits loses no line, and close records the drain`()

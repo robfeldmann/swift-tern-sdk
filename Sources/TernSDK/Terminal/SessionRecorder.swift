@@ -51,10 +51,6 @@ struct SessionRecorder: ~Copyable {
     self.release = release
   }
 
-  deinit {
-    release?()
-  }
-
   /// The body of a message the program sent: its JSON, or a blob's base64 as a string.
   private static func body(of message: ProgramMessage) -> [UInt8] {
     switch message {
@@ -122,5 +118,9 @@ struct SessionRecorder: ~Copyable {
     // Every part is JSON this recorder or `TernWire` wrote, so the bytes are UTF-8.
     // swiftlint:disable:next optional_data_string_conversion
     line(String(decoding: text, as: UTF8.self))
+  }
+
+  deinit {
+    release?()
   }
 }
