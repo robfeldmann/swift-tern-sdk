@@ -11,7 +11,7 @@
   /// `connect` over a scripted terminal and a fake `tmux`, as the four SDKs' tests of their
   /// own `connect` hold it: the handshake's outcomes, the environments that skip it, what
   /// is written and in what order, what is restored on every path, and, inside tmux, the
-  /// pane's titles turned off before `hello` and put back after the restore.
+  /// pane's titles turned off before `hello` and put back before the restore.
   @Suite(.timeLimit(.minutes(1)))
   struct ConnectTests {
     typealias Titled = TmuxTitledTerminal<ScriptedTerminal>
@@ -643,27 +643,34 @@
       #expect(driver.value.phase == .answered)
       try await driver.close()
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
-      #expect(tmux.calls[2].restored)
+      #expect(!tmux.calls[2].restored)
+      #expect(log.entries.last == .restored)
     }
 
     @Test func `inside tmux, a DA1 answer ahead of the reply does not decide`() async throws {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(Self.deviceAttributesAnswer + SessionLoop.hello())])
-      let (log, tmux) = (terminal.log, FakeTmux())
+      let (log, tmux, opening) = (terminal.log, FakeTmux(), Opening())
+      var commandsAtOpen: [String]?
+      opening.onOpen = { commandsAtOpen = tmux.lines }
       let result = try await Self.connecting(
-        ProgramSession.self, terminal, environment: Self.tmuxEnvironment, tmux: tmux)
+        ProgramSession.self, terminal, environment: Self.tmuxEnvironment, tmux: tmux,
+        opening: opening)
       guard let driver = Self.driver(of: result) else {
         return
       }
       #expect(driver.value.phase == .answered)
+      #expect(commandsAtOpen == [Self.watchLine])
       #expect(tmux.lines == [Self.watchLine, Self.offLine])
       #expect(tmux.calls[1].written == 0)
       #expect(!Self.text(log.written).contains("\u{1B}[c"))
       try await driver.close()
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
+      #expect(!tmux.calls[2].restored)
+      #expect(log.entries.last == .restored)
     }
 
-    @Test func `inside tmux, no reply restores the titles after the terminal`()
+    @Test func `inside tmux, no reply puts the titles back, then restores the terminal`()
       async throws
     {
       let terminal = ScriptedTerminal()
@@ -673,7 +680,7 @@
       let found = Self.found(result, notTern: .unanswered)
       #expect(found)
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
-      #expect(tmux.calls[2].restored)
+      #expect(!tmux.calls[2].restored)
       #expect(log.entries.last == .restored)
     }
 
@@ -719,11 +726,11 @@
         _ = Self.driver(of: result)
       }
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
-      #expect(tmux.calls[2].restored)
+      #expect(!tmux.calls[2].restored)
       #expect(log.entries.suffix(2) == [.wrote(Self.both.resets), .restored])
     }
 
-    @Test func `inside tmux, a refused hello puts the titles back after the restore`()
+    @Test func `inside tmux, a refused hello puts the titles back before the restore`()
       async throws
     {
       let terminal = ScriptedTerminal(refusing: [Self.query])
@@ -736,7 +743,7 @@
         #expect(error == .system(.write, code: 5))
       }
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
-      #expect(tmux.calls[2].restored)
+      #expect(!tmux.calls[2].restored)
       #expect(log.written.isEmpty)
     }
 
@@ -755,7 +762,7 @@
         #expect(error == .system(.write, code: 5))
       }
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
-      #expect(tmux.calls[2].restored)
+      #expect(!tmux.calls[2].restored)
     }
 
     @Test func `inside tmux, a session Tern does not draw gets no connection`()
