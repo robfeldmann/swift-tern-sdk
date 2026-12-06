@@ -102,7 +102,7 @@ struct KeyDecoderPortTests {
   }
 
   @Test
-  func `an incomplete sequence is dropped by a flush, and the next key decodes`() {
+  func `a flush drops an incomplete sequence and leaves a paste's end marker waiting`() {
     for prefix in [
       [UInt8]([0x1B, 0x5B]), [0x1B, 0x4F], Array("\u{1B}[1;5".utf8), [0xC3],
     ] {
@@ -114,12 +114,7 @@ struct KeyDecoderPortTests {
       expectNoDifference(
         Self.keys(decoder.feed([0x71])), [Self.key("q", text: "q")], "after \(prefix)")
     }
-  }
-
-  @Test
-  func
-    `a paste cut anywhere in its end marker waits through a flush, then comes out whole`()
-  {
+    // A paste cut anywhere in its end marker waits through a flush, then comes out whole.
     let pasteOff = Array("\u{1B}[201~".utf8)
     for split in 0..<pasteOff.count {
       var decoder = KeyDecoder()

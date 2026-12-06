@@ -292,12 +292,11 @@ struct KeyDecoderVectorTests {
           got.flatMap { $0 }, wanted.flatMap { $0.map(\.shape) }, "\(line.name)")
         expectNoDifference(got.map(\.count), held.keys, "keys of \(line.name)")
         expectNoDifference(pending, held.pending, "pending of \(line.name)")
-        compared += 1
-        continue
+      } else {
+        expectNoDifference(
+          got, wanted.map { $0.map(\.shape) }, "keys of \(line.name)")
+        expectNoDifference(pending, line.pending, "pending of \(line.name)")
       }
-      expectNoDifference(
-        got, wanted.map { $0.map(\.shape) }, "keys of \(line.name)")
-      expectNoDifference(pending, line.pending, "pending of \(line.name)")
       #expect(
         calls.allSatisfy { $0.count == Self.inputs($0).count },
         "only keys in \(line.name)")
