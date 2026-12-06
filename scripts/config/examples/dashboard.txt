@@ -1,0 +1,18 @@
+Production services   5 services · 3 regions · updated just now [2 open incidents] [Refresh]
+Requests / s: 3,105 (all regions)  ·  Worst p95: 940 ms (billing-worker)  ·  Unhealthy: 1 (billing-worker)  ·  Awaiting approval: 2 (auth, notifications)
+[Services 5]  Deploys 6  Incidents 2
+Service         Health               Version  Req/s     p95  Trend             CPU
+api-gateway     [Healthy]            v2.14.3  1,840  112 ms  ▁▄█▇▄▂▆█▆▁▄█▇▄▂▇  [#####-----] 46%
+auth            [Awaiting approval]  v1.9.0     620   88 ms  ▁▅█▇▄▃▇█▆▁▅█▇▃▃▇  [###-------] 31%
+billing-worker  [Degraded]           v3.2.1     210  940 ms  ▁▆█▇▂▄▇█▅▁▆█▇▂▄▇  [#########-] 88%
+search-indexer  [Healthy]            v0.31.7     95  240 ms  ▇▄▃▇█▆▁▅█▇▄▃▇█▆▁  [##--------] 22%
+notifications   [Awaiting approval]  v5.0.0     340   76 ms  ▁▆█▆▂▄▇█▄▁▆█▆▁▄▇  [##--------] 18%
+api-gateway  us-east-1
+  Health      Healthy
+  Version     v2.14.3
+  Deployed    42m ago
+  Owner       Platform
+  Throughput  1,840 req/s
+  p95         112 ms
+  CPU         46%
+  [Restart] [Roll back api-gateway]

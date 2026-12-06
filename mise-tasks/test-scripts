@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then check that the package's own builds keep warnings as errors (scripts/check-warnings-gate.py), and run `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py, scripts/tty-example-check.py), and the Windows console check's judgement against a fake guest (scripts/test-windows-console-check.py)"
+#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then check that the package's own builds keep warnings as errors (scripts/check-warnings-gate.py), run `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py, scripts/tty-example-check.py), run `ask`, `chat`, `dashboard`, `progress` and `table` with `TERN_TSP=0` and their pinned environment and compare their exit status, standard output and standard error with the expected text in scripts/config/examples/ (scripts/examples-check.py), and judge the Windows console check against a fake guest (scripts/test-windows-console-check.py)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 scripts/test-build-failures.py
@@ -10,3 +10,7 @@ swift build --product core-example
 swift build --product tty-example
 scripts/core-example-check.py "$(swift build --show-bin-path)/core-example"
 scripts/tty-example-check.py "$(swift build --show-bin-path)/tty-example"
+for example in ask chat dashboard progress table; do
+  swift build --product "$example"
+done
+scripts/examples-check.py "$(swift build --show-bin-path)"

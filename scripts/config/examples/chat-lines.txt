@@ -1,0 +1,5 @@
+Type a message and press Enter. Escape quits.
+> tern: You said hello (1 word).
+> > tern: You said the quick  brown fox (4 words).
+> tern: You said 😀 a (2 words).
+> 

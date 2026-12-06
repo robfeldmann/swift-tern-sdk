@@ -1,0 +1,7 @@
+Name         Size
+docs/           -
+src/            -
+archive.tar   14M
+current      2.1K
+notes.txt    2.1K
+README.md     312

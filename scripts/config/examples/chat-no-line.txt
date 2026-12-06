@@ -1,0 +1,2 @@
+Type a message and press Enter. Escape quits.
+> 
