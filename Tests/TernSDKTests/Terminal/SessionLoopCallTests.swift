@@ -1,9 +1,10 @@
 import CustomDump
-@testable import TernSDK
 import TernCore
 import TernSDKTesting
 import TernWire
 import Testing
+
+@testable import TernSDK
 
 /// What a scripted terminal saw of the isolation its reads ran on, and how many there
 /// were.

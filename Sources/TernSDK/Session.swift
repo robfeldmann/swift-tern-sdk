@@ -20,6 +20,29 @@ public final class Session<Action>: AsyncSequence {
   /// What the read loop throws: a write of the session's own that failed.
   public typealias Failure = TerminalError
 
+  /// The read loop over a ``Session``.
+  public struct AsyncIterator: AsyncIteratorProtocol {
+    /// The session read.
+    private let session: Session
+
+    /// The read loop of `session`.
+    fileprivate init(session: Session) {
+      self.session = session
+    }
+
+    /// The next thing the terminal said, nil once the input ended, the session was
+    /// closed or the task is cancelled.
+    ///
+    /// - Throws: a write the session makes of its own while it reads (an answer, a
+    ///   frame an acknowledgement released, the modes once the handshake answers) that
+    ///   failed.
+    public mutating func next(
+      isolation actor: isolated (any Actor)?
+    ) async throws(TerminalError) -> SessionInput<Action>? {
+      try await session.next()
+    }
+  }
+
   /// The driver.
   private let box: SessionDriverBox<Action>
   /// What the latest read gave and the loop has not handed on yet.
@@ -209,29 +232,6 @@ public final class Session<Action>: AsyncSequence {
       callWaits = true
     }
     next.turn.resume()
-  }
-
-  /// The read loop over a ``Session``.
-  public struct AsyncIterator: AsyncIteratorProtocol {
-    /// The session read.
-    private let session: Session
-
-    /// The read loop of `session`.
-    fileprivate init(session: Session) {
-      self.session = session
-    }
-
-    /// The next thing the terminal said, nil once the input ended, the session was
-    /// closed or the task is cancelled.
-    ///
-    /// - Throws: a write the session makes of its own while it reads (an answer, a
-    ///   frame an acknowledgement released, the modes once the handshake answers) that
-    ///   failed.
-    public mutating func next(
-      isolation actor: isolated (any Actor)?
-    ) async throws(TerminalError) -> SessionInput<Action>? {
-      try await session.next()
-    }
   }
 }
 

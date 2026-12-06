@@ -1,9 +1,10 @@
 import CustomDump
-@testable import TernSDK
 import TernCore
 import TernSDKTesting
 import TernWire
 import Testing
+
+@testable import TernSDK
 
 /// What the sessions of the read loop's tests send, and how they are made.
 enum SessionLoop {
@@ -164,7 +165,8 @@ struct SessionLoopTests {
       })
     try await session.render(page, on: surface)
     #expect(
-      SessionLoop.written(log.entries).contains(#""actions":{"click":"click","hold":["copy"],"menu":["rerun"]}"#))
+      SessionLoop.written(log.entries).contains(
+        #""actions":{"click":"click","hold":["copy"],"menu":["rerun"]}"#))
 
     var got: [SessionInput<SessionLoop.Action>] = []
     for try await input in session {
@@ -214,7 +216,8 @@ struct SessionLoopTests {
       })
     try await session.render(page, on: surface)
     #expect(
-      SessionLoop.written(log.entries).contains(#""actions":{"click":"click","hold":["copy"],"menu":["sort=name"]}"#))
+      SessionLoop.written(log.entries).contains(
+        #""actions":{"click":"click","hold":["copy"],"menu":["sort=name"]}"#))
 
     let seen = try await SessionLoop.readAll(session)
 
@@ -267,7 +270,8 @@ struct SessionLoopTests {
     let surface = try await session.open(
       ProgramSession.SurfaceOptions(mode: .screen, font: .sans))
     #expect(
-      SessionLoop.written(log.entries).contains("\u{1B}_tsp;o;" + #"{"font":"sans","id":"s1","mode":"screen"}"#))
+      SessionLoop.written(log.entries).contains(
+        "\u{1B}_tsp;o;" + #"{"font":"sans","id":"s1","mode":"screen"}"#))
     let page = Page<SessionLoop.Action>(
       main: Col {
         Card("Jobs") {
@@ -298,7 +302,9 @@ struct SessionLoopTests {
   @Test
   func `a clipboard packet comes through whole`() async throws {
     let session = try await SessionLoop.connected(
-      SessionLoop.terminal([.bytes(Array("\u{1B}]5522;type=read:status=DONE\u{1B}\\".utf8))]))
+      SessionLoop.terminal([
+        .bytes(Array("\u{1B}]5522;type=read:status=DONE\u{1B}\\".utf8))
+      ]))
 
     let seen = try await SessionLoop.readAll(session)
 
