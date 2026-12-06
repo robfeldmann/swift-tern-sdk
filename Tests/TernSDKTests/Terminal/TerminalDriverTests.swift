@@ -99,9 +99,10 @@ struct TerminalDriverTests {
     }
   }
 
-  /// What a driver hands out for an unbounded `next` in a task the test cancels, once
-  /// `connected` or, with `waiting`, a little after the call began, and whether the
-  /// close after it drained a late byte.
+  /// What a driver hands out for two unbounded calls of `next` in a task the test
+  /// cancels, once `connected` or, with `waiting`, a little after the first call began,
+  /// and whether the close after them drained a late byte. A cancelled task's second
+  /// call returns at once, since its wake stays set.
   private static func cancelledNext(waiting: Bool) async throws -> ([Driver.Input], Bool)
   {
     let (connected, connecting) = AsyncStream<Void>.makeStream()
@@ -115,7 +116,8 @@ struct TerminalDriverTests {
         // Ends when the task is cancelled.
         for await _ in gate {}
       }
-      let inputs = try await driver.next(timeout: nil)
+      var inputs = try await driver.next(timeout: nil)
+      inputs += try await driver.next(timeout: nil)
       pending.steps.append(.bytes(Array("x".utf8), after: .milliseconds(10)))
       try await driver.close()
       return (inputs, pending.steps.isEmpty)
@@ -469,21 +471,22 @@ struct TerminalDriverTests {
     #expect(clock.now == before.advanced(by: .milliseconds(40)))
   }
 
-  @Test func `an Escape held when the handshake times out never reaches the program`()
+  @Test func `an Escape held when the handshake times out is a key of its own`()
     async throws
   {
-    // The Rust SDK's connect gives no session when nothing answers, so the keys typed
-    // during the handshake go with it.
     let terminal = ScriptedTerminal(steps: [
-      .bytes(Self.escape, after: .milliseconds(100))
+      .bytes(Self.escape, after: .milliseconds(100)),
+      .bytes(Array("x".utf8), after: .milliseconds(4_900)),
     ])
     let clock = terminal.clock
     var driver = Self.driver(terminal, configuration: Self.configuration())
     try await driver.start()
     try await Self.expectNext(
-      &driver, timeout: nil, [.session(.handshake(.notTern(.unanswered)))])
+      &driver, timeout: nil,
+      [.session(.handshake(.notTern(.unanswered))), .key(Key(name: "escape"))])
     #expect(clock.now == .init(offset: .seconds(1)))
-    try await Self.expectNext(&driver, timeout: nil, [.ended])
+    try await Self.expectNext(&driver, timeout: nil, [.key(Key(name: "x", text: "x"))])
+    #expect(clock.now == .init(offset: .seconds(5)))
   }
 
   @Test func `key bytes still undecided when the input ends are dropped`() async throws {
