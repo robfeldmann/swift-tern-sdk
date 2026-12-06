@@ -117,6 +117,19 @@ let package = Package(
       path: "Tests/Examples/chat",
       swiftSettings: settings
     ),
+    // The clock and random numbers the examples read, as `scripts/examples/clock.ts` pins
+    // them: a library, not a product, and not on `TernSDK`.
+    .target(
+      name: "ExampleSupport",
+      path: "Examples/ExampleSupport",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "ExampleSupportTests",
+      dependencies: ["ExampleSupport"],
+      path: "Tests/Examples/support",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",
