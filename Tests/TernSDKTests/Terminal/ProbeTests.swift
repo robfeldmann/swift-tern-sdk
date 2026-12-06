@@ -45,13 +45,13 @@ struct ProbeTests {
   /// What a probe gave and the commands it asked tmux to run.
   struct Outcome: Equatable {
     var decision: ProgramSession.Probe?
-    var asked: [String]
+    var asked: [[String]]
   }
 
   private static let inTmux = ["TMUX": "/tmp/tmux,1,0", "TMUX_PANE": "%3"]
 
-  /// The question every port asks, written out so a change of it fails here.
-  private static let question = "show-options -qv @tern-tsp"
+  /// The arguments every port passes to tmux, written out so a change of them fails here.
+  private static let question = ["show-options", "-qv", "@tern-tsp"]
 
   static let rows: [Row] = [
     // Where the environment settles the answer, tmux never runs.
@@ -95,15 +95,15 @@ struct ProbeTests {
 
   @Test(arguments: rows)
   func `the probe follows the environment and the tmux option`(row: Row) {
-    var asked: [String] = []
-    let decision = probe(environment: row.environment) { question in
-      asked.append(question)
+    var asked: [[String]] = []
+    let decision = probe(environment: row.environment) { arguments in
+      asked.append(arguments)
       switch row.tmux {
       case .notAsked, .fails: return nil
       case .prints(let output): return output
       }
     }
-    let expectedAsked: [String]
+    let expectedAsked: [[String]]
     switch row.tmux {
     case .notAsked: expectedAsked = []
     case .prints, .fails: expectedAsked = [Self.question]
