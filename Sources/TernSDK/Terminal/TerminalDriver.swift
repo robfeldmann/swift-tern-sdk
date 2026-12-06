@@ -80,8 +80,9 @@ struct TerminalDriver<
     self.recorder = recorder
   }
 
-  /// Reads what the terminal still sends for 50 ms after the close, for the recording
-  /// only, as the Rust SDK drains it.
+  /// Reads what the terminal still sends for 50 ms after the close, so late replies never
+  /// reach the shell, as the Rust, Python and Go SDKs drain it, and gives it to the
+  /// recording.
   private static func drain(
     _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
   ) async {
@@ -155,8 +156,8 @@ struct TerminalDriver<
 
   /// Ends the session: writes what the session's close gives, going on past a write the
   /// terminal refuses, then the resets of the modes it turned on; reads what still
-  /// arrives for 50 ms, for the recording; and gives the terminal back. Throws the first
-  /// error once every step ran.
+  /// arrives for 50 ms, so late replies never reach the shell, and records it; and gives
+  /// the terminal back. Throws the first error once every step ran.
   consuming func close() async throws(TerminalError) {
     var first: TerminalError?
     let response = value.close()
