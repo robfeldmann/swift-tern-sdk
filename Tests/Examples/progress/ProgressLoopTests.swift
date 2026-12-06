@@ -261,4 +261,58 @@ struct ProgressLoopTests {
     }
     #expect(inputs == 0)
   }
+
+  /// A write the read loop makes, here a frame that an `ack` releases and the terminal
+  /// refuses, fails the watcher, and the run ends with that error: it awaits the watcher
+  /// rather than leaving it, so the error is not lost and `Done in 2.7s` not returned.
+  @Test func `a write the read loop makes fails and the run ends with that error`()
+    async throws
+  {
+    let hello = Array(
+      (String(bytes: Self.hello, encoding: .utf8) ?? "")
+        .replacingOccurrences(of: "\"credits\":1000", with: "\"credits\":1").utf8)
+    let terminal = ScriptedTerminal(steps: [.bytes(hello)], wakes: true)
+    let log = terminal.log
+    let pending = terminal.pending
+    let terminalClock = terminal.clock
+    var held: ScriptedTerminal? = terminal
+    let session = try #require(
+      try await Session<Never>.connect(
+        .init(hello: .init(versions: [1], app: "progress")), environment: [:],
+        isTerminal: { true }, tmux: { _ in nil },
+        terminal: { () throws(TerminalError) -> ScriptedTerminal in
+          guard let taken = held.take() else {
+            throw .notATerminal
+          }
+          return taken
+        }, clock: terminalClock, modes: []))
+    let sleeps = Sleeps()
+    let clock = ExampleClock(
+      environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { duration in
+        sleeps.durations.append(duration)
+        guard sleeps.durations.count == 1 else {
+          return
+        }
+        pending.refusals = [Array("\u{1B}_tsp;f;".utf8)]
+        pending.steps.append(
+          .bytes(
+            Array("\u{1B}_tsp;e;{\"ev\":\"ack\",\"sf\":\"s1\",\"s\":1}\u{1B}\\".utf8)))
+        _ = try? await session.takeStaleSurfaces()
+        while !pending.steps.isEmpty {
+          await Task.yield()
+        }
+      }
+
+    await #expect(throws: (any Error).self) {
+      try await run(session, clock: clock, started: clock.now)
+    }
+
+    #expect(
+      log.entries.contains {
+        if case .refused = $0 {
+          return true
+        }
+        return false
+      })
+  }
 }

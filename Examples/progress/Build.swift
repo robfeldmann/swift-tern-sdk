@@ -45,8 +45,12 @@ func milliseconds(from started: Date, to now: Date) -> Int {
 /// `(took / 1000).toFixed(1)` gives it: the tenth nearest the double's exact value. Only a
 /// multiple of 50 ms that is not of 100 is a tie in decimal, and there the double
 /// `took / 1000` lies above, on or below the tie: `x * 1000 - took`, which one fused
-/// multiply-add gives exactly, says which, and the tenth rounds up unless it is below.
+/// multiply-add gives exactly, says which, and the tenth rounds up unless it is below. A
+/// negative `took`, from a clock that stepped back, gets a minus sign and the digits of its
+/// magnitude, as `toFixed` writes it, `-0.0` for -40 ms included.
 func doneLine(took: Int) -> String {
+  let sign = took < 0 ? "-" : ""
+  let took = abs(took)
   var tenths = took / 100
   let rest = took % 100
   if rest > 50 {
@@ -57,7 +61,7 @@ func doneLine(took: Int) -> String {
       tenths += 1
     }
   }
-  return "Done in \(tenths / 10).\(tenths % 10)s"
+  return "Done in \(sign)\(tenths / 10).\(tenths % 10)s"
 }
 
 /// The build's card with `done` steps finished: running while `took` is nil, done once it

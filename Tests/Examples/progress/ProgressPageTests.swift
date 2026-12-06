@@ -425,6 +425,16 @@ struct ProgressPageTests {
     expectNoDifference(
       [2_749, 999, 60_000, 12_345].map { doneLine(took: $0) },
       ["Done in 2.7s", "Done in 1.0s", "Done in 60.0s", "Done in 12.3s"])
+    // A clock that stepped back: bun's `(took / 1000).toFixed(1)` for these, the sign first.
+    expectNoDifference(
+      [-1, -40, -50, -100, -150, -250, -350, -450, -2_650, -2_750, -5_000].map {
+        doneLine(took: $0)
+      },
+      [
+        "-0.0", "-0.0", "-0.1", "-0.1", "-0.1", "-0.3", "-0.3", "-0.5", "-2.6", "-2.8",
+        "-5.0",
+      ]
+      .map { "Done in \($0)s" })
   }
 
   /// The six steps, in the order the recording's spinner labels name them.
