@@ -131,14 +131,16 @@
   /// Runs `command` with `arguments`, found on the `PATH` of the environment as the shell
   /// finds it, and waits up to `timeout` for it.
   ///
+  /// A command still running at `timeout` is signalled (SIGTERM, then SIGKILL), and the
+  /// call returns about 0.4 s later at most. Only the command itself is signalled; the
+  /// processes it started are not, and nothing waits for them. One wait has no limit: a
+  /// command that ends in time but leaves a process of its own holding its standard
+  /// output keeps the read of that output waiting until that process ends, as the Rust
+  /// SDK's does.
+  ///
   /// - Returns: what the command wrote to its standard output, nil when it is not found,
   ///   fails, outlives `timeout` (and is then killed) or prints what is not UTF-8. Its
   ///   standard input is empty and its standard error is dropped.
-  ///
-  /// It returns within `timeout` and about 0.4 s more, whatever the command does. Only the
-  /// command itself is signalled (SIGTERM, then SIGKILL); the processes it started are
-  /// not, and nothing waits for them, so one that outlives its parent may run on, and
-  /// may keep the command's own children's standard output open.
   func runCommand(_ command: String, _ arguments: [String], timeout: Duration) -> String?
   {
     #if os(Windows)
