@@ -164,6 +164,24 @@ struct TerminalDriver<
     }
   }
 
+  /// Puts `inputs` back in hand, ahead of everything else: the next ``next(timeout:)``
+  /// hands them out first, in their order, before anything newer and without a read, at
+  /// the instant it is called. For an owner that took inputs from ``next(timeout:)``
+  /// and found only some of them its own, such as the handshake's answer: it hands the
+  /// rest back for whoever reads next. ``DriverInput/ended`` is not handed back: the
+  /// driver says it again on its own once the input ended.
+  mutating func handBack(_ inputs: [Input]) {
+    var kept: [Input] = []
+    kept.reserveCapacity(inputs.count + inHand.count)
+    for input in inputs {
+      if case .ended = input {
+        continue
+      }
+      kept.append(input)
+    }
+    inHand = kept + inHand
+  }
+
   /// Ends the session: writes what the session's close gives, going on past a write the
   /// terminal refuses, then the resets of the modes it turned on; reads what still
   /// arrives for 50 ms, so late replies never reach the shell, and records it; and gives
