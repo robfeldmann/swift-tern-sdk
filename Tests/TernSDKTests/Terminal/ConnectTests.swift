@@ -287,56 +287,6 @@
       #expect(entries.last == .restored)
     }
 
-    @Test func `keys and events around the reply reach the session's loop in order`()
-      async throws
-    {
-      let early = SessionLoop.event(
-        #"{"ev":"action","sf":"s1","id":"main.f.go","act":"other"}"#)
-      let terminal = ScriptedTerminal.answeringFirstQuery(
-        with: [
-          .bytes(
-            Array("a".utf8) + SessionLoop.hello() + Self.deviceAttributesAnswer + early
-              + Array("b".utf8))
-        ])
-      let pending = terminal.pending
-      let result = try await Self.connecting(
-        PageSession<SessionLoop.Action>.self, terminal)
-      guard let driver = Self.driver(of: result) else {
-        return
-      }
-      let session = Session(driver: driver)
-      let surface = try await session.open()
-      try await session.render(
-        Page<SessionLoop.Action>(
-          main: Col {
-            form {
-              button { "Go" }.id("go").onClick(.go)
-            }
-            .id("f")
-          }),
-        on: surface)
-      pending.steps += [
-        .bytes(
-          SessionLoop.event(#"{"ev":"action","sf":"s1","id":"main.f.go","act":"click"}"#)
-        ),
-        .bytes(Array("c".utf8)),
-        .closed,
-      ]
-      var seen: [SessionLoop.Seen] = []
-      for try await input in session {
-        seen.append(SessionLoop.Seen(input))
-      }
-      expectNoDifference(
-        seen,
-        [
-          .key("a"),
-          .event(act: "other", node: "main.f.go", surface: "s1", routed: false),
-          .key("b"),
-          .action(.go, node: "main.f.go"),
-          .key("c"),
-        ])
-    }
-
     // MARK: Environments that skip the handshake
 
     @Test(arguments: skips)

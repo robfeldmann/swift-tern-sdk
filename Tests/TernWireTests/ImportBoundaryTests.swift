@@ -48,11 +48,13 @@ struct ImportBoundaryTests {
   private static let ttyPlatforms = "os(macOS) || os(Linux) || os(Windows)"
 
   /// The modules files of `Sources/TernSDK` may import inside ``ttyPlatforms``:
-  /// `Foundation` for the environment and `tmux` (`Connect.swift`), the recording's file
-  /// and its wall clock (`SessionRecorder+File.swift`) and the tty's reading thread
-  /// (`Tty.swift`), and `CTernTty`, the package's C target, for the tty's system calls
-  /// (`Tty.swift`) and the recording file's open, write and close
-  /// (`SessionRecorder+File.swift`).
+  /// `Foundation` for the process's environment (`ProcessInfo`) and the `tmux` program
+  /// (`Process`, the `PATH` search and a pipe) in `Connect.swift`, the recording's wall
+  /// clock in `SessionRecorder+File.swift` and the tty's reading thread in `Tty.swift`,
+  /// and `CTernTty`, the package's C target, for the tty's system calls (`Tty.swift`)
+  /// and the recording file's open, write and close (`SessionRecorder+File.swift`).
+  /// `Session+Connect.swift` is gated too and imports `TernCore` alone: it takes the
+  /// environment, `tmux` and the `Tty` from `Connect.swift` and `Tty.swift`.
   private static let sdkExceptions: [String: Exception] = [
     "CTernTty": Exception(
       files: ["SessionRecorder+File.swift", "Tty.swift"], condition: ttyPlatforms),
@@ -363,6 +365,15 @@ struct ImportBoundaryTests {
     #expect(
       offenders("import Foundation\n", "Tty.swift")
         == ["1: Foundation, outside #if os(macOS) || os(Linux) || os(Windows)"])
+    #expect(
+      offenders(gated, "Session+Connect.swift")
+        == [
+          "2: Foundation, which only Connect.swift, SessionRecorder+File.swift, Tty.swift may import"
+        ])
+    #expect(
+      offenders("import Foundation\n", "Connect.swift")
+        == ["1: Foundation, outside #if os(macOS) || os(Linux) || os(Windows)"])
+    #expect(offenders(gated, "Connect.swift").isEmpty)
     #expect(
       offenders(gated, "Session.swift")
         == [

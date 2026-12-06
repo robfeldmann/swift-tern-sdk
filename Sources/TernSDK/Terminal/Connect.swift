@@ -190,29 +190,9 @@
   /// otherwise: bracketed paste and the kitty keyboard protocol's first flag.
   let defaultConnectionModes: TerminalModes = [.bracketedPaste, .kittyKeyboard]
 
-  /// Connects to the process's own terminal: the Tern that draws it, if there is one.
-  ///
-  /// It is ``connect(_:as:environment:tmux:terminal:clock:modes:recorder:)`` over the
-  /// process's `Tty` on the `ContinuousClock`, asking `tmux` through the `tmux` program.
-  ///
-  /// - Returns: nil when the session must not speak TSP: the environment says so, or the
-  ///   process's input or output is not a terminal. Nothing has been written, and the
-  ///   terminal is as it was.
-  /// - Throws: ``TerminalError/inUse`` while another `Tty` of this process is open,
-  ///   ``TerminalError/system(_:code:)`` when raw mode or a write fails.
-  func connect<Value: TerminalSessionValue & ~Copyable>(
-    _ configuration: ProgramSession.Configuration,
-    as value: Value.Type,
-    environment: [String: String] = ProcessInfo.processInfo.environment,
-    modes: TerminalModes = defaultConnectionModes,
-    recorder: consuming SessionRecorder? = nil
-  ) async throws(TerminalError) -> Connection<
-    Value, TmuxTitledTerminal<Tty>, ContinuousClock
-  >? {
-    try await connect(
-      configuration, as: value, environment: environment, tmux: runTmux,
-      terminal: { () throws(TerminalError) -> Tty in try Tty() },
-      clock: ContinuousClock(), modes: modes, recorder: recorder)
+  /// The environment of the process.
+  var processEnvironment: [String: String] {
+    ProcessInfo.processInfo.environment
   }
 
   /// Connects to the Tern that draws `open`'s terminal, if there is one: decides from
@@ -247,7 +227,10 @@
   ///   - open: Opens the terminal, in raw mode; it runs only once the environment lets
   ///     the session speak TSP.
   ///   - modes: The input modes turned on once the terminal answers.
-  ///   - recorder: Where each write and read goes, if anywhere.
+  ///   - record: Opens the recording at a path, which `TERN_TSP_RECORD` names in
+  ///     `environment` (nothing is recorded when it is unset or empty), as the Rust SDK
+  ///     does, once the terminal is open. A failure to open it is thrown, with the
+  ///     terminal restored.
   func connect<
     Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
   >(
@@ -258,7 +241,8 @@
     terminal open: () throws(TerminalError) -> T,
     clock: C,
     modes: TerminalModes = defaultConnectionModes,
-    recorder: consuming SessionRecorder? = nil
+    record: (String) throws(TerminalError) -> SessionRecorder = SessionRecorder.init(
+      path:)
   ) async throws(TerminalError) -> Connection<Value, TmuxTitledTerminal<T>, C>? {
     guard let decided = probe(environment: environment, tmux: tmux) else {
       return nil
@@ -277,6 +261,13 @@
     guard titled.turnTitlesOff() else {
       try titled.restore()
       return nil
+    }
+    // A failure to open the recording drops `titled`, which restores the terminal.
+    let recorder: SessionRecorder?
+    if let path = environment["TERN_TSP_RECORD"], !path.isEmpty {
+      recorder = try record(path)
+    } else {
+      recorder = nil
     }
     var configuration = configuration
     configuration.probe = decided
