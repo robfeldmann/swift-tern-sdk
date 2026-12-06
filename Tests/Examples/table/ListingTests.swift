@@ -1,9 +1,9 @@
 import CustomDump
 import Foundation
 import TernCore
-import TernSDK
 import Testing
 
+@testable import TernSDK
 @testable import table
 
 /// The example's listing held to the text the TypeScript example writes for the same
@@ -30,7 +30,7 @@ struct ListingTests {
   @Test func `a file named head does not collide with the header`() throws {
     let folder = try makeFolder(files: ["head": 12])
     defer { try? FileManager.default.removeItem(at: folder) }
-    _ = try ReconciledDocument(try page(of: folder).render().regions)
+    _ = try ReconciledDocument(try shown(folder).render().regions)
     expectNoDifference(try plainListing(of: folder), "Name  Size\nhead    12\n")
   }
 
@@ -111,7 +111,7 @@ struct ListingTests {
   {
     let folder = try makeFolder(files: ["a.txt": 5], folders: ["src"])
     defer { try? FileManager.default.removeItem(at: folder) }
-    let main = try #require(try page(of: folder).render().regions.main)
+    let main = try #require(try shown(folder).render().regions.main)
     let expected: JSONValue = [
       "id": "main",
       "k": "col",
@@ -162,6 +162,12 @@ private func makeFolder(files: [String: Int] = [:], folders: [String] = []) thro
 /// The text `show` writes for the folder at `folder` where Tern is not: the page's plain
 /// text at 80 columns, with a newline after it unless it ends with one.
 private func plainListing(of folder: URL) throws -> String {
-  let text = plain(try page(of: folder), columns: 80)
+  let text = plain(listingTable(try entries(in: folder)), columns: 80)
   return text.hasSuffix("\n") ? text : text + "\n"
+}
+
+/// The page `show` sends for the folder at `folder`: the table under a column, which
+/// `show` roots a bare element in (`Page(main: element.rootedInColumn)`).
+private func shown(_ folder: URL) throws -> Page<Never> {
+  Page(main: listingTable(try entries(in: folder)).rootedInColumn)
 }

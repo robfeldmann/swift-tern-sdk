@@ -82,13 +82,6 @@ func human(_ bytes: UInt64) -> String {
   return shown + units[unit]
 }
 
-/// The page `show` shows for the folder at `folder`: its entries in a table, under a
-/// column, the root the TypeScript example's `print` gives a bare element.
-func page(of folder: URL) throws -> Page<Never> {
-  let rows = try entries(in: folder)
-  return Page(main: Col<Never> { listingTable(rows) })
-}
-
 /// The table of `entries`: a name column that grows, its cells the folder or file icon
 /// and the name, and a size column ending at its edge, both in the mono face.
 func listingTable(_ entries: [Entry]) -> Table<Never> {
