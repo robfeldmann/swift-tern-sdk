@@ -79,7 +79,16 @@ started=$SECONDS
 xcodebuild build-for-testing -scheme swift-tern-sdk-Package \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived" \
   >"$work/build.log" 2>&1 || {
-  grep -E 'error:' "$work/build.log" | head -n 20 >&2 || true
+  # Each error under the task it came from, which xcodebuild logs as the first line of a
+  # blank-line-separated block (its target and file, or the module it built), then
+  # xcodebuild's own list of the commands that failed, which names their targets.
+  awk '
+    /^The following build commands failed:/ { exit }
+    /^$/ { task = ""; shown = 0; next }
+    task == "" { task = $0 }
+    /error:/ { if (!shown) print task; shown = 1; print }
+  ' "$work/build.log" | head -n 60 >&2 || true
+  sed -n '/^The following build commands failed:/,$p' "$work/build.log" | head -n 30 >&2 || true
   say "the build failed; the whole log is $work/build.log"
   exit 1
 }
