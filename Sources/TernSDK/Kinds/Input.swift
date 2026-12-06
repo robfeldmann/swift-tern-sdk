@@ -34,10 +34,10 @@ public struct Button<Action>: Element {
     anyElement.set("icon", icon)
   }
 
-  /// This button showing `key` as a keycap after its label (`keys`, one string): `"esc"`.
-  /// Display only: the program handles the key.
+  /// This button showing `key` as a keycap after its label (`keys`, a list of one: the
+  /// button's `keys` is a list only): `"esc"`. Display only: the program handles the key.
   public func keyboardShortcut(_ key: String) -> Self {
-    setting("keys", key)
+    setting("keys", [key])
   }
 
   /// This button showing `keys` as keycaps after its label (`keys`, a list, even of one
