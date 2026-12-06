@@ -13,7 +13,9 @@
   /// input modes last noted with ``noteModes(_:)``, then undoes raw mode, so a session
   /// dropped by a thrown `try` leaves no mode on in Tern. So do SIGINT, SIGTERM, SIGHUP,
   /// SIGQUIT and a crash's signal before they end the program, and its `exit`; on Windows,
-  /// a console control event and an unhandled exception.
+  /// a console control event and an unhandled exception. Such a signal then takes its
+  /// default action, whatever handler the program had set; one the program ignores stays
+  /// ignored.
   ///
   /// A read waits on a thread of its own, so it holds no thread of the caller's while it
   /// waits; the ``waker`` ends it from any task.
