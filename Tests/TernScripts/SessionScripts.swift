@@ -56,6 +56,10 @@ package enum SessionScripts {
     /// The fields of the received entries that are not events and so are not in
     /// `received`: `key`, `clipboard` and `msg`, one name for each entry that has one.
     package var undecoded: [String]
+    /// The received entries that are a key or a clipboard packet, in order, as the
+    /// transcript has them: what a program's own parser reads from the bytes the
+    /// session hands on.
+    package var keysAndClipboard: [JSONValue]
   }
 
   /// One thing the session wrote to the terminal, outside the tty layer's modes.
@@ -174,7 +178,13 @@ package enum SessionScripts {
       sentWithModes: try sent.compactMap { try expectedSent($0, keepingModes: true) },
       received: try received.compactMap(expectedReceived),
       terminal: try terminalEntries(of: json),
-      undecoded: received.flatMap(undecodedFields))
+      undecoded: received.flatMap(undecodedFields),
+      keysAndClipboard: received.filter {
+        guard case .object(let fields) = $0 else {
+          return false
+        }
+        return fields["key"] != nil || fields["clipboard"] != nil
+      })
   }
 
   /// Bytes as a transcript writes them: a string, `{"base64": …}`, or parts of
