@@ -1,11 +1,13 @@
 import CustomDump
-import TernTerminal
-import TernTerminalTesting
+import TernSDK
+import TernSDKTesting
 import Testing
 
 /// The rules of ``Terminal`` that the sessions' tests lean on, as ``ScriptedTerminal``
-/// keeps them: time passes only when a read says so, a wake is kept for the next read,
-/// and a refused write is refused once and logged.
+/// keeps them: only a read moves the clock, a read may time out early, the end of the
+/// input is final, a wake is kept for the next read, a refused write is refused once and
+/// logged, and a restore writes the resets of the modes last noted.
+@Suite(.timeLimit(.minutes(1)))
 struct ScriptedTerminalTests {
   /// Every read until one ends the input or times out, as results.
   private static func readAll(
@@ -26,10 +28,11 @@ struct ScriptedTerminalTests {
   }
 
   @Test
-  func `a timed read times out at once in silence and the bytes after it come next`()
+  func `a timed read in silence moves the clock by its timeout, and the bytes come next`()
     async
   {
     var terminal = ScriptedTerminal(steps: [.bytes([0x61]), .quiet, .bytes([0x62])])
+    let clock = terminal.clock
     var reads = await Self.readAll(&terminal, timeout: .milliseconds(30))
     reads += await Self.readAll(&terminal, timeout: .milliseconds(30))
     expectNoDifference(
@@ -38,15 +41,47 @@ struct ScriptedTerminalTests {
         .success(.bytes([0x61])), .success(.timedOut), .success(.bytes([0x62])),
         .success(.timedOut),
       ])
+    #expect(clock.now.offset == .milliseconds(60))
   }
 
-  @Test func `an unbounded read waits through silence and ends with the script`() async {
+  @Test func `bytes that take longer than a read's timeout come to a later read`() async {
+    var terminal = ScriptedTerminal(steps: [.bytes([0x61], after: .milliseconds(50))])
+    let clock = terminal.clock
+    let first = await Self.readAll(&terminal, timeout: .milliseconds(30))
+    let second = await Self.readAll(&terminal, timeout: .milliseconds(30))
+    expectNoDifference(first, [.success(.timedOut)])
+    expectNoDifference(second, [.success(.bytes([0x61])), .success(.timedOut)])
+    #expect(clock.now.offset == .milliseconds(80))
+  }
+
+  @Test func `an interrupted read times out before its timeout`() async throws {
+    var terminal = ScriptedTerminal(steps: [.interrupted(after: .milliseconds(5))])
+    let clock = terminal.clock
+    let read = try await terminal.read(timeout: .milliseconds(30))
+    #expect(read == .timedOut)
+    #expect(clock.now.offset == .milliseconds(5))
+  }
+
+  @Test func `an unbounded read waits through silence, and a failed read ends the input`()
+    async
+  {
     var terminal = ScriptedTerminal(
-      steps: [.quiet, .failure(.system(.read, code: 5)), .bytes([0x61])])
+      steps: [.quiet, .bytes([0x61]), .failure(.system(.read, code: 5)), .bytes([0x62])])
+    let clock = terminal.clock
     let reads = await Self.readAll(&terminal, timeout: nil)
     expectNoDifference(
       reads,
-      [.failure(.system(.read, code: 5)), .success(.bytes([0x61])), .success(.closed)])
+      [.success(.bytes([0x61])), .failure(.system(.read, code: 5)), .success(.closed)])
+    #expect(clock.now.offset == .zero)
+  }
+
+  @Test func `every read after the input ended finds it ended`() async {
+    var terminal = ScriptedTerminal(steps: [.closed, .bytes([0x61])], wakes: true)
+    var reads: [Result<TerminalRead, TerminalError>] = []
+    for timeout in [nil, .zero, .milliseconds(30)] as [Duration?] {
+      reads += await Self.readAll(&terminal, timeout: timeout)
+    }
+    expectNoDifference(reads, [.success(.closed), .success(.closed), .success(.closed)])
   }
 
   @Test func `a wake while no read waits ends the next read, once`() async throws {
@@ -73,7 +108,7 @@ struct ScriptedTerminalTests {
     #expect(read == .woken)
   }
 
-  @Test func `a refused write is refused once and logged, and a restore is logged once`()
+  @Test func `a refused write is refused once, and a restore resets the modes once`()
     async
   {
     var terminal = ScriptedTerminal.answeringFirstQuery(
@@ -98,7 +133,16 @@ struct ScriptedTerminalTests {
       log.entries,
       [
         .refused(query), .wrote(query), .modes([.bracketedPaste, .kittyKeyboard]),
-        .restored,
+        .wrote(Array("\u{1B}[<u\u{1B}[?2004l".utf8)), .restored,
       ])
+  }
+
+  @Test func `a restore after the modes were turned off writes no reset`() {
+    var terminal = ScriptedTerminal()
+    let log = terminal.log
+    terminal.noteModes([.bracketedPaste])
+    terminal.noteModes([])
+    try? terminal.restore()
+    expectNoDifference(log.entries, [.modes([.bracketedPaste]), .modes([]), .restored])
   }
 }

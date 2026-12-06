@@ -1,5 +1,6 @@
 /// Why a terminal failed a call. A refused write sent none of its bytes as far as the
-/// session can tell, and a failed read ends the session's input.
+/// session can tell, and a failed read ends the terminal's input: every later read gives
+/// ``TerminalRead/closed``.
 public enum TerminalError: Error, Equatable {
   /// The process's terminal is already open in this process, so a second session
   /// cannot take it until the first restores it.

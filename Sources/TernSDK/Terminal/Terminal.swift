@@ -6,26 +6,34 @@
 /// the program's alone, so it has one owner, which calls it on its own isolation: no
 /// requirement is `Sendable`, and an implementation that waits on another thread hands
 /// its result back to the caller. The one part another thread may call is ``waker``.
+/// Every call but ``size`` and ``waker`` is `mutating`, so nothing writes while a read
+/// waits.
 ///
 /// - ``write(_:)`` sends every byte or throws. After a throw the session counts none of
 ///   the write as sent: a write that carried a frame is handed to
 ///   `ProgramSession.writeRefused(_:)`, which rolls the frame back.
 /// - ``read(timeout:)`` waits for the terminal's next bytes. ``TerminalRead/timedOut``
-///   means the whole timeout passed with nothing to read, and the caller takes it as
-///   such without reading a clock, so a scripted terminal can time out at once.
+///   promises only that nothing came for the program this time: a terminal may give it
+///   before the timeout passed (a tty interrupted by a signal, a console whose event was
+///   a key's release). Its caller keeps each wait as an instant on a clock, reads the
+///   clock after every read, and reads again until the instant has passed.
+/// - ``TerminalRead/closed`` is final: every later read gives it too. A read that throws
+///   ends the input the same way, so a terminal whose reads fail is not read again.
 /// - A wake that comes while no read waits ends the next read, and wakes before one read
 ///   count once.
 /// - ``noteModes(_:)`` tells the terminal which input modes the session turned on, so
-///   that a process ended by a signal can still turn them off; the session itself writes
-///   the bytes that turn them on and off.
-/// - ``restore()`` puts the terminal back as it was before raw mode when the session ends
-///   or finds no Tern. The first call does it and later calls do nothing, so a tty that
-///   also restores when it is dropped restores once.
+///   that a restore can turn them off; the session itself writes the bytes that turn
+///   them on and off.
+/// - ``restore()`` writes the resets of the modes last noted, if they are not empty, then
+///   puts the terminal back as it was before raw mode, when the session ends or finds no
+///   Tern. The first call does it and later calls do nothing, so a tty that also
+///   restores when it ends restores once.
 public protocol Terminal: ~Copyable {
   /// What wakes a ``read(timeout:)`` from another thread or task, nil when nothing can.
   var waker: (any TerminalWaker)? { get }
 
-  /// The terminal's size in cells, nil when the system cannot say.
+  /// The terminal's size in cells now, nil when the system cannot say: a tty asks the
+  /// system on every call.
   var size: TerminalSize? { get }
 
   /// Writes all of `bytes`, in order, and returns once the terminal took them.
@@ -35,18 +43,22 @@ public protocol Terminal: ~Copyable {
   mutating func write(_ bytes: [UInt8]) async throws(TerminalError)
 
   /// Waits up to `timeout`, or with no limit when it is nil, for what the terminal does
-  /// next.
+  /// next; it may give ``TerminalRead/timedOut`` sooner, as the type's summary says.
   mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead
 
   /// Notes the input modes the session turned on, all of them each time, an empty set
   /// once it turned them off.
   mutating func noteModes(_ modes: TerminalModes)
 
-  /// Puts the terminal back as it was before raw mode; does nothing after the first call.
+  /// Writes the resets of the modes last noted, if they are not empty, then puts the
+  /// terminal back as it was before raw mode; does nothing after the first call.
   ///
-  /// It is `mutating` rather than `consuming` so that a holder of
-  /// `any Terminal & ~Copyable` can call it: Swift 6.3.3 cannot consume through that
-  /// existential.
+  /// A tty restores when it ends too, from its `deinit`, so that a session dropped
+  /// without its close leaves no mode on. That is why this is `mutating` and not
+  /// `consuming`: a consuming restore would end with `discard self` to keep the `deinit`
+  /// from restoring again, and Swift refuses `discard self` on a type whose stored
+  /// properties are not trivially destroyed, as a tty's waker is not. So the first call
+  /// restores and the later ones, the `deinit`'s included, do nothing.
   mutating func restore() throws(TerminalError)
 }
 
@@ -54,9 +66,10 @@ public protocol Terminal: ~Copyable {
 public enum TerminalRead: Equatable, Sendable {
   /// One or more bytes, as the terminal wrote them.
   case bytes([UInt8])
-  /// The input ended: the terminal or its pty is gone, and every later read says so.
+  /// The input ended: the terminal or its pty is gone, or a read failed, and every
+  /// later read says so.
   case closed
-  /// The timeout passed with nothing to read.
+  /// Nothing came for the program this time, whether or not the timeout passed.
   case timedOut
   /// The terminal's ``Terminal/waker`` was woken.
   case woken
@@ -73,6 +86,20 @@ public struct TerminalModes: Hashable, OptionSet, Sendable {
 
   /// The modes as bits: bracketed paste first.
   public var rawValue: UInt8
+
+  /// The bytes that turn these modes off, as the Rust SDK's `mode_reset` writes them:
+  /// the kitty keyboard protocol's pop (`CSI < u`), then bracketed paste's reset
+  /// (`CSI ? 2004 l`).
+  package var resets: [UInt8] {
+    var bytes: [UInt8] = []
+    if contains(.kittyKeyboard) {
+      bytes += [0x1B, 0x5B, 0x3C, 0x75]
+    }
+    if contains(.bracketedPaste) {
+      bytes += [0x1B, 0x5B, 0x3F, 0x32, 0x30, 0x30, 0x34, 0x6C]
+    }
+    return bytes
+  }
 
   /// The modes whose bits `rawValue` sets.
   public init(rawValue: UInt8) {

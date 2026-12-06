@@ -1,13 +1,19 @@
 import Synchronization
-public import TernTerminal
+public import TernSDK
 
 /// A terminal a test scripts, which a session reads from and writes to as it would a tty.
 ///
 /// Its input is a list of ``Step``s, which reads take in order. Every write is kept in
 /// the ``Log``, which the test holds after the session takes the terminal; a write that
 /// begins with one of the refused prefixes is refused once, and a write the terminal
-/// takes may queue an answer. Time passes only when a read says so: a read with a timeout
-/// that meets ``Step/quiet`` or the end of the script times out at once.
+/// takes may queue an answer.
+///
+/// Time is a ``ManualClock`` the terminal shares with the code under test, and only a
+/// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
+/// it on by the read's timeout and times out, a step's delay moves it on by that delay
+/// (or by the timeout, when that is shorter, and the rest of the delay waits for the
+/// next read), and a wake moves it not at all. So every wait runs at once, and the clock
+/// still says how long each took.
 ///
 /// A read with no timeout waits through ``Step/quiet``. At the end of the script it waits
 /// for a wake when the terminal has a waker, and finds the input ended when it has none,
@@ -15,12 +21,15 @@ public import TernTerminal
 public struct ScriptedTerminal: Terminal, ~Copyable {
   /// One thing the terminal does when the program reads.
   public enum Step: Equatable, Sendable {
-    /// The terminal writes these bytes.
-    case bytes([UInt8])
+    /// The terminal writes these bytes once `after` has passed.
+    case bytes([UInt8], after: Duration = .zero)
     /// The input ends; every later read finds it ended.
     case closed
-    /// The read fails.
+    /// The read fails, which ends the input as ``closed`` does.
     case failure(TerminalError)
+    /// The read gives ``TerminalRead/timedOut`` once `after` has passed, before its
+    /// timeout, as a tty interrupted by a signal does.
+    case interrupted(after: Duration)
     /// Nothing comes for as long as one read with a timeout waits.
     case quiet
   }
@@ -30,7 +39,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   public final class Log {
     /// One thing the program did.
     public enum Entry: Equatable, Sendable {
-      /// The terminal took a write.
+      /// The terminal took a write, the resets a restore writes included.
       case wrote([UInt8])
       /// The terminal refused a write.
       case refused([UInt8])
@@ -59,6 +68,9 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   /// What the program did to the terminal.
   public let log = Log()
 
+  /// The clock the terminal's reads move.
+  public let clock: ManualClock
+
   /// The terminal's size.
   public let size: TerminalSize?
 
@@ -66,6 +78,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   private var steps: [Step]
   private var refusals: [[UInt8]]
   private let answer: ([UInt8]) -> [Step]
+  private var modes: TerminalModes = []
   private var restored = false
 
   /// The waker that ends this terminal's reads, when it has one.
@@ -73,20 +86,22 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     wake
   }
 
-  /// A terminal whose reads take `steps`, which refuses once each write that begins
-  /// with one of `refusing`, and which adds what `answer` gives for a write it takes to
-  /// the end of its steps. With `wakes` it has a waker.
+  /// A terminal whose reads take `steps` and move `clock`, which refuses once each write
+  /// that begins with one of `refusing`, and which adds what `answer` gives for a write
+  /// it takes to the end of its steps. With `wakes` it has a waker.
   public init(
     steps: [Step] = [],
     refusing: [[UInt8]] = [],
     size: TerminalSize? = nil,
     wakes: Bool = false,
+    clock: ManualClock = ManualClock(),
     answer: @escaping ([UInt8]) -> [Step] = { _ in [] }
   ) {
     self.steps = steps
     self.refusals = refusing
     self.size = size
     self.wake = wakes ? ScriptedWaker() : nil
+    self.clock = clock
     self.answer = answer
   }
 
@@ -97,11 +112,14 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     after steps: [Step] = [],
     refusing: [[UInt8]] = [],
     size: TerminalSize? = nil,
-    wakes: Bool = false
+    wakes: Bool = false,
+    clock: ManualClock = ManualClock()
   ) -> Self {
     let query = Array("\u{1B}_tsp;q;".utf8)
     var answered = false
-    return Self(steps: steps, refusing: refusing, size: size, wakes: wakes) { bytes in
+    return Self(
+      steps: steps, refusing: refusing, size: size, wakes: wakes, clock: clock
+    ) { bytes in
       guard !answered, contains(bytes, query) else {
         return []
       }
@@ -130,22 +148,35 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     }
     while let step = steps.first {
       switch step {
-      case .bytes(let bytes):
+      case .bytes(let bytes, let delay):
+        guard waits(delay, within: timeout) else {
+          steps[0] = .bytes(bytes, after: delay - (timeout ?? .zero))
+          return .timedOut
+        }
         steps.removeFirst()
         return .bytes(bytes)
       case .closed:
         return .closed
       case .failure(let error):
-        steps.removeFirst()
+        steps = [.closed]
         throw error
+      case .interrupted(let delay):
+        guard waits(delay, within: timeout) else {
+          steps[0] = .interrupted(after: delay - (timeout ?? .zero))
+          return .timedOut
+        }
+        steps.removeFirst()
+        return .timedOut
       case .quiet:
         steps.removeFirst()
-        if timeout != nil {
+        if let timeout {
+          clock.advance(by: timeout)
           return .timedOut
         }
       }
     }
-    if timeout != nil {
+    if let timeout {
+      clock.advance(by: timeout)
       return .timedOut
     }
     guard let wake else {
@@ -155,18 +186,34 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     return .woken
   }
 
-  /// Logs the modes.
+  /// Logs the modes, which a restore turns off.
   public mutating func noteModes(_ modes: TerminalModes) {
+    self.modes = modes
     log.entries.append(.modes(modes))
   }
 
-  /// Logs the first restore; later ones do nothing, as the protocol asks.
+  /// Logs the resets of the modes last noted, if any, and the first restore; later ones
+  /// do nothing, as the protocol asks.
   public mutating func restore() throws(TerminalError) {
     guard !restored else {
       return
     }
     restored = true
+    if !modes.isEmpty {
+      log.entries.append(.wrote(modes.resets))
+    }
     log.entries.append(.restored)
+  }
+
+  /// Moves the clock on by `delay` and says so when a read with `timeout` lasts that
+  /// long; otherwise moves it on by the whole timeout and says not.
+  private func waits(_ delay: Duration, within timeout: Duration?) -> Bool {
+    guard let timeout, timeout < delay else {
+      clock.advance(by: delay)
+      return true
+    }
+    clock.advance(by: timeout)
+    return false
   }
 }
 

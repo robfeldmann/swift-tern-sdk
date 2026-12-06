@@ -7,12 +7,10 @@ import Testing
 /// hashes a blob for its id on Apple's platforms: one file imports it, inside
 /// `#if canImport(CryptoKit)`. `TernCore` is held as `TernWire` is: it imports
 /// `TernWire` and nothing else. Neither passes a key path, which Embedded Swift refuses.
-/// `TernSDK` imports `TernCore`, `TernTerminal` and `TernWire` and nothing else, so that a
-/// program that describes its interface brings no framework with it. `TernTerminal`,
-/// which reads the environment, runs `tmux` and writes a recording, imports `Foundation`
-/// for them and `Synchronization` for a wake from another thread, besides `TernCore` and
-/// `TernWire`; how its tty calls the system is not settled yet, and the slice that
-/// settles it adds what that needs here.
+/// `TernSDK` imports `TernCore` and `TernWire` and nothing else, so that a program that
+/// describes its interface brings no framework with it; the files that reach the system
+/// for the tty, `connect` and the recording's file are the exception, each inside
+/// `#if os(macOS) || os(Linux) || os(Windows)`.
 struct ImportBoundaryTests {
   /// What one import of a source is: its line, its module, the conditions of the
   /// `#if` blocks it sits in, outermost first, and the attributes and access level
@@ -22,10 +20,10 @@ struct ImportBoundaryTests {
     line: Int, module: String, conditions: [String], modifiers: [String]
   )
 
-  /// An import that a single file may make, and only inside one condition.
+  /// An import that only some files may make, and only inside one condition.
   struct Exception {
-    /// The file of `Sources/TernWire` that may import the module.
-    var file: String
+    /// The files of the target that may import the module.
+    var files: Set<String>
     /// The condition of the `#if` the import sits in.
     var condition: String
   }
@@ -36,21 +34,29 @@ struct ImportBoundaryTests {
   /// The modules `Sources/TernWire` may import in one file, inside one condition.
   private static let exceptions: [String: Exception] = [
     "CryptoKit": Exception(
-      file: "CryptoKitSHA256.swift", condition: "canImport(CryptoKit)")
+      files: ["CryptoKitSHA256.swift"], condition: "canImport(CryptoKit)")
   ]
 
   /// The modules `Sources/TernCore` may import everywhere: `TernWire` alone.
   private static let coreAllowedModules: Set<String> = ["TernWire"]
 
-  /// The modules `Sources/TernSDK` may import everywhere: `TernCore`, `TernTerminal` and
-  /// `TernWire`.
-  private static let sdkAllowedModules: Set<String> = [
-    "TernCore", "TernTerminal", "TernWire",
-  ]
+  /// The modules `Sources/TernSDK` may import everywhere: `TernCore` and `TernWire`.
+  private static let sdkAllowedModules: Set<String> = ["TernCore", "TernWire"]
 
-  /// The modules `Sources/TernTerminal` may import everywhere.
-  private static let terminalAllowedModules: Set<String> = [
-    "Foundation", "FoundationEssentials", "Synchronization", "TernCore", "TernWire",
+  /// The condition of the files of `Sources/TernSDK` that call the system: the
+  /// platforms with a tty, so that they compile to nothing for iOS and WebAssembly.
+  private static let ttyPlatforms = "os(macOS) || os(Linux) || os(Windows)"
+
+  /// The modules files of `Sources/TernSDK` may import inside ``ttyPlatforms``:
+  /// `Foundation` for the environment and `tmux` (`Connect.swift`), the recording's file
+  /// and its wall clock (`SessionRecorder+File.swift`) and the tty itself (`Tty.swift`),
+  /// and `Synchronization` for the tty's wake from another thread. The slice that writes
+  /// the tty adds the system modules it calls, file by file.
+  private static let sdkExceptions: [String: Exception] = [
+    "Foundation": Exception(
+      files: ["Connect.swift", "SessionRecorder+File.swift", "Tty.swift"],
+      condition: ttyPlatforms),
+    "Synchronization": Exception(files: ["Tty.swift"], condition: ttyPlatforms),
   ]
 
   /// The words that may come between an import's attributes and `import`.
@@ -241,8 +247,9 @@ struct ImportBoundaryTests {
       guard let exception = exceptions[found.module] else {
         return "\(found.line): \(found.module)"
       }
-      if exception.file != file {
-        return "\(found.line): \(found.module), which only \(exception.file) may import"
+      if !exception.files.contains(file) {
+        let files = exception.files.sorted().joined(separator: ", ")
+        return "\(found.line): \(found.module), which only \(files) may import"
       }
       if !found.conditions.contains(exception.condition) {
         return "\(found.line): \(found.module), outside #if \(exception.condition)"
@@ -331,24 +338,34 @@ struct ImportBoundaryTests {
       "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
   }
 
-  @Test func `TernSDK imports nothing but TernCore, TernTerminal and TernWire`() throws {
-    let offenders = try Self.offenders(
-      inTarget: "TernSDK", allowed: Self.sdkAllowedModules, exceptions: [:])
-    #expect(
-      offenders.isEmpty,
-      "TernSDK imports nothing but TernCore, TernTerminal and TernWire, but:\n\(offenders.joined(separator: "\n"))"
-    )
-  }
-
-  @Test func `TernTerminal imports nothing but Foundation, Synchronization and the SDK`()
+  @Test func `TernSDK imports nothing but TernCore and TernWire, but in its tty's files`()
     throws
   {
     let offenders = try Self.offenders(
-      inTarget: "TernTerminal", allowed: Self.terminalAllowedModules, exceptions: [:])
+      inTarget: "TernSDK", allowed: Self.sdkAllowedModules,
+      exceptions: Self.sdkExceptions)
     #expect(
       offenders.isEmpty,
-      "TernTerminal imports nothing but Foundation, Synchronization, TernCore and TernWire, but:\n\(offenders.joined(separator: "\n"))"
+      "TernSDK imports nothing but TernCore and TernWire, but:\n\(offenders.joined(separator: "\n"))"
     )
+  }
+
+  @Test func `TernSDK's tty files import Foundation only on the platforms with a tty`() {
+    let gated = "#if os(macOS) || os(Linux) || os(Windows)\nimport Foundation\n#endif\n"
+    let offenders = { (source: String, file: String) in
+      Self.offenders(
+        in: source, file: file, allowed: Self.sdkAllowedModules,
+        exceptions: Self.sdkExceptions)
+    }
+    #expect(offenders(gated, "Tty.swift").isEmpty)
+    #expect(
+      offenders("import Foundation\n", "Tty.swift")
+        == ["1: Foundation, outside #if os(macOS) || os(Linux) || os(Windows)"])
+    #expect(
+      offenders(gated, "Session.swift")
+        == [
+          "2: Foundation, which only Connect.swift, SessionRecorder+File.swift, Tty.swift may import"
+        ])
   }
 
   @Test func `TernWire and TernCore pass no key path, which Embedded Swift refuses`()
