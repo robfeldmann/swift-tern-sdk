@@ -249,12 +249,16 @@ struct TerminalDriver<
 
   // MARK: Reading and writing
 
-  /// Reads once, waking the terminal if the task is cancelled meanwhile.
+  /// Reads once, on the caller's isolation, waking the terminal if the task is cancelled
+  /// meanwhile.
   private mutating func read(
-    timeout: Duration?
+    timeout: Duration?, isolation: isolated (any Actor)? = #isolation
   ) async -> Result<TerminalRead, TerminalError> {
     let waker = terminal.waker
     return await withTaskCancellationHandler {
+      // Swift 6.3 runs the operation off the caller's actor unless it captures the
+      // isolation, and the terminal's read belongs on the caller's actor.
+      _ = isolation
       do throws(TerminalError) {
         return .success(try await terminal.read(timeout: timeout))
       } catch {

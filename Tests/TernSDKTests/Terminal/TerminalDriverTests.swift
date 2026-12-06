@@ -496,4 +496,69 @@ struct TerminalDriverTests {
     expectNoDifference(inputs, [])
     #expect(drained)
   }
+
+  // MARK: Isolation
+
+  /// Connects over a scripted terminal that checks, at every read, that it runs on
+  /// `actor`, then reads a key; the key.
+  fileprivate static func readKey(
+    on actor: any Actor, isolation: isolated (any Actor)? = #isolation
+  ) async throws -> [DriverInput<ProgramSessionInput>] {
+    let terminal = OnActorTerminal(scripted: Self.answering(credits: 2), actor: actor)
+    let (pending, clock) = (terminal.scripted.pending, terminal.scripted.clock)
+    var driver = TerminalDriver(
+      value: ProgramSession(Self.configuration()), terminal: terminal, clock: clock,
+      modes: Self.both, recorder: nil)
+    try await driver.start()
+    _ = try await driver.next(timeout: .seconds(10))
+    pending.steps.append(.bytes(Array("x".utf8)))
+    let inputs = try await driver.next(timeout: nil)
+    try await driver.close()
+    return inputs
+  }
+
+  @MainActor
+  @Test func `the terminal reads on the caller's main actor`() async throws {
+    let inputs = try await Self.readKey(on: MainActor.shared)
+    expectNoDifference(inputs, [.key(Key(name: "x", text: "x"))])
+  }
+
+  @Test func `the terminal reads on the caller's own actor`() async throws {
+    let reader = KeyReader()
+    let inputs = try await reader.readKey()
+    expectNoDifference(inputs, [.key(Key(name: "x", text: "x"))])
+  }
+}
+
+/// An actor that drives a session on itself.
+private actor KeyReader {
+  func readKey() async throws -> [DriverInput<ProgramSessionInput>] {
+    try await TerminalDriverTests.readKey(on: self)
+  }
+}
+
+/// A scripted terminal whose reads stop the test unless they run on `actor`.
+private struct OnActorTerminal: Terminal, ~Copyable {
+  var scripted: ScriptedTerminal
+  let actor: any Actor
+
+  var waker: (any TerminalWaker)? { scripted.waker }
+  var size: TerminalSize? { scripted.size }
+
+  mutating func write(_ bytes: [UInt8]) async throws(TerminalError) {
+    try await scripted.write(bytes)
+  }
+
+  mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
+    actor.preconditionIsolated("the terminal read off the caller's actor")
+    return try await scripted.read(timeout: timeout)
+  }
+
+  mutating func noteModes(_ modes: TerminalModes) {
+    scripted.noteModes(modes)
+  }
+
+  mutating func restore() throws(TerminalError) {
+    try scripted.restore()
+  }
 }
