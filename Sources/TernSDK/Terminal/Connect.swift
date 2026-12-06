@@ -224,6 +224,16 @@
     ProcessInfo.processInfo.environment
   }
 
+  /// The file name of the process's executable without its extension, as the Rust SDK
+  /// names a program in `hello` when its owner names none; nil when the system gives none.
+  var executableName: String? {
+    let name = ProcessInfo.processInfo.processName
+    guard let dot = name.lastIndex(of: "."), dot != name.startIndex else {
+      return name.isEmpty ? nil : name
+    }
+    return String(name[..<dot])
+  }
+
   /// Connects to the Tern that draws `open`'s terminal, if there is one: decides from
   /// `environment` whether to speak TSP at all (``probe(environment:tmux:)``, which asks
   /// `tmux` only inside tmux), opens the terminal, starts a session of `Value` on

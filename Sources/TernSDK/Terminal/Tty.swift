@@ -28,11 +28,7 @@
     public var waker: (any TerminalWaker)? { TtyWaker() }
 
     public var size: TerminalSize? {
-      let window = tern_tty_size(output)
-      guard window.columns > 0, window.rows > 0 else {
-        return nil
-      }
-      return TerminalSize(columns: Int(window.columns), rows: Int(window.rows))
+      Self.size(of: output)
     }
 
     /// Opens the terminal of the process's standard input and output.
@@ -61,6 +57,15 @@
       }
       self.input = input
       self.output = output
+    }
+
+    /// The size of the terminal `output` writes to, nil when it writes to none.
+    static func size(of output: Int32) -> TerminalSize? {
+      let window = tern_tty_size(output)
+      guard window.columns > 0, window.rows > 0 else {
+        return nil
+      }
+      return TerminalSize(columns: Int(window.columns), rows: Int(window.rows))
     }
 
     /// Up to 4,096 bytes, as one read gives them.

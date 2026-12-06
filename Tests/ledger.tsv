@@ -4,7 +4,7 @@ go	go/tern/example_test.go	ExampleConnect	10	ported	a process whose terminal is 
 go	go/tern/example_test.go	ExampleHandlers	9	ported	a button element with a click handler asks for the click action
 go	go/tern/example_test.go	ExampleParser	10	ported	the protocol's messages come out between the keys the decoder names
 go	go/tern/example_test.go	ExamplePlain	11	ported	plain writes a bar and a list for a width of zero
-go	go/tern/example_test.go	ExamplePrint	11	pending
+go	go/tern/example_test.go	ExamplePrint	11	ported	outside Tern a done card of pairs is written as its head and aligned pairs
 go	go/tern/example_test.go	ExampleReconciler	5	ported	a text that grows is appended, and a child that is new is added
 go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	pending
 go	go/tern/examples/table/main_test.go	TestDirectoryViewPlainAlignsSizes	13	pending
@@ -51,8 +51,8 @@ go	go/tern/session_test.go	TestHelloHour12	6	ported	hour12 follows the hello and
 go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	ported	a surface that does not listen sends every render at once and closes kept
 go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
 go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
-go	go/tern/session_test.go	TestPrint	11	pending
-go	go/tern/session_test.go	TestPrintFallback	11	pending
+go	go/tern/session_test.go	TestPrint	11	ported	in Tern it writes a flow surface that does not listen, its sheet, a frame, x
+go	go/tern/session_test.go	TestPrintFallback	11	ported	outside Tern it writes the plain text, or the fallback, ended by a newline
 go	go/tern/session_test.go	TestProbe	10	ported	the probe follows the environment and the tmux option
 go	go/tern/session_test.go	TestResizeAndGone	10	ported	a gone closes its surface: the program is told, and no x is written
 go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	ported	an act written with a value answers that value only as a string
@@ -91,8 +91,8 @@ python	python/tests/test_helpers.py	test_ask_without_tsp_is_unsupported	11	pendi
 python	python/tests/test_helpers.py	test_plain_el_blocks_and_controls	11	ported	plain writes an el form's controls and a ul as the Python test does
 python	python/tests/test_helpers.py	test_plain_layout_kinds	11	ported	plain writes the Python SDK's layout kinds in 20 columns
 python	python/tests/test_helpers.py	test_plain_tables_align_columns	11	ported	plain aligns the columns of a table and of an el table as the Python test does
-python	python/tests/test_helpers.py	test_show_sends_one_static_flow_surface	11	pending
-python	python/tests/test_helpers.py	test_show_without_tsp_prints_plain_or_fallback	11	pending
+python	python/tests/test_helpers.py	test_show_sends_one_static_flow_surface	11	ported	in Tern it writes a flow surface that does not listen, its sheet, a frame, x
+python	python/tests/test_helpers.py	test_show_without_tsp_prints_plain_or_fallback	11	ported	outside Tern it writes the plain text, or the fallback, ended by a newline
 python	python/tests/test_regressions.py	test_adopt_reuses_last_sent_main_and_sequence	6	ported	adopting reuses main and sequence but not live regions
 python	python/tests/test_regressions.py	test_ask_example_reads_only_submit_values	13	pending
 python	python/tests/test_regressions.py	test_buffered_keys_do_not_starve_pending_frame_acks	10	not applicable	Swift follows Rust, whose next hands out buffered input before any read, so a frame an ack releases waits only until the keys of that one read are out
@@ -188,7 +188,7 @@ rust	rust/examples/chat.rs	composer_edits_codepoints_and_reports_utf16_cursors	1
 rust	rust/examples/table.rs	a_file_named_head_does_not_collide_with_the_header	13	pending
 rust	rust/src/helpers.rs	ask_runs_submit_handler_before_returning_submission	11	pending
 rust	rust/src/helpers.rs	doctest ask	11	pending
-rust	rust/src/helpers.rs	doctest print	11	pending
+rust	rust/src/helpers.rs	doctest print	11	ported	outside Tern a badge's page and then a card are written one after another
 rust	rust/src/input.rs	clipboard_packet_inside_paste_stays_keys	4	ported	a clipboard packet inside a paste passes through as the paste's bytes
 rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	not applicable	a clipboard packet passes through unread, as bytes
 rust	rust/src/input.rs	doctest Parser	4	ported	a message between keys comes out between them
@@ -331,8 +331,8 @@ typescript	typescript/test/session.test.ts	helpers > ask returns null on Escape 
 typescript	typescript/test/session.test.ts	helpers > ask returns the first handled submit after its handler runs	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask returns the submit action with its values	11	pending
 typescript	typescript/test/session.test.ts	helpers > ask without TSP is unsupported	11	pending
-typescript	typescript/test/session.test.ts	helpers > print outside Tern writes the plain text, or the fallback	11	pending
-typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	pending
+typescript	typescript/test/session.test.ts	helpers > print outside Tern writes the plain text, or the fallback	11	ported	outside Tern it writes the plain text, or the fallback, ended by a newline
+typescript	typescript/test/session.test.ts	helpers > print sends a listen:false flow surface, its sheet, one frame and x	11	ported	in Tern it writes a flow surface that does not listen, its sheet, a frame, x
 typescript	typescript/test/session.test.ts	input > a handler error rejects the next read	8	not applicable	a handler gives an action, and its closure, if it has one, cannot throw, so no handler error can reject a read
 typescript	typescript/test/session.test.ts	input > a lone ESC becomes Escape after the idle flush	10	ported	a lone Escape becomes a key 30 ms after its bytes
 typescript	typescript/test/session.test.ts	input > an event for another surface or an unknown id is not taken	8	ported	an event no handler takes comes back as the program's session gives it
