@@ -407,7 +407,8 @@ struct TerminalDriverTests {
     var driver = try await Self.connected(terminal)
     pending.steps.append(
       .bytes(
-        Self.event(#"{"ev":"resize","sf":"s1","cols":80,"cell":{"w":9,"h":18},"visible":true}"#)
+        Self.event(
+          #"{"ev":"resize","sf":"s1","cols":80,"cell":{"w":9,"h":18},"visible":true}"#)
           + Self.event(#"{"ev":"theme","dark":true}"#)
           + Self.event(#"{"ev":"motion","reduce":true}"#)))
     let inputs = try await driver.next(timeout: .seconds(10))
@@ -423,7 +424,7 @@ struct TerminalDriverTests {
     #expect(capabilities?.reduceMotion == true)
   }
 
-  @Test func `a gone closes its surface: the program is told, and nothing more is written for it`()
+  @Test func `a gone closes its surface: the program is told, and no x is written`()
     async throws
   {
     let terminal = Self.answering(credits: 2)
@@ -433,7 +434,8 @@ struct TerminalDriverTests {
     try await driver.write(opened)
     pending.steps.append(
       .bytes(
-        Self.event(#"{"ev":"resize","sf":"s1","cols":80,"cell":{"w":9,"h":18},"visible":true}"#)
+        Self.event(
+          #"{"ev":"resize","sf":"s1","cols":80,"cell":{"w":9,"h":18},"visible":true}"#)
           + Self.event(#"{"ev":"gone","sf":"s1","ids":["s1"]}"#)))
     let inputs = try await driver.next(timeout: .seconds(10))
     expectNoDifference(
@@ -456,7 +458,7 @@ struct TerminalDriverTests {
   }
 
   @Test
-  func `a refused frame keeps the sequence and the view sent, so a retry goes out as the first try would`()
+  func `a refused frame keeps its number and view, so a retry is the first try again`()
     async throws
   {
     let terminal = Self.answering(credits: 2)
@@ -487,13 +489,14 @@ struct TerminalDriverTests {
     expectNoDifference(sent.count, 2)
     #expect(sent[0].contains(#""s":1"#) && sent[0].contains(#"["add","main""#))
     #expect(sent[0].contains(#"["focus","main.t"]"#))
-    #expect(sent[1].contains(#""s":2"#) && sent[1].contains(#"["text","main.t","append","!"]"#))
+    #expect(sent[1].contains(#""s":2"#))
+    #expect(sent[1].contains(#"["text","main.t","append","!"]"#))
   }
 
-  /// Go's `TestAckWriteFailureReachesNext` and TypeScript's `failed frames retain sequence, sent
-  /// view and queued ops for retry`.
+  /// Go's `TestAckWriteFailureReachesNext` and TypeScript's `failed frames retain
+  /// sequence, sent view and queued ops for retry`.
   @Test
-  func `a frame an ack released and the terminal refused reaches next, and its operations wait for a retry`()
+  func `an ack's frame that the terminal refused reaches next, and a retry follows`()
     async throws
   {
     let terminal = Self.answering(credits: 1)
@@ -760,7 +763,7 @@ struct TerminalDriverTests {
   /// Python's `test_keys_and_a_lone_escape_after_the_flush_delay`: keys and a sequence
   /// that arrive together come out at once, a lone Escape only once the hold ran out,
   /// and a control byte is a chord.
-  @Test func `keys and a lone Escape come out as the bytes decide, the Escape after 30 ms`()
+  @Test func `keys and a lone Escape come out as the bytes decide, Escape after 30 ms`()
     async throws
   {
     let terminal = Self.answering(credits: 2)
@@ -804,7 +807,8 @@ struct TerminalDriverTests {
     pending.steps.append(.bytes(Self.escape))
     try await Self.expectNext(&driver, timeout: .milliseconds(1), [])
     #expect(clock.now == held.advanced(by: .milliseconds(1)))
-    try await Self.expectNext(&driver, timeout: .milliseconds(100), [.key(Key(name: "escape"))])
+    try await Self.expectNext(
+      &driver, timeout: .milliseconds(100), [.key(Key(name: "escape"))])
     #expect(clock.now == held.advanced(by: .milliseconds(30)))
   }
 
@@ -838,7 +842,7 @@ struct TerminalDriverTests {
 
   /// Go's `TestIdleFlushAndQueuedInputUnderExpiredDeadline`: a key handed back is still
   /// handed out by a call whose time is already up, after an idle flush gave a key.
-  @Test func `a key handed back comes out of a call whose time is up, after an idle flush`()
+  @Test func `a key handed back comes out of a call out of time, after an idle flush`()
     async throws
   {
     let terminal = Self.answering(credits: 2)

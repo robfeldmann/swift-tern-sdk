@@ -308,10 +308,11 @@ struct SessionLoopCallTests {
   /// surfaces with keep, undoes the modes, drains, restores the tty`.
   @MainActor
   @Test(.timeLimit(.minutes(1)))
-  func `close sends the waiting frame, each surface's x with its keep, the resets, and ends the session`()
+  func `close sends the waiting frame, each x with its keep, and the resets`()
     async throws
   {
-    let terminal = ScriptedTerminal(steps: [.bytes(SessionLoop.hello(credits: 1))], wakes: true)
+    let terminal = ScriptedTerminal(
+      steps: [.bytes(SessionLoop.hello(credits: 1))], wakes: true)
     let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
     let watch = ReadWatch()
     let session = try await SessionLoop.connected(
@@ -391,7 +392,9 @@ struct SessionLoopCallTests {
     }
     #expect(gone == surface)
     await #expect(throws: SessionError.session(.surfaceClosed(surface))) {
-      try await cooperatively { try await session.render(Page(main: div { "x" }), on: surface) }
+      try await cooperatively {
+        try await session.render(Page(main: div { "x" }), on: surface)
+      }
     }
     try await cooperatively { try await session.close() }
     #expect(SessionLoop.written(log.entries.dropFirst(before)).isEmpty)
@@ -437,13 +440,14 @@ struct SessionLoopCallTests {
     #expect(seen == .key("z"))
     // One read took the ack, and the read for another key found its frame written.
     expectNoDifference(watch.reads - reads, 2)
-    let atAck = watch.entriesAtRead[reads]
-    let atWait = watch.entriesAtRead[reads + 1]
-    #expect(atAck == before)
+    let ackRead = watch.entriesAtRead[reads]
+    let waitRead = watch.entriesAtRead[reads + 1]
+    #expect(ackRead == before)
     expectNoDifference(
-      SessionLoop.written(log.entries[atAck..<atWait]),
+      SessionLoop.written(log.entries[ackRead..<waitRead]),
       "\u{1B}_tsp;f;"
-        + #"{"ops":[["text","main","replace","coalesced"],["focus","main.n"]],"s":3,"sf":"s1"}"#
+        + #"{"ops":[["text","main","replace","coalesced"],["focus","main.n"]],"#
+        + #""s":3,"sf":"s1"}"#
         + "\u{1B}\\")
   }
 }
