@@ -3,7 +3,7 @@ go	go/tern/example_test.go	ExampleAsk	11	pending
 go	go/tern/example_test.go	ExampleConnect	10	pending
 go	go/tern/example_test.go	ExampleHandlers	9	ported	a button element with a click handler asks for the click action
 go	go/tern/example_test.go	ExampleParser	10	pending
-go	go/tern/example_test.go	ExamplePlain	11	pending
+go	go/tern/example_test.go	ExamplePlain	11	ported	plain writes a bar and a list for a width of zero
 go	go/tern/example_test.go	ExamplePrint	11	pending
 go	go/tern/example_test.go	ExampleReconciler	5	ported	a text that grows is appended, and a child that is new is added
 go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	pending
@@ -12,15 +12,15 @@ go	go/tern/keys_test.go	TestKeyDecoderFlushBoundaries	10	pending
 go	go/tern/keys_test.go	TestKeyDecoderRegressions	10	pending
 go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	ported	a message over the cap is dropped whole however it is cut
 go	go/tern/keys_test.go	TestParserPasteFlushBoundaries	4	ported	a paste's partial end marker stays held through a flush
-go	go/tern/plain_test.go	TestPlain	11	pending
+go	go/tern/plain_test.go	TestPlain	11	ported	plain of a node tree writes cards, rows, bars, tables and lists as lines
 go	go/tern/plain_test.go	TestPlainDisplayCellAlignment	11	pending
-go	go/tern/plain_test.go	TestPlainElapsedFloorsTenths	11	pending
-go	go/tern/plain_test.go	TestPlainNewKinds	11	pending
-go	go/tern/plain_test.go	TestPlainOrderedLists	11	pending
-go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	pending
+go	go/tern/plain_test.go	TestPlainElapsedFloorsTenths	11	not applicable	Swift's plain follows Rust, which writes whole seconds, not Go's tenths and clock format
+go	go/tern/plain_test.go	TestPlainNewKinds	11	ported	plain writes the newer kinds as the Go SDK's cases do
+go	go/tern/plain_test.go	TestPlainOrderedLists	11	not applicable	Swift's plain follows Rust, which writes an ordered list's items with bullets, not Go's numbers
+go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	ported	plain spans a rule across the columns it is given
 go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	pending
-go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	pending
-go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	pending
+go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	ported	plain writes a slot's child where the parent's prop names it and a chart as a spark
+go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars
 go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending
 go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
@@ -63,7 +63,7 @@ go	go/tern/ui/ui_test.go	TestDataAndLayoutKinds	9	ported	avatars, an attachment,
 go	go/tern/ui/ui_test.go	TestElControls	9	ported	an element's tag, text, attributes and children go out as written
 go	go/tern/ui/ui_test.go	TestHandlersReachTheNode	8	ported	a button with a click handler asks for the click action
 go	go/tern/ui/ui_test.go	TestJSONCarriesValueAndOpen	9	ported	a json carries its value and its open levels
-go	go/tern/ui/ui_test.go	TestMeterCellsWrapAndRender	11	pending
+go	go/tern/ui/ui_test.go	TestMeterCellsWrapAndRender	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars
 go	go/tern/ui/ui_test.go	TestNavigationKinds	9	ported	a breadcrumb, a pager, a nav, a menu and a menubar go out as written
 go	go/tern/ui/ui_test.go	TestNewKindsAndCells	9	ported	a button, stats, tabs and a table of every kind of cell go out as written
 go	go/tern/ui/ui_test.go	TestNewSlotsHoistAsKeyedChildren	9	ported	a rule's end and a message's avatar are slots named by their derived ids
@@ -79,18 +79,18 @@ go	go/tern/ui/ui_test.go	TestUntypedPropsOverride	8	ported	a prop given by name 
 go	go/tern/ui/ui_test.go	TestWorkKinds	9	ported	a message, a trace, a stack trace, suggestions, questions and a tool go out as written
 go	go/tern/ui/ui_test.go	TestZeroPropsStayAbsent	9	not applicable	a node is built from the kind's own type and its props are set one by one, so no struct of zero values exists to leave its props out
 python	python/tests/test_design_kinds.py	test_action_events_carry_the_row_item	4	ported	an action event carries the row item it names
-python	python/tests/test_design_kinds.py	test_doc_falls_back_to_its_source_without_comments	11	pending
+python	python/tests/test_design_kinds.py	test_doc_falls_back_to_its_source_without_comments	11	ported	plain writes a doc's source with its comments left out as the Python test has it
 python	python/tests/test_design_kinds.py	test_kinds_keep_terns_order_with_stats_and_button	9	not applicable	a kind is a Swift type, not an entry of a list of names, so no order of kind names is kept
 python	python/tests/test_design_kinds.py	test_open_sends_font_only_when_given	6	ported	sans font goes out in the open message
-python	python/tests/test_design_kinds.py	test_plain_covers_the_wave_two_kinds	11	pending
-python	python/tests/test_design_kinds.py	test_plain_fallbacks_for_new_kinds_and_cells	11	pending
+python	python/tests/test_design_kinds.py	test_plain_covers_the_wave_two_kinds	11	ported	plain covers the second wave of kinds as the Python SDK's test does
+python	python/tests/test_design_kinds.py	test_plain_fallbacks_for_new_kinds_and_cells	11	ported	plain writes the Python SDK's card with a slot, a selectable table and rich cells
 python	python/tests/test_design_kinds.py	test_slot_nodes_become_children_named_by_derived_id	9	ported	a slot's node becomes a child keyed by the slot and named by its derived id
 python	python/tests/test_helpers.py	test_ask_is_dismissed_by_escape_and_ctrl_c_or_d	11	pending
 python	python/tests/test_helpers.py	test_ask_returns_the_submitting_action	11	pending
 python	python/tests/test_helpers.py	test_ask_without_tsp_is_unsupported	11	pending
-python	python/tests/test_helpers.py	test_plain_el_blocks_and_controls	11	pending
-python	python/tests/test_helpers.py	test_plain_layout_kinds	11	pending
-python	python/tests/test_helpers.py	test_plain_tables_align_columns	11	pending
+python	python/tests/test_helpers.py	test_plain_el_blocks_and_controls	11	ported	plain writes an el form's controls and a ul as the Python test does
+python	python/tests/test_helpers.py	test_plain_layout_kinds	11	ported	plain writes the Python SDK's layout kinds in 20 columns
+python	python/tests/test_helpers.py	test_plain_tables_align_columns	11	ported	plain aligns the columns of a table and of an el table as the Python test does
 python	python/tests/test_helpers.py	test_show_sends_one_static_flow_surface	11	pending
 python	python/tests/test_helpers.py	test_show_without_tsp_prints_plain_or_fallback	11	pending
 python	python/tests/test_regressions.py	test_adopt_reuses_last_sent_main_and_sequence	6	ported	adopting reuses main and sequence but not live regions
@@ -114,7 +114,7 @@ python	python/tests/test_regressions.py	test_short_poll_does_not_flush_before_th
 python	python/tests/test_regressions.py	test_signals_use_normal_close_and_drain	10	pending
 python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handler	11	pending
 python	python/tests/test_regressions.py	test_tty_cannot_be_armed_twice	10	pending
-python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	11	pending
+python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	11	not applicable	Swift's plain follows Rust, which writes nothing for a meter of parts alone, not Python's bar of the parts
 python	python/tests/test_regressions.py	test_unknown_adopt_deletes_main_once	6	ported	adopting unknown surface resets main once
 python	python/tests/test_regressions.py	test_unknown_kitty_functional_codes_are_not_text	10	pending
 python	python/tests/test_regressions.py	test_windows_console_skips_noncharacters_and_preserves_unicode	10	pending
@@ -195,20 +195,20 @@ rust	rust/src/input.rs	doctest Parser	4	ported	a message between keys comes out 
 rust	rust/src/keys.rs	doctest Decoder	10	pending
 rust	rust/src/keys.rs	doctest Key::is	10	pending
 rust	rust/src/lib.rs	doctest (module)	13	pending
-rust	rust/src/plain.rs	bare_builder_infers_a_message_free_view	11	pending
-rust	rust/src/plain.rs	bars_clamp_and_round	11	pending
-rust	rust/src/plain.rs	cards_tables_and_lists_read_as_text	11	pending
-rust	rust/src/plain.rs	charts_and_cites_read_as_text	11	pending
-rust	rust/src/plain.rs	chat_and_work_kinds_read_as_text	11	pending
-rust	rust/src/plain.rs	docs_read_as_their_source_without_comments	11	pending
-rust	rust/src/plain.rs	doctest plain	11	pending
-rust	rust/src/plain.rs	el_blocks_break_lines_and_ansi_loses_escapes	11	pending
-rust	rust/src/plain.rs	form_controls_read_as_text	11	pending
-rust	rust/src/plain.rs	headed_statuses_use_parentheses	11	pending
-rust	rust/src/plain.rs	meters_inline_pairs_and_blocked_items_read_as_text	11	pending
-rust	rust/src/plain.rs	navigation_people_and_groups_read_as_text	11	pending
-rust	rust/src/plain.rs	panels_buttons_stats_and_rich_cells_read_as_text	11	pending
-rust	rust/src/plain.rs	shell_presentations_leave_success_unmarked	11	pending
+rust	rust/src/plain.rs	bare_builder_infers_a_message_free_view	11	ported	plain writes a bare builder's view as its text alone
+rust	rust/src/plain.rs	bars_clamp_and_round	11	ported	plain clamps a bar's value to 0 and 100 percent and rounds it
+rust	rust/src/plain.rs	cards_tables_and_lists_read_as_text	11	ported	plain reads a card, a table and a list as text
+rust	rust/src/plain.rs	charts_and_cites_read_as_text	11	ported	plain reads charts and cites as text
+rust	rust/src/plain.rs	chat_and_work_kinds_read_as_text	11	ported	plain reads the chat and work kinds as text
+rust	rust/src/plain.rs	docs_read_as_their_source_without_comments	11	ported	plain reads a doc as its source without its comments
+rust	rust/src/plain.rs	doctest plain	11	ported	plain writes the bar and the text of its doctest
+rust	rust/src/plain.rs	el_blocks_break_lines_and_ansi_loses_escapes	11	ported	plain breaks an el's blocks into lines and loses an ansi's escapes
+rust	rust/src/plain.rs	form_controls_read_as_text	11	ported	plain reads the form controls as text
+rust	rust/src/plain.rs	headed_statuses_use_parentheses	11	ported	plain writes a headed status in parentheses
+rust	rust/src/plain.rs	meters_inline_pairs_and_blocked_items_read_as_text	11	ported	plain reads meters, inline pairs and blocked items as text
+rust	rust/src/plain.rs	navigation_people_and_groups_read_as_text	11	ported	plain reads navigation, people and groups as text
+rust	rust/src/plain.rs	panels_buttons_stats_and_rich_cells_read_as_text	11	ported	plain reads panels, buttons, stats and rich cells as text
+rust	rust/src/plain.rs	shell_presentations_leave_success_unmarked	11	ported	plain leaves a successful shell presentation unmarked and marks a failed one once
 rust	rust/src/reconcile.rs	a_failed_render_keeps_the_last	8	ported	a render that throws keeps the last page's handlers
 rust	rust/src/reconcile.rs	a_render_builds_and_diffs_only_what_changed	8	ported	a page of many entries with one edited reconciles to that edit, its handlers following
 rust	rust/src/reconcile.rs	duplicate_child_errors_name_parent_and_key	5	ported	two siblings that derive one id refuse the view, naming the parent and the key
@@ -289,26 +289,26 @@ typescript	typescript/test/jsx.test.tsx	TSX > components, fragments, arrays and 
 typescript	typescript/test/jsx.test.tsx	TSX > hold handlers add their names to actions.hold beside the menu	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
 typescript	typescript/test/jsx.test.tsx	TSX > html elements, handlers and derived ids make the protocol book form	9	ported	an element's tag, text, attributes and children go out as written
 typescript	typescript/test/jsx.test.tsx	TSX > intrinsic kinds take typed props; string children become text	9	ported	a card of a status and a fold holds markdown, code and a badge
-typescript	typescript/test/jsx.test.tsx	TSX > json carries its value and open levels and prints pretty	11	pending
+typescript	typescript/test/jsx.test.tsx	TSX > json carries its value and open levels and prints pretty	11	ported	a json carries its value and open levels and plain prints it pretty
 typescript	typescript/test/jsx.test.tsx	TSX > keyed fragment components retain their children and text parts	8	not applicable	no JSX components exist, and a node keyed by id(_:) keeps its children by that key
 typescript	typescript/test/jsx.test.tsx	TSX > kind-specific props, agent statuses and picker reasons survive the builders	9	ported	a kind's own title, max and actions go out in place of the common ones
 typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their wire names	9	ported	a node's layout transition props keep their wire names
-typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	11	pending
+typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	11	ported	a table's meter cell goes out in its wrapper and plain writes its bar
 typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	9	not applicable	a page takes its main, dock and layer as elements, and no list is wrapped in a col
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	not applicable	a text takes spans, not nodes, so a node child cannot be written and the compiler refuses it
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	11	ported	a doc takes its source, comments, a jump and doc handlers
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	11	pending
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	11	ported	cited spans go out as written and plain writes numbered markers
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds and extended props go on the wire as typed	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	pending
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	ported	plain writes the TypeScript SDK's new kinds as text
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rich actions.menu rows keep their shape and onMenu adds only missing ids	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > rule ends and message avatars are slots	9	ported	a rule's end and a message's avatar are slots named by their derived ids
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > a button with onClick asks for the click action	8	ported	a button with a click handler asks for the click action
 typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > slot nodes become children keyed by slot, sent as their ids	11	ported	a card's and an overlay's slot nodes read as text where a head, meta and end go
-typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > stats and rich table cells have plain fallbacks	11	pending
-typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	pending
-typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	pending
-typescript	typescript/test/jsx.test.tsx	plain > el block tags take lines of their own, inline tags join them	11	pending
-typescript	typescript/test/jsx.test.tsx	plain > el children dispatch native kinds through the fallback renderer	11	pending
+typescript	typescript/test/jsx.test.tsx	panels, buttons and rich tables > stats and rich table cells have plain fallbacks	11	ported	plain writes stats and rich table cells as text as the TypeScript test has them
+typescript	typescript/test/jsx.test.tsx	plain > ansi escapes are stripped	11	ported	plain strips an ansi's escapes and its carriage return
+typescript	typescript/test/jsx.test.tsx	plain > cards, rows, kv, tables, progress and lists read as text	11	ported	plain reads the TypeScript SDK's cards, rows, kv, tables, bars and lists as text
+typescript	typescript/test/jsx.test.tsx	plain > el block tags take lines of their own, inline tags join them	11	ported	plain gives an el's block tags their own lines and joins its inline tags
+typescript	typescript/test/jsx.test.tsx	plain > el children dispatch native kinds through the fallback renderer	11	ported	plain writes an el's native children through the same renderer
 typescript	typescript/test/session.test.ts	blobs and recording > a blob is sent once per session; blobs asks what Tern holds	10	pending
 typescript	typescript/test/session.test.ts	close > a pending view goes as a last frame before x	6	ported	a closed surface's pending view goes as a last frame before its x
 typescript	typescript/test/session.test.ts	close > await using closes the session	10	pending
