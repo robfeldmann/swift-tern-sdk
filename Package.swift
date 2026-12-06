@@ -81,6 +81,25 @@ let package = Package(
       path: "Examples/tty-example",
       swiftSettings: settings
     ),
+    // The current folder as a `table` on `TernSDK`, as a program's author writes it: not a
+    // product.
+    .executableTarget(
+      name: "table",
+      dependencies: ["TernSDK"],
+      path: "Examples/table",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "TableExampleTests",
+      dependencies: [
+        "table",
+        "TernCore",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/table",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",
