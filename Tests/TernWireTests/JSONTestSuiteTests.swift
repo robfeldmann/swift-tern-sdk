@@ -7,7 +7,11 @@ import Testing
 /// <https://github.com/nst/JSONTestSuite> at `1ef36fa`): a `y_` case must be read, an `n_`
 /// case must not, and an `i_` case may go either way; none may crash or hang the reader,
 /// and what is read writes back and reads again equal.
-@Suite(.timeLimit(.minutes(1)))
+///
+/// The time limit applies to each case, and is a guard against a case that never ends, not
+/// a bound on speed: a busy machine that runs every case at once keeps each one for as
+/// long as the whole run takes. Five minutes is the limit of the size tests' suites.
+@Suite(.timeLimit(.minutes(5)))
 struct JSONTestSuiteTests {
   /// What reading one case gave.
   enum Outcome: Equatable, Sendable {
@@ -59,8 +63,8 @@ struct JSONTestSuiteTests {
   /// How long a reader may run, from its first instruction, before it counts as hung. A
   /// case takes microseconds, so this only bounds a hang and measures no speed: a runner
   /// that holds the thread back for seconds, as a busy one does with hundreds of threads
-  /// started at once, must not fail a reader that reads. It stays well under the suite's
-  /// own minute, so that a reader that hangs fails its case, not the run.
+  /// started at once, must not fail a reader that reads. It is far under the suite's time
+  /// limit, so that a reader that hangs fails its own case first.
   private static let hangLimit = Duration.seconds(20)
 
   /// Reads `bytes` on a thread of its own. A reader that has run for `hangLimit` without
