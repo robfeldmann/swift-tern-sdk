@@ -100,6 +100,23 @@ let package = Package(
       path: "Tests/Examples/ask",
       swiftSettings: settings
     ),
+    // The chat of the TypeScript SDK's `chat` example on `TernSDK` alone: not a product.
+    .executableTarget(
+      name: "chat",
+      dependencies: ["TernSDK"],
+      path: "Examples/chat",
+      swiftSettings: settings
+    ),
+    .testTarget(
+      name: "ChatExampleTests",
+      dependencies: [
+        "chat",
+        "TernSDK",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ] + issueReportingTestSupport,
+      path: "Tests/Examples/chat",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",
