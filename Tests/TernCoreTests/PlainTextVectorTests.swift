@@ -9,6 +9,14 @@ import Testing
 /// compared scalar for scalar; the Rust program sorts a `json` node's keys, as `plain`
 /// does, so the lines of such a view agree whole.
 ///
+/// `plain` strips a string as the Go SDK does, where the Rust SDK strips only an `ansi`
+/// text and the lines of `rows` (and leaves a BEL or a sequence that BEL ends in any other
+/// string), so the two cases whose text the two strips write differently, `text-scalars`
+/// (a BEL in a `text`) and `ansi-strip` (an APC sequence that BEL ends, of which Go removes
+/// the introducer and leaves the payload), are held to the Rust text with that one change,
+/// `strippedAsGo`; the six lines (the two cases at three widths) are counted, so a seventh
+/// is noticed.
+///
 /// `unknown-kind-children` is the one case whose `follow` is `neither`: Rust writes the
 /// child of a kind `plain` does not know twice, and `plain` once, so the case is held to
 /// the text `plain` is meant to write, `unknownKindText`, and to no line of the vector.
@@ -21,6 +29,16 @@ struct PlainTextVectorTests {
   /// What `plain` writes for `unknown-kind-children`, a kind it does not know holding an
   /// `ansi` child: the child once.
   private static let unknownKindText = "acme  api-1  1/1\nafter\n"
+
+  /// What the Go strip writes where the Rust SDK's text differs, by case name: the Rust
+  /// text's fragment and the fragment `plain` writes for it.
+  private static let strippedAsGo = [
+    "text-scalars": (rust: "and\u{07}bell", go: "andbell"),
+    "ansi-strip": (rust: "link xctl", go: "linkapc xctl"),
+  ]
+
+  /// The number of lines of the Rust vector held after `strippedAsGo`.
+  private static let strippedLines = 6
 
   /// The Rust vector's text, by case or page name and width.
   private static func expectedTexts() throws -> [String: String] {
@@ -44,7 +62,7 @@ struct PlainTextVectorTests {
   /// Holds `regions`' `plain` at `columns` to the Rust SDK's text, and counts it as held.
   private static func hold(
     _ regions: SurfaceRegions, name: String, columns: Int, expected: [String: String],
-    held: inout Int, follows: String = "rust"
+    held: inout Int, stripped: inout Int, follows: String = "rust"
   ) {
     let key = "\(name)@\(columns)"
     guard let vector = expected[key] else {
@@ -60,6 +78,11 @@ struct PlainTextVectorTests {
       let twice = "acme  api-1  1/1\nacme  api-1  1/1\n"
       #expect(vector.contains(twice), "\(key): the Rust vector writes the child twice")
       want = vector.replacingOccurrences(of: twice, with: "acme  api-1  1/1\n")
+    }
+    if let change = Self.strippedAsGo[name] {
+      #expect(want.contains(change.rust), "\(key): the Rust vector lacks \(change.rust)")
+      want = want.replacingOccurrences(of: change.rust, with: change.go)
+      stripped += 1
     }
     let got = plain(regions, columns: columns)
     let same = Array(got.utf8) == Array(want.utf8)
@@ -79,6 +102,7 @@ struct PlainTextVectorTests {
   {
     let expected = try Self.expectedTexts()
     var held = 0
+    var stripped = 0
     for line in try ReconcilerVectors.lines("elements-documents.jsonl") {
       let page = try ReconcilerVectors.string("page", of: line)
       let document = try ReconcilerVectors.field("document", of: line)
@@ -88,11 +112,14 @@ struct PlainTextVectorTests {
         layer: try Self.node(ReconcilerVectors.field("layer", of: document)))
       for columns in Self.widths {
         Self.hold(
-          regions, name: "page-\(page)", columns: columns, expected: expected, held: &held
+          regions, name: "page-\(page)", columns: columns, expected: expected,
+          held: &held,
+          stripped: &stripped
         )
       }
     }
     #expect(held == 27)
+    #expect(stripped == 0)
   }
 
   @Test
@@ -109,6 +136,7 @@ struct PlainTextVectorTests {
       throw ReconcilerVectors.Malformed(description: "plain-cases.json is not an array")
     }
     var held = 0
+    var stripped = 0
     for entry in cases {
       let name = try ReconcilerVectors.string("case", of: entry)
       let follows = try ReconcilerVectors.string("follow", of: entry)
@@ -124,9 +152,10 @@ struct PlainTextVectorTests {
       for columns in columnsList {
         Self.hold(
           reconciler.document.regions, name: name, columns: columns, expected: expected,
-          held: &held, follows: follows)
+          held: &held, stripped: &stripped, follows: follows)
       }
     }
     #expect(held == 213)
+    #expect(stripped == Self.strippedLines)
   }
 }

@@ -10,6 +10,11 @@ public import TernWire
 /// and work kinds read as a line or a few (`[x] Wrap`, `Page 2 of 7`,
 /// `- Searched tsp (done)`). It is not a copy of Tern's layout.
 ///
+/// No escape sequence and no control character but `\n` and `\t` is written, from any
+/// string, as the Go SDK strips them: a string is stripped before its width is measured,
+/// and the whole text once more, so a column or a rule never counts what is not printed.
+/// A string with nothing to strip is not copied.
+///
 /// A rule spans `columns`, from 4 to 80; text is neither wrapped nor cut, and a column is
 /// padded by its count of Unicode scalars, not by display width, as the Rust SDK pads it.
 /// A node that fills a slot of its parent (`head` of a card) is the child keyed by the
@@ -31,7 +36,7 @@ public func plain(_ regions: SurfaceRegions, columns: Int) -> String {
     text += line.trimmingEnd()
     text += "\n"
   }
-  return text
+  return PlainText.strip(text)
 }
 
 /// `node` as plain text, as the `main` region of a view (see ``plain(_:columns:)-(SurfaceRegions,_)``).
@@ -171,8 +176,9 @@ enum PlainText {
   /// A rule, with its label and time centred in it.
   private static func rule(_ node: Node, _ columns: Int, _ out: inout [String]) {
     let width = min(max(columns, 4), 80)
-    let label = [node.props.textProp("label"), node.props.textProp("time")]
-      .compactMap { $0 }.joined(separator: " · ")
+    let label = strip(
+      [node.props.textProp("label"), node.props.textProp("time")]
+        .compactMap { $0 }.joined(separator: " · "))
     if label.isEmpty {
       out.append(String(repeating: "-", count: width))
     } else {

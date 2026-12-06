@@ -13,12 +13,12 @@ go	go/tern/keys_test.go	TestKeyDecoderRegressions	10	ported	Control, CSI, SS3 an
 go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	ported	a message over the cap is dropped whole however it is cut
 go	go/tern/keys_test.go	TestParserPasteFlushBoundaries	4	ported	a paste's partial end marker stays held through a flush
 go	go/tern/plain_test.go	TestPlain	11	ported	plain of a node tree writes cards, rows, bars, tables and lists as lines
-go	go/tern/plain_test.go	TestPlainDisplayCellAlignment	11	pending
+go	go/tern/plain_test.go	TestPlainDisplayCellAlignment	11	not applicable	Go pads a column by display width and `plain` by scalars, as the Rust SDK does; plain measures a kv key and a rule label without their escape sequences holds the part of the test Swift shares, that a string is stripped before it is measured
 go	go/tern/plain_test.go	TestPlainElapsedFloorsTenths	11	not applicable	Swift's plain follows Rust, which writes whole seconds, not Go's tenths and clock format
 go	go/tern/plain_test.go	TestPlainNewKinds	11	ported	plain writes the newer kinds as the Go SDK's cases do
 go	go/tern/plain_test.go	TestPlainOrderedLists	11	not applicable	Swift's plain follows Rust, which writes an ordered list's items with bullets, not Go's numbers
 go	go/tern/plain_test.go	TestPlainRuleSpansCols	11	ported	plain spans a rule across the columns it is given
-go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	pending
+go	go/tern/plain_test.go	TestPlainSanitizesEveryOutputPath	11	ported	plain writes no escape sequence or control character of any kind's props
 go	go/tern/plain_test.go	TestPlainSlotsAndSparks	11	ported	plain writes a slot's child where the parent's prop names it and a chart as a spark
 go	go/tern/plain_test.go	TestPlainWrappedMeterCells	11	not applicable	Swift's plain follows Rust, which writes a ten-cell bar and nothing for a meter without a value, not Go's 20-cell bars
 go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending

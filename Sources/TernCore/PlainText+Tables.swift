@@ -1,6 +1,17 @@
 import TernWire
 
 extension PlainText {
+  /// Where the last scan of each kind of string sequence stopped without ending its
+  /// sequence. A scan that starts before that stop meets the same stop, and fails the same
+  /// way, so it is not made again: an unended introducer would otherwise rescan the rest
+  /// of the string, and a string of them cost its length squared.
+  private struct FailedScans {
+    /// The stop of the last OSC scan that failed; -1 before one.
+    var osc = -1
+    /// The stop of the last DCS, SOS, PM or APC scan that failed; -1 before one.
+    var string = -1
+  }
+
   /// The eighths blocks a sparkline is drawn with, low to high.
   private static let sparks: [Character] = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
 
@@ -26,7 +37,8 @@ extension PlainText {
 
   /// Rows of cells aligned in columns separated by two spaces; `right` marks columns
   /// aligned to the end.
-  static func align(_ rows: [[String]], _ right: [Bool], _ out: inout [String]) {
+  static func align(_ cells: [[String]], _ right: [Bool], _ out: inout [String]) {
+    let rows = cells.map { $0.map(strip) }
     var widths = [Int](repeating: 0, count: rows.map { $0.count }.max() ?? 0)
     for row in rows {
       for (index, cell) in row.enumerated() {
@@ -194,44 +206,115 @@ extension PlainText {
     }
   }
 
-  /// Removes escape sequences and other control characters but `\n` and `\t`.
-  static func strip(_ text: String) -> String {
-    var out = String.UnicodeScalarView()
-    var scalars = text.unicodeScalars[...]
-    while let scalar = scalars.popFirst() {
-      switch scalar {
-      case "\u{1B}":
-        switch scalars.popFirst() {
-        case "["?:
-          while let next = scalars.popFirst() {
-            if (0x40...0x7E).contains(next.value) {
-              break
-            }
-          }
-        case "]"?, "_"?, "P"?, "^"?:
-          while let next = scalars.popFirst() {
-            if next == "\u{07}" {
-              break
-            }
-            if next == "\u{1B}" && scalars.first == "\\" {
-              scalars.removeFirst()
-              break
-            }
-          }
-        default:
-          break
-        }
-      case "\n", "\t":
-        out.append(scalar)
-      case "\r":
-        break
-      default:
-        if !(scalar.value < 0x20 || (0x7F...0x9F).contains(scalar.value)) {
-          out.append(scalar)
-        }
+  /// Whether `text` holds a scalar `strip` removes or starts a sequence with: a control
+  /// character but `\n` and `\t`, DEL, or a C1 character (U+0080 to U+009F, `C2 80` to
+  /// `C2 9F` in UTF-8). Every escape sequence starts with one of them.
+  static func needsStrip(_ text: String) -> Bool {
+    var previous: UInt8 = 0
+    for byte in text.utf8 {
+      if byte < 0x20 && byte != 0x0A && byte != 0x09 || byte == 0x7F
+        || previous == 0xC2 && (0x80...0x9F).contains(byte)
+      {
+        return true
       }
+      previous = byte
+    }
+    return false
+  }
+
+  /// `text` without its escape sequences (CSI, OSC, DCS, SOS, PM and APC, in their 7-bit
+  /// and 8-bit forms, and two-character ones such as `ESC c`) and without any control
+  /// character but `\n` and `\t` (C0, DEL and C1), which is how the Go SDK writes a
+  /// string. A sequence that is not ended is not removed whole: its introducer goes, and
+  /// its payload stays as text. A string with nothing to remove is returned as it is.
+  static func strip(_ text: String) -> String {
+    guard needsStrip(text) else {
+      return text
+    }
+    let scalars = Array(text.unicodeScalars)
+    var out = String.UnicodeScalarView()
+    var failed = FailedScans()
+    var index = 0
+    while index < scalars.count {
+      if let end = sequenceEnd(scalars, from: index, failed: &failed) {
+        index = end
+        continue
+      }
+      let value = scalars[index].value
+      if !(value < 0x20 && value != 0x0A && value != 0x09
+        || (0x7F...0x9F).contains(value))
+      {
+        out.append(scalars[index])
+      }
+      index += 1
     }
     return String(out)
+  }
+
+  /// The index after the escape sequence that starts at `start`, or nil when none does.
+  private static func sequenceEnd(
+    _ scalars: [Unicode.Scalar], from start: Int, failed: inout FailedScans
+  ) -> Int? {
+    let first = scalars[start].value
+    guard first == 0x1B || (0x90...0x9F).contains(first) else {
+      return nil
+    }
+    let second = start + 1 < scalars.count ? scalars[start + 1].value : nil
+    let esc: UInt32 = 0x1B
+    let st: UInt32 = 0x9C
+    // CSI: parameters, intermediates, a final byte.
+    if first == 0x9B || (first == esc && second == 0x5B) {
+      var at = start + (first == esc ? 2 : 1)
+      while at < scalars.count, (0x30...0x3F).contains(scalars[at].value) { at += 1 }
+      while at < scalars.count, (0x20...0x2F).contains(scalars[at].value) { at += 1 }
+      if at < scalars.count, (0x40...0x7E).contains(scalars[at].value) {
+        return at + 1
+      }
+    }
+    // OSC: a payload without BEL, ESC or ST, ended by BEL, ESC \ or ST.
+    if first == 0x9D || (first == esc && second == 0x5D) {
+      var at = start + (first == esc ? 2 : 1)
+      if at > failed.osc {
+        while at < scalars.count, ![0x07, esc, st].contains(scalars[at].value) { at += 1 }
+        if at < scalars.count {
+          if scalars[at].value != esc {
+            return at + 1
+          }
+          if at + 1 < scalars.count, scalars[at + 1] == "\\" {
+            return at + 2
+          }
+        }
+        failed.osc = at
+      }
+    }
+    // DCS, SOS, PM and APC: a payload without ESC or ST, ended by ESC \ or ST.
+    let introduces =
+      [0x90, 0x98, 0x9E, 0x9F].contains(first)
+      || (first == esc && [0x50, 0x58, 0x5E, 0x5F].contains(second ?? 0))
+    if introduces {
+      var at = start + (first == esc ? 2 : 1)
+      if at > failed.string {
+        while at < scalars.count, ![esc, st].contains(scalars[at].value) { at += 1 }
+        if at < scalars.count {
+          if scalars[at].value == st {
+            return at + 1
+          }
+          if at + 1 < scalars.count, scalars[at + 1] == "\\" {
+            return at + 2
+          }
+        }
+        failed.string = at
+      }
+    }
+    // Two characters: ESC, intermediates, a final byte.
+    if first == esc {
+      var at = start + 1
+      while at < scalars.count, (0x20...0x2F).contains(scalars[at].value) { at += 1 }
+      if at < scalars.count, (0x40...0x7E).contains(scalars[at].value) {
+        return at + 1
+      }
+    }
+    return nil
   }
 
   /// A JSON value as `serde_json`'s pretty printer writes it, a line each, the keys of an
