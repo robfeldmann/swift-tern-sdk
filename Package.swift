@@ -2,17 +2,25 @@
 
 import PackageDescription
 
-/// What every target builds with: no unsafe constructs, no warnings, and the language's
-/// upcoming defaults.
-let settings: [SwiftSetting] = [
-  .strictMemorySafety(),
-  .treatAllWarnings(as: .error),
-  .enableUpcomingFeature("ExistentialAny"),
-  .enableUpcomingFeature("InferIsolatedConformances"),
-  .enableUpcomingFeature("InternalImportsByDefault"),
-  .enableUpcomingFeature("MemberImportVisibility"),
-  .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-]
+/// Warnings are errors in this package's own builds, which set the variable (mise.toml,
+/// the CI workflow, the guests' scripts), and not in a client's: Xcode 26 gives a
+/// dependency's targets `-suppress-warnings`, which the compiler refuses beside
+/// `-warnings-as-errors` (docs/guides/toolchains-and-ci.md).
+let warningsAsErrors: [SwiftSetting] =
+  Context.environment["SWIFT_TERN_SDK_WARNINGS_AS_ERRORS", default: ""].isEmpty
+  ? [] : [.treatAllWarnings(as: .error)]
+
+/// What every target builds with: no unsafe constructs, no warnings (in the package's own
+/// builds), and the language's upcoming defaults.
+let settings: [SwiftSetting] =
+  [
+    .strictMemorySafety(),
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .enableUpcomingFeature("MemberImportVisibility"),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+  ] + warningsAsErrors
 
 /// What the targets that call `CTernTty` add: Swift 6.3 imports its counted buffers as a
 /// `Span` only with this feature (Swift 6.4 always does), so only the systems that build

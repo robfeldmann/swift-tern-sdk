@@ -35,5 +35,9 @@ uv = "0.13.5"
 # `mise run test:swift-6.4` runs the tests with Xcode 27.x instead.
 DEVELOPER_DIR = "{% if os() == 'macos' %}{% if '/Applications/Xcode-26.6.0.app' is dir %}/Applications/Xcode-26.6.0.app/Contents/Developer{% elif '/Applications/Xcode_26.6.app' is dir %}/Applications/Xcode_26.6.app/Contents/Developer{% else %}{{ exec(command='xcode-select -p') }}{% endif %}{% endif %}"
 
+# Package.swift turns warnings into errors only in the package's own builds, which this
+# marks (docs/guides/toolchains-and-ci.md); scripts/check-warnings-gate.py fails without it.
+SWIFT_TERN_SDK_WARNINGS_AS_ERRORS = "1"
+
 [task_config]
 includes = ["mise-tasks"]
