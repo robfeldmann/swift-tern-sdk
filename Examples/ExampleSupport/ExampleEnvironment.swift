@@ -1,39 +1,43 @@
 public import Foundation
 
-/// The clock an example reads. Unpinned, `now` is the system's and `sleep` is
-/// `Task.sleep`.
-/// Pinned by `TERN_EXAMPLE_NOW` (ISO 8601, with an offset), it starts at that instant and
-/// moves only when the example sleeps for 100 ms or more, by the length of that sleep.
-/// A pinned sleep never waits in real time, and `every` never fires, so a pinned example
-/// runs as fast as it computes. `scripts/examples/clock.ts` pins the TypeScript examples
-/// the same way, except that its timers keep running and only the date moves.
+/// The clock an example reads. Unpinned, `now` is the system's. Pinned by
+/// `TERN_EXAMPLE_NOW` (ISO 8601, with an offset), it starts at that instant and moves
+/// only when the example sleeps for 100 ms or more, by the length of that sleep. A sleep
+/// waits its whole duration in real time, as `scripts/examples/clock.ts` keeps its timers
+/// real. So a pinned example's frames come at the pace of the TypeScript one's. `every`
+/// never fires when pinned.
 @MainActor public final class ExampleClock {
   /// The instant `now` reads while pinned, or nil while the clock is the system's.
   private var pinned: Date?
+  /// Waits for a duration: `Task.sleep` unless the clock was given another.
+  private let sleeper: @MainActor (Duration) async throws -> Void
 
   /// The current time: the pinned instant, or the system's clock.
   public var now: Date { pinned ?? Date() }
 
   /// A clock for `environment`: pinned when `TERN_EXAMPLE_NOW` names an instant, and
-  /// unpinned when it is unset or is not an ISO 8601 instant with an offset.
-  public init(environment: [String: String]) {
+  /// unpinned when it is unset or is not an ISO 8601 instant with an offset. `sleep`
+  /// waits for a duration; a test passes one that returns at once.
+  public init(
+    environment: [String: String],
+    sleep: @escaping @MainActor (Duration) async throws -> Void = {
+      try await Task.sleep(for: $0)
+    }
+  ) {
     pinned = environment["TERN_EXAMPLE_NOW"].flatMap(parseISO8601Instant)
+    sleeper = sleep
   }
 
-  /// Waits for `duration`. Unpinned, this is `Task.sleep`. Pinned, it moves `now` by
-  /// `duration` when that is 100 ms or more, then yields to the other tasks, and throws
-  /// `CancellationError` for a cancelled task as `Task.sleep` does.
+  /// Waits for `duration` through the sleeper, then, when pinned and `duration` is 100 ms
+  /// or more, moves `now` by `duration`. Cancellation throws out of the sleeper, so `now`
+  /// does not move for a sleep that was cancelled.
   public func sleep(for duration: Duration) async throws {
-    guard let start = pinned else {
-      try await Task.sleep(for: duration)
+    try await sleeper(duration)
+    guard let start = pinned, duration >= .milliseconds(100) else {
       return
     }
-    try Task.checkCancellation()
-    if duration >= .milliseconds(100) {
-      let (seconds, attoseconds) = duration.components
-      pinned = start.addingTimeInterval(Double(seconds) + Double(attoseconds) / 1e18)
-    }
-    await Task.yield()
+    let (seconds, attoseconds) = duration.components
+    pinned = start.addingTimeInterval(Double(seconds) + Double(attoseconds) / 1e18)
   }
 
   /// Runs `tick` every `interval` until the returned task is cancelled. Pinned, the task

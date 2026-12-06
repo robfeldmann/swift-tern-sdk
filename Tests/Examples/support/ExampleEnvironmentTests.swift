@@ -15,6 +15,12 @@ private let pinnedInstant = 1_788_004_800.0
   var ticks = 0
 }
 
+/// The durations a sleeper was asked to wait for, on the main actor the clock runs on.
+@MainActor private final class SleepLog {
+  /// The durations asked for, in order.
+  var durations: [Duration] = []
+}
+
 /// The clock and random numbers the examples read, as `clock.ts` pins them.
 @MainActor
 struct ExampleSupportTests {
@@ -65,16 +71,27 @@ struct ExampleSupportTests {
   @Test func `a pinned clock moves by a 450 ms sleep and not by a 10 ms one`()
     async throws
   {
-    let clock = ExampleClock(environment: pinnedEnvironment)
+    let clock = ExampleClock(environment: pinnedEnvironment) { _ in }
     try await clock.sleep(for: .milliseconds(450))
     #expect(clock.now.timeIntervalSince1970 == 1_788_004_800.45)
     try await clock.sleep(for: .milliseconds(10))
     #expect(clock.now.timeIntervalSince1970 == 1_788_004_800.45)
   }
 
+  /// A pinned sleep asks its sleeper for exactly the duration it is given.
+  @Test func `a pinned sleep asks the sleeper for exactly its duration`() async throws {
+    let log = SleepLog()
+    let clock = ExampleClock(
+      environment: pinnedEnvironment
+    ) { log.durations.append($0) }
+    try await clock.sleep(for: .milliseconds(450))
+    try await clock.sleep(for: .milliseconds(10))
+    #expect(log.durations == [.milliseconds(450), .milliseconds(10)])
+  }
+
   /// A pinned clock's ticker never runs its tick, however long the example sleeps.
   @Test func `a pinned clock's every never fires`() async throws {
-    let clock = ExampleClock(environment: pinnedEnvironment)
+    let clock = ExampleClock(environment: pinnedEnvironment) { _ in }
     let counter = TickCounter()
     let ticker = clock.every(.milliseconds(10)) { counter.ticks += 1 }
     try await clock.sleep(for: .milliseconds(450))
