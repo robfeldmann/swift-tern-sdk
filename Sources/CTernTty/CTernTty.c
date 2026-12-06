@@ -114,7 +114,6 @@ static atomic_uint tern_tty_resets_published;
 static atomic_int tern_tty_owned;
 // 1 while the saved modes still need putting back; whoever swaps it to 0 restores.
 static atomic_int tern_tty_armed;
-static atomic_int tern_tty_failure_for_testing;
 
 // Called by an open, before it arms anything, so no restore reads the buffers meanwhile.
 static void tern_tty_clear_resets(void) {
@@ -164,7 +163,42 @@ static struct termios tern_tty_saved;
 static atomic_int tern_tty_wake_read = -1;
 static atomic_int tern_tty_wake_write = -1;
 static bool tern_tty_exit_handler_added = false;
+
+#if defined(TERN_TTY_TEST_HOOKS)
+// The tests' hooks, which `Package.swift` builds only in a debug build; the hooks' header
+// is in a target only the tests depend on, so a client sees no declaration of them.
+#include "../CTernTtyTestHooks/include/CTernTtyTestHooks.h"
+
+static atomic_int tern_tty_failure_for_testing;
 static atomic_int tern_tty_signal_in_close_for_testing;
+
+void tern_tty_fail_raw_mode_for_testing(int32_t code) {
+  atomic_store(&tern_tty_failure_for_testing, code);
+}
+
+void tern_tty_raise_in_next_close_for_testing(int32_t number) {
+  atomic_store(&tern_tty_signal_in_close_for_testing, number);
+}
+
+static void tern_tty_raise_in_close_for_testing(void) {
+  int number = atomic_exchange(&tern_tty_signal_in_close_for_testing, 0);
+  if (number == 0) {
+    return;
+  }
+  // Sent to the process, as Darwin's `raise` falls back to on a dispatch worker thread, so
+  // any thread may take it; this one waits inside the window, up to five seconds, for it
+  // to end the program.
+  sigset_t set;
+  (void)sigemptyset(&set);
+  (void)sigaddset(&set, number);
+  (void)pthread_sigmask(SIG_UNBLOCK, &set, NULL);
+  (void)kill(getpid(), number);
+  struct timespec tick = {0, 100000000};
+  for (int ticks = 0; ticks < 50; ticks += 1) {
+    (void)nanosleep(&tick, NULL);
+  }
+}
+#endif
 
 static const int tern_tty_signals[] = {SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGSEGV,
                                        SIGBUS, SIGILL,  SIGTRAP, SIGABRT, SIGFPE};
@@ -313,7 +347,9 @@ tern_tty_open_result tern_tty_open(int32_t input, int32_t output) {
   raw.c_cflag |= CS8;
   raw.c_cc[VMIN] = 1;
   raw.c_cc[VTIME] = 0;
+#if defined(TERN_TTY_TEST_HOOKS)
   code = atomic_exchange(&tern_tty_failure_for_testing, 0);
+#endif
   if (code == 0 && tcsetattr(input, TCSANOW, &raw) != 0) {
     code = errno;
   }
@@ -332,8 +368,12 @@ tern_tty_close_result tern_tty_close(void) {
   if (atomic_load(&tern_tty_owned) == 0) {
     return result;
   }
-  // Disarmed only once the terminal is back, so a signal in between still restores it:
-  // twice then, which does no harm.
+  // Disarmed only once the terminal is back, so a signal in between still restores it.
+  // That restore writes the resets a second time, and they begin with the kitty keyboard
+  // pop (`CSI < u`): the second pop can take off an entry the program outside this one
+  // pushed, which then finds its own keyboard mode gone. It is kept, because one writer
+  // chosen by an atomic claim would leave the modes on when the signal lands while this
+  // close writes, which is worse.
   if (atomic_load(&tern_tty_armed) != 0) {
     const tern_tty_resets_buffer *resets = tern_tty_published_resets();
     int code = tern_tty_write_all(tern_tty_output, resets->bytes, resets->count);
@@ -341,21 +381,9 @@ tern_tty_close_result tern_tty_close(void) {
       result.outcome = tern_tty_close_write_failed;
       result.code = code;
     }
-    int number = atomic_exchange(&tern_tty_signal_in_close_for_testing, 0);
-    if (number != 0) {
-      // Sent to the process, as Darwin's `raise` falls back to on a dispatch worker
-      // thread, so any thread may take it; this one waits inside the window, up to five
-      // seconds, for it to end the program.
-      sigset_t set;
-      (void)sigemptyset(&set);
-      (void)sigaddset(&set, number);
-      (void)pthread_sigmask(SIG_UNBLOCK, &set, NULL);
-      (void)kill(getpid(), number);
-      struct timespec tick = {0, 100000000};
-      for (int ticks = 0; ticks < 50; ticks += 1) {
-        (void)nanosleep(&tick, NULL);
-      }
-    }
+#if defined(TERN_TTY_TEST_HOOKS)
+    tern_tty_raise_in_close_for_testing();
+#endif
     while (tcsetattr(tern_tty_input, TCSANOW, &tern_tty_saved) != 0) {
       if (errno != EINTR) {
         result.outcome = tern_tty_close_restore_failed;
@@ -537,14 +565,6 @@ tern_tty_modes tern_tty_modes_of(int32_t descriptor) {
   return modes;
 }
 
-void tern_tty_fail_raw_mode_for_testing(int32_t code) {
-  atomic_store(&tern_tty_failure_for_testing, code);
-}
-
-void tern_tty_raise_in_next_close_for_testing(int32_t number) {
-  atomic_store(&tern_tty_signal_in_close_for_testing, number);
-}
-
 #endif
 
 #if defined(TERN_TTY_WINDOWS)
@@ -600,10 +620,16 @@ static void tern_tty_restore_now(void) {
 }
 
 // Runs on a thread of its own for Ctrl-C, Ctrl-Break, closing the console, logoff and
-// shutdown; returning FALSE lets the next handler, and in the end the system, go on.
+// shutdown. After Ctrl-C or Ctrl-Break it ends the process itself, as the system's default
+// handler would, so a handler the program set earlier that returns TRUE cannot keep it
+// running with the console cooked and nothing armed. For the others it returns FALSE, so
+// the next handler goes on: the system ends the process after closing the console whatever
+// the handlers return, and logoff and shutdown reach only services, which have no console.
 static BOOL WINAPI tern_tty_on_control(DWORD event) {
-  (void)event;
   tern_tty_restore_now();
+  if (event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT) {
+    ExitProcess(STATUS_CONTROL_C_EXIT);
+  }
   return FALSE;
 }
 
@@ -668,7 +694,7 @@ tern_tty_open_result tern_tty_open(int32_t input, int32_t output) {
   (void)SetConsoleCtrlHandler(tern_tty_on_control, TRUE);
   tern_tty_previous_filter = SetUnhandledExceptionFilter(tern_tty_on_exception);
   atomic_store(&tern_tty_armed, 1);
-  int code = atomic_exchange(&tern_tty_failure_for_testing, 0);
+  int code = 0;
   DWORD raw_input =
       (input_mode & ~(DWORD)(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT)) |
       ENABLE_VIRTUAL_TERMINAL_INPUT;
@@ -696,7 +722,8 @@ tern_tty_close_result tern_tty_close(void) {
     return result;
   }
   // Disarmed only once the console is back, so a control event or a crash in between
-  // still restores it: twice then, which does no harm.
+  // still restores it, writing the resets a second time: see the POSIX close for what the
+  // second kitty pop can do and why it is kept.
   if (atomic_load(&tern_tty_armed) != 0) {
     const tern_tty_resets_buffer *resets = tern_tty_published_resets();
     int code = tern_tty_write_all(tern_tty_output, resets->bytes, resets->count);

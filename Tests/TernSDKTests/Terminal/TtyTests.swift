@@ -103,6 +103,10 @@
 #endif
 
 #if os(macOS) || os(Linux)
+  #if DEBUG
+    import CTernTtyTestHooks
+  #endif
+
   /// The tty over a pseudo-terminal: ownership, raw mode and its undoing, the resets, the
   /// reads, the wake, the writes and the size. One tty is open at a time in a process, so
   /// the tests run one after another.
@@ -363,23 +367,25 @@
       #expect(tty.size == TerminalSize(columns: 80, rows: 24))
     }
 
-    /// Go's `TestRawSetupFailureRollsBack` and Python's
-    /// `test_cleanup_is_armed_before_raw_setup_and_rolls_back`: a refused raw mode throws
-    /// its code, leaves the modes as they were, and frees the terminal.
-    @Test
-    func `a refused raw mode throws its code, keeps the modes and frees the terminal`()
-      throws
-    {
-      let pty = try Pty()
-      let before = pty.modes
-      tern_tty_fail_raw_mode_for_testing(EIO)
-      #expect(throws: TerminalError.system(.rawMode, code: Int(EIO))) {
-        _ = try pty.open()
+    #if DEBUG
+      /// Go's `TestRawSetupFailureRollsBack` and Python's
+      /// `test_cleanup_is_armed_before_raw_setup_and_rolls_back`: a refused raw mode throws
+      /// its code, leaves the modes as they were, and frees the terminal.
+      @Test
+      func `a refused raw mode throws its code, keeps the modes and frees the terminal`()
+        throws
+      {
+        let pty = try Pty()
+        let before = pty.modes
+        tern_tty_fail_raw_mode_for_testing(EIO)
+        #expect(throws: TerminalError.system(.rawMode, code: Int(EIO))) {
+          _ = try pty.open()
+        }
+        expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+        var tty = try pty.open()
+        try tty.restore()
       }
-      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
-      var tty = try pty.open()
-      try tty.restore()
-    }
+    #endif
 
     /// A terminal whose other end has gone ends the input.
     @Test
@@ -455,44 +461,47 @@
       expectNoDifference(Self.flags(pty.modes), Self.flags(before))
     }
 
-    /// A signal while a restore writes the resets and puts the modes back still finds the
-    /// terminal to restore: the restore disarms only once it is done. The handler then
-    /// writes the resets a second time.
-    @Test
-    func `a signal during a restore still restores the terminal`() async throws {
-      let pty = try Pty()
-      let before = pty.modes
-      let ending = ExitTest.Condition.signal(SIGTERM)
-      await #expect(processExitsWith: ending) { [number = pty.number as Int32] in
-        var tty = try Tty(
-          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
-        tty.noteModes([.bracketedPaste, .kittyKeyboard])
-        tern_tty_raise_in_next_close_for_testing(SIGTERM)
-        try tty.restore()
-        exit(7)
+    #if DEBUG
+      /// A signal while a restore writes the resets and puts the modes back still finds the
+      /// terminal to restore: the restore disarms only once it is done. The handler then
+      /// writes the resets a second time.
+      @Test
+      func `a signal during a restore still restores the terminal`() async throws {
+        let pty = try Pty()
+        let before = pty.modes
+        let ending = ExitTest.Condition.signal(SIGTERM)
+        await #expect(processExitsWith: ending) { [number = pty.number as Int32] in
+          var tty = try Tty(
+            input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+          tty.noteModes([.bracketedPaste, .kittyKeyboard])
+          tern_tty_raise_in_next_close_for_testing(SIGTERM)
+          try tty.restore()
+          exit(7)
+        }
+        expectNoDifference(pty.written(), Self.bothResets + Self.bothResets)
+        expectNoDifference(Self.flags(pty.modes), Self.flags(before))
       }
-      expectNoDifference(pty.written(), Self.bothResets + Self.bothResets)
-      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
-    }
 
-    /// A signal that ends the program ends it after the restore even when the program had a
-    /// handler of its own that returns, which would leave it running with its terminal
-    /// cooked and nothing armed.
-    @Test
-    func `a signal ends the program after the restore even when its old handler returns`()
-      async throws
-    {
-      let pty = try Pty()
-      let ending = ExitTest.Condition.signal(SIGTERM)
-      await #expect(processExitsWith: ending) { [number = pty.number as Int32] in
-        _ = signal(SIGTERM) { _ in }
-        var tty = try Tty(
-          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
-        tern_tty_raise_in_next_close_for_testing(SIGTERM)
-        try tty.restore()
-        exit(7)
+      /// A signal that ends the program ends it after the restore even when the program had a
+      /// handler of its own that returns, which would leave it running with its terminal
+      /// cooked and nothing armed.
+      @Test
+      func
+        `a signal ends the program after the restore even when its old handler returns`()
+        async throws
+      {
+        let pty = try Pty()
+        let ending = ExitTest.Condition.signal(SIGTERM)
+        await #expect(processExitsWith: ending) { [number = pty.number as Int32] in
+          _ = signal(SIGTERM) { _ in }
+          var tty = try Tty(
+            input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+          tern_tty_raise_in_next_close_for_testing(SIGTERM)
+          try tty.restore()
+          exit(7)
+        }
       }
-    }
+    #endif
   }
 
   /// Keeps `tty` open until `end` ends the child process: a `~Copyable` value is destroyed

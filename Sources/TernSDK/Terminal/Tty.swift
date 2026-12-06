@@ -15,7 +15,8 @@
   /// SIGQUIT and a crash's signal before they end the program, and its `exit`; on Windows,
   /// a console control event and an unhandled exception. Such a signal then takes its
   /// default action, whatever handler the program had set; one the program ignores stays
-  /// ignored.
+  /// ignored. On Windows, Ctrl-C and Ctrl-Break likewise end the process whatever control
+  /// handler the program had set.
   ///
   /// A read waits on a thread of its own, so it holds no thread of the caller's while it
   /// waits; the ``waker`` ends it from any task.
