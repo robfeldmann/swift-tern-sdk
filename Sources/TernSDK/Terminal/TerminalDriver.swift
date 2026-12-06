@@ -80,6 +80,23 @@ struct TerminalDriver<
     self.recorder = recorder
   }
 
+  /// Reads what the terminal still sends for 50 ms after the close, for the recording
+  /// only, as the Rust SDK drains it.
+  private static func drain(
+    _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
+  ) async {
+    let until = clock.now.advanced(by: .milliseconds(50))
+    while clock.now < until {
+      guard
+        case .bytes(let bytes) = try? await terminal.read(
+          timeout: clock.now.duration(to: until))
+      else {
+        return
+      }
+      recorder?.received(bytes)
+    }
+  }
+
   /// Starts the session and writes its `hello` query.
   mutating func start() async throws(TerminalError) {
     try await apply(value.start())
@@ -232,7 +249,9 @@ struct TerminalDriver<
   // MARK: Reading and writing
 
   /// Reads once, waking the terminal if the task is cancelled meanwhile.
-  private mutating func read(timeout: Duration?) async -> Result<TerminalRead, TerminalError> {
+  private mutating func read(
+    timeout: Duration?
+  ) async -> Result<TerminalRead, TerminalError> {
     let waker = terminal.waker
     return await withTaskCancellationHandler {
       do throws(TerminalError) {
@@ -327,23 +346,6 @@ struct TerminalDriver<
       try terminal.restore()
     case .unstarted, .waiting:
       break
-    }
-  }
-
-  /// Reads what the terminal still sends for 50 ms after the close, for the recording
-  /// only, as the Rust SDK drains it.
-  private static func drain(
-    _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
-  ) async {
-    let until = clock.now.advanced(by: .milliseconds(50))
-    while clock.now < until {
-      guard
-        case .bytes(let bytes) = try? await terminal.read(
-          timeout: clock.now.duration(to: until))
-      else {
-        return
-      }
-      recorder?.received(bytes)
     }
   }
 }

@@ -1,12 +1,12 @@
-import TernCore
-import TernWire
+package import TernCore
+package import TernWire
 
 extension SessionScripts {
   /// Plays a blob call of a script: `blob` (an offer) or `blobs` (a query). An offer's
   /// result is the blob's id, a query's is null; the terminal's answer to a query is
   /// the result of the input step that carries it, which ``play(_:)`` takes from the
   /// response.
-  static func playBlobCall(
+  package static func playBlobCall(
     _ call: [String: JSONValue], on session: inout ProgramSession, state: inout PlayState
   ) -> CallPlay {
     guard case .string(let name)? = call["call"] else {

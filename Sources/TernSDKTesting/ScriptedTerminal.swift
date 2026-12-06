@@ -6,7 +6,9 @@ public import TernSDK
 /// Its input is a list of ``Step``s, which reads take in order. Every write is kept in
 /// the ``Log``, which the test holds after the session takes the terminal; a write that
 /// begins with one of the refused prefixes is refused once, and a write the terminal
-/// takes may queue an answer.
+/// takes may queue an answer. The steps and the refused prefixes still to come are
+/// ``Pending``, which the test adds to while the session holds the terminal. A terminal
+/// dropped unrestored restores itself, as a tty's own end does.
 ///
 /// Time is a ``ManualClock`` the terminal shares with the code under test, and only a
 /// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
@@ -70,8 +72,25 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     init() {}
   }
 
+  /// What the terminal has yet to do, shared between the terminal and the test, which
+  /// adds to it while the program holds the terminal.
+  public final class Pending {
+    /// The steps the next reads take, in order.
+    public var steps: [Step]
+    /// The prefixes of the writes the terminal refuses, each once.
+    public var refusals: [[UInt8]]
+
+    init(steps: [Step], refusals: [[UInt8]]) {
+      self.steps = steps
+      self.refusals = refusals
+    }
+  }
+
   /// What the program did to the terminal.
   public let log = Log()
+
+  /// What the terminal has yet to do.
+  public let pending: Pending
 
   /// The clock the terminal's reads move.
   public let clock: ManualClock
@@ -80,11 +99,19 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   public let size: TerminalSize?
 
   private let wake: ScriptedWaker?
-  private var steps: [Step]
-  private var refusals: [[UInt8]]
   private let answer: ([UInt8]) -> [Step]
   private var modes: TerminalModes = []
   private var restored = false
+
+  private var steps: [Step] {
+    get { pending.steps }
+    nonmutating set { pending.steps = newValue }
+  }
+
+  private var refusals: [[UInt8]] {
+    get { pending.refusals }
+    nonmutating set { pending.refusals = newValue }
+  }
 
   /// The waker that ends this terminal's reads, when it has one.
   public var waker: (any TerminalWaker)? {
@@ -102,8 +129,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     clock: ManualClock = ManualClock(),
     answer: @escaping ([UInt8]) -> [Step] = { _ in [] }
   ) {
-    self.steps = steps
-    self.refusals = refusing
+    self.pending = Pending(steps: steps, refusals: refusing)
     self.size = size
     self.wake = wakes ? ScriptedWaker() : nil
     self.clock = clock
@@ -131,6 +157,14 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
       answered = true
       return answer
     }
+  }
+
+  /// Logs the resets of `modes`, if any, and the restore.
+  private static func leave(_ modes: TerminalModes, log: Log) {
+    if !modes.isEmpty {
+      log.entries.append(.wrote(modes.resets))
+    }
+    log.entries.append(.restored)
   }
 
   /// Takes `bytes`, or refuses them when they begin with a refused prefix.
@@ -214,10 +248,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
       return
     }
     restored = true
-    if !modes.isEmpty {
-      log.entries.append(.wrote(modes.resets))
-    }
-    log.entries.append(.restored)
+    Self.leave(modes, log: log)
   }
 
   /// Moves the clock on by `delay` and says so when a read with `timeout` lasts that
@@ -229,6 +260,13 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     }
     clock.advance(by: timeout)
     return false
+  }
+
+  /// A terminal dropped unrestored restores itself, as a tty's own end does.
+  deinit {
+    if !restored {
+      Self.leave(modes, log: log)
+    }
   }
 }
 
