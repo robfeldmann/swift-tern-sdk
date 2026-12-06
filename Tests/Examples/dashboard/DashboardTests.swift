@@ -40,6 +40,11 @@ private let pinned = [
     clock: ExampleClock(environment: pinned), random: ExampleRandom(environment: pinned))
 }
 
+/// `node` and its descendants, in order.
+private func nodes(of node: Node) -> [Node] {
+  [node] + node.children.flatMap(nodes(of:))
+}
+
 /// The page's two regions, with whole numbers.
 @MainActor private func regions(_ dashboard: Dashboard) -> (main: Node, dock: Node) {
   let regions = dashboard.page().render().regions
@@ -230,6 +235,9 @@ private let pinned = [
     #expect(dashboard.confirmation == nil)
     press("s", dashboard)
     #expect(dashboard.note == "Restarting auth\u{2026}")
+    // A version with no patch to go back to stays where it is, as in TypeScript.
+    dashboard.apply(.rollback("auth"))
+    #expect(dashboard.service("auth")?.version == "v1.9.0")
     #expect(dashboard.apply(Action(key: Key(name: "q"))) == .quit)
   }
 
@@ -256,6 +264,63 @@ private let pinned = [
     #expect(dashboard.service("auth")?.health == .healthy)
     #expect(dashboard.deploys.first { $0.id == "d-411" }?.status == .shipped)
     #expect(dashboard.deploys.first { $0.id == "d-411" }?.took == 300)
+  }
+
+  @Test func `the confirm strip's cancel button closes it and leaves the service alone`()
+    throws
+  {
+    let dashboard = opened()
+    dashboard.apply(.ask(.rollback, "api"))
+    try click("dock.confirm.end.cancel", dashboard)
+    #expect(dashboard.confirmation == nil)
+    #expect(dashboard.service("api")?.version == "v2.14.3")
+  }
+
+  @Test func `the last incident resolved leaves no selection and an all clear head`()
+    throws
+  {
+    let dashboard = opened()
+    dashboard.apply(.pick("incidents"))
+    dashboard.apply(.resolve("inc-87"))
+    #expect(dashboard.current == "inc-88")
+    dashboard.apply(.resolve("inc-88"))
+    #expect(dashboard.incidents.isEmpty)
+    #expect(dashboard.selected[.incidents] == "")
+    let status = try #require(
+      nodes(of: regions(dashboard).main).first { $0.id == "main.head.end.status" })
+    #expect(status.props["text"] == .string("All clear"))
+  }
+
+  @Test func `a tick stamps the time the clock then reads`() async throws {
+    let clock = ExampleClock(environment: pinned) { _ in }
+    let dashboard = Dashboard(clock: clock, random: ExampleRandom(environment: pinned))
+    let start = dashboard.updated
+    try await clock.sleep(for: .milliseconds(600))
+    dashboard.apply(.finishRefresh)
+    #expect(dashboard.updated == start.addingTimeInterval(0.6))
+  }
+
+  @Test
+  func `activating a row runs its primary action, and a row with none is only selected`()
+    throws
+  {
+    let dashboard = opened()
+    func activate(_ id: String) throws {
+      let table = "main.services.list.table"
+      let action = try send(
+        .activate(ItemEvent(surface: "s1", id: table, item: .string(id))), on: table,
+        to: dashboard)
+      dashboard.apply(action)
+    }
+    try activate("billing")
+    #expect(dashboard.current == "billing")
+    #expect(dashboard.confirmation == nil)
+    try activate("auth")
+    #expect(dashboard.current == "auth")
+    #expect(dashboard.confirmation == Confirmation(kind: .approve, service: "auth"))
+    dashboard.apply(.escape)
+    press("enter", dashboard)
+    #expect(dashboard.confirmation == Confirmation(kind: .approve, service: "auth"))
   }
 
   @Test func `the numbers group by thousands and round as JavaScript does`() {

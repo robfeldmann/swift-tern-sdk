@@ -434,7 +434,7 @@ extension Dashboard {
     }
     return Row(alignment: .center) {
       Text(spans).id("keys")
-      if note != "" {
+      if !note.isEmpty {
         Text(TextSpan(note, .muted)).id("note")
       }
     }
