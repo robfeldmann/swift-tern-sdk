@@ -32,25 +32,73 @@
   }
 
   /// Shows `element` as the body of a page, as
-  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page.
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page, its `main`
+  /// region a `col` that holds `element` alone: Tern draws a region's children and not
+  /// the region's own root, so `element` is the frame's node `main.0` (`main.<key>` when
+  /// it is given a key with `id(_:)`), with its own kind and props. A page of
+  /// ``Page/init(main:)`` roots `main` in the element it is given instead, as a region a
+  /// program names itself does.
   ///
   /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
   public func show(
     _ element: some Element, stylesheet: String? = nil, fallback: String? = nil
   ) async throws(SessionError) {
-    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+    try await show(
+      element, stylesheet: stylesheet, fallback: fallback,
+      configuration: .init(hello: .init(versions: [1], app: executableName)),
+      environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
+      terminal: { () throws(TerminalError) -> Tty in try Tty() },
+      clock: ContinuousClock(), columns: { Tty.columns(of: 1) },
+      output: writeStandardOutput)
   }
 
-  /// Shows `element`, which has no actions, as the body of a page, as
-  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page: a kind whose
-  /// `Action` nothing else names, as `Badge("deployed")`, is shown without spelling out
-  /// `Never`.
+  /// Shows `element`, which has no actions, as the body of a page held by a `col`, as
+  /// the overload for any element shows it: a kind whose `Action` nothing else names, as
+  /// `Badge("deployed")`, is shown without spelling out `Never`.
   ///
   /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
   public func show(
     _ element: some Element<Never>, stylesheet: String? = nil, fallback: String? = nil
   ) async throws(SessionError) {
-    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+    try await show(
+      element, stylesheet: stylesheet, fallback: fallback,
+      configuration: .init(hello: .init(versions: [1], app: executableName)),
+      environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
+      terminal: { () throws(TerminalError) -> Tty in try Tty() },
+      clock: ContinuousClock(), columns: { Tty.columns(of: 1) },
+      output: writeStandardOutput)
+  }
+
+  /// The public ``show(_:stylesheet:fallback:)-(Element,_,_)`` over any terminal on any
+  /// clock, with the parameters of the page's, which the tests give a scripted terminal
+  /// and a manual one.
+  func show<E: Element, T: Terminal & ~Copyable, C: Clock<Duration>>(
+    _ element: E, stylesheet: String?, fallback: String?,
+    configuration: ProgramSession.Configuration, environment: [String: String],
+    isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
+    terminal open: () throws(TerminalError) -> T,
+    clock: C, columns: () -> Int?, output: (String) -> Void
+  ) async throws(SessionError) {
+    try await show(
+      Page(main: element.rootedInColumn), stylesheet: stylesheet, fallback: fallback,
+      configuration: configuration, environment: environment, isTerminal: isTerminal,
+      tmux: tmux, terminal: open, clock: clock, columns: columns, output: output)
+  }
+
+  /// The public `show` of an element with no actions over any terminal on any clock, with
+  /// the parameters of the page's, which the tests give a scripted terminal and a manual
+  /// one.
+  func show<E: Element<Never>, T: Terminal & ~Copyable, C: Clock<Duration>>(
+    _ element: E, stylesheet: String?, fallback: String?,
+    configuration: ProgramSession.Configuration, environment: [String: String],
+    isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
+    terminal open: () throws(TerminalError) -> T,
+    clock: C, columns: () -> Int?, output: (String) -> Void
+  ) async throws(SessionError) {
+    try await show(
+      Page(main: element.rootedInColumn), stylesheet: stylesheet, fallback: fallback,
+      configuration: configuration, environment: environment, isTerminal: isTerminal,
+      tmux: tmux, terminal: open, clock: clock, columns: columns, output: output)
   }
 
   /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` over any terminal on any clock,
