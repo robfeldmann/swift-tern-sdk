@@ -69,11 +69,44 @@
       #expect(tern_tty_open_append(long.span) == -ENAMETOOLONG)
       let missing = folder.appendingPathComponent("no/such/folder").path
       #expect(tern_tty_open_append(Array(missing.utf8).span) == -ENOENT)
+      #expect(tern_tty_open_append(Array(folder.path.utf8).span) < 0)
     }
+
+    #if os(Linux)
+      /// The kernel's own list of the process's descriptors: the file opened for appending
+      /// is closed on `exec`, appends, and is gone once closed. Other tests may take the
+      /// number once it is free, so the check is that it no longer names the file.
+      @Test
+      func `an appended file's descriptor closes on exec, and a close ends it`() throws {
+        let path = FileManager.default.temporaryDirectory
+          .appendingPathComponent("tty-tests-\(UUID().uuidString).jsonl").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let descriptor = tern_tty_open_append(Array(path.utf8).span)
+        try #require(descriptor >= 0)
+        let info = try String(
+          contentsOfFile: "/proc/self/fdinfo/\(descriptor)", encoding: .utf8)
+        let flags = info.split(separator: "\n").first { $0.hasPrefix("flags:") }
+          .flatMap {
+            Int(
+              $0.dropFirst("flags:".count).trimmingCharacters(in: .whitespaces), radix: 8)
+          }
+        let wanted = Int(O_CLOEXEC | O_APPEND | O_WRONLY)
+        #expect(flags.map { $0 & wanted } == wanted)
+        let link = "/proc/self/fd/\(descriptor)"
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link) == path)
+        #expect(tern_tty_close_descriptor(descriptor) == 0)
+        #expect(
+          (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != path)
+      }
+    #endif
   }
 #endif
 
 #if os(macOS) || os(Linux)
+  #if DEBUG
+    import CTernTtyTestHooks
+  #endif
+
   /// The tty over a pseudo-terminal: ownership, raw mode and its undoing, the resets, the
   /// reads, the wake, the writes and the size. One tty is open at a time in a process, so
   /// the tests run one after another.
@@ -126,6 +159,13 @@
     }
 
     static let bothResets = TerminalModes([.bracketedPaste, .kittyKeyboard]).resets
+
+    /// The signal a Swift trap such as `fatalError` raises.
+    #if arch(x86_64)
+      static let trap = SIGILL
+    #else
+      static let trap = SIGTRAP
+    #endif
 
     /// The modes the program sets, without `PENDIN`: the kernel sets that one itself when
     /// a terminal goes back from raw to line mode, to retype what is pending.
@@ -270,6 +310,27 @@
       try await task.value
     }
 
+    /// The driver's close drains through wakes until its deadline, which ends only if a
+    /// read that returns a wake consumes it: a pending wake gives one `.woken` to reads with
+    /// a timeout, and the next read waits out its timeout.
+    @Test
+    func `a read with a timeout consumes a pending wake, and the next one times out`()
+      async throws
+    {
+      let pty = try Pty()
+      var tty = try pty.open()
+      defer { try? tty.restore() }
+      let waker = TtyWaker()
+      waker.wake()
+      waker.wake()
+      waker.wake()
+      #expect(try await tty.read(timeout: .milliseconds(50)) == .woken)
+      let start = ContinuousClock.now
+      #expect(try await tty.read(timeout: .milliseconds(50)) == .timedOut)
+      #expect(ContinuousClock.now - start >= .milliseconds(40))
+      #expect(try await tty.read(timeout: .zero) == .timedOut)
+    }
+
     /// A wake left from a session before does not end the next one's first read.
     @Test
     func `an open drops a wake left from before`() async throws {
@@ -306,22 +367,148 @@
       #expect(tty.size == TerminalSize(columns: 80, rows: 24))
     }
 
-    /// Go's `TestRawSetupFailureRollsBack` and Python's
-    /// `test_cleanup_is_armed_before_raw_setup_and_rolls_back`: a refused raw mode throws
-    /// its code, leaves the modes as they were, and frees the terminal.
+    #if DEBUG
+      /// Go's `TestRawSetupFailureRollsBack` and Python's
+      /// `test_cleanup_is_armed_before_raw_setup_and_rolls_back`: a refused raw mode throws
+      /// its code, leaves the modes as they were, and frees the terminal.
+      @Test
+      func `a refused raw mode throws its code, keeps the modes and frees the terminal`()
+        throws
+      {
+        let pty = try Pty()
+        let before = pty.modes
+        tern_tty_fail_raw_mode_for_testing(EIO)
+        #expect(throws: TerminalError.system(.rawMode, code: Int(EIO))) {
+          _ = try pty.open()
+        }
+        expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+        var tty = try pty.open()
+        try tty.restore()
+      }
+    #endif
+
+    /// A terminal whose other end has gone ends the input.
     @Test
-    func `a refused raw mode throws its code, keeps the modes and frees the terminal`()
-      throws
+    func `a read finds the input ended when the terminal goes`() async throws {
+      let pty = tern_tty_pty_open()
+      try #require(pty.code == 0)
+      defer { _ = tern_tty_close_descriptor(pty.device) }
+      var tty = try Tty(input: pty.device, output: pty.device)
+      defer { try? tty.restore() }
+      #expect(tern_tty_close_descriptor(pty.controller) == 0)
+      #expect(try await tty.read(timeout: .seconds(5)) == .closed)
+    }
+
+    /// The core example's check of the signals that end a program: before the signal ends
+    /// it, the resets are written and raw mode is undone. The signal goes to the process, as
+    /// a terminal's or a shell's does, so whichever thread does not block it takes it. An
+    /// alarm ends a child the signal left running, as a time limit does not.
+    @Test(arguments: [SIGINT, SIGTERM, SIGHUP, SIGQUIT])
+    func `a signal that ends the program restores the terminal first`(signal: Int32)
+      async throws
     {
       let pty = try Pty()
       let before = pty.modes
-      tern_tty_fail_raw_mode_for_testing(EIO)
-      #expect(throws: TerminalError.system(.rawMode, code: Int(EIO))) {
-        _ = try pty.open()
+      let exit = ExitTest.Condition.signal(signal)
+      await #expect(processExitsWith: exit) { [number = pty.number as Int32, signal] in
+        var tty = try Tty(
+          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+        tty.noteModes([.bracketedPaste, .kittyKeyboard])
+        hold(tty) {
+          _ = alarm(10)
+          _ = kill(getpid(), signal)
+          while true {
+            _ = pause()
+          }
+        }
       }
+      expectNoDifference(pty.written(), Self.bothResets)
       expectNoDifference(Self.flags(pty.modes), Self.flags(before))
-      var tty = try pty.open()
-      try tty.restore()
     }
+
+    /// A program that exits with its tty open restores the terminal as it ends.
+    @Test
+    func `an exit restores the terminal`() async throws {
+      let pty = try Pty()
+      let before = pty.modes
+      await #expect(processExitsWith: .exitCode(3)) { [number = pty.number as Int32] in
+        var tty = try Tty(
+          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+        tty.noteModes([.bracketedPaste, .kittyKeyboard])
+        hold(tty) { exit(3) }
+      }
+      expectNoDifference(pty.written(), Self.bothResets)
+      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+    }
+
+    /// A program that crashes with its tty open restores the terminal before the trap's
+    /// signal ends it. An alarm ends a child whose trap keeps coming back.
+    @Test
+    func `a crash restores the terminal`() async throws {
+      let pty = try Pty()
+      let before = pty.modes
+      let trap = ExitTest.Condition.signal(Self.trap)
+      await #expect(processExitsWith: trap) { [number = pty.number as Int32] in
+        var tty = try Tty(
+          input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+        tty.noteModes([.bracketedPaste, .kittyKeyboard])
+        hold(tty) {
+          _ = alarm(10)
+          fatalError("the test's crash")
+        }
+      }
+      expectNoDifference(pty.written(), Self.bothResets)
+      expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+    }
+
+    #if DEBUG
+      /// A signal while a restore writes the resets and puts the modes back still finds the
+      /// terminal to restore: the restore disarms only once it is done. The handler then
+      /// writes the resets a second time.
+      @Test
+      func `a signal during a restore still restores the terminal`() async throws {
+        let pty = try Pty()
+        let before = pty.modes
+        let ending = ExitTest.Condition.signal(SIGTERM)
+        await #expect(processExitsWith: ending) { [number = pty.number as Int32] in
+          var tty = try Tty(
+            input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+          tty.noteModes([.bracketedPaste, .kittyKeyboard])
+          tern_tty_raise_in_next_close_for_testing(SIGTERM)
+          try tty.restore()
+          exit(7)
+        }
+        expectNoDifference(pty.written(), Self.bothResets + Self.bothResets)
+        expectNoDifference(Self.flags(pty.modes), Self.flags(before))
+      }
+
+      /// A signal that ends the program ends it after the restore even when the program had a
+      /// handler of its own that returns, which would leave it running with its terminal
+      /// cooked and nothing armed.
+      @Test
+      func
+        `a signal ends the program after the restore even when its old handler returns`()
+        async throws
+      {
+        let pty = try Pty()
+        let ending = ExitTest.Condition.signal(SIGTERM)
+        await #expect(processExitsWith: ending) { [number = pty.number as Int32] in
+          _ = signal(SIGTERM) { _ in }
+          var tty = try Tty(
+            input: tern_tty_pty_reopen(number), output: tern_tty_pty_reopen(number))
+          tern_tty_raise_in_next_close_for_testing(SIGTERM)
+          try tty.restore()
+          exit(7)
+        }
+      }
+    #endif
+  }
+
+  /// Keeps `tty` open until `end` ends the child process: a `~Copyable` value is destroyed
+  /// after its last use, so without this its close would run before `end` and the
+  /// program's end would find nothing to restore. It returns `Void`, not `Never`, so the
+  /// caller's destroy of `tty` stays reachable to the compiler and after this call.
+  private func hold(_ tty: borrowing Tty, _ end: () -> Never) {
+    end()
   }
 #endif

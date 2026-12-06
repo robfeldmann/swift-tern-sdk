@@ -89,8 +89,14 @@ let package = Package(
       swiftSettings: settings + [.enableExperimentalFeature("SafeInteropWrappers")]
     ),
     // The tty's system calls, which Swift calls with counted buffers and no `unsafe`:
-    // the SDK's one C target, and only the systems that have a terminal build it.
-    .target(name: "CTernTty"),
+    // the SDK's one C target, and only the systems that have a terminal build it. Its
+    // tests' hooks are built only in a debug build, and declared in a target of their own
+    // that only the tests depend on, as a Swift client never sees this target's defines.
+    .target(
+      name: "CTernTty",
+      cSettings: [.define("TERN_TTY_TEST_HOOKS", .when(configuration: .debug))]
+    ),
+    .target(name: "CTernTtyTestHooks"),
     .testTarget(
       name: "TernSDKTests",
       dependencies: [
@@ -101,6 +107,8 @@ let package = Package(
         "TernWire",
         .target(
           name: "CTernTty", condition: .when(platforms: [.macOS, .linux, .windows])),
+        .target(
+          name: "CTernTtyTestHooks", condition: .when(platforms: [.macOS, .linux])),
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
       swiftSettings: settings + [.enableExperimentalFeature("SafeInteropWrappers")]

@@ -102,23 +102,45 @@ tern_tty_utf8_result tern_tty_utf16_to_utf8(uint16_t held, size_t count, const u
 #include <stdlib.h>
 #include <string.h>
 
-// What a close, a signal or the program's end writes before putting the modes back.
-static uint8_t tern_tty_resets[64];
-static atomic_size_t tern_tty_resets_count;
+// What a close, a signal or the program's end writes before putting the modes back: two
+// buffers, and the index of the one published.
+typedef struct {
+  size_t count;
+  uint8_t bytes[64];
+} tern_tty_resets_buffer;
+static tern_tty_resets_buffer tern_tty_resets[2];
+static atomic_uint tern_tty_resets_published;
 // One terminal at a time: 1 from an open until its close.
 static atomic_int tern_tty_owned;
 // 1 while the saved modes still need putting back; whoever swaps it to 0 restores.
 static atomic_int tern_tty_armed;
-static atomic_int tern_tty_failure_for_testing;
 
+// Called by an open, before it arms anything, so no restore reads the buffers meanwhile.
+static void tern_tty_clear_resets(void) {
+  tern_tty_resets[0].count = 0;
+  atomic_store(&tern_tty_resets_published, 0);
+}
+
+static const tern_tty_resets_buffer *tern_tty_published_resets(void) {
+  return &tern_tty_resets[atomic_load(&tern_tty_resets_published)];
+}
+
+// Only the tty's owner calls this, one call at a time, and never during its own close. It
+// fills the buffer that is not published, then publishes it, so a restore in a signal
+// handler or on another thread writes the old resets or the new ones, never a mix. A
+// restore disarms before it reads which buffer is published, and a note after that writes
+// nothing: otherwise a second note could refill the buffer that restore is writing out.
 void tern_tty_note_resets(size_t count, const uint8_t *bytes) {
-  if (count > sizeof tern_tty_resets) {
-    count = sizeof tern_tty_resets;
+  if (atomic_load(&tern_tty_armed) == 0) {
+    return;
   }
-  // A signal between these stores writes no resets rather than half of them.
-  atomic_store(&tern_tty_resets_count, 0);
-  memcpy(tern_tty_resets, bytes, count);
-  atomic_store(&tern_tty_resets_count, count);
+  if (count > sizeof tern_tty_resets[0].bytes) {
+    count = sizeof tern_tty_resets[0].bytes;
+  }
+  unsigned next = 1 - atomic_load(&tern_tty_resets_published);
+  memcpy(tern_tty_resets[next].bytes, bytes, count);
+  tern_tty_resets[next].count = count;
+  atomic_store(&tern_tty_resets_published, next);
 }
 
 #endif
@@ -132,6 +154,7 @@ void tern_tty_note_resets(size_t count, const uint8_t *bytes) {
 #include <stdio.h>
 #include <sys/ioctl.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 static int tern_tty_input = -1;
@@ -140,6 +163,42 @@ static struct termios tern_tty_saved;
 static atomic_int tern_tty_wake_read = -1;
 static atomic_int tern_tty_wake_write = -1;
 static bool tern_tty_exit_handler_added = false;
+
+#if defined(TERN_TTY_TEST_HOOKS)
+// The tests' hooks, which `Package.swift` builds only in a debug build; the hooks' header
+// is in a target only the tests depend on, so a client sees no declaration of them.
+#include "../CTernTtyTestHooks/include/CTernTtyTestHooks.h"
+
+static atomic_int tern_tty_failure_for_testing;
+static atomic_int tern_tty_signal_in_close_for_testing;
+
+void tern_tty_fail_raw_mode_for_testing(int32_t code) {
+  atomic_store(&tern_tty_failure_for_testing, code);
+}
+
+void tern_tty_raise_in_next_close_for_testing(int32_t number) {
+  atomic_store(&tern_tty_signal_in_close_for_testing, number);
+}
+
+static void tern_tty_raise_in_close_for_testing(void) {
+  int number = atomic_exchange(&tern_tty_signal_in_close_for_testing, 0);
+  if (number == 0) {
+    return;
+  }
+  // Sent to the process, as Darwin's `raise` falls back to on a dispatch worker thread, so
+  // any thread may take it; this one waits inside the window, up to five seconds, for it
+  // to end the program.
+  sigset_t set;
+  (void)sigemptyset(&set);
+  (void)sigaddset(&set, number);
+  (void)pthread_sigmask(SIG_UNBLOCK, &set, NULL);
+  (void)kill(getpid(), number);
+  struct timespec tick = {0, 100000000};
+  for (int ticks = 0; ticks < 50; ticks += 1) {
+    (void)nanosleep(&tick, NULL);
+  }
+}
+#endif
 
 static const int tern_tty_signals[] = {SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGSEGV,
                                        SIGBUS, SIGILL,  SIGTRAP, SIGABRT, SIGFPE};
@@ -169,7 +228,8 @@ static void tern_tty_restore_now(void) {
     return;
   }
   int saved_errno = errno;
-  (void)tern_tty_write_all(tern_tty_output, tern_tty_resets, atomic_load(&tern_tty_resets_count));
+  const tern_tty_resets_buffer *resets = tern_tty_published_resets();
+  (void)tern_tty_write_all(tern_tty_output, resets->bytes, resets->count);
   (void)tcsetattr(tern_tty_input, TCSANOW, &tern_tty_saved);
   errno = saved_errno;
 }
@@ -183,16 +243,19 @@ static void tern_tty_put_back_handlers(void) {
   }
 }
 
-// Restores the terminal, gives the signal back to whoever had it before, and raises it
-// again: on return the signal arrives at that handler, or ends the program.
+// Restores the terminal, sets the signal's default action, and raises it again: on
+// return the signal, blocked while this runs, takes its default course and ends the
+// program. Not the program's previous handler: one that returned would leave the program
+// running with the terminal back in line mode while its `Tty` still holds it, and nothing
+// armed to restore it again. Signals the program ignored have no handler of ours.
 static void tern_tty_on_signal(int number) {
   tern_tty_restore_now();
   int saved_errno = errno;
-  for (size_t index = 0; index < TERN_TTY_SIGNAL_COUNT; index += 1) {
-    if (tern_tty_signals[index] == number && tern_tty_installed[index]) {
-      (void)sigaction(number, &tern_tty_previous[index], NULL);
-    }
-  }
+  struct sigaction fallback;
+  memset(&fallback, 0, sizeof fallback);
+  fallback.sa_handler = SIG_DFL;
+  (void)sigemptyset(&fallback.sa_mask);
+  (void)sigaction(number, &fallback, NULL);
   (void)raise(number);
   errno = saved_errno;
 }
@@ -271,7 +334,7 @@ tern_tty_open_result tern_tty_open(int32_t input, int32_t output) {
   tern_tty_saved = raw;
   tern_tty_input = input;
   tern_tty_output = output;
-  atomic_store(&tern_tty_resets_count, 0);
+  tern_tty_clear_resets();
   if (!tern_tty_exit_handler_added) {
     tern_tty_exit_handler_added = atexit(tern_tty_on_exit) == 0;
   }
@@ -284,7 +347,9 @@ tern_tty_open_result tern_tty_open(int32_t input, int32_t output) {
   raw.c_cflag |= CS8;
   raw.c_cc[VMIN] = 1;
   raw.c_cc[VTIME] = 0;
+#if defined(TERN_TTY_TEST_HOOKS)
   code = atomic_exchange(&tern_tty_failure_for_testing, 0);
+#endif
   if (code == 0 && tcsetattr(input, TCSANOW, &raw) != 0) {
     code = errno;
   }
@@ -303,13 +368,22 @@ tern_tty_close_result tern_tty_close(void) {
   if (atomic_load(&tern_tty_owned) == 0) {
     return result;
   }
-  if (atomic_exchange(&tern_tty_armed, 0) != 0) {
-    int code = tern_tty_write_all(tern_tty_output, tern_tty_resets,
-                                  atomic_load(&tern_tty_resets_count));
+  // Disarmed only once the terminal is back, so a signal in between still restores it.
+  // That restore writes the resets a second time, and they begin with the kitty keyboard
+  // pop (`CSI < u`): the second pop can take off an entry the program outside this one
+  // pushed, which then finds its own keyboard mode gone. It is kept, because one writer
+  // chosen by an atomic claim would leave the modes on when the signal lands while this
+  // close writes, which is worse.
+  if (atomic_load(&tern_tty_armed) != 0) {
+    const tern_tty_resets_buffer *resets = tern_tty_published_resets();
+    int code = tern_tty_write_all(tern_tty_output, resets->bytes, resets->count);
     if (code != 0) {
       result.outcome = tern_tty_close_write_failed;
       result.code = code;
     }
+#if defined(TERN_TTY_TEST_HOOKS)
+    tern_tty_raise_in_close_for_testing();
+#endif
     while (tcsetattr(tern_tty_input, TCSANOW, &tern_tty_saved) != 0) {
       if (errno != EINTR) {
         result.outcome = tern_tty_close_restore_failed;
@@ -317,9 +391,9 @@ tern_tty_close_result tern_tty_close(void) {
         break;
       }
     }
+    atomic_store(&tern_tty_armed, 0);
   }
   tern_tty_put_back_handlers();
-  atomic_store(&tern_tty_resets_count, 0);
   atomic_store(&tern_tty_owned, 0);
   return result;
 }
@@ -491,10 +565,6 @@ tern_tty_modes tern_tty_modes_of(int32_t descriptor) {
   return modes;
 }
 
-void tern_tty_fail_raw_mode_for_testing(int32_t code) {
-  atomic_store(&tern_tty_failure_for_testing, code);
-}
-
 #endif
 
 #if defined(TERN_TTY_WINDOWS)
@@ -505,7 +575,6 @@ void tern_tty_fail_raw_mode_for_testing(int32_t code) {
 #include <fcntl.h>
 #include <io.h>
 #include <limits.h>
-#include <sys/stat.h>
 #include <windows.h>
 #pragma clang diagnostic pop
 
@@ -521,7 +590,8 @@ static LPTOP_LEVEL_EXCEPTION_FILTER tern_tty_previous_filter = NULL;
 static uint16_t tern_tty_held = 0;
 
 static HANDLE tern_tty_handle(int32_t descriptor) {
-  return (HANDLE)_get_osfhandle(descriptor);
+  intptr_t handle = _get_osfhandle(descriptor);
+  return (HANDLE)handle;
 }
 
 static int tern_tty_write_all(HANDLE handle, const uint8_t *bytes, size_t count) {
@@ -542,17 +612,24 @@ static void tern_tty_restore_now(void) {
   if (atomic_exchange(&tern_tty_armed, 0) == 0) {
     return;
   }
-  (void)tern_tty_write_all(tern_tty_output, tern_tty_resets, atomic_load(&tern_tty_resets_count));
+  const tern_tty_resets_buffer *resets = tern_tty_published_resets();
+  (void)tern_tty_write_all(tern_tty_output, resets->bytes, resets->count);
   (void)SetConsoleMode(tern_tty_input, tern_tty_saved_input_mode);
   (void)SetConsoleMode(tern_tty_output, tern_tty_saved_output_mode);
   (void)SetConsoleOutputCP(tern_tty_saved_code_page);
 }
 
 // Runs on a thread of its own for Ctrl-C, Ctrl-Break, closing the console, logoff and
-// shutdown; returning FALSE lets the next handler, and in the end the system, go on.
+// shutdown. After Ctrl-C or Ctrl-Break it ends the process itself, as the system's default
+// handler would, so a handler the program set earlier that returns TRUE cannot keep it
+// running with the console cooked and nothing armed. For the others it returns FALSE, so
+// the next handler goes on: the system ends the process after closing the console whatever
+// the handlers return, and logoff and shutdown reach only services, which have no console.
 static BOOL WINAPI tern_tty_on_control(DWORD event) {
-  (void)event;
   tern_tty_restore_now();
+  if (event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT) {
+    ExitProcess(STATUS_CONTROL_C_EXIT);
+  }
   return FALSE;
 }
 
@@ -610,14 +687,14 @@ tern_tty_open_result tern_tty_open(int32_t input, int32_t output) {
   tern_tty_saved_output_mode = output_mode;
   tern_tty_saved_code_page = GetConsoleOutputCP();
   tern_tty_held = 0;
-  atomic_store(&tern_tty_resets_count, 0);
+  tern_tty_clear_resets();
   if (!tern_tty_exit_handler_added) {
     tern_tty_exit_handler_added = atexit(tern_tty_on_exit) == 0;
   }
   (void)SetConsoleCtrlHandler(tern_tty_on_control, TRUE);
   tern_tty_previous_filter = SetUnhandledExceptionFilter(tern_tty_on_exception);
   atomic_store(&tern_tty_armed, 1);
-  int code = atomic_exchange(&tern_tty_failure_for_testing, 0);
+  int code = 0;
   DWORD raw_input =
       (input_mode & ~(DWORD)(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT)) |
       ENABLE_VIRTUAL_TERMINAL_INPUT;
@@ -644,9 +721,12 @@ tern_tty_close_result tern_tty_close(void) {
   if (atomic_load(&tern_tty_owned) == 0) {
     return result;
   }
-  if (atomic_exchange(&tern_tty_armed, 0) != 0) {
-    int code = tern_tty_write_all(tern_tty_output, tern_tty_resets,
-                                  atomic_load(&tern_tty_resets_count));
+  // Disarmed only once the console is back, so a control event or a crash in between
+  // still restores it, writing the resets a second time: see the POSIX close for what the
+  // second kitty pop can do and why it is kept.
+  if (atomic_load(&tern_tty_armed) != 0) {
+    const tern_tty_resets_buffer *resets = tern_tty_published_resets();
+    int code = tern_tty_write_all(tern_tty_output, resets->bytes, resets->count);
     if (code != 0) {
       result.outcome = tern_tty_close_write_failed;
       result.code = code;
@@ -657,9 +737,9 @@ tern_tty_close_result tern_tty_close(void) {
       result.outcome = tern_tty_close_restore_failed;
       result.code = (int)GetLastError();
     }
+    atomic_store(&tern_tty_armed, 0);
   }
   tern_tty_put_back_handlers();
-  atomic_store(&tern_tty_resets_count, 0);
   atomic_store(&tern_tty_owned, 0);
   return result;
 }
@@ -770,6 +850,38 @@ tern_tty_window tern_tty_size(int32_t output) {
   return window;
 }
 
+// The C runtime's code for a system error an open gives, as its own opens map them.
+static int tern_tty_errno_of(DWORD error) {
+  switch (error) {
+  case ERROR_FILE_NOT_FOUND:
+  case ERROR_PATH_NOT_FOUND:
+  case ERROR_INVALID_DRIVE:
+  case ERROR_BAD_NETPATH:
+  case ERROR_BAD_NET_NAME:
+  case ERROR_BAD_PATHNAME:
+  case ERROR_FILENAME_EXCED_RANGE:
+    return ENOENT;
+  case ERROR_TOO_MANY_OPEN_FILES:
+    return EMFILE;
+  case ERROR_ACCESS_DENIED:
+  case ERROR_SHARING_VIOLATION:
+  case ERROR_LOCK_VIOLATION:
+  case ERROR_WRITE_PROTECT:
+  case ERROR_NETWORK_ACCESS_DENIED:
+    return EACCES;
+  case ERROR_NOT_ENOUGH_MEMORY:
+  case ERROR_OUTOFMEMORY:
+    return ENOMEM;
+  case ERROR_DISK_FULL:
+    return ENOSPC;
+  case ERROR_FILE_EXISTS:
+  case ERROR_ALREADY_EXISTS:
+    return EEXIST;
+  default:
+    return EINVAL;
+  }
+}
+
 int32_t tern_tty_open_append(size_t count, const uint8_t *path) {
   // The longest path Windows takes, in UTF-16 units, with room for the NUL.
   static const size_t longest = 32767;
@@ -798,11 +910,24 @@ int32_t tern_tty_open_append(size_t count, const uint8_t *path) {
     (void)MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)path, (int)count,
                               wide, units);
   }
-  int descriptor = _wopen(wide, _O_WRONLY | _O_CREAT | _O_APPEND | _O_BINARY | _O_NOINHERIT,
-                          _S_IREAD | _S_IWRITE);
-  int code = errno;
+  // `FILE_APPEND_DATA` without `FILE_WRITE_DATA` makes the system put every write at the
+  // end, as `O_APPEND` does; the C runtime's `_O_APPEND` only seeks inside its own
+  // `_write`, which `WriteFile` on the handle skips. No security attributes: the handle is
+  // not inherited.
+  HANDLE file = CreateFileW(wide, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  DWORD error = GetLastError();
   free(wide);
-  return descriptor >= 0 ? descriptor : -code;
+  if (file == INVALID_HANDLE_VALUE) {
+    return -tern_tty_errno_of(error);
+  }
+  int descriptor = _open_osfhandle((intptr_t)file, _O_APPEND | _O_WRONLY | _O_BINARY);
+  if (descriptor < 0) {
+    int code = errno;
+    (void)CloseHandle(file);
+    return -code;
+  }
+  return descriptor;
 }
 
 int32_t tern_tty_close_descriptor(int32_t descriptor) {

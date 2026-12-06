@@ -102,12 +102,16 @@ typedef struct {
 /// before SIGINT, SIGTERM, SIGHUP, SIGQUIT or a crash's signal ends the program (on
 /// Windows, a console control event or an unhandled exception), and at its `exit`, and
 /// only then puts the input in raw mode: no echo, no line editing, no signals from keys,
-/// output processing kept. On Windows it turns on the console's virtual terminal input
-/// and output and makes its output code page UTF-8. A failure gives back all it did.
+/// output processing kept. Such a signal then takes its default action, whatever handler
+/// the program had set; one the program ignores stays ignored. On Windows it turns on the
+/// console's virtual terminal input and output and makes its output code page UTF-8, and
+/// Ctrl-C and Ctrl-Break then end the process, whatever control handler the program had
+/// set. A failure gives back all it did.
 tern_tty_open_result tern_tty_open(int32_t input, int32_t output);
 
 /// Keeps `bytes` as what turns the session's input modes off, which a close, a signal or
-/// the program's end writes before putting the modes back. Up to 64 bytes are kept.
+/// the program's end writes before putting the modes back. Up to 64 bytes are kept. Only
+/// the terminal's owner calls it, and it keeps nothing once a restore has begun.
 void tern_tty_note_resets(size_t count,
                           const uint8_t *TERN_TTY_COUNTED_BY(count) TERN_TTY_NOESCAPE bytes);
 
@@ -191,9 +195,6 @@ int32_t tern_tty_pty_read(int32_t descriptor, size_t capacity,
 
 /// The modes of the terminal `descriptor`.
 tern_tty_modes tern_tty_modes_of(int32_t descriptor);
-
-/// Makes the next `tern_tty_open` fail to enter raw mode with `code`, for the tests.
-void tern_tty_fail_raw_mode_for_testing(int32_t code);
 
 #endif
 
