@@ -73,6 +73,9 @@
       var opened = 0
       /// Runs when the terminal opens, before `connect` goes on.
       var onOpen: (() -> Void)?
+      /// An error the terminal's owner gives an open, if any, as a tty gives one that
+      /// another session holds.
+      var refusal: (() -> TerminalError?)?
     }
 
     static let both: TerminalModes = [.bracketedPaste, .kittyKeyboard]
@@ -108,6 +111,9 @@
         terminal: { () throws(TerminalError) -> ScriptedTerminal in
           opening.opened += 1
           opening.onOpen?()
+          if let error = opening.refusal?() {
+            throw error
+          }
           if let failing {
             throw failing
           }
@@ -163,6 +169,30 @@
       String(validating: bytes, as: UTF8.self) ?? "\(bytes)"
     }
 
+    /// What a test sees of `inputs`, one line each.
+    static func seen(_ inputs: [DriverInput<ProgramSessionInput>]) -> [String] {
+      inputs.map { input in
+        switch input {
+        case .key(let key):
+          "key \(key.text ?? key.name)"
+        case .session(.event(let routed)):
+          switch routed.event {
+          case .theme(let theme): "theme dark \(theme.dark)"
+          case .resize(let resize): "resize \(resize.columns)"
+          default: "event"
+          }
+        case .session(.capabilities):
+          "capabilities"
+        case .session(let other):
+          "\(other)"
+        case .clipboard:
+          "clipboard"
+        case .ended:
+          "ended"
+        }
+      }
+    }
+
     /// Whether no connection came of `result`.
     static func isNone<Value: TerminalSessionValue & ~Copyable>(
       _ result: consuming Connected<Value>?
@@ -205,8 +235,196 @@
         return
       }
       #expect(driver.value.phase == .answered)
-      #expect(!Self.text(log.written).contains("\u{1B}[?2004h"))
+      #expect(Self.text(log.written).hasSuffix("\u{1B}[c"))
+      try await driver.close()
+      #expect(!Self.text(log.written).contains("\u{1B}[?2004"))
       #expect(!Self.text(log.written).contains("\u{1B}[>1u"))
+      #expect(!Self.text(log.written).contains("\u{1B}[<u"))
+      #expect(log.entries.last == .restored)
+    }
+
+    @Test func `the handshake reads the hello and the capabilities, with raw mode on first`()
+      async throws
+    {
+      let reply =
+        "\u{1B}_tsp;r;"
+        + #"{"r":"hello","v":1,"term":"tern","ver":"0.4.3","kinds":["col","text","el"],"#
+        + #""features":["flow","styles"],"apc":65536,"credits":2,"cols":120,"#
+        + #""cell":{"w":8,"h":17},"dark":true,"reduceMotion":false}"# + "\u{1B}\\"
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(Array(reply.utf8) + Self.deviceAttributesAnswer)])
+      let log = terminal.log
+      let (opening, configuration) = (
+        Opening(),
+        ProgramSession.Configuration(
+          hello: HelloQuery(versions: [1], app: "test", features: [.edit, .send]))
+      )
+      var writtenAtOpen: Int?
+      opening.onOpen = { writtenAtOpen = log.written.count }
+      let result = try await Self.connecting(
+        ProgramSession.self, terminal, opening: opening, configuration: configuration)
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
+      #expect(writtenAtOpen == 0)
+      #expect(
+        Self.text(log.written)
+          == #"\#u{1B}_tsp;q;{"app":"test","features":["edit","send"],"q":"hello","v":[1]}\#u{1B}\"#
+          + "\u{1B}[c\u{1B}[?2004h\u{1B}[>1u")
+      let capabilities = driver.value.capabilities
+      #expect(capabilities?.columns == 120)
+      #expect(capabilities?.dark == true)
+      #expect(capabilities?.credits == 2)
+      #expect(capabilities?.features.contains(.flow) == true)
+      #expect(capabilities?.draws(.el) == true)
+      #expect(capabilities?.hour12 == false)
+      try await driver.close()
+      #expect(Self.text(log.written).hasSuffix("\u{1B}[<u\u{1B}[?2004l"))
+      #expect(log.entries.suffix(3) == [.wrote(Self.both.resets), .modes([]), .restored])
+    }
+
+    @Test func `the key typed right after DA1 comes out first, then the paste, then the theme`()
+      async throws
+    {
+      let batch =
+        SessionLoop.hello(credits: 2) + Self.deviceAttributesAnswer
+        + Array("x\u{1B}[200~paste\u{1B}[201~".utf8)
+        + SessionLoop.event(#"{"ev":"theme","dark":true}"#)
+      let terminal = ScriptedTerminal.answeringFirstQuery(with: [.bytes(batch)])
+      let result = try await Self.connecting(ProgramSession.self, terminal)
+      guard var driver = Self.driver(of: result) else {
+        return
+      }
+      #expect(driver.value.capabilities?.dark == true)
+      let inputs = try await driver.next(timeout: .zero)
+      expectNoDifference(
+        Self.seen(inputs),
+        ["key x", "key paste", "capabilities", "theme dark true"])
+    }
+
+    @Test func `a key and a resize after the reply come out in order, with the new width`()
+      async throws
+    {
+      let batch =
+        SessionLoop.hello() + Array("z".utf8)
+        + SessionLoop.event(#"{"ev":"resize","cols":77}"#)
+      let terminal = ScriptedTerminal.answeringFirstQuery(with: [.bytes(batch)])
+      let result = try await Self.connecting(ProgramSession.self, terminal)
+      guard var driver = Self.driver(of: result) else {
+        return
+      }
+      let inputs = try await driver.next(timeout: .zero)
+      expectNoDifference(
+        Self.seen(inputs),
+        ["key z", "capabilities", "resize 77"])
+      #expect(driver.value.capabilities?.columns == 77)
+    }
+
+    @Test func `the handshake decides in arrival order and keeps what trails the reply`()
+      async throws
+    {
+      let theme = SessionLoop.event(#"{"ev":"theme","dark":false}"#)
+      let helloFirst = ScriptedTerminal.answeringFirstQuery(
+        with: [
+          .bytes(
+            SessionLoop.hello() + Self.deviceAttributesAnswer + theme + Array("😀".utf8))
+        ])
+      let result = try await Self.connecting(ProgramSession.self, helloFirst)
+      guard var driver = Self.driver(of: result) else {
+        return
+      }
+      #expect(driver.value.capabilities?.dark == false)
+      let inputs = try await driver.next(timeout: .zero)
+      expectNoDifference(
+        Self.seen(inputs),
+        ["theme dark false", "key 😀"])
+      let da1First = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(Self.deviceAttributesAnswer + SessionLoop.hello())])
+      let log = da1First.log
+      let found = Self.found(
+        try await Self.connecting(ProgramSession.self, da1First),
+        notTern: .deviceAttributesFirst)
+      #expect(found)
+      #expect(log.entries.last == .restored)
+    }
+
+    @Test func `a raw mode or a DA1 write the terminal refuses throws its error`()
+      async throws
+    {
+      let opening = Opening()
+      do {
+        _ = try await Self.connecting(
+          ProgramSession.self, ScriptedTerminal(), opening: opening,
+          failing: .system(.rawMode, code: 25))
+        Issue.record("connected")
+      } catch {
+        #expect(error == .system(.rawMode, code: 25))
+      }
+      #expect(opening.opened == 1)
+      // DA1 goes in the write of the hello (as in Rust), so refusing that write refuses both.
+      let terminal = ScriptedTerminal(refusing: [Self.query])
+      let log = terminal.log
+      do {
+        _ = try await Self.connecting(ProgramSession.self, terminal)
+        Issue.record("connected")
+      } catch {
+        #expect(error == .system(.write, code: 5))
+      }
+      #expect(log.written.isEmpty)
+      #expect(log.entries.last == .restored)
+    }
+
+    @Test func `a second connect over a terminal still held is refused, a third succeeds`()
+      async throws
+    {
+      let first = ScriptedTerminal.answeringFirstQuery(with: [.bytes(SessionLoop.hello())])
+      let firstLog = first.log
+      let refusal: () -> TerminalError? = {
+        firstLog.entries.contains(.restored) ? nil : .inUse
+      }
+      let held = try await Self.connecting(ProgramSession.self, first)
+      guard let driver = Self.driver(of: held) else {
+        return
+      }
+      let second = Opening()
+      second.refusal = refusal
+      let before = firstLog.entries
+      do {
+        _ = try await Self.connecting(ProgramSession.self, ScriptedTerminal(), opening: second)
+        Issue.record("connected")
+      } catch {
+        #expect(error == .inUse)
+      }
+      #expect(second.opened == 1)
+      #expect(firstLog.entries == before)
+      #expect(firstLog.entries.contains(.modes(Self.both)))
+      try await driver.close()
+      let third = Opening()
+      third.refusal = refusal
+      let again = try await Self.connecting(
+        ProgramSession.self,
+        ScriptedTerminal.answeringFirstQuery(with: [.bytes(SessionLoop.hello())]),
+        opening: third)
+      let connected = Self.driver(of: again) != nil
+      #expect(connected)
+      #expect(third.opened == 1)
+    }
+
+    @Test func `no connection comes of TERN_TSP=0, tmux without a pane or a non-terminal`()
+      async throws
+    {
+      let cases: [([String: String], TerminalError?)] = [
+        (["TERN_TSP": "0"], nil),
+        (["TMUX": "/tmp/tmux-1/default,1,0"], nil),
+        ([:], .notATerminal),
+      ]
+      for (environment, failing) in cases {
+        let result = try await Self.connecting(
+          ProgramSession.self, ScriptedTerminal(), environment: environment,
+          failing: failing)
+        let none = Self.isNone(result)
+        #expect(none)
+      }
     }
 
     @Test func `a session that assumes capabilities is connected without a reply`()
@@ -426,6 +644,23 @@
       try await driver.close()
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
       #expect(tmux.calls[2].restored)
+    }
+
+    @Test func `inside tmux, a DA1 answer ahead of the reply does not decide`() async throws {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(Self.deviceAttributesAnswer + SessionLoop.hello())])
+      let (log, tmux) = (terminal.log, FakeTmux())
+      let result = try await Self.connecting(
+        ProgramSession.self, terminal, environment: Self.tmuxEnvironment, tmux: tmux)
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
+      #expect(driver.value.phase == .answered)
+      #expect(tmux.lines == [Self.watchLine, Self.offLine])
+      #expect(tmux.calls[1].written == 0)
+      #expect(!Self.text(log.written).contains("\u{1B}[c"))
+      try await driver.close()
+      #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
     }
 
     @Test func `inside tmux, no reply restores the titles after the terminal`()
