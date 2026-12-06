@@ -3,13 +3,19 @@ Run the built `tty-example.exe` in a real Windows console and report what that d
 
 Run it inside a ConPTY, which Windows' OpenSSH server gives a session asked for with
 `ssh -tt`; `scripts/windows-console-check.py` on the Mac does that and judges the output
-(`mise run vm:windows-check` runs both). The script prints two marked lines, each on a line
-of its own: TERN-CONSOLE-BEFORE with the console's input and output modes and its code
-pages, and TERN-CONSOLE-AFTER with the same, the program's exit code and the milliseconds
-the program ran. The program is attached to this console with nothing redirected, and
-runs without the variables `Session.connect` reads, as `scripts/tty-example-check.py`
-runs it. Without `-Exe` the script asks `swift build --show-bin-path` in its checkout
-where the program is; it never builds.
+(`mise run vm:windows-check` runs both). The script prints three marked lines, each on a line
+of its own: TERN-CONSOLE-BEFORE with the console's input and output modes, its code pages
+and the modes of the process's standard input and output handles (`none` when one is not a
+console's), the handles the program inherits as its file descriptors 0 and 1;
+TERN-CONSOLE-AFTER with the same, the program's exit code and the milliseconds the program
+ran; and TERN-CONSOLE-RECORD with the program's own recording of its session
+(`TERN_TSP_RECORD`, a temporary file this script removes), as base64: the recorder opens
+only once the program has opened the terminal, so the program's `hello` in it shows the
+program's console code ran. The program is attached to this console with nothing
+redirected, and runs without the other variables `Session.connect` reads, as
+`scripts/tty-example-check.py` runs it. Without `-Exe` the script asks
+`swift build --show-bin-path` in its checkout where the program is; it never builds, so
+`swift build --product tty-example` comes first.
 #>
 
 [CmdletBinding()]
@@ -63,6 +69,22 @@ public static class TernConsoleProbe
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint GetConsoleOutputCP();
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GetStdHandle(int which);
+
+    // The mode of a standard handle (-10 input, -11 output), the handles a child
+    // inherits as its file descriptors 0 and 1, or -1 when it is not a console's.
+    public static long StdMode(int which)
+    {
+        IntPtr handle = GetStdHandle(which);
+        uint mode = 0;
+        if (handle == IntPtr.Zero || handle == new IntPtr(-1) || !GetConsoleMode(handle, out mode))
+        {
+            return -1;
+        }
+        return mode;
+    }
+
     // The mode of the console's input buffer ("CONIN$") or screen buffer ("CONOUT$").
     public static uint Mode(string device)
     {
@@ -115,13 +137,25 @@ function Get-ConsoleState {
         Output = [TernConsoleProbe]::Mode('CONOUT$')
         InputCodePage = [TernConsoleProbe]::InputCodePage()
         OutputCodePage = [TernConsoleProbe]::OutputCodePage()
+        StdInput = [TernConsoleProbe]::StdMode(-10)
+        StdOutput = [TernConsoleProbe]::StdMode(-11)
     }
+}
+
+# A standard handle's mode as hex, or "none" when it is not a console's.
+function Format-StdMode([long]$mode) {
+    if ($mode -lt 0) { "none" } else { "0x{0:x8}" -f $mode }
 }
 
 # Plain ASCII with no spaces, so a host that re-renders the line cannot split it.
 function Format-ConsoleState($state) {
-    "in=0x{0:x8};out=0x{1:x8};cpin={2};cpout={3};" -f $state.Input, $state.Output, $state.InputCodePage, $state.OutputCodePage
+    ("in=0x{0:x8};out=0x{1:x8};cpin={2};cpout={3};" -f $state.Input, $state.Output, $state.InputCodePage, $state.OutputCodePage) +
+        "sin=" + (Format-StdMode $state.StdInput) + ";sout=" + (Format-StdMode $state.StdOutput) + ";"
 }
+
+# The program's recording of the session (`TERN_TSP_RECORD`): the recorder opens it only
+# once the program has opened the terminal, and writes the program's `hello` first.
+$record = [System.IO.Path]::GetTempFileName()
 
 $info = New-Object System.Diagnostics.ProcessStartInfo
 $info.FileName = $Exe
@@ -129,26 +163,39 @@ $info.UseShellExecute = $false
 foreach ($name in $cleared) {
     [void]$info.EnvironmentVariables.Remove($name)
 }
+$info.EnvironmentVariables["TERN_TSP_RECORD"] = $record
 
-Write-Host ""
-Write-Host ("TERN-CONSOLE-BEFORE;" + (Format-ConsoleState (Get-ConsoleState)))
-Write-Host ""
+try {
+    Write-Host ""
+    Write-Host ("TERN-CONSOLE-BEFORE;" + (Format-ConsoleState (Get-ConsoleState)))
+    Write-Host ""
 
-$clock = [System.Diagnostics.Stopwatch]::StartNew()
-$process = [System.Diagnostics.Process]::Start($info)
-if ($process.WaitForExit($TimeoutSeconds * 1000)) {
-    $exitText = [string]$process.ExitCode
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $process = [System.Diagnostics.Process]::Start($info)
+    if ($process.WaitForExit($TimeoutSeconds * 1000)) {
+        $exitText = [string]$process.ExitCode
+    }
+    else {
+        $process.Kill()
+        $process.WaitForExit()
+        $exitText = "timeout"
+    }
+    $clock.Stop()
+    $process.Dispose()
+
+    $after = Get-ConsoleState
+    Write-Host ""
+    Write-Host ("TERN-CONSOLE-AFTER;" + (Format-ConsoleState $after) + "exit=" + $exitText + ";ms=" + $clock.ElapsedMilliseconds + ";")
+    Write-Host ""
+
+    # The first 8 KiB of the recording as base64, so no byte of it is one a console treats
+    # as an escape; the program's `hello` is its first line.
+    $bytes = [System.IO.File]::ReadAllBytes($record)
+    $kept = [Math]::Min($bytes.Length, 8192)
+    Write-Host ("TERN-CONSOLE-RECORD;bytes=" + $bytes.Length + ";b64=" + [Convert]::ToBase64String($bytes, 0, $kept) + ";")
+    Write-Host ""
 }
-else {
-    $process.Kill()
-    $process.WaitForExit()
-    $exitText = "timeout"
+finally {
+    Remove-Item -LiteralPath $record -Force -ErrorAction SilentlyContinue
 }
-$clock.Stop()
-$process.Dispose()
-
-$after = Get-ConsoleState
-Write-Host ""
-Write-Host ("TERN-CONSOLE-AFTER;" + (Format-ConsoleState $after) + "exit=" + $exitText + ";ms=" + $clock.ElapsedMilliseconds + ";")
-Write-Host ""
 exit 0

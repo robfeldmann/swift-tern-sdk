@@ -7,18 +7,27 @@ own, as a terminal would. The command is `scripts/windows-console-check.ps1` ove
 conhost. The script reads what the guest prints and answers the host's queries (`ESC [ 6 n`
 with `ESC [ 1 ; 1 R`, DA1 with the answer `scripted_terminal.py` uses).
 
-It passes when both marked lines of the PowerShell script arrived, the console's input
-and output modes and its code pages are the same after the program as before, the program
-exited 0, the command itself ended 0, and the program printed the counter as plain text in
-less than the limit: the probe's wait (the hello reply's timeout of `ProgramSession` and
-the delay of an undecided escape sequence) plus an allowance for starting a program in a
-virtual machine. That is the path conhost's re-rendering leaves, which drops the APC string
-of the `hello` query, so `Session.connect` returns nil after the probe.
+It passes when both marked lines of the PowerShell script arrived, the process's standard
+input and output handles, the ones the program inherits, were consoles' before and after, the
+console's input and output modes and its code pages are the same after the program as before,
+the program exited 0, the command itself ended 0, the program's own recording (the third
+marked line) holds the `hello` it sent, which shows the program opened the terminal and its
+console code ran, and the program printed the counter as plain text in less than the limit:
+the probe's wait (the hello reply's timeout of `ProgramSession`, the delay of an undecided
+escape sequence and the drain after a handshake with no answer) plus an allowance for
+starting a program in a virtual machine. That is the path conhost's re-rendering leaves,
+which drops the APC string of the `hello` query, so `Session.connect` returns nil after the
+probe.
 
 If the `hello` APC string does reach this side, as through a host that passes output
 through, the script says so and goes on as Tern does through a ConPTY: the `hello` reply as
-OSC 877 and then the DA1 answer, the surface's open message, `q`, the close and the exit.
-That branch is reported as such, and has no time limit.
+OSC 877 the moment the query is seen, the DA1 answer whenever the program's DA1 arrives, the
+surface's open message, `q`, the close and the exit. That branch is reported as such, and has
+no time limit.
+
+Host queries that are none of the four above (DA2, DECRQM, other DSR, the kitty keyboard
+flags, a colour query and so on) are not answered; each is listed in the summary, so a new
+one is seen.
 
 The summary of what the host did is always printed. A failure prints which condition
 failed and then the transcript, bytes escaped. `mise run test-scripts` runs the tests of
@@ -28,6 +37,8 @@ this script against a fake guest.
 from __future__ import annotations
 
 import argparse
+import base64
+import json
 import os
 import re
 import select
@@ -40,14 +51,16 @@ from scripted_terminal import DA1_ANSWER, ESC, Pty, hello_body, osc_message
 
 # What `ProgramSession` waits at most for the `hello` reply, then for an escape sequence
 # that may go on (Sources/TernCore/ProgramSession.swift: `helloTimeout` and
-# `undecidedInputDelay`), and what the program gets for starting, attaching to the console
-# and exiting in a virtual machine, which nothing measured.
+# `undecidedInputDelay`), what `TerminalDriver.abandon()` then reads for after a handshake
+# that got no answer (Sources/TernSDK/Terminal/TerminalDriver.swift: 50 ms), and what the
+# program gets for starting, attaching to the console and exiting in a virtual machine,
+# which nothing measured.
 HELLO_TIMEOUT_MS = 1_000
 UNDECIDED_INPUT_MS = 30
+DRAIN_MS = 50
 START_ALLOWANCE_MS = 4_000
-LIMIT_MS = HELLO_TIMEOUT_MS + UNDECIDED_INPUT_MS + START_ALLOWANCE_MS
+LIMIT_MS = HELLO_TIMEOUT_MS + UNDECIDED_INPUT_MS + DRAIN_MS + START_ALLOWANCE_MS
 DEADLINE = 180.0  # the whole command: ssh, PowerShell's compile of its probe, the program
-HELLO_WAIT = 2.0  # how long after the `hello` query the DA1 query that follows may take
 SIZE = (30, 120)
 DUMP_LIMIT = 262_144
 COUNTER = ("count: 0", "[+1] [Quit]")
@@ -66,12 +79,23 @@ OPEN = re.compile(rb"\x1b_tsp;o;(?P<body>.*?)\x1b\\", re.DOTALL)
 CLOSE = re.compile(rb"\x1b_tsp;x;(?P<body>.*?)\x1b\\", re.DOTALL)
 STRINGS = re.compile(rb"\x1b[\]_P^X][^\x07\x1b]*(?:\x07|\x1b\\)")
 CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
+# What else a host may ask: DA2 and DA3, DECRQM, DSR other than the cursor position, the
+# terminal's version, the kitty keyboard flags, the window's size, a colour query (OSC with
+# `?`) and DECRQSS. None is answered; each is reported.
+UNKNOWN = re.compile(
+    rb"\x1b\[(?:[>=][0-9;]*c|[0-9;?]*\$p|\??[0-9;]*n|>[0-9;]*q|\?[0-9;]*u|[0-9;]*t)"
+    rb"|\x1b\][0-9;]*;\?(?:\x07|\x1b\\)"
+    rb"|\x1bP\$q[^\x07\x1b]*(?:\x07|\x1b\\)"
+)
+HANDLE = r"(?:0x[0-9a-f]{8}|none)"
 STATE = (
     r"in=0x(?P<input>[0-9a-f]{8});out=0x(?P<output>[0-9a-f]{8});"
     r"cpin=(?P<cpin>\d+);cpout=(?P<cpout>\d+);"
+    rf"sin=(?P<sin>{HANDLE});sout=(?P<sout>{HANDLE});"
 )
 BEFORE = re.compile("TERN-CONSOLE-BEFORE;" + STATE)
 AFTER = re.compile("TERN-CONSOLE-AFTER;" + STATE + r"exit=(?P<exit>-?\d+|timeout);ms=(?P<ms>\d+);")
+RECORD = re.compile(r"TERN-CONSOLE-RECORD;bytes=(?P<bytes>\d+);b64=(?P<b64>[A-Za-z0-9+/=]*);")
 
 INPUT_FLAGS = {
     0x1: "ENABLE_PROCESSED_INPUT",
@@ -102,12 +126,15 @@ QUERY_NAMES = {
 
 @dataclass
 class Console:
-    """What one marked line holds: the console's modes and code pages."""
+    """What one marked line holds: the console's modes and code pages, and the modes of the
+    process's standard handles (None for one that is not a console's)."""
 
     input: int
     output: int
     input_page: int
     output_page: int
+    std_input: int | None
+    std_output: int | None
 
 
 def flags(mode: int, names: dict[int, str]) -> str:
@@ -118,10 +145,14 @@ def flags(mode: int, names: dict[int, str]) -> str:
 
 
 def describe(console: Console) -> str:
+    def handle(mode: int | None) -> str:
+        return "not a console" if mode is None else f"0x{mode:08x}"
+
     return (
         f"input 0x{console.input:08x} ({flags(console.input, INPUT_FLAGS)}), "
         f"output 0x{console.output:08x} ({flags(console.output, OUTPUT_FLAGS)}), "
-        f"code pages {console.input_page} in, {console.output_page} out"
+        f"code pages {console.input_page} in, {console.output_page} out, "
+        f"standard handles {handle(console.std_input)} in, {handle(console.std_output)} out"
     )
 
 
@@ -145,19 +176,12 @@ class Host:
     queries: dict[str, int] = field(default_factory=dict)
     da1: int = 0
     hello: bytes | None = None
-    hello_at: float = 0.0
     replied_at: int | None = None
-    notes: list[str] = field(default_factory=list)
     opened: bool = False
     quit_sent: bool = False
     closed: bool = False
 
-    def reply(self, with_da1: bool) -> None:
-        answer = osc_message(b"r", hello_body()) + (DA1_ANSWER if with_da1 else b"")
-        self.write(answer)
-        self.replied_at = len(self.transcript)
-
-    def step(self, now: float) -> None:
+    def step(self) -> None:
         """Answers what arrived since the last call."""
         for match in QUERY.finditer(self.transcript):
             if match.start() in self.handled:
@@ -165,8 +189,10 @@ class Host:
             self.handled.add(match.start())
             if match.group("hello") is not None:
                 if self.hello is None and b'"q":"hello"' in match.group("hello"):
+                    # Tern replies at once, whatever else the host has still to answer.
                     self.hello = match.group("hello")
-                    self.hello_at = now
+                    self.write(osc_message(b"r", hello_body()))
+                    self.replied_at = match.end()
                 continue
             kind = match.group("csi")
             kind = b"c" if kind == b"0c" else kind
@@ -175,15 +201,7 @@ class Host:
                 self.write(ESC + b"[1;1R")
             elif kind == b"c":
                 self.da1 += 1
-                if self.hello is not None and self.replied_at is None:
-                    # The program's own DA1, after its `hello`: Tern's two answers, in order.
-                    self.reply(with_da1=True)
-                    self.replied_at = match.end()
-                else:
-                    self.write(DA1_ANSWER)
-        if self.hello is not None and self.replied_at is None and now - self.hello_at > HELLO_WAIT:
-            self.notes.append(f"no DA1 query followed the hello in {HELLO_WAIT:g} s; replied alone")
-            self.reply(with_da1=False)
+                self.write(DA1_ANSWER)
         if self.replied_at is not None:
             rest = self.transcript[self.replied_at :]
             if OPEN.search(rest):
@@ -225,7 +243,7 @@ def run(command: list[str], deadline: float) -> Result:
     try:
         while terminal.proc.poll() is None:
             pump(0.05)
-            host.step(time.monotonic())
+            host.step()
             if time.monotonic() > limit:
                 timed_out = True
                 break
@@ -233,7 +251,7 @@ def run(command: list[str], deadline: float) -> Result:
             # What was written before the exit, up to a quiet moment.
             while select.select([terminal.master], [], [], 0.2)[0] and pump(0):
                 pass
-            host.step(time.monotonic())
+            host.step()
         if timed_out:
             terminal.proc.terminate()
         status = terminal.proc.wait(timeout=10)
@@ -254,8 +272,16 @@ def plain_text(transcript: bytes) -> str:
 
 
 def console_of(match: re.Match[str]) -> Console:
+    def handle(text: str) -> int | None:
+        return None if text == "none" else int(text, 16)
+
     return Console(
-        int(match["input"], 16), int(match["output"], 16), int(match["cpin"]), int(match["cpout"])
+        int(match["input"], 16),
+        int(match["output"], 16),
+        int(match["cpin"]),
+        int(match["cpout"]),
+        handle(match["sin"]),
+        handle(match["sout"]),
     )
 
 
@@ -272,12 +298,46 @@ def escaped(transcript: bytes) -> str:
     return "\n".join(lines) or "  (nothing)"
 
 
+def unknown_queries(transcript: bytes) -> dict[bytes, int]:
+    """The host queries the transcript holds that are not the four this script answers or
+    reports, each as it was written, and how many times."""
+    seen: dict[bytes, int] = {}
+    for match in UNKNOWN.finditer(transcript):
+        text = match.group()
+        if text != ESC + b"[6n":
+            seen[text] = seen.get(text, 0) + 1
+    return seen
+
+
+def recorded_hello(recording: str) -> bool:
+    """Whether the program's recording, as base64, holds a `hello` it sent."""
+    try:
+        lines = base64.b64decode(recording, validate=True).decode("utf-8", "replace").splitlines()
+    except ValueError:
+        return False
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        body = entry.get("body") if isinstance(entry, dict) else None
+        if (
+            entry.get("dir") == "out"
+            and entry.get("verb") == "q"
+            and isinstance(body, dict)
+            and body.get("q") == "hello"
+        ):
+            return True
+    return False
+
+
 def judge(result: Result, limit_ms: int) -> tuple[list[str], list[str]]:
     """The summary lines, and the conditions that failed."""
     host = result.host
     text = plain_text(host.transcript)
     before = BEFORE.search(text)
     after = AFTER.search(text)
+    record = RECORD.search(text)
     through = host.hello is not None
     summary = [
         "hello: "
@@ -292,6 +352,10 @@ def judge(result: Result, limit_ms: int) -> tuple[list[str], list[str]]:
         else "DA1: no query reached the terminal",
         "host queries: "
         + (", ".join(f"{name} x{count}" for name, count in sorted(host.queries.items())) or "none"),
+    ]
+    for query, count in unknown_queries(host.transcript).items():
+        summary.append(f"unknown host query, not answered: {query!r} x{count}")
+    summary += [
         "modes before: " + (describe(console_of(before)) if before else "not printed"),
         "modes after: " + (describe(console_of(after)) if after else "not printed"),
     ]
@@ -304,6 +368,16 @@ def judge(result: Result, limit_ms: int) -> tuple[list[str], list[str]]:
         failed.append("the TERN-CONSOLE-BEFORE line did not arrive")
     if after is None:
         failed.append("the TERN-CONSOLE-AFTER line did not arrive")
+    for when, line in (("before", before), ("after", after)):
+        if line is None:
+            continue
+        for stream, handle in (("input", line["sin"]), ("output", line["sout"])):
+            if handle == "none":
+                failed.append(
+                    f"the standard {stream} handle the program inherits is not a console's {when} "
+                    "the program ran (GetConsoleMode failed on it): the program's terminal open "
+                    "would return not-a-terminal and its console code would not run"
+                )
     if before and after:
         first, last = console_of(before), console_of(after)
         if first.input != last.input:
@@ -332,13 +406,26 @@ def judge(result: Result, limit_ms: int) -> tuple[list[str], list[str]]:
                     f"the program took at least the probe's {HELLO_TIMEOUT_MS} ms wait: "
                     "the host probably answered neither the hello nor DA1"
                 )
+    if record is None:
+        summary.append("recording: not printed")
+        failed.append("the TERN-CONSOLE-RECORD line did not arrive")
+    else:
+        sent = recorded_hello(record["b64"])
+        summary.append(
+            f"recording: {record['bytes']} bytes; the hello the program sent is "
+            + ("in it" if sent else "not in it")
+        )
+        if not sent:
+            failed.append(
+                "the program's recording (TERN_TSP_RECORD) holds no hello it sent: the program "
+                "never opened the terminal, as its recorder opens only after that"
+            )
     if through:
         summary.append(
             f"session: surface {'opened' if host.opened else 'not opened'}, "
             f"q {'sent' if host.quit_sent else 'not sent'}, "
             f"close {'arrived' if host.closed else 'not seen'}"
         )
-        summary += host.notes
         for condition, ok in (
             ("the surface's open message did not arrive after the hello reply", host.opened),
             ("the surface's close message did not arrive after q", host.closed),
@@ -364,14 +451,22 @@ def main(argv: list[str]) -> int:
         description=(__doc__ or "").split("\n\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "COMMAND reaches the guest. The whole check, with the guest started and the working "
-            "tree delivered (`mise run vm:windows-push`), run from the checkout:\n\n"
-            f"  {GUEST_COMMAND} [<path of tty-example.exe>]\n\n"
+            "COMMAND reaches the guest. To run this script alone against a guest, from the "
+            "checkout, start the guest, deliver the working tree, build the program there "
+            "(the script never builds it), run the check, and stop the guest:\n\n"
+            "  mise run vm:windows-start\n"
+            "  mise run vm:windows-push\n"
+            "  mise run vm:windows-ssh -- swift build --product tty-example "
+            "--package-path swift-tern-sdk\n"
+            f"  {GUEST_COMMAND}\n"
+            "  mise run vm:windows-stop\n\n"
             "Without the program's path the guest's script asks `swift build --show-bin-path` "
-            "in its checkout. `mise run vm:windows-check` runs the same after its tests.\n\n"
+            "in its checkout, so `tty-example` must be built there first. `mise run "
+            "vm:windows-check` does all of it after its tests.\n\n"
             f"Passes when the program printed the counter as plain text in under {LIMIT_MS} ms: "
-            f"the hello reply's {HELLO_TIMEOUT_MS} ms and the undecided input's "
-            f"{UNDECIDED_INPUT_MS} ms of ProgramSession, and {START_ALLOWANCE_MS} ms to start."
+            f"the hello reply's {HELLO_TIMEOUT_MS} ms, the undecided input's "
+            f"{UNDECIDED_INPUT_MS} ms and the {DRAIN_MS} ms drain after a handshake with no "
+            f"answer, and {START_ALLOWANCE_MS} ms to start."
         ),
     )
     parser.add_argument(
