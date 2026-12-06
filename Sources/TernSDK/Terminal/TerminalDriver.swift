@@ -164,6 +164,42 @@ struct TerminalDriver<
     }
   }
 
+  /// Puts `inputs` back in hand, ahead of everything else: the next ``next(timeout:)``
+  /// hands them out first, in their order, before anything newer and without a read, at
+  /// the instant it is called. For an owner that took inputs from ``next(timeout:)``
+  /// and found only some of them its own, such as the handshake's answer: it hands the
+  /// rest back for whoever reads next. ``DriverInput/ended`` is not handed back: the
+  /// driver says it again on its own once the input ended.
+  mutating func handBack(_ inputs: [Input]) {
+    var kept: [Input] = []
+    kept.reserveCapacity(inputs.count + inHand.count)
+    for input in inputs {
+      if case .ended = input {
+        continue
+      }
+      kept.append(input)
+    }
+    inHand = kept + inHand
+  }
+
+  /// Gives the terminal up, as it is: restored once the session found no Tern, since the
+  /// driver gave it back then; not restored otherwise, and then the terminal's own end
+  /// restores it. The session and what was in hand are dropped.
+  consuming func takeTerminal() -> T {
+    terminal
+  }
+
+  /// Gives the terminal up after a handshake that ended without an answer: reads what it
+  /// still sends for 50 ms, unless its input ended, and drops it, so the answers the
+  /// handshake asked for never reach the shell, then restores it and gives it back.
+  consuming func abandon() async throws(TerminalError) -> T {
+    if !inputEnded {
+      await Self.drain(&terminal, recorder: &recorder, clock: clock)
+    }
+    try terminal.restore()
+    return terminal
+  }
+
   /// Ends the session: writes what the session's close gives, going on past a write the
   /// terminal refuses, then the resets of the modes it turned on; reads what still
   /// arrives for 50 ms, so late replies never reach the shell, and records it; and gives
