@@ -19,6 +19,8 @@ public enum TerminalError: Error, Equatable {
     case rawMode
     /// Reading the terminal's input.
     case read
+    /// Opening the file a session's recording is appended to.
+    case record
     /// Putting the terminal back as it was.
     case restore
     /// Writing to the terminal.
