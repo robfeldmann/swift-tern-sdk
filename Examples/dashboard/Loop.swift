@@ -18,7 +18,8 @@ import TernSDK
   /// The first error the read loop or a task met.
   private var failure: (any Error)?
 
-  /// How many refresh tasks the loop still holds: those running, none once each has ended.
+  /// For the tests only, which read how many refresh tasks the loop holds; the loop itself
+  /// never reads it, and a port of the example leaves it out.
   var heldRefreshes: Int {
     refreshes.count
   }
