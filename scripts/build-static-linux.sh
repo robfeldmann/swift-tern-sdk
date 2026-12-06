@@ -27,7 +27,7 @@ fi
 
 scripts/install-swift-sdk.sh staticLinux "$swift_version"
 for arch in x86_64 aarch64; do
-  for target in TernWire TernCore; do
+  for target in TernWire TernCore TernSDK; do
     echo "▶ $target for $arch-swift-linux-musl"
     "${swift_command[@]}" build --swift-sdk "$arch-swift-linux-musl" --target "$target"
   done
