@@ -337,7 +337,7 @@ extension PlainText {
         }.joined(separator: "  ")
       ]
     case "seg":
-      parts = [primary(node) ?? "", unknownChildren ? joined(" ") : ""]
+      parts = [primary(node) ?? "", joined(" ")]
     case "toast":
       parts = [props.textProp("text") ?? "", props.textProp("sub") ?? ""]
     case "tool":
