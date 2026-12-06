@@ -32,25 +32,30 @@
   }
 
   /// Shows `element` as the body of a page, as
-  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page.
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page, its `main`
+  /// region a `col` that holds `element` alone: Tern draws a region's children and not
+  /// the region's own root, so `element` is the frame's node `main.0`, with its own kind
+  /// and props. A page of ``Page/init(main:)`` roots `main` in the element it is given
+  /// instead, as a region a program names itself does.
   ///
   /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
   public func show(
     _ element: some Element, stylesheet: String? = nil, fallback: String? = nil
   ) async throws(SessionError) {
-    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+    try await show(
+      Page(main: element.rootedInColumn), stylesheet: stylesheet, fallback: fallback)
   }
 
-  /// Shows `element`, which has no actions, as the body of a page, as
-  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` shows that page: a kind whose
-  /// `Action` nothing else names, as `Badge("deployed")`, is shown without spelling out
-  /// `Never`.
+  /// Shows `element`, which has no actions, as the body of a page held by a `col`, as
+  /// the overload for any element shows it: a kind whose `Action` nothing else names, as
+  /// `Badge("deployed")`, is shown without spelling out `Never`.
   ///
   /// - Throws: what ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` throws.
   public func show(
     _ element: some Element<Never>, stylesheet: String? = nil, fallback: String? = nil
   ) async throws(SessionError) {
-    try await show(Page(main: element), stylesheet: stylesheet, fallback: fallback)
+    try await show(
+      Page(main: element.rootedInColumn), stylesheet: stylesheet, fallback: fallback)
   }
 
   /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` over any terminal on any clock,

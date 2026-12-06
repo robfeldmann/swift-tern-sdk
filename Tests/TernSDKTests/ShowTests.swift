@@ -96,6 +96,58 @@
       #expect(log.entries.last == .restored)
     }
 
+    /// The messages `show` of `element` writes in Tern, over the overload a program calls.
+    static func framesOfShowing(_ element: some Element<Never>) async throws -> [String] {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      _ = try await Self.show(Page(main: element.rootedInColumn), over: terminal)
+      return Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") }
+    }
+
+    @Test
+    func `a bare badge is the one child of the col that roots main`() async throws {
+      let frames = try await Self.framesOfShowing(Badge("deployed"))
+      expectNoDifference(
+        frames,
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"id":"main.0","k":"badge","#
+            + #""p":{"text":"deployed"}}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#
+        ])
+    }
+
+    @Test
+    func `a bare card keeps its head and its children under main.0 of a col`()
+      async throws
+    {
+      let card = Card<Never>("Deploy") { Text("ok") }
+      let frames = try await Self.framesOfShowing(card)
+      expectNoDifference(
+        frames,
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"c":[{"id":"main.0.0","#
+            + #""k":"text","p":{"text":"ok"}}],"id":"main.0","k":"card","#
+            + #""p":{"head":"Deploy"}}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#
+        ])
+    }
+
+    @Test func `a page that names its main roots the region in that element`()
+      async throws
+    {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      _ = try await Self.show(
+        Page(main: Card<Never>("Deploy") { Text("ok") }), over: terminal)
+      expectNoDifference(
+        Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") },
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"id":"main.0","k":"text","#
+            + #""p":{"text":"ok"}}],"id":"main","k":"card","p":{"head":"Deploy"}}]],"#
+            + #""s":1,"sf":"s1"}"#
+        ])
+    }
+
     @Test func `two siblings of one id throw, and the session still ends`() async throws {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
