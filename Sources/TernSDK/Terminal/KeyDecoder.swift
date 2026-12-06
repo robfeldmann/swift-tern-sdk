@@ -161,8 +161,8 @@ private enum Sequences {
 }
 
 /// The first stage: it takes `OSC 5522` clipboard packets out of the bytes and passes
-/// every other byte to the key parser, as the Rust SDK's `input::Parser` does. A bracketed
-/// paste's bytes pass through unexamined, so a pasted packet is pasted text.
+/// every other byte to the key parser, as the Rust SDK's `input::Parser` does. A
+/// bracketed paste's bytes pass through unexamined, so a pasted packet is pasted text.
 private struct ClipboardSplitter {
   enum Mode {
     /// Inside a clipboard packet.
@@ -612,8 +612,8 @@ private enum KeyReading {
     return UInt32(value)
   }
 
-  /// Parses `a;b:c;d` into numeric fields, each a list of its `:` parts; empty when a part
-  /// is not a number.
+  /// Parses `a;b:c;d` into numeric fields, each a list of its `:` parts; empty when a
+  /// part is not a number.
   private static func fields(_ params: Span<UInt8>) -> [[UInt32]] {
     var fields: [[UInt32]] = []
     var parts: [UInt32] = []

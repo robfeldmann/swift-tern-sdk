@@ -11,18 +11,20 @@ import Testing
 /// chunk one more flush. `Key.matches(_:)`, `Key.typed` and `Key.description` are
 /// compared on the lines that follow Rust.
 ///
-/// A line follows the Rust SDK, unless its `follow` says the TypeScript SDK, whose line of
-/// `Tests/Vectors/key-decodings-typescript.jsonl` is then the expected one, or neither.
+/// A line follows the Rust SDK, unless its `follow` says the TypeScript SDK, whose line
+/// of `Tests/Vectors/key-decodings-typescript.jsonl` is then the expected one, or
+/// neither.
 /// The 83 lines that follow TypeScript are the kitty keys of code 0, 1 to 0x1f but the
 /// named ones, and 57364 to 57375, and a text field that is empty or zero: Rust names a
 /// key after a control character for them, where TypeScript gives none. The 9 lines of
 /// `kitty-text-code-zero` follow neither: Rust names a key NUL and TypeScript loses the
 /// text, so the key is the one named `Key.unidentifiedName` that types the text.
 ///
-/// The 25 lines of `heldByTheSplitter` are compared in their own terms, and the 22 lines of `string-osc-5522-whole` are not compared with the line either: Rust's
-/// key decoder alone reads `ESC ] 5522 ; …` as Alt and `]` and the characters after it,
-/// where the decoder here takes it out as a clipboard packet before the keys. Their own
-/// test says what it gives.
+/// The 25 lines of `heldByTheSplitter` are compared in their own terms, and the 22 lines
+/// of `string-osc-5522-whole` are not compared with the line either: Rust's key decoder
+/// alone reads `ESC ] 5522 ; …` as Alt and `]` and the characters after it, where the
+/// decoder here takes it out as a clipboard packet before the keys. Their own test says
+/// what it gives.
 @Suite(.timeLimit(.minutes(5)))
 struct KeyDecoderVectorTests {
   /// A key as the vectors write it, its text kept as scalars, which `String`'s `==` would
@@ -84,8 +86,8 @@ struct KeyDecoderVectorTests {
   /// How the lines the splitter in front of the keys changes are read: the keys each call
   /// gives (the last call is the closing flush) and `hasPending` after each, where the
   /// vector, which the Rust SDK's key decoder alone wrote, has others. The splitter holds
-  /// what could begin a clipboard packet or a paste (`ESC`, `ESC ]`, `ESC ]5`, `ESC [`, …)
-  /// until a byte decides it, as the Rust SDK's `Parser` does in front of its decoder:
+  /// what could begin a clipboard packet or a paste (`ESC`, `ESC ]`, `ESC ]5`, `ESC [`,
+  /// …) until a byte decides it, as the Rust SDK's `Parser` does in front of its decoder:
   /// the keys of those bytes come with the next call, or the flush. Inside a paste the
   /// splitter holds the start of the end marker, which the decoder alone counts as
   /// pending. Every key is still the vector's, in its order.
