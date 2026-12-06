@@ -26,13 +26,15 @@ def message(verb: bytes, body: dict[str, object]) -> bytes:
     return ESC + b"_tsp;" + verb + b";" + json.dumps(body, separators=(",", ":")).encode() + ST
 
 
-def hello_reply(credits: int = 4, kinds: tuple[str, ...] = ("col", "row", "text", "button")) -> bytes:
+def hello_reply(
+    credits: int = 4, kinds: tuple[str, ...] = ("col", "row", "text", "button"), apc: int | None = None
+) -> bytes:
     """The reply of a terminal that draws `kinds`, every kind the program uses unless said
-    otherwise, with `credits`."""
-    return message(
-        b"r",
-        {"r": "hello", "v": 1, "term": "tern", "kinds": list(kinds), "credits": credits},
-    )
+    otherwise, with `credits`, and with `apc`, the largest APC string it takes, when given."""
+    body: dict[str, object] = {"r": "hello", "v": 1, "term": "tern", "kinds": list(kinds), "credits": credits}
+    if apc is not None:
+        body["apc"] = apc
+    return message(b"r", body)
 
 
 def ack(sequence: int) -> bytes:
@@ -44,8 +46,13 @@ class Pty:
     """The program on a pseudo-terminal, with the bytes it wrote not yet read."""
 
     def __init__(
-        self, binary: str, ignore_hangup: bool = False, environment: dict[str, str] | None = None
+        self,
+        binary: str,
+        ignore_hangup: bool = False,
+        environment: dict[str, str] | None = None,
+        stderr: int | None = None,
     ) -> None:
+        """`stderr` is where the program's standard error goes, the pty unless given."""
         self.master, self.slave = pty.openpty()
         self.modes = termios.tcgetattr(self.slave)
         slave = self.slave
@@ -62,7 +69,7 @@ class Pty:
             [binary],
             stdin=self.slave,
             stdout=self.slave,
-            stderr=self.slave,
+            stderr=self.slave if stderr is None else stderr,
             close_fds=True,
             env=environment,
             start_new_session=True,
@@ -100,14 +107,14 @@ class Pty:
         assert frame["sf"] == "s1" and frame["s"] == sequence, frame
         return json.dumps(frame, ensure_ascii=False)
 
-    def answer_hello(self, credits: int = 4) -> None:
+    def answer_hello(self, credits: int = 4, apc: int | None = None) -> None:
         """Reads the program's `hello` and DA1 queries and answers them as Tern would."""
         query = self.read_until(ESC + b"[c")
         assert query.startswith(ESC + b"_tsp;q;") and b'"q":"hello"' in query, query
         assert query.endswith(ST + ESC + b"[c"), "DA1 follows the hello query: " + repr(query)
         flags = termios.tcgetattr(self.slave)[3]
         assert flags & (termios.ECHO | termios.ICANON) == 0, "raw mode is on while it runs"
-        os.write(self.master, hello_reply(credits) + DA1_ANSWER)
+        os.write(self.master, hello_reply(credits, apc=apc) + DA1_ANSWER)
 
     def drain(self, wait: float = 0.2) -> None:
         """Reads what the program wrote that is not read yet, up to the pty's hang-up."""
