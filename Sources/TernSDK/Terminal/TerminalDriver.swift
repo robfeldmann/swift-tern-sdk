@@ -182,6 +182,13 @@ struct TerminalDriver<
     inHand = kept + inHand
   }
 
+  /// Gives the terminal up, as it is: restored once the session found no Tern, since the
+  /// driver gave it back then; not restored otherwise, and then the terminal's own end
+  /// restores it. The session and what was in hand are dropped.
+  consuming func takeTerminal() -> T {
+    terminal
+  }
+
   /// Ends the session: writes what the session's close gives, going on past a write the
   /// terminal refuses, then the resets of the modes it turned on; reads what still
   /// arrives for 50 ms, so late replies never reach the shell, and records it; and gives

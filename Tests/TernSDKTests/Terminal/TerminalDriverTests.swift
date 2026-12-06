@@ -298,6 +298,23 @@ struct TerminalDriverTests {
     try await Self.expectNext(&driver, timeout: nil, [.key(b), .key(a)] + first)
   }
 
+  @Test func `a driver gives its terminal up restored once there is no Tern`()
+    async throws
+  {
+    let terminal = ScriptedTerminal()
+    let log = terminal.log
+    var driver = Self.driver(
+      terminal,
+      configuration: Self.configuration(start: .afterReply(timeout: .milliseconds(40))))
+    try await driver.start()
+    _ = try await driver.next(timeout: nil)
+    var taken = driver.takeTerminal()
+    #expect(log.entries.last == .restored)
+    try await taken.write(Array("plain".utf8))
+    #expect(Self.text(log.written).hasSuffix("plain"))
+    #expect(log.entries.filter { $0 == .restored }.count == 1)
+  }
+
   @Test func `close writes x and restores when the last frame and the resets fail`()
     async throws
   {
