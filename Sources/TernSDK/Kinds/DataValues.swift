@@ -428,19 +428,6 @@ public struct TableColumn: Hashable, PropValue, Sendable {
 /// A small button of a `table`: a button cell, or an action of the selection bar
 /// (`bar`). A click sends an `action` event with its act.
 public struct TableButton: Hashable, PropValue, Sendable {
-  /// The keys the button shows, in the form they were given.
-  private enum Keys: Hashable, Sendable {
-    case one(String)
-    case several([String])
-
-    var json: JSONValue {
-      switch self {
-      case .one(let key): .string(key)
-      case .several(let keys): .array(keys.map(JSONValue.string))
-      }
-    }
-  }
-
   /// The label (`text`).
   var text: String?
   /// The act a click sends (`act`).
@@ -448,7 +435,7 @@ public struct TableButton: Hashable, PropValue, Sendable {
   /// The icon before the label (`icon`).
   var icon: IconName?
   /// The keycaps after the label (`keys`).
-  private var keys: Keys?
+  private var keys: [String]?  // swiftlint:disable:this discouraged_optional_collection
   /// The look (`variant`).
   var variant: ButtonVariant?
   /// Whether it is dimmed and inert (`disabled`).
@@ -473,16 +460,16 @@ public struct TableButton: Hashable, PropValue, Sendable {
     self.icon = icon
   }
 
-  /// This button showing `key` as a keycap after its label (`keys`, one string).
-  /// Display only: the program handles the key.
+  /// This button showing `key` as a keycap after its label (`keys`, a list of one: a
+  /// button's `keys` is a list only). Display only: the program handles the key.
   public func keyboardShortcut(_ key: String) -> Self {
-    changing { $0.keys = .one(key) }
+    changing { $0.keys = [key] }
   }
 
   /// This button showing `keys` as keycaps after its label (`keys`, a list, even of one
   /// key). Display only: the program handles the keys.
   public func keyboardShortcut(_ keys: [String]) -> Self {
-    changing { $0.keys = .several(keys) }
+    changing { $0.keys = keys }
   }
 
   /// This button showing the keys `first`, `second` and `more` as keycaps after its
@@ -490,7 +477,7 @@ public struct TableButton: Hashable, PropValue, Sendable {
   public func keyboardShortcut(_ first: String, _ second: String, _ more: String...)
     -> Self
   {
-    changing { $0.keys = .several([first, second] + more) }
+    changing { $0.keys = [first, second] + more }
   }
 
   /// This button's look (`variant`).
@@ -514,7 +501,7 @@ public struct TableButton: Hashable, PropValue, Sendable {
     fields["text"] = text.map(JSONValue.string)
     fields["act"] = act?.json
     fields["icon"] = icon?.json
-    fields["keys"] = keys?.json
+    fields["keys"] = keys.map { .array($0.map(JSONValue.string)) }
     fields["variant"] = variant?.json
     if disabled {
       fields["disabled"] = .bool(true)

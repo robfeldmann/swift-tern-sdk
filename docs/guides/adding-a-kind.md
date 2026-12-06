@@ -58,7 +58,7 @@ Card(item.title, meta: item.notes) { … }
 
 ## Keys
 
-A `keys` prop, a kind's (`button`, `input`) or a value's (a menu row's), goes out in the form it was given, as the recordings hold both: a `String` as the string, an array as a list even of one key, and two or more keys written one by one as a list. Each takes the three as `keyboardShortcut` overloads, `(_ key: String)`, `(_ keys: [String])` and `(_ first: String, _ second: String, _ more: String...)`, so no call changes the form: `.keyboardShortcut("esc")` sends `"esc"`, `.keyboardShortcut(["D"])` sends `["D"]` and `.keyboardShortcut("cmd", "enter")` sends `["cmd", "enter"]`. `Button` and `MenuItem` are the pattern.
+What a `keys` prop goes out as depends on what the reference types it as, so look it up before writing the overloads. Where it allows a string or a list (a menu row's `keys`, an `input`'s), it goes out in the form it was given, as the recordings hold both: a `String` as the string, an array as a list even of one key, and two or more keys written one by one as a list. `MenuItem` and `Input` are the pattern: `.keyboardShortcut("esc")` sends `"esc"`, `.keyboardShortcut(["D"])` sends `["D"]` and `.keyboardShortcut("cmd", "enter")` sends `["cmd", "enter"]`. Where it allows only a list (a `button`'s, and the buttons of a `table`, `picker`, `tool` and `suggestions`, which the views read as a list and show no keycap for a string), the same three overloads exist and all send a list: `.keyboardShortcut("esc")` sends `["esc"]`, so the string is a way to write a list of one. `Button` is the pattern. A kind that takes only a list (`EditorButton`) has the last two overloads and no string one.
 
 ## Shared values
 

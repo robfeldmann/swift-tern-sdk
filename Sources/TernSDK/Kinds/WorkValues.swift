@@ -17,20 +17,6 @@ struct WorkFields {
   }
 }
 
-/// A `keys` field in the form it was given: a string as the string, a list as a list.
-enum WorkKeys: Hashable, Sendable {
-  case one(String)
-  case several([String])
-
-  /// The keys, as the wire carries them.
-  var json: JSONValue {
-    switch self {
-    case .one(let key): .string(key)
-    case .several(let keys): .array(keys.map(JSONValue.string))
-    }
-  }
-}
-
 // MARK: - checklist
 
 /// A `checklist`'s presentation (`mode`). Any other name reads as ``full``.
@@ -176,7 +162,7 @@ public struct SuggestionsItem: Hashable, PropValue, Sendable {
   /// The leading icon.
   var icon: IconName?
   /// The keycaps at the right of a row.
-  var keys: WorkKeys?
+  var keys: [String]?  // swiftlint:disable:this discouraged_optional_collection
 
   var json: JSONValue {
     var fields = WorkFields()
@@ -184,7 +170,7 @@ public struct SuggestionsItem: Hashable, PropValue, Sendable {
     fields.set("text", text)
     fields.set("detail", detail)
     fields.set("icon", icon)
-    fields.set("keys", keys?.json)
+    fields.set("keys", keys)
     return fields.json
   }
 
@@ -199,11 +185,12 @@ public struct SuggestionsItem: Hashable, PropValue, Sendable {
     self.icon = icon
   }
 
-  /// This suggestion showing `key` as a keycap at the right of a row (`keys`, one
-  /// string). Display only: the program handles the key.
+  /// This suggestion showing `key` as a keycap at the right of a row (`keys`, a list of
+  /// one: a suggestion's `keys` is a list only). Display only: the program handles the
+  /// key.
   public func keyboardShortcut(_ key: String) -> Self {
     var copy = self
-    copy.keys = .one(key)
+    copy.keys = [key]
     return copy
   }
 
@@ -211,7 +198,7 @@ public struct SuggestionsItem: Hashable, PropValue, Sendable {
   /// even of one key); `[]` shows none, where a row shows its number by default.
   public func keyboardShortcut(_ keys: [String]) -> Self {
     var copy = self
-    copy.keys = .several(keys)
+    copy.keys = keys
     return copy
   }
 
@@ -221,7 +208,7 @@ public struct SuggestionsItem: Hashable, PropValue, Sendable {
     -> Self
   {
     var copy = self
-    copy.keys = .several([first, second] + more)
+    copy.keys = [first, second] + more
     return copy
   }
 }
@@ -458,13 +445,13 @@ public struct ToolButton: Hashable, PropValue, Sendable {
   /// The button's label, else the id.
   let label: String?
   /// The keycaps it shows.
-  var keys: WorkKeys?
+  var keys: [String]?  // swiftlint:disable:this discouraged_optional_collection
 
   var json: JSONValue {
     var fields = WorkFields()
     fields.set("id", id)
     fields.set("label", label)
-    fields.set("keys", keys?.json)
+    fields.set("keys", keys)
     return fields.json
   }
 
@@ -474,10 +461,11 @@ public struct ToolButton: Hashable, PropValue, Sendable {
     self.label = label
   }
 
-  /// This button showing `key` as its keycap (`keys`, one string). Display only.
+  /// This button showing `key` as its keycap (`keys`, a list of one: a tool button's
+  /// `keys` is a list only). Display only.
   public func keyboardShortcut(_ key: String) -> Self {
     var copy = self
-    copy.keys = .one(key)
+    copy.keys = [key]
     return copy
   }
 
@@ -485,7 +473,7 @@ public struct ToolButton: Hashable, PropValue, Sendable {
   /// only.
   public func keyboardShortcut(_ keys: [String]) -> Self {
     var copy = self
-    copy.keys = .several(keys)
+    copy.keys = keys
     return copy
   }
 
@@ -495,7 +483,7 @@ public struct ToolButton: Hashable, PropValue, Sendable {
     -> Self
   {
     var copy = self
-    copy.keys = .several([first, second] + more)
+    copy.keys = [first, second] + more
     return copy
   }
 }

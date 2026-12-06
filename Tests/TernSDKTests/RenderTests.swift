@@ -314,7 +314,7 @@ struct RenderTests {
   /// The rows of the lists page's `f5` right-click menu (`lists.ts:55`) and its sort menu
   /// (`lists.ts:337`), which record one key as a string and as a list of one.
   @Test
-  func `keys go out in the form they were given, on a menu row and on a button`() {
+  func `a menu row's keys go out in the form they were given, a button's as a list`() {
     let page = Page<AppAction>(
       main: Row {
         Text("deploy-notes")
@@ -344,7 +344,59 @@ struct RenderTests {
         ]
       ])
     expectNoDifference(
-      nodes.dropFirst().map { $0.props["keys"] }, ["esc", ["r"], ["cmd", "enter"]])
+      nodes.dropFirst().map { $0.props["keys"] }, [["esc"], ["r"], ["cmd", "enter"]])
+  }
+
+  /// The reference types `keys` as a list on a button (`input.md`), a table's button
+  /// cell and action, a picker action, a suggestion and a tool button, so the one-string
+  /// overload sends a list of one, as the other two do; a menu row takes either form
+  /// (`lists.md`), so its overload sends the string as written.
+  @Test
+  func `every overload of a list-only keys prop sends a list`() {
+    let page = Page<AppAction>(
+      main: Col {
+        Table(
+          columns: [], rows: []
+        ).bar([
+          TableButton("A", act: "a").keyboardShortcut("esc"),
+          TableButton("B", act: "b").keyboardShortcut(["esc"]),
+          TableButton("C", act: "c").keyboardShortcut("cmd", "enter"),
+        ]).id("table")
+        Picker(items: []).actions([
+          PickerAction("A", id: "a").keyboardShortcut("esc"),
+          PickerAction("B", id: "b").keyboardShortcut(["esc"]),
+          PickerAction("C", id: "c").keyboardShortcut("cmd", "enter"),
+        ]).id("picker")
+        Suggestions([
+          SuggestionsItem("A", id: "a").keyboardShortcut("esc"),
+          SuggestionsItem("B", id: "b").keyboardShortcut(["esc"]),
+          SuggestionsItem("C", id: "c").keyboardShortcut("cmd", "enter"),
+          SuggestionsItem("D", id: "d").keyboardShortcut([]),
+        ]).id("suggestions")
+        Tool("bash", title: "Run", status: .done).tools([
+          ToolButton("a").keyboardShortcut("esc"),
+          ToolButton("b").keyboardShortcut(["esc"]),
+          ToolButton("c").keyboardShortcut("cmd", "enter"),
+        ]).id("tool")
+      })
+    let nodes = page.render().regions.main?.children ?? []
+
+    func keys(_ node: Int, _ prop: String) -> [JSONValue?] {
+      guard case .array(let entries)? = nodes[node].props[prop] else {
+        return []
+      }
+      return entries.map {
+        guard case .object(let fields) = $0 else {
+          return nil
+        }
+        return fields["keys"]
+      }
+    }
+    let list: [JSONValue?] = [["esc"], ["esc"], ["cmd", "enter"]]
+    expectNoDifference(keys(0, "bar"), list)
+    expectNoDifference(keys(1, "actions"), list)
+    expectNoDifference(keys(2, "items"), list + [[]])
+    expectNoDifference(keys(3, "tools"), list)
   }
 
   @Test
