@@ -10,7 +10,7 @@
 /// Strings and keys compare as Swift strings do, by canonical equivalence: `"é"` written
 /// precomposed equals `"é"` written as `e` and a combining accent, and two keys of one
 /// object that differ only so read as one key, the last.
-public enum JSONValue: Equatable, Sendable {
+public enum JSONValue: Hashable, Sendable {
   /// A JSON array.
   case array([Self])
   /// `true` or `false`.
@@ -109,6 +109,63 @@ private enum ShallowComparison {
   case inside
   /// They differ.
   case unequal
+}
+
+extension JSONValue {
+  /// Hashes the value without recursion, so a deeply nested value hashes within a
+  /// thread's stack, reading two levels of it at most: a scalar's kind and value; an
+  /// array's count and each element's kind and value, or kind and count when it is an
+  /// array or object; an object's count and each key with its field read as an array's
+  /// element is, combined so that the keys' order does not change the hash. Values that
+  /// are equal hash alike, an integer and a number apart as they compare.
+  public func hash(into hasher: inout Hasher) {
+    switch self {
+    case .array(let elements):
+      shallowHash(into: &hasher)
+      for element in elements {
+        element.shallowHash(into: &hasher)
+      }
+    case .object(let fields):
+      shallowHash(into: &hasher)
+      var combined = 0
+      for (key, field) in fields {
+        var fieldHasher = Hasher()
+        fieldHasher.combine(key)
+        field.shallowHash(into: &fieldHasher)
+        combined ^= fieldHasher.finalize()
+      }
+      hasher.combine(combined)
+    case .bool, .integer, .null, .number, .string:
+      shallowHash(into: &hasher)
+    }
+  }
+
+  /// Hashes the value's kind, and its value when it is a scalar or its count when it is
+  /// an array or object.
+  private func shallowHash(into hasher: inout Hasher) {
+    switch self {
+    case .array(let elements):
+      hasher.combine(0)
+      hasher.combine(elements.count)
+    case .bool(let flag):
+      hasher.combine(1)
+      hasher.combine(flag)
+    case .integer(let number):
+      hasher.combine(2)
+      hasher.combine(number)
+    case .null:
+      hasher.combine(3)
+    case .number(let number):
+      hasher.combine(4)
+      hasher.combine(number)
+    case .object(let fields):
+      hasher.combine(5)
+      hasher.combine(fields.count)
+    case .string(let text):
+      hasher.combine(6)
+      hasher.combine(text)
+    }
+  }
 }
 
 extension JSONValue: ExpressibleByArrayLiteral {

@@ -132,6 +132,19 @@ public struct Card<Action>: Element {
     setting("selected", selected)
   }
 
+  /// This card sending what `action` makes of whether the user folded it (`true`) or
+  /// unfolded it (the `toggle` event's `collapsed`).
+  /// The later of two handlers for one event wins.
+  public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
+    answeringCollapsed(action)
+  }
+
+  /// This card's lines shown while it is collapsed (`preview`): ``CardPreview/auto`` or
+  /// ``CardPreview/lines(_:)``; `nil` removes it.
+  public func preview(_ preview: CardPreview?) -> Self {
+    setting("preview", preview)
+  }
+
   /// This card with no padding round its body, so a `code` or `table` fills it edge to
   /// edge (`inset`).
   public func inset(_ inset: Bool = true) -> Self {

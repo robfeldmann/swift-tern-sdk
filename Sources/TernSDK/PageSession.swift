@@ -78,9 +78,9 @@ public struct PageSession<Action>: ~Copyable {
 
   // MARK: Reading the terminal
 
-  /// Reads `bytes` the terminal wrote, as ``TernCore/ProgramSession/read(_:)-(Span<UInt8>)``
-  /// does, each event a handler of its surface's page answers given back as that
-  /// handler's action.
+  /// Reads `bytes` the terminal wrote, as
+  /// ``TernCore/ProgramSession/read(_:)-(Span<UInt8>)`` does, each event a handler of its
+  /// surface's page answers given back as that handler's action.
   public mutating func read(_ bytes: Span<UInt8>) -> PageSessionResponse<Action> {
     finish(program.read(bytes))
   }

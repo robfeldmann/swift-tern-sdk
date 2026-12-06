@@ -4,10 +4,10 @@ import TernWire
 /// effect, a link and the sources it cites. A `text` takes spans, and so does every prop
 /// whose type is ``Spans``.
 ///
-/// `TextSpan("2 min", .muted)` is a span the wire carries as `{"t": "2 min", "s": "muted"}`;
-/// a span with no token, effect, link or citation is a plain run the wire carries, in a
-/// list of spans, as the string itself, however it is written: `" ago"`, `" of \(total)"` or
-/// `TextSpan(word)`.
+/// `TextSpan("2 min", .muted)` is a span the wire carries as
+/// `{"t": "2 min", "s": "muted"}`; a span with no token, effect, link or citation is a
+/// plain run the wire carries, in a list of spans, as the string itself, however it is
+/// written: `" ago"`, `" of \(total)"` or `TextSpan(word)`.
 public struct TextSpan: ExpressibleByStringInterpolation, Hashable, PropValue, Sendable {
   /// The text (`t`).
   let text: String
@@ -38,8 +38,8 @@ public struct TextSpan: ExpressibleByStringInterpolation, Hashable, PropValue, S
     return .object(fields)
   }
 
-  /// The text `text` drawn with the tokens `style`, in order (`TextSpan("+12", .ins, .num)`
-  /// is `"ins num"`).
+  /// The text `text` drawn with the tokens `style`, in order
+  /// (`TextSpan("+12", .ins, .num)` is `"ins num"`).
   public init(_ text: String, _ style: SpanToken...) {
     self.init(text: text, style: style, effect: nil, link: nil, citations: [])
   }
@@ -199,10 +199,11 @@ public struct Citation: Hashable, PropValue, Sendable {
 }
 
 /// Text a prop takes as a string or as spans: `"Deploy"`, `"\(count) files"`, or
-/// `["Deploy ", TextSpan("prod", .strong)]`. It goes out in the form it was written: plain
-/// text as the string, and anything made of spans as a list of strings and span objects,
-/// even one plain run (`TextSpan("Files")` goes out as `["Files"]`). A kind takes it as
-/// `some SpansConvertible`, so a `String` or a `[TextSpan]` goes in as itself.
+/// `["Deploy ", TextSpan("prod", .strong)]`. It goes out in the form it was written:
+/// plain text as the string, and anything made of spans as a list of strings and span
+/// objects, even one plain run (`TextSpan("Files")` goes out as `["Files"]`). A kind
+/// takes it as `some SpansConvertible`, so a `String` or a `[TextSpan]` goes in as
+/// itself.
 public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation,
   Hashable, PropValue, Sendable, SpansConvertible
 {
@@ -254,8 +255,8 @@ public struct Spans: ExpressibleByArrayLiteral, ExpressibleByStringInterpolation
 }
 
 /// A value a prop of text takes as itself: a `String` or a `Substring` as plain text, a
-/// `TextSpan` or a `[TextSpan]` as spans, and ``Spans``. A kind declares each such prop once,
-/// `_ title: some SpansConvertible`, so `Card(item.title)` and
+/// `TextSpan` or a `[TextSpan]` as spans, and ``Spans``. A kind declares each such prop
+/// once, `_ title: some SpansConvertible`, so `Card(item.title)` and
 /// `Card([TextSpan("Notes", .strong), " draft"])` both read as written.
 public protocol SpansConvertible {
   /// The value as spans.

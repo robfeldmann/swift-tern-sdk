@@ -227,4 +227,65 @@ struct JSONValueTests {
   func `of two keys alike the last wins`() throws {
     #expect(try Self.parse(#"{"a":1,"a":2}"#) == ["a": 2])
   }
+
+  @Test
+  func `equal values hash alike, objects built in two key orders included`() {
+    let keys = (0..<40).map { "k\($0)" }
+    // Two dictionaries of one set of keys, filled in opposite orders and of different
+    // capacities, keep their keys in different orders.
+    var forward = [String: JSONValue]()
+    for (index, key) in keys.enumerated() {
+      forward[key] = [.integer(index), ["x": .number(-0.0)]]
+    }
+    var backward = [String: JSONValue](minimumCapacity: 400)
+    for (index, key) in keys.enumerated().reversed() {
+      backward[key] = [.integer(index), ["x": .number(0)]]
+    }
+    let pairs: [(JSONValue, JSONValue)] = [
+      (.object(forward), .object(backward)),
+      (["a": .object(forward), "b": "é"], ["b": "e\u{301}", "a": .object(backward)]),
+      ([.object(forward), nil, true], [.object(backward), nil, true]),
+    ]
+
+    #expect(Array(forward.keys) != Array(backward.keys))
+    for (one, other) in pairs {
+      #expect(one == other)
+      #expect(one.hashValue == other.hashValue)
+    }
+    #expect(Set<JSONValue>([.integer(2), .number(2), 2, "2"]).count == 3)
+  }
+
+  // An exit test starts a process of its own, which iOS does not allow.
+  #if !os(iOS)
+    @Test
+    func `a value nested 100,000 deep hashes on a quarter of a stack`() async {
+      // A stack too small ends the process, so the work runs in a process of its own.
+      await #expect(processExitsWith: .success) {
+        let passed = await Self.onThread(stackKiB: 128) {
+          func nested() -> JSONValue {
+            var value: JSONValue = ["leaf": 1]
+            for _ in 0..<100_000 {
+              value = [value]
+            }
+            return value
+          }
+          // Freed a level at a time: freeing a value whole recurses as deep as it nests.
+          func free(_ value: inout JSONValue) {
+            while case .array(let elements) = value, let inner = elements.first {
+              value = inner
+            }
+          }
+          var one = nested()
+          var other = nested()
+          let alike = one.hashValue == other.hashValue
+          free(&one)
+          free(&other)
+          return alike
+        }
+        if !passed {
+          exit(EXIT_FAILURE)
+        }
+      }
+    }
+  #endif
 }

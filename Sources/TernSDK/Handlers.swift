@@ -162,9 +162,9 @@ struct NodeHandlers<Action> {
     }
   }
 
-  /// The row the handler at `index`, a menu handler or a hold handler as `hold` says, adds
-  /// to its menu: the last row any handler of that menu gives for its act, or nil when an
-  /// earlier handler of it already adds the row in its place.
+  /// The row the handler at `index`, a menu handler or a hold handler as `hold` says,
+  /// adds to its menu: the last row any handler of that menu gives for its act, or nil
+  /// when an earlier handler of it already adds the row in its place.
   private static func row(of handlers: [Handler<Action>], at index: Int, hold: Bool)
     -> MenuItem?
   {

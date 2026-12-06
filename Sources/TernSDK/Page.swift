@@ -2,8 +2,8 @@ public import TernCore
 import TernWire
 
 /// A surface's content as a program describes it: the root of each region it fills, whose
-/// handlers send `Action`. `main` is the body; `dock` is pinned to the window's bottom, and
-/// `layer` floats over both. A page fills any of the three without the others, and a
+/// handlers send `Action`. `main` is the body; `dock` is pinned to the window's bottom,
+/// and `layer` floats over both. A page fills any of the three without the others, and a
 /// region it leaves out is left out of the surface.
 public struct Page<Action> {
   /// The body's root.
@@ -62,8 +62,8 @@ public struct Page<Action> {
   }
 
   /// The page as the wire's nodes, each region's root with the id of its region and each
-  /// node with the id the reconciler derives for it, and its handlers beside them by those
-  /// ids.
+  /// node with the id the reconciler derives for it, and its handlers beside them by
+  /// those ids.
   public func render() -> Rendering<Action> {
     var handlers = Handlers<Action>()
     func lower(_ root: AnyElement<Action>?, _ region: String) -> Node? {
