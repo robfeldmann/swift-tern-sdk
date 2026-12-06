@@ -99,6 +99,55 @@ struct TerminalDriverTests {
     }
   }
 
+  /// What a driver hands out for an unbounded `next` in a task the test cancels, once
+  /// `connected` or, with `waiting`, a little after the call began, and whether the
+  /// close after it drained a late byte.
+  private static func cancelledNext(waiting: Bool) async throws -> ([Driver.Input], Bool)
+  {
+    let (connected, connecting) = AsyncStream<Void>.makeStream()
+    let (gate, _) = AsyncStream<Void>.makeStream()
+    let task = Task {
+      let terminal = Self.answering(credits: 2, wakes: true)
+      let pending = terminal.pending
+      var driver = try await Self.connected(terminal)
+      connecting.yield()
+      if !waiting {
+        // Ends when the task is cancelled.
+        for await _ in gate {}
+      }
+      let inputs = try await driver.next(timeout: nil)
+      pending.steps.append(.bytes(Array("x".utf8), after: .milliseconds(10)))
+      try await driver.close()
+      return (inputs, pending.steps.isEmpty)
+    }
+    for await _ in connected {
+      break
+    }
+    if waiting {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    task.cancel()
+    return try await task.value
+  }
+
+  /// Connects over a scripted terminal that checks, at every read, that it runs on
+  /// `actor`, then reads a key; the key.
+  fileprivate static func readKey(
+    on actor: any Actor, isolation: isolated (any Actor)? = #isolation
+  ) async throws -> [DriverInput<ProgramSessionInput>] {
+    let terminal = OnActorTerminal(scripted: Self.answering(credits: 2), actor: actor)
+    let (pending, clock) = (terminal.scripted.pending, terminal.scripted.clock)
+    var driver = TerminalDriver(
+      value: ProgramSession(Self.configuration()), terminal: terminal, clock: clock,
+      modes: Self.both, recorder: nil)
+    try await driver.start()
+    _ = try await driver.next(timeout: .seconds(10))
+    pending.steps.append(.bytes(Array("x".utf8)))
+    let inputs = try await driver.next(timeout: nil)
+    try await driver.close()
+    return inputs
+  }
+
   // MARK: The Rust SDK's session tests
 
   @Test func `a wake ends an unbounded wait`() async throws {
@@ -449,37 +498,6 @@ struct TerminalDriverTests {
 
   // MARK: Cancellation
 
-  /// What a driver hands out for an unbounded `next` in a task the test cancels, once
-  /// `connected` or, with `waiting`, a little after the call began, and whether the
-  /// close after it drained a late byte.
-  private static func cancelledNext(waiting: Bool) async throws -> ([Driver.Input], Bool)
-  {
-    let (connected, connecting) = AsyncStream<Void>.makeStream()
-    let (gate, _) = AsyncStream<Void>.makeStream()
-    let task = Task {
-      let terminal = Self.answering(credits: 2, wakes: true)
-      let pending = terminal.pending
-      var driver = try await Self.connected(terminal)
-      connecting.yield()
-      if !waiting {
-        // Ends when the task is cancelled.
-        for await _ in gate {}
-      }
-      let inputs = try await driver.next(timeout: nil)
-      pending.steps.append(.bytes(Array("x".utf8), after: .milliseconds(10)))
-      try await driver.close()
-      return (inputs, pending.steps.isEmpty)
-    }
-    for await _ in connected {
-      break
-    }
-    if waiting {
-      try await Task.sleep(for: .milliseconds(50))
-    }
-    task.cancel()
-    return try await task.value
-  }
-
   @Test func `a next cancelled while it waits hands out nothing, and close still drains`()
     async throws
   {
@@ -498,24 +516,6 @@ struct TerminalDriverTests {
   }
 
   // MARK: Isolation
-
-  /// Connects over a scripted terminal that checks, at every read, that it runs on
-  /// `actor`, then reads a key; the key.
-  fileprivate static func readKey(
-    on actor: any Actor, isolation: isolated (any Actor)? = #isolation
-  ) async throws -> [DriverInput<ProgramSessionInput>] {
-    let terminal = OnActorTerminal(scripted: Self.answering(credits: 2), actor: actor)
-    let (pending, clock) = (terminal.scripted.pending, terminal.scripted.clock)
-    var driver = TerminalDriver(
-      value: ProgramSession(Self.configuration()), terminal: terminal, clock: clock,
-      modes: Self.both, recorder: nil)
-    try await driver.start()
-    _ = try await driver.next(timeout: .seconds(10))
-    pending.steps.append(.bytes(Array("x".utf8)))
-    let inputs = try await driver.next(timeout: nil)
-    try await driver.close()
-    return inputs
-  }
 
   @MainActor
   @Test func `the terminal reads on the caller's main actor`() async throws {
