@@ -17,6 +17,7 @@ struct ProgressLoopTests {
   /// What a run wrote, what it returned, and the sleeps it asked the clock for.
   struct Outcome {
     var verbs: [String]
+    var opened: String
     var frames: [JSONValue]
     var line: String
     var sleeps: [Duration]
@@ -116,6 +117,7 @@ struct ProgressLoopTests {
     let line = try await run(session, clock: clock, started: clock.now)
     return try Outcome(
       verbs: messages(of: log).map(\.verb),
+      opened: messages(of: log).first { $0.verb == "o" }?.body ?? "",
       frames: messages(of: log).filter { $0.verb == "f" }.map {
         numbers(try JSONValue(parsing: Array($0.body.utf8)))
       },
@@ -157,6 +159,7 @@ struct ProgressLoopTests {
 
     expectNoDifference(
       outcome.verbs, ["q", "o"] + Array(repeating: "f", count: 14) + ["x"])
+    expectNoDifference(outcome.opened, #"{"id":"s1","mode":"flow"}"#)
     expectNoDifference(outcome.frames, try Self.recordedFrames())
     expectNoDifference(outcome.sleeps, Array(repeating: .milliseconds(450), count: 6))
     expectNoDifference(outcome.line, "Done in 2.7s")
