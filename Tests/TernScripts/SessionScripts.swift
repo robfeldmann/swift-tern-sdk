@@ -1,7 +1,7 @@
 import CustomDump
 import Foundation
-import TernCore
-import TernWire
+package import TernCore
+package import TernWire
 
 /// The oracle's 59 session scripts, played against a ``ProgramSession``.
 ///
@@ -22,45 +22,50 @@ import TernWire
 /// The surface calls are played by ``playSurfaceCall(_:on:state:)`` and the blob calls
 /// by ``playBlobCall(_:on:state:)``, each in a file of its own. A script holding a call
 /// no function plays is left out, and ``Outcome/leftOut`` names the call.
-enum SessionScripts {
+package enum SessionScripts {
   /// A file that is not of the shape the guide gives.
-  struct Malformed: Error, CustomStringConvertible {
-    var description: String
+  package struct Malformed: Error, CustomStringConvertible {
+    package var description: String
+
+    /// A malformation that `description` says.
+    package init(description: String) {
+      self.description = description
+    }
   }
 
   /// One script: its name, the port it follows and its steps.
-  struct Script {
-    var name: String
-    var follow: String
-    var steps: [Step]
+  package struct Script {
+    package var name: String
+    package var follow: String
+    package var steps: [Step]
   }
 
   /// One step of a script and what the port did on it.
-  struct Step {
+  package struct Step {
     /// The step: a call (`call`), an input (`input`), a wait (`wait`) or a refusal
     /// (`fail`).
-    var step: [String: JSONValue]
-    var result: JSONValue
-    var sent: [Sent]
+    package var step: [String: JSONValue]
+    package var result: JSONValue
+    package var sent: [Sent]
     /// What the step wrote, the tty layer's mode switches included.
-    var sentWithModes: [Sent]
-    var received: [JSONValue]
+    package var sentWithModes: [Sent]
+    package var received: [JSONValue]
     /// The terminal's record of the step (`write`, `failed`, `modes`, `restore`; the
     /// TypeScript port's `raw`), as the transcript has it.
-    var terminal: [JSONValue]
+    package var terminal: [JSONValue]
     /// The fields of the received entries that are not events and so are not in
     /// `received`: `key`, `clipboard` and `msg`, one name for each entry that has one.
-    var undecoded: [String]
+    package var undecoded: [String]
   }
 
   /// One thing the session wrote to the terminal, outside the tty layer's modes.
-  enum Sent: Equatable {
+  package enum Sent: Equatable {
     case message(verb: String, parameters: [[String]], body: JSONValue)
     case raw([UInt8])
   }
 
   /// What playing a call did.
-  enum CallPlay {
+  package enum CallPlay {
     /// The call is not played by the function that answered; the reason names it.
     case notPlayable(String)
     /// The call returned `result`, and the value answered with `response`.
@@ -68,34 +73,37 @@ enum SessionScripts {
   }
 
   /// What a script's playing keeps between steps, for the functions that play calls.
-  struct PlayState {
+  package struct PlayState {
     /// The surfaces opened so far, as a script's `surface` index names them.
-    var surfaces: [ProgramSession.SurfaceID] = []
+    package var surfaces: [ProgramSession.SurfaceID] = []
+
+    /// A play that has opened nothing.
+    package init() {}
   }
 
   /// How a script played.
-  struct Outcome {
+  package struct Outcome {
     /// The call or write the script holds that no function plays, if one stopped it.
-    var leftOut: String?
+    package var leftOut: String?
     /// Each difference found: the step, what the port did and what the value did.
-    var differences: [String] = []
+    package var differences: [String] = []
   }
 
   // MARK: Reading
 
   /// The calls the surfaces' file plays.
-  static let surfaceCalls: Set<String> = [
+  package static let surfaceCalls: Set<String> = [
     "open", "render", "closeSurface", "focus", "reveal", "send", "stylesheet", "scroll",
     "settle", "suspend", "resume",
   ]
 
   /// The calls the blobs' file plays.
-  static let blobCalls: Set<String> = ["blob", "blobs"]
+  package static let blobCalls: Set<String> = ["blob", "blobs"]
 
   /// Every script, in the order of `Oracles/session-scripts.json`, with the steps of
   /// the transcript of the port it follows (the Rust one for a script that follows
   /// neither).
-  static func all() throws -> [Script] {
+  package static func all() throws -> [Script] {
     let root = URL(filePath: #filePath)
       .deletingLastPathComponent()
       .deletingLastPathComponent()
@@ -171,7 +179,7 @@ enum SessionScripts {
 
   /// Bytes as a transcript writes them: a string, `{"base64": …}`, or parts of
   /// `[bytes, repeat]`.
-  static func bytes(_ json: JSONValue) throws -> [UInt8] {
+  package static func bytes(_ json: JSONValue) throws -> [UInt8] {
     switch json {
     case .string(let text):
       return Array(text.utf8)
@@ -269,12 +277,12 @@ enum SessionScripts {
 
   /// The writes' bytes as TSP: each message one entry (the chunks of one joined), each
   /// run of other bytes one entry.
-  static func sent(_ writes: [ProgramSessionWrite]) -> [Sent] {
+  package static func sent(_ writes: [ProgramSessionWrite]) -> [Sent] {
     sent(bytes: writes.map(\.bytes))
   }
 
   /// The bytes of writes as TSP, as ``sent(_:)`` reads them.
-  static func sent(bytes writes: [[UInt8]]) -> [Sent] {
+  package static func sent(bytes writes: [[UInt8]]) -> [Sent] {
     var entries: [Sent] = []
     var raw: [UInt8] = []
     var joining: (verb: String, parameters: [[String]], body: [UInt8])?
@@ -356,7 +364,7 @@ enum SessionScripts {
   }
 
   /// What the program is handed: its events as JSON.
-  static func received(_ inputs: [ProgramSessionInput]) -> [JSONValue] {
+  package static func received(_ inputs: [ProgramSessionInput]) -> [JSONValue] {
     inputs.compactMap {
       if case .event(let routed) = $0 { routed.event.json } else { nil }
     }
@@ -366,7 +374,7 @@ enum SessionScripts {
   /// event carries: the node must be the event's `id` (none when it has none), and the
   /// surface, when there is one, the event's `sf`. A surface that is none is one that
   /// was closed or gone by then, so the name cannot be checked against the script.
-  static func routingProblems(_ inputs: [ProgramSessionInput]) -> [String] {
+  package static func routingProblems(_ inputs: [ProgramSessionInput]) -> [String] {
     inputs.compactMap { input -> String? in
       guard case .event(let routed) = input,
         case .object(let fields) = routed.event.json
@@ -390,7 +398,7 @@ enum SessionScripts {
 
   /// What a read of `fed` leaves for the program's own parser: everything outside the
   /// protocol's replies, events and DA1 answers.
-  static func outsideMessages(_ fed: [UInt8]) -> [UInt8] {
+  package static func outsideMessages(_ fed: [UInt8]) -> [UInt8] {
     let text = String(validating: fed, as: UTF8.self) ?? ""
     let stripped = text.replacing(
       /\u{1B}_tsp;.*?\u{1B}\\|\u{1B}\]877;.*?(?:\u{07}|\u{1B}\\)|\u{1B}\[\?[0-9;]*c/
@@ -417,7 +425,7 @@ enum SessionScripts {
   /// what the reply left unknown with the TypeScript SDK's defaults (every kind
   /// `expectedKinds` names, 80 columns, a cell of 8 by 16, a dark theme), which
   /// `docs/guides/oracles.md` names for `handshake-minimal-hello`.
-  static func capabilities(
+  package static func capabilities(
     _ caps: TerminalCapabilities, typescript: Bool = false,
     expectedKinds: [JSONValue] = []
   ) -> JSONValue {
@@ -445,7 +453,7 @@ enum SessionScripts {
   // MARK: Playing
 
   /// Plays `script`, comparing every step.
-  static func play(_ script: Script) throws -> Outcome {
+  package static func play(_ script: Script) throws -> Outcome {
     var outcome = Outcome()
     var session: ProgramSession?
     var state = PlayState()
@@ -562,7 +570,7 @@ enum SessionScripts {
   }
 
   /// The kinds a `caps` result names.
-  static func expectedKinds(_ result: JSONValue) -> [JSONValue] {
+  package static func expectedKinds(_ result: JSONValue) -> [JSONValue] {
     guard case .object(let fields) = result, case .array(let kinds)? = fields["kinds"]
     else {
       return []
@@ -571,7 +579,7 @@ enum SessionScripts {
   }
 
   /// The session `start` call's arguments make.
-  static func configuration(of step: [String: JSONValue]) throws
+  package static func configuration(of step: [String: JSONValue]) throws
     -> ProgramSession.Configuration
   {
     guard case .string(let app)? = step["app"] else {

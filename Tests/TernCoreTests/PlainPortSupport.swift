@@ -1,4 +1,5 @@
 import TernCore
+import TernScripts
 import TernWire
 import Testing
 
