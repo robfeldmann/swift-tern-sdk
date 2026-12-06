@@ -173,6 +173,30 @@ struct LayoutPortTests {
     #expect(main.children[3].props["end"] == "main.x")
   }
 
+  /// Follows the TypeScript test of slot nodes: a card of a head node, a meta and an end
+  /// button, and an overlay of a head and a foot button, read as text by `plain`: the
+  /// head, the meta and the end on a line over the indented body, and the overlay's
+  /// head over its body and foot. (The test's check of the slots as children, with their
+  /// ids, is the test above's.)
+  @Test
+  func `a card's and an overlay's slot nodes read as text where a head, meta and end go`()
+  {
+    let card = Col<SampleAction> {
+      Card(
+        meta: "3 running",
+        content: { Text("body") }, header: { Text("Jobs") },
+        end: { Button("Refresh") })
+    }
+    expectNoDifference(plain(card, columns: 80), "Jobs  3 running  [Refresh]\n  body\n")
+    expectNoDifference(
+      plain(Page<SampleAction>(main: card), columns: 80),
+      "Jobs  3 running  [Refresh]\n  body\n")
+    let overlay = Col<SampleAction> {
+      Overlay("Delete?", content: { Text("Sure") }, foot: { Button("Cancel") })
+    }
+    expectNoDifference(plain(overlay, columns: 80), "Delete?\n  Sure\n  [Cancel]\n")
+  }
+
   /// Follows the Go and TypeScript tests of the newer slots: a rule's end and a message's
   /// avatar become children keyed by the slot's name and named by the derived id, the
   /// whole of each node compared with its ids, as Go keyed by the page's own keys (a note

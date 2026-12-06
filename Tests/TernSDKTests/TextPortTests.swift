@@ -215,8 +215,8 @@ struct TextPortTests {
 
   /// Follows the TypeScript test of a doc: its source, flags, comments and jump go out as
   /// written, the comment, uncomment and editing handlers it is given answer, and a doc of
-  /// a bare source carries that text alone. The test's last check, that `plain` reads the
-  /// doc as its source, belongs to the slice that ports `plain`.
+  /// a bare source carries that text alone, and `plain` reads the doc as its source, its
+  /// comments and jump left out.
   @Test
   func `a doc takes its source, comments, a jump and doc handlers`() throws {
     let doc = Doc<SampleAction>("# Plan\nShip it").edit().comment()
@@ -234,6 +234,7 @@ struct TextPortTests {
       ])
     expectNoDifference(
       Port.json(Doc<SampleAction>("a")), ["k": "doc", "p": ["text": "a"]])
+    expectNoDifference(plain(doc, columns: 80), "# Plan\nShip it\n")
     try Self.expectDocHandlersAnswer()
   }
 }

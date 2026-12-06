@@ -172,42 +172,6 @@ enum IdentityDerivation {
   /// when it is whole (`100.0`, `0.00001`, `9500000000000000.0`), and otherwise with an
   /// exponent that carries its sign (`1e+16`, `1.5e-10`); zero is `0.0` or `-0.0`.
   static func decimal(_ value: Double) -> String {
-    guard value.isFinite else {
-      return value.description
-    }
-    let sign = value.sign == .minus ? "-" : ""
-    guard value != 0 else {
-      return sign + "0.0"
-    }
-    // Swift writes the shortest digits that read back as the value, as Rust does, but
-    // moves to an exponent at other magnitudes: take the digits and place them again.
-    let written = value.magnitude.description
-    let mantissa = written.prefix { $0 != "e" }
-    // The exponent, `e-05` or `e+16` when there is one: its sign, then its digits.
-    let exponentText = written[mantissa.endIndex...].dropFirst()
-    let magnitude = exponentText.reduce(0) { total, character in
-      character.wholeNumberValue.map { total * 10 + $0 } ?? total
-    }
-    let exponent = exponentText.first == "-" ? -magnitude : magnitude
-    let whole = mantissa.prefix { $0 != "." }
-    let all = mantissa.filter { $0 != "." }
-    let leading = all.prefix { $0 == "0" }.count
-    let digits = String(all.dropFirst(leading).reversed().drop { $0 == "0" }.reversed())
-    // The value is `0.<digits>` times ten to `point`.
-    let point = whole.count + exponent - leading
-    let length = digits.count
-    if point >= length && point <= 16 {
-      return sign + digits + String(repeating: "0", count: point - length) + ".0"
-    }
-    if point > 0 && point <= 16 {
-      return sign + digits.prefix(point) + "." + digits.dropFirst(point)
-    }
-    if point > -5 && point <= 0 {
-      return sign + "0." + String(repeating: "0", count: -point) + digits
-    }
-    let fraction = length > 1 ? "." + digits.dropFirst() : ""
-    let power = point - 1
-    return sign + digits.prefix(1) + fraction + "e" + (power < 0 ? "-" : "+")
-      + String(power.magnitude)
+    DecimalText.scientific(value, plusSign: true)
   }
 }
