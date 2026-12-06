@@ -5,7 +5,7 @@ description: How a kind of the reference becomes a type of TernSDK, where each p
 
 # Adding a kind
 
-`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase type written as the tag (`p`, `input`), so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
+`TernSDK` has one type for each kind of the reference (`spec/elements/`), named as the reference names it (`Col`, `Button`), with SwiftUI's labels and modifier names. Foundation's `Calendar`, `Date` and `Progress` take the suffix `View` (`CalendarView`, `DateView`, `ProgressView`), as no other kind does; an HTML tag is a lowercase function named as the tag (`p { "Saved" }`, `input(type: .radio)`), not a type, so the `el` page's `span` tag is `span` and leaves `TextSpan` to spans.
 
 A page agent writes the kinds of one page of the reference, with that page, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
 
@@ -13,25 +13,26 @@ A page agent writes the kinds of one page of the reference, with that page, the 
 
 Each page of the reference has one owner and these files, which no other page touches:
 
-| What                                    | Where                                                                            |
-| --------------------------------------- | -------------------------------------------------------------------------------- |
-| The page's kinds                        | `Sources/TernSDK/Kinds/<Page>.swift` (`Layout.swift`: `Col`, `Row`, `Card`)      |
-| The value types only its kinds take     | `Sources/TernSDK/Kinds/<Page>Values.swift` (`LayoutValues.swift`: `CardVariant`) |
-| Its tests and its kinds not yet written | `Tests/TernSDKTests/<Page>PageTests.swift`                                       |
+| What                                | Where                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| The page's kinds                    | `Sources/TernSDK/Kinds/<Page>.swift` (`Layout.swift`: `Col`, `Row`, `Card`)      |
+| The value types only its kinds take | `Sources/TernSDK/Kinds/<Page>Values.swift` (`LayoutValues.swift`: `CardVariant`) |
+| Its tests                           | `Tests/TernSDKTests/<Page>PageTests.swift`                                       |
 
 `<Page>` is the page's file name in `spec/elements/` with a capital: `Chrome`, `Data`, `El`, `Input`, `Layout`, `Lists`, `Motion`, `Text`, `Work`. A page that needs more than one file of kinds adds `Kinds/<Page>+<Topic>.swift`, still its own.
 
-A page agent never edits what the pages share: `PropValues.swift`, `Spans.swift`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Page.swift`, `RecordedPage.swift`, `BuilderCoverageTests.swift`, another page's files, `Package.swift`, `AGENTS.md`, `docs/index.md` or `docs/log.md`. What it needs there (a shared value, a common modifier, a fix to the helper) it reports to the lead, with the pages that need it, and works around it meanwhile with `.prop("<name>", <json>)`.
+A page agent never edits what the pages share: `AGENTS.md`, another page's files, `Answering.swift`, `BuilderCoverageTests.swift`, `ClosureHandlers.swift`, `docs/index.md`, `docs/log.md`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Package.swift`, `Page.swift`, `PropValues.swift`, `RecordedPage.swift` or `Spans.swift`. What it needs there (a shared value, a common modifier, a fix to the helper) it reports to the lead, with the pages that need it, and works around it meanwhile with `.prop("<name>", <json>)`.
 
 ## The type
 
 1. Declare `public struct <Kind><Action>: Element` with one stored property, `public var anyElement: AnyElement<Action>`. Nothing else is stored: every prop, child and handler lives in `anyElement`.
 2. Make the node in each initializer: `AnyElement(kind: "<kind>")`, or with `children:` from an `@ElementBuilder<Action> content` closure, and with `slots:` for a prop that holds a node's id ([Slots](#slots)). Set each prop with `anyElement.set("<prop>", value)`, which leaves a `nil` value out.
 3. Give the initializer the prop the kind cannot go without (a button's label, a text's string) as an unlabeled first argument, and every other prop a label SwiftUI uses for the same thing (`alignment:`, `spacing:`) or the reference's name.
-4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `mark`, `hidden`, `frame`, `help`, `link`, `role`, `gestures`) is already a modifier on `Element` in `Modifiers.swift`; `.prop(_:_:)` sets any prop the SDK has no modifier for. A `nil` removes a prop, given to a typed modifier (`.mark(nil)`) or to `.prop(name, nil)`.
+4. Write a modifier for each remaining prop of this kind alone: `public func <name>(_ value: …) -> Self { setting("<prop>", value) }`. A prop every kind takes (`id`, `tone`, `mark`, `hidden`, `frame`, `help`, `link`, `role`, `gestures`) is already a modifier on `Element` in `Modifiers.swift`; `.prop(_:_:)` sets any prop the SDK has no modifier for. A `nil` removes a prop, given to a typed modifier (`.mark(nil)`) or to `.prop(name, nil)`. A kind whose `actions` prop is its own list (`attachment`, `message`) keeps it against `gestures(…)`, which leaves a list as it is.
 5. A prop takes a type that conforms to `PropValue`, the module's internal protocol of a value as the wire carries it (`json`): `Bool`, `Double`, `Int`, `String`, `JSONValue` and an array of these already do. A prop whose values are a closed list of names is a `NamedValue` that also conforms to `PropValue` (`struct Tone: NamedValue, PropValue`), with a static property for each name the reference lists, so a new name from the terminal is still a value. Its name is never a kind's name, since each kind is a type of the same module: check it against `spec/elements/index.md` (a card's `status` is `WorkStatus`, as `status` is a kind). A value type a page alone takes is named `<Kind><Prop>`, after the kind and the prop that take it (`AvatarSize`, `CardVariant`, `MeterSize`, `OverlaySize`, `TabsVariant`), never a bare `Size` or `Variant`, which another page would need too; the type of one element of a list takes the prop's singular (`PickerAction` for one of a picker's `actions`, `TabsItem` for one of a `tabs`'s `items`); two kinds of one page that share it take the first one's name (`meter` and `chart`: `MeterSize`).
-6. A prop value is plain data: every public prop-value type is `Hashable` and `Sendable` (`NamedValue` refines both), so a program can compare, keep and send the values it builds a view from. Only nodes, pages, the rendering and the handler table promise nothing ([What no kind promises](#what-no-kind-promises)).
+6. A prop value is plain data: every public prop-value type is `Hashable` and `Sendable` (`NamedValue` refines both), so a program can compare, keep and send the values it builds a view from. A value may hold a `JSONValue`, which is `Hashable` (`TernWire/JSONValue.swift`): it hashes without recursion, from a scalar's kind and value or an array's or object's kind and count, two levels deep at most, and apart from an object's key order, so equal values hash alike and values that differ only below the second level hash alike too. Such a value takes its `Hashable` by synthesis (`CardPreview`, `ToolPreview`), with no equality or hash of its own. Only nodes, pages, the rendering and the handler table promise nothing ([What no kind promises](#what-no-kind-promises)).
 7. A value that is an object on the wire (a `MenuItem` row, a `TabsItem`) builds its `json` field by field, setting a field only when it has one. Never write `condition ? .bool(true) : nil` into a `[String: JSONValue]`: `JSONValue` is `ExpressibleByNilLiteral`, so that `nil` is JSON `null` and the field goes out inside the value, where nothing removes it. Write `if condition { fields["danger"] = .bool(true) }`, or `optional.map(JSONValue.string)`.
+8. The SDK declares no public protocol a program could conform its own type to for a kind's modifiers: a conforming type would take them, and the SDK promises no conformance. A modifier several kinds share (`cursor` and `readonly` on `Editor` and `Input`, `earliest` on `CalendarView` and `DateView`, `class` and `data` on `El` and `ElInput`) is declared on each kind, with its own documentation comment, and its body may live once in an internal helper (`AnyElement.setAttribute` for the `el` attributes). A build-failure case holds that a program's own type takes none of them (`own-type-with-text-field-modifiers.swift`, `el-modifiers-on-own-element.swift`).
 
 Every public declaration has a documentation comment that names the prop or kind it sets in backticks, in the protocol's terms.
 
@@ -80,11 +81,11 @@ The value types more than one page takes are written once, in `PropValues.swift`
 | `Truncation`                                                                   | `truncate`                                              | text (`text`), data (`table` column)                                             |
 | `WorkStatus`                                                                   | a piece of work's `status`                              | layout (`card`), work (`tool`, `trace`)                                          |
 
-The sizes are not one type: `ControlSize` is `sm|md`, an `avatar`'s adds `xs` and `lg`, a `meter`'s and a `chart`'s are `sm|md|lg`, an `overlay`'s adds `full` and a number, a `spacer`'s adds `none`, and a `picker`'s is `md|lg|screen`. Each set but `ControlSize` is its page's own.
+The sizes are not one type: `ControlSize` is `sm|md`, an `avatar`'s adds `xs` and `lg`, a `meter`'s and a `chart`'s are `sm|md|lg`, an `overlay`'s adds `full` and a number, and a `picker`'s is `md|lg|screen`. A `spacer`'s is `Spacing` (`none|xs|sm|md|lg`), the layout page's shared type, since the set is the same. Each other set is its page's own.
 
 ### The agent's status
 
-An `agent`'s `status` is its own type, `AgentStatus`, which the work page writes in `WorkValues.swift`: `pending`, `running`, `done`, `failed`, `aborted`, `idle` and `parked`. The reference's "see above" points at the `tool` statuses (`pending` to `cancelled`, and `ask`), but the recording `tern-sdk-0.2.0-elements-work` sends all seven of `AgentStatus` and none of `error`, `cancelled` or `ask`, and both the TypeScript SDK's `AgentStatus` and the Rust SDK's (`agent_statuses_have_their_own_vocabulary`) list the same seven. A recording wins over the reference.
+An `agent`'s `status` is `AgentStatus`, the work page's own value in `WorkValues.swift` and not a shared one: `pending`, `running`, `done`, `failed`, `aborted`, `idle` and `parked`. The reference's "see above" points at the `tool` statuses (`pending` to `cancelled`, and `ask`), but the recording `tern-sdk-0.2.0-elements-work` sends all seven of `AgentStatus` and none of `error`, `cancelled` or `ask`, and both the TypeScript SDK's `AgentStatus` and the Rust SDK's (`agent_statuses_have_their_own_vocabulary`) list the same seven. A recording wins over the reference.
 
 ## Handlers
 
@@ -94,19 +95,20 @@ What a handler sends is the program's `Action`. A handler is never stored in a n
 
 - A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so a closure handler added later is a new overload of the modifier and not a second trailing closure beside `content`.
 
-- A closure given where an action belongs (`.onClick { … }`, `Button("Save") { … }`) is a build error that says so, until closures arrive: `ClosureHandlers.swift` declares an unavailable closure overload of each handler that takes an action and has no other overload. A new handler of that kind adds one, with a case in `Tests/BuildFailures/`.
+- A closure given where an action belongs (`.onClick { … }`, `Button("Save") { … }`) is a build error that says so, until closures arrive: `ClosureHandlers.swift` declares an unavailable closure overload of each handler that takes an action and has no other overload, the common ones in an extension of `Element` and each kind's own (`Item.onSelect`, `Editor.onFocus`, `Checklist.onActivate`) in an extension of that kind. A new handler of that kind adds its overload there, with a case in `Tests/BuildFailures/closure-for-kind-handler.swift` (the common ones have theirs in `closure-for-click-handler*.swift`). A handler with another overload already (`onAction`, `Toast.onAction`) or one that takes a function (`Tabs.onSelect`) has none; the file's comment says why. A value of another action type given to a handler inside a tag is reported as not convertible to `() -> Void`, the closure of these overloads being the compiler's best failing match; where a handler has none, it reads "no exact matches in call".
 
 - Every kind already takes `onClick`, `onDoubleClick`, `onMenu(_:label:action:)`, `onHold(_:label:action:)` and `onAction(_:action:)` (`Modifiers.swift`). A kind adds a modifier for each event of its own the reference lists: `on<Event>` named as SwiftUI names it where it has one (`onSelect`, `onChange`, `onToggle`, `onSubmit`).
 
-- An event that carries a value takes a function from that value to an action, built with `.derive`: the closure gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other. `Tabs.onSelect` is the pattern:
+- An event that carries a value takes a function from that value to an action, built with `answering` (`Answering.swift`), which every page's handlers use: `answering(_:_:)` for an event, `answering(act:_:)` for the `action` event of an act, `answering(_:_:)` with a `Trigger` for the `action` event a click or a double click answers, and `answeringCollapsed(_:)` for the `onToggle` of each kind that folds (the event's `collapsed`). The closure gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other, and then nothing is sent. `JSONValue.asDouble` reads a number the terminal wrote as an integer or not. `Tabs.onSelect` is the pattern:
 
   ``` swift
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    modified { element in
-      element.handle(.event(.select), .derive { event in
-        guard case .select(let selection) = event, case .string(let id) = selection.item else { return nil }
-        return action(id)
-      })
+    answering(.select) { event in
+      guard case .select(let selection) = event, case .string(let id) = selection.item
+      else {
+        return nil
+      }
+      return action(id)
     }
   }
   ```
@@ -157,6 +159,29 @@ A node's id is its parent's id, a `.`, and its key, else its place among its sib
 
 A key holding a `.` reads as more than one component of an id, so `"a.b"` beside a sibling keyed `a` with a child keyed `b` gives two nodes the same id, which no check finds, and the later node's handlers answer the events of both. Neither the TypeScript SDK nor the reference refuses a `.` in a key, so `TernSDK` does not either, and `id(_:)` says so.
 
+## HTML elements
+
+The `el` kind is one type, `El`, made by 42 lowercase free functions in `Kinds/El+Tags.swift`, one per tag of the reference's table, each named as its tag: `div { … }`, `p { "Saved" }`, `li { "item" }.onClick(.open(1))`. `input(type:name:value:)` makes an `ElInput`, the checkbox or radio, and `hr()` takes no content. A tag the SDK has no function for is written `El("video") { … }`; the terminal draws it as a `div` and reports it. One type for every tag but `input` lets `if flag { p { … } } else { div { … } }`, `let x: El<Action>` and an array of tags hold any of them.
+
+- Content: a tag's closure (`ElBuilder`) holds strings and elements of any kind (`p { Text(…) }`, `div { Button(…) }`). The strings before the first element join into the tag's `text`; each string after an element goes out as a `span` of its own.
+- No spans: a tag takes no `TextSpan` and no `Spans`, as the TypeScript SDK refuses them. A styled run goes in a `Text` child: `p { "Deployed to "; Text(TextSpan("prod", .strong)) }`. A span in a tag's content fails with "no exact matches in call to static method 'buildExpression'" on its own line (`el-given-a-span.swift`). No unavailable overload names spans there: one moves a misspelled action in a tag's handler onto the wrong line (`misspelled-action-in-tag.swift`).
+- Handlers: a tag's handlers send the page's action type. A tag inside another tag whose handler sends another action type fails on its line ("no exact matches in call") and on the line of the tag that holds it, which names `El<OtherAction>` (`el-handler-of-another-action.swift`).
+- `input`'s type: `ElType` is a `NamedValue` with `.checkbox` and `.radio`, the two the terminal draws. Any other member (`.text`) is a missing member of `ElType` (`el-input-type-outside-el-type.swift`); a type the SDK does not name yet is written as its name, `input(type: "range")`.
+- Attributes: `.class(_:)` sets `class`; `.data(_:_:)`, `.aria(_:_:)` and `.attribute(_:_:)` set one name of `attrs` (with the `data-` or `aria-` prefix for the first two) to a `String`, `Int`, `Double` or `Bool` (`ElAttr`), a literal or a variable, and `nil` removes it. `.ariaRole(_:)` sets the ARIA `role` in `attrs`, beside the common `.role(_:)`, which the terminal draws as `data-role` for the program's selectors. `.colspan(_:)` and `.rowspan(_:)` go on a table's cells.
+- Shared modifiers: `El` and `ElInput` each declare `class`, `data`, `aria` and `attribute`, as rule 8 of [The type](#the-type) has it; a program's own element type has none of them.
+- Forms: `form { … }` scopes radio groups and form values. `button { … }.onSubmit { values in … }` sends on the button's click with the values of its form; `input(…).onChange { checked, values in … }` sends on the control's flip. Both carry a `FormValues`, which reads a radio group's pick (`choice("size")`), a lone checkbox (`isChecked("notify")`) and a group of checkboxes (`checkedValues("tags")`). `onChange` declines a `change` without `checked`.
+
+### Names a tag meets
+
+A tag function is a global function named as an HTML tag, so a name in scope can hide it, and `TernSDK.<tag> { … }` gets past every case below.
+
+- A local or a parameter named as a tag hides the tag in its scope: `for i in 0..<3 { i { "x" } }`, `let p = "note"; p { … }`, or `b`, `em`, `code`, `label`, `table`, `form`, `section` or `header` as a variable. The error is "cannot call value of non-function type 'Int'", and it does not name the tag. Name locals so they do not shadow a tag called in the same scope.
+- A local holding an element named as its tag (`let label = label { … }`) hides the function from then on: a second `label { … }` fails with "cannot call value of non-function type 'El<Never>'". Name the local by its role (`notice`), not its tag.
+- A method or property of the enclosing type named as a tag, such as `form()` in a type that builds a page, `var header`, or `mark(_:)` in an extension of an `Element`, fails with "use of 'form' refers to instance method rather than global function 'form(content:)' in module 'TernSDK'" and the note "use 'TernSDK.'".
+- `main { … }` in a file with top-level code compiles and calls the tag; inside an `@main` type, whose `main()` is a method, it fails as a method of the type does.
+- `div { … }` beside Foundation's C `div(_:_:)` compiles and calls the tag: the C function takes two integers and no closure.
+- A tag with no action context, `let note = p { "x" }` with no type, fails with "generic parameter 'Action' could not be inferred", as every kind does. Give the local a type, `let note: El<Action> = p { "x" }`, or build it inside a page.
+
 ## What no kind promises
 
 No kind conforms to `Codable`, `Equatable`, `Hashable` or `Sendable`, and nothing asks any of these of `Action`: a closure handler, which a later release adds, holds a closure, and none of these conformances survives one. A test compares the lowered nodes (`Page.render().regions`) and the action a handler gives for an event (`Rendering.action(for:)`), never two kinds.
@@ -200,21 +225,27 @@ struct LayoutPageTests {
 
 ### Coverage
 
-`BuilderCoverageTests` holds the reference's 74 kinds by page, the kinds of `Kind.reference` (the list the terminal offers in its `hello` reply), and fails when a page's kind is neither written nor listed as not yet written. Each page's list is in its own file, as `KindCoverage.<page>` at the top of `<Page>PageTests.swift`:
+`BuilderCoverageTests` holds the reference's 74 kinds by page, the kinds of `Kind.reference` (the list the terminal offers in its `hello` reply), and fails when a page's kind is neither written nor listed as not written. Each page's list is in its own file, as `KindCoverage.<page>` at the top of `<Page>PageTests.swift`:
 
 ``` swift
 extension KindCoverage {
   static var layout: PageKinds {
-    PageKinds(unwritten: ["empty", "rule", "scroll", "section", "spacer", "split"]) {
+    PageKinds(unwritten: []) {
       Col {}
       Row {}
       Card("Deploy") {}
+      Section("Env") {}
+      Split {}
+      Scroll {}
+      Empty()
+      Rule()
+      Spacer()
     }
   }
 }
 ```
 
-A page agent that writes a kind takes it out of `unwritten` and adds a node of it to the samples; the test fails when a kind is in both, in neither, or a sample or an `unwritten` name is of another page's kind or of none. Since each list is in its page's file, nine agents shortening their lists never touch one file.
+Each page holds a node of every kind it has a type for, and names in `unwritten` a kind of the reference it has none for, which is empty for every page. The test fails when a kind is in both, in neither, or a sample or an `unwritten` name is of another page's kind or of none. Since each list is in its page's file, nine agents never touch one file.
 
 ### The checks
 

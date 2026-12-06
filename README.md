@@ -11,12 +11,13 @@ Stencil's own SDKs are the reference for what a program's half does; the protoco
 
 ## Modules
 
-Two modules exist today, and a third is planned.
+Three modules exist, and `TernSDK` is what a program's author imports.
 
 | Module     | What it is                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TernWire` | The wire both halves of the protocol share: messages, nodes, frame operations and events, and the framing that carries them on a pty, written and read both ways |
 | `TernCore` | The reconciler, and a program's session as a value: a view becomes frame operations, and the session plays the program's side of the protocol toward a terminal |
+| `TernSDK`  | What a program's author writes to describe an interface: `Element` and the kinds of the protocol's reference, one group of types for each page, with their modifiers, spans and handlers, and `Page` and `PageSession` to render a page on a surface and read what a terminal sends back |
 
 The protocol's version is TSP, and the wire's types keep its name (`TSPProtocol` among them). `TernWire` imports nothing, except CryptoKit on Apple's platforms, which hashes a blob for its id (elsewhere a Swift implementation of SHA-256 does), and has its own JSON reader and writer. Beside the kinds of the protocol's reference, it reads the props of a few roles that [omp](https://github.com/can1357/oh-my-pi), Stencil's coding agent, sends to Tern and the reference does not describe (`omp.tray`, `omp.tape` and their like).
 
@@ -56,7 +57,7 @@ for case .event(let routed) in session.read(event).inputs {
 _ = session.close()
 ```
 
-Only `TernSDK`, what a program's author imports, is planned and does not exist yet.
+`TernSDK` imports `TernCore` and `TernWire`; a kind's types and the rules a new one follows are in `docs/guides/adding-a-kind.md`.
 
 `Examples/core-example/` is a counter that uses `TernWire` and `TernCore` alone, the two modules a terminal UI framework that adds Tern as a backend builds on: the program has its own view tree, which one function turns into the wire's nodes, owns its terminal's raw mode, standard input and output, and keeps the one `ProgramSession` in an actor that writes every response's writes, handles its inputs in order and times its waits. It asks DA1 itself after the `hello` query (`Probe.alone`). In a terminal that is not Tern it does what such a framework does there: it closes the session, which hands out the bytes it held, and goes on in plain text, reading standard input itself with a key reader of its own (`+` and `-` change the count, `q`, Control-C and Control-D quit) and drawing the count as one line it rewrites in place. `swift run core-example` starts it. In Tern it draws the count over `+1`, `-1` and Quit buttons, counts by clicks and ends on Quit or on the same quit keys. `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal. It needs a POSIX terminal, and elsewhere it only says so. It does not restore the terminal when a signal ends it.
 
