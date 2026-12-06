@@ -72,17 +72,25 @@ func answerLine(_ values: [String: JSONValue]) -> String {
 }
 
 #if os(macOS) || os(Linux) || os(Windows)
-  /// The values `answerLine` reads from an answer: a submit's values, none when the user
-  /// cancelled, and nil when there is no Tern to ask in, where the plain path asks
-  /// instead.
-  func values(of answer: Answer<Never>) -> [String: JSONValue]? {
+  /// Where the size comes from: the values the form submitted, or standard input where
+  /// there is no Tern to ask in.
+  enum SizeSource: Equatable {
+    /// The form's values: the submitted ones, or none when the user cancelled.
+    case formValues([String: JSONValue])
+    /// Standard input, which the example asks on itself.
+    case standardInput
+  }
+
+  /// The source of the size an answer gives: a submit's values, none when the user
+  /// cancelled, and standard input when there is no Tern.
+  func sizeSource(of answer: Answer<Never>) -> SizeSource {
     switch answer {
     case .cancelled:
-      return [:]
+      return .formValues([:])
     case .submitted(let event, _):
-      return event.values
+      return .formValues(event.values)
     case .unsupported:
-      return nil
+      return .standardInput
     }
   }
 #endif
