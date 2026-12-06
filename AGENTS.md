@@ -39,7 +39,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP): the w
 - `TernCore` imports nothing but `TernWire`, which `ImportBoundaryTests` holds as it holds `TernWire`. It compares strings by their scalars, never with `==` on `String` or `JSONValue`, which compare by canonical equivalence and would hide a change both SDKs send.
 - Public types are `Equatable` where Swift allows, with no force unwrapping, except in `TernSDK`, where no node and no session type promises `Codable`, `Equatable`, `Hashable` or `Sendable`, and no conformance is asked of an action type: a closure handler, which a later release adds, would break each. Every public declaration has a documentation comment that says what it is in the protocol's terms.
 - `TernSDK` imports nothing but `TernCore` and `TernWire`, which `ImportBoundaryTests` holds.
-- Swift Testing tests use backticked, sentence-style names (``func `a chunked frame joins before it decodes`()``). Prefer direct `#expect` for scalars.
+- Swift Testing tests use backticked, sentence-style names (``func `a chunked frame joins before it decodes`()``). Prefer direct `#expect` for scalars. A test target links `issueReportingTestSupport` (`Package.swift`), or a failed `expectNoDifference` passes on Linux and Windows.
 - Sort protocol conformances alphabetically (`Equatable, Sendable`). Code keeps swift-format's 90-column width; no file header comments.
 
 ## Docs process
