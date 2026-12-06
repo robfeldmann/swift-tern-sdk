@@ -60,6 +60,13 @@
       }
     }
 
+    struct Skip: CustomTestStringConvertible, Sendable {
+      let name: String
+      let environment: [String: String]
+
+      var testDescription: String { name }
+    }
+
     /// How many times `connect` opened the terminal.
     final class Opening {
       var opened = 0
@@ -72,6 +79,15 @@
     static let offLine = "set-option -p -t %3 allow-set-title off"
     static let backLine = "set-option -pu -t %3 allow-set-title"
     static let query = Array("\u{1B}_tsp;q;".utf8)
+    static let skips = [
+      Skip(name: "TERN_TSP=0", environment: ["TERN_TSP": "0"]),
+      Skip(name: "screen", environment: ["STY": "1.pts"]),
+      Skip(name: "zellij", environment: ["ZELLIJ": "0"]),
+      Skip(name: "tmux without a pane", environment: ["TMUX": "/tmp/tmux-1/default,1,0"]),
+      Skip(
+        name: "TERN_TSP=0 inside tmux",
+        environment: tmuxEnvironment.merging(["TERN_TSP": "0"]) { _, new in new }),
+    ]
 
     /// `connect` over `terminal`, which it opens at most once.
     static func connecting<Value: TerminalSessionValue & ~Copyable>(
@@ -91,7 +107,10 @@
           if let failing {
             throw failing
           }
-          return held.take()!
+          guard let taken = held.take() else {
+            throw .notATerminal
+          }
+          return taken
         }, clock: clock, modes: modes)
     }
 
@@ -113,7 +132,8 @@
     /// The terminal of a connection that found no Tern for `reason`; records an issue
     /// otherwise.
     static func terminal<Value: TerminalSessionValue & ~Copyable>(
-      of result: consuming Connected<Value>?, notTern expected: ProgramSession.NotTernReason
+      of result: consuming Connected<Value>?,
+      notTern expected: ProgramSession.NotTernReason
     ) -> Titled? {
       switch consume result {
       case .some(.connected):
@@ -129,7 +149,8 @@
 
     /// Whether `result` found no Tern for `expected`, with a terminal to give back.
     static func found<Value: TerminalSessionValue & ~Copyable>(
-      _ result: consuming Connected<Value>?, notTern expected: ProgramSession.NotTernReason
+      _ result: consuming Connected<Value>?,
+      notTern expected: ProgramSession.NotTernReason
     ) -> Bool {
       terminal(of: result, notTern: expected) != nil
     }
@@ -156,7 +177,9 @@
       let (log, tmux, opening) = (terminal.log, FakeTmux(), Opening())
       let result = try await Self.connecting(
         ProgramSession.self, terminal, tmux: tmux, opening: opening)
-      guard let driver = Self.driver(of: result) else { return }
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
       #expect(driver.value.capabilities?.credits == 3)
       #expect(driver.value.phase == .answered)
       #expect(
@@ -174,7 +197,9 @@
         with: [.bytes(SessionLoop.hello() + Self.deviceAttributesAnswer)])
       let log = terminal.log
       let result = try await Self.connecting(ProgramSession.self, terminal, modes: [])
-      guard let driver = Self.driver(of: result) else { return }
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
       #expect(driver.value.phase == .answered)
       #expect(!Self.text(log.written).contains("\u{1B}[?2004h"))
       #expect(!Self.text(log.written).contains("\u{1B}[>1u"))
@@ -192,7 +217,9 @@
         configuration: ProgramSession.Configuration(
           hello: HelloQuery(versions: [1], app: "test"),
           start: .assuming(assumed, timeout: .seconds(1))))
-      guard let driver = Self.driver(of: result) else { return }
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
       #expect(driver.value.phase == .assumed)
       #expect(clock.now == .init(offset: .zero))
     }
@@ -272,8 +299,11 @@
               + Array("b".utf8))
         ])
       let pending = terminal.pending
-      let result = try await Self.connecting(PageSession<SessionLoop.Action>.self, terminal)
-      guard let driver = Self.driver(of: result) else { return }
+      let result = try await Self.connecting(
+        PageSession<SessionLoop.Action>.self, terminal)
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
       let session = Session(driver: driver)
       let surface = try await session.open()
       try await session.render(
@@ -308,23 +338,6 @@
     }
 
     // MARK: Environments that skip the handshake
-
-    struct Skip: CustomTestStringConvertible, Sendable {
-      let name: String
-      let environment: [String: String]
-
-      var testDescription: String { name }
-    }
-
-    static let skips = [
-      Skip(name: "TERN_TSP=0", environment: ["TERN_TSP": "0"]),
-      Skip(name: "screen", environment: ["STY": "1.pts"]),
-      Skip(name: "zellij", environment: ["ZELLIJ": "0"]),
-      Skip(name: "tmux without a pane", environment: ["TMUX": "/tmp/tmux-1/default,1,0"]),
-      Skip(
-        name: "TERN_TSP=0 inside tmux",
-        environment: tmuxEnvironment.merging(["TERN_TSP": "0"]) { _, new in new }),
-    ]
 
     @Test(arguments: skips)
     func `environments that skip the probe touch nothing and run no tmux`(
@@ -382,7 +395,8 @@
       #expect(log.entries.last == .restored)
     }
 
-    @Test func `refused modes throw and restore, with the modes tried reset`() async throws
+    @Test func `refused modes throw and restore, with the modes tried reset`()
+      async throws
     {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello() + Self.deviceAttributesAnswer)],
@@ -407,7 +421,9 @@
       let (log, tmux) = (terminal.log, FakeTmux())
       let result = try await Self.connecting(
         ProgramSession.self, terminal, environment: Self.tmuxEnvironment, tmux: tmux)
-      guard let driver = Self.driver(of: result) else { return }
+      guard let driver = Self.driver(of: result) else {
+        return
+      }
       #expect(tmux.lines == [Self.watchLine, Self.offLine])
       #expect(tmux.calls[1].written == 0)
       #expect(Self.text(log.written).hasPrefix("\u{1B}_tsp;q;"))
@@ -432,7 +448,8 @@
       #expect(log.entries.last == .restored)
     }
 
-    @Test func `inside tmux, refusing the titles off means no TSP and nothing is written`()
+    @Test
+    func `inside tmux, refusing the titles off means no TSP and nothing is written`()
       async throws
     {
       let terminal = ScriptedTerminal.answeringFirstQuery(
@@ -481,7 +498,8 @@
       #expect(log.written.isEmpty)
     }
 
-    @Test func `inside tmux, hello waits for no DA1 and refused modes put the titles back`()
+    @Test
+    func `inside tmux, hello waits for no DA1 and refused modes put the titles back`()
       async throws
     {
       let terminal = ScriptedTerminal.answeringFirstQuery(
@@ -498,7 +516,8 @@
       #expect(tmux.calls[2].restored)
     }
 
-    @Test func `inside tmux, a session Tern does not draw gets no connection`() async throws
+    @Test func `inside tmux, a session Tern does not draw gets no connection`()
+      async throws
     {
       for watched in [nil, "\n", " \t\n"] as [String?] {
         let (tmux, opening) = (FakeTmux(), Opening())
@@ -507,7 +526,7 @@
           ProgramSession.self, ScriptedTerminal(), environment: Self.tmuxEnvironment,
           tmux: tmux, opening: opening)
         let none = Self.isNone(result)
-      #expect(none)
+        #expect(none)
         #expect(tmux.lines == [Self.watchLine])
         #expect(opening.opened == 0)
       }

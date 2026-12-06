@@ -125,7 +125,8 @@
   /// - Returns: what the command wrote to its standard output, nil when it is not found,
   ///   fails, outlives `timeout` (and is then killed) or prints what is not UTF-8. Its
   ///   standard input is empty and its standard error is dropped.
-  func runCommand(_ command: String, _ arguments: [String], timeout: Duration) -> String? {
+  func runCommand(_ command: String, _ arguments: [String], timeout: Duration) -> String?
+  {
     #if os(Windows)
       let separator: Character = ";"
       let names = [command + ".exe", command]
@@ -313,7 +314,8 @@
         // which the owner reads off the value.
         let next = index + 1
         inputs.removeSubrange(
-          index..<(next < inputs.endIndex && isCapabilities(inputs[next]) ? next + 1 : next))
+          index..<(next < inputs.endIndex && isCapabilities(inputs[next])
+            ? next + 1 : next))
         guard case .notTern(let reason) = phase else {
           driver.handBack(early + inputs)
           return .connected(driver)
