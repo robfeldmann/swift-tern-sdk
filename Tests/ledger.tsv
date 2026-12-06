@@ -318,7 +318,7 @@ typescript	typescript/test/session.test.ts	close > termination signals use norma
 typescript	typescript/test/session.test.ts	connect > DA1 answering first means no TSP, and the tty is restored	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
 typescript	typescript/test/session.test.ts	connect > TERN_TSP=0, screen and zellij skip the probe	10	ported	environments that skip the probe touch nothing and run no tmux
 typescript	typescript/test/session.test.ts	connect > a hello reply before DA1 connects, with its capabilities	10	ported	a hello reply before DA1 connects with its capabilities
-typescript	typescript/test/session.test.ts	connect > a second session cannot acquire an owned tty	10	ported	a second connect over a terminal still held is refused, a third succeeds
+typescript	typescript/test/session.test.ts	connect > a second session cannot acquire an owned tty	10	not applicable	the tty's exclusivity is `TtyTests`' `a second open is refused while one holds the terminal, and a restore frees it`, and Swift's `connect` only passes the tty's refusal on, so no connect-level test can fail on an ownership bug
 typescript	typescript/test/session.test.ts	connect > handshake decides in arrival order and preserves trailing input	10	ported	the handshake decides in arrival order and keeps what trails the reply
 typescript	typescript/test/session.test.ts	connect > handshake writes and partial raw/mode setup always roll back	10	ported	a raw mode or a DA1 write the terminal refuses throws its error
 typescript	typescript/test/session.test.ts	connect > inside tmux > no reply restores titles and the tty	10	ported	inside tmux, no reply puts the titles back, then restores the terminal

@@ -101,8 +101,10 @@
       inner.noteModes(modes)
     }
 
-    /// Puts the pane's titles back, then restores the terminal inside, as the Rust SDK
-    /// does, so the titles come back whether the restore throws or not.
+    /// Puts the pane's titles back, then restores the terminal inside, so the titles come
+    /// back before the terminal is restored, whether the restore throws or not. The
+    /// driver's close writes its mode resets before this; a value dropped without its
+    /// close writes them from the terminal inside's own restore, after the titles are back.
     mutating func restore() throws(TerminalError) {
       putTitlesBack()
       try inner.restore()

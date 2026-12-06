@@ -174,7 +174,7 @@
       inputs.map { input in
         switch input {
         case .key(let key):
-          "key \(key.text ?? key.name)"
+          "key \(key.name), text \(key.text.map { "\"\($0)\"" } ?? "nil")"
         case .session(.event(let routed)):
           switch routed.event {
           case .theme(let theme): "theme dark \(theme.dark)"
@@ -191,6 +191,19 @@
           "ended"
         }
       }
+    }
+
+    /// A DA1 answer before the `hello` reply means no Tern: no connection, the terminal
+    /// restored, nothing decided by the reply that follows.
+    static func expectNoTernWhenDeviceAttributesComeFirst() async throws {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(deviceAttributesAnswer + SessionLoop.hello())])
+      let log = terminal.log
+      let noTern = found(
+        try await connecting(ProgramSession.self, terminal),
+        notTern: .deviceAttributesFirst)
+      #expect(noTern)
+      #expect(log.entries.last == .restored)
     }
 
     /// Whether no connection came of `result`.
@@ -299,7 +312,11 @@
       let inputs = try await driver.next(timeout: .zero)
       expectNoDifference(
         Self.seen(inputs),
-        ["key x", "key paste", "capabilities", "theme dark true"])
+        [
+          "key x, text \"x\"", "key paste, text \"paste\"", "capabilities",
+          "theme dark true",
+        ])
+      try await Self.expectNoTernWhenDeviceAttributesComeFirst()
     }
 
     @Test func `a key and a resize after the reply come out in order, with the new width`()
@@ -316,8 +333,9 @@
       let inputs = try await driver.next(timeout: .zero)
       expectNoDifference(
         Self.seen(inputs),
-        ["key z", "capabilities", "resize 77"])
+        ["key z, text \"z\"", "capabilities", "resize 77"])
       #expect(driver.value.capabilities?.columns == 77)
+      try await Self.expectNoTernWhenDeviceAttributesComeFirst()
     }
 
     @Test func `the handshake decides in arrival order and keeps what trails the reply`()
@@ -337,15 +355,8 @@
       let inputs = try await driver.next(timeout: .zero)
       expectNoDifference(
         Self.seen(inputs),
-        ["theme dark false", "key 😀"])
-      let da1First = ScriptedTerminal.answeringFirstQuery(
-        with: [.bytes(Self.deviceAttributesAnswer + SessionLoop.hello())])
-      let log = da1First.log
-      let found = Self.found(
-        try await Self.connecting(ProgramSession.self, da1First),
-        notTern: .deviceAttributesFirst)
-      #expect(found)
-      #expect(log.entries.last == .restored)
+        ["theme dark false", "key 😀, text \"😀\""])
+      try await Self.expectNoTernWhenDeviceAttributesComeFirst()
     }
 
     @Test func `a raw mode or a DA1 write the terminal refuses throws its error`()
@@ -372,8 +383,26 @@
       }
       #expect(log.written.isEmpty)
       #expect(log.entries.last == .restored)
+      // The modes stage: the refused write is the first mode, and the resets go out.
+      let refusing = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello() + Self.deviceAttributesAnswer)],
+        refusing: [Array("\u{1B}[?2004h".utf8)])
+      let refusedLog = refusing.log
+      do {
+        _ = try await Self.connecting(ProgramSession.self, refusing)
+        Issue.record("connected")
+      } catch {
+        #expect(error == .system(.write, code: 5))
+      }
+      #expect(refusedLog.entries.suffix(2) == [.wrote(Self.both.resets), .restored])
     }
 
+    /// The SDK's part of the one-session-per-terminal rule is to pass on what `open`
+    /// throws, and to leave the first session alone: here `open`'s refusal is the test's
+    /// own closure (the first log has no restore yet), so it proves that, and that a
+    /// connect after a close goes through, not that a second session is refused. The
+    /// terminal's exclusivity is `TtyTests`' `a second open is refused while one holds the
+    /// terminal, and a restore frees it`, which this test cannot replace.
     @Test func `a second connect over a terminal still held is refused, a third succeeds`()
       async throws
     {
@@ -644,6 +673,7 @@
       try await driver.close()
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
       #expect(!tmux.calls[2].restored)
+      #expect(tmux.calls[2].written == log.written.count)
       #expect(log.entries.last == .restored)
     }
 
@@ -667,6 +697,7 @@
       try await driver.close()
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
       #expect(!tmux.calls[2].restored)
+      #expect(tmux.calls[2].written == log.written.count)
       #expect(log.entries.last == .restored)
     }
 
@@ -681,6 +712,9 @@
       #expect(found)
       #expect(tmux.lines == [Self.watchLine, Self.offLine, Self.backLine])
       #expect(!tmux.calls[2].restored)
+      #expect(
+        Self.text(log.written)
+          == #"\#u{1B}_tsp;q;{"app":"test","q":"hello","v":[1]}\#u{1B}\"#)
       #expect(log.entries.last == .restored)
     }
 
