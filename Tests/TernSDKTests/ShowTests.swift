@@ -96,6 +96,122 @@
       #expect(log.entries.last == .restored)
     }
 
+    /// The frames `show` of a bare `element` with no actions writes in Tern, over the
+    /// internal form of the overload for such an element.
+    static func framesOfShowing(_ element: some Element<Never>) async throws -> [String] {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      let clock = terminal.clock
+      var held: ScriptedTerminal? = terminal
+      try await TernSDK.show(
+        element, stylesheet: nil, fallback: nil, configuration: configuration,
+        environment: [:], isTerminal: { true }, tmux: { _ in nil },
+        terminal: { () throws(TerminalError) -> ScriptedTerminal in
+          guard let taken = held.take() else {
+            throw .notATerminal
+          }
+          return taken
+        }, clock: clock, columns: { nil }, output: { _ in })
+      return Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") }
+    }
+
+    /// The frames `show` of a bare `element` writes in Tern, over the internal form of the
+    /// overload for any element.
+    static func framesOfShowing(_ element: some Element) async throws -> [String] {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      let clock = terminal.clock
+      var held: ScriptedTerminal? = terminal
+      try await TernSDK.show(
+        element, stylesheet: nil, fallback: nil, configuration: configuration,
+        environment: [:], isTerminal: { true }, tmux: { _ in nil },
+        terminal: { () throws(TerminalError) -> ScriptedTerminal in
+          guard let taken = held.take() else {
+            throw .notATerminal
+          }
+          return taken
+        }, clock: clock, columns: { nil }, output: { _ in })
+      return Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") }
+    }
+
+    @Test
+    func `a bare badge is the one child of the col that roots main`() async throws {
+      let frames = try await Self.framesOfShowing(Badge("deployed"))
+      expectNoDifference(
+        frames,
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"id":"main.0","k":"badge","#
+            + #""p":{"text":"deployed"}}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#
+        ])
+    }
+
+    @Test
+    func `a bare element with actions is the one child of the col that roots main`()
+      async throws
+    {
+      let frames = try await Self.framesOfShowing(
+        Button<SessionLoop.Action>("Go").onClick(.go))
+      expectNoDifference(
+        frames,
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"id":"main.0","k":"button","#
+            + #""p":{"actions":{"click":"click"},"text":"Go"}}],"id":"main","k":"col"}]],"#
+            + #""s":1,"sf":"s1"}"#
+        ])
+    }
+
+    @Test
+    func `a bare card keeps its head and its children under main.0 of a col`()
+      async throws
+    {
+      let card = Card<Never>("Deploy") { Text("ok") }
+      let frames = try await Self.framesOfShowing(card)
+      expectNoDifference(
+        frames,
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"c":[{"id":"main.0.0","#
+            + #""k":"text","p":{"text":"ok"}}],"id":"main.0","k":"card","#
+            + #""p":{"head":"Deploy"}}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#
+        ])
+    }
+
+    @Test func `a keyed bare element is main.key under the col`() async throws {
+      let frames = try await Self.framesOfShowing(Badge("deployed").id("b"))
+      expectNoDifference(
+        frames,
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"id":"main.b","k":"badge","#
+            + #""p":{"key":"b","text":"deployed"}}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#
+        ])
+    }
+
+    @Test func `plain of a bare element lowers to a col holding it as main.0`() {
+      let root = Badge<Never>("deployed").mainRoot()
+      #expect(root.id == "main")
+      #expect(root.kind == .col)
+      #expect(root.children.map(\.id) == ["main.0"])
+      #expect(root.children.map { $0.kind.rawValue } == ["badge"])
+    }
+
+    @Test func `a page that names its main roots the region in that element`()
+      async throws
+    {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      _ = try await Self.show(
+        Page(main: Card<Never>("Deploy") { Text("ok") }), over: terminal)
+      expectNoDifference(
+        Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") },
+        [
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"id":"main.0","k":"text","#
+            + #""p":{"text":"ok"}}],"id":"main","k":"card","p":{"head":"Deploy"}}]],"#
+            + #""s":1,"sf":"s1"}"#
+        ])
+    }
+
     @Test func `two siblings of one id throw, and the session still ends`() async throws {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
