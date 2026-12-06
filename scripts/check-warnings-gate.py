@@ -39,7 +39,7 @@ def main() -> int:
         print(
             "error: warnings are not errors in " + ", ".join(missing) + ".\n"
             "Package.swift applies `.treatAllWarnings(as: .error)` only when "
-            "SWIFT_TERN_SDK_WARNINGS_AS_ERRORS is set, which mise.toml's [env] does "
+            "SWIFT_TERN_SDK_WARNINGS_AS_ERRORS is set, which mise.toml's [env] and the CI workflow's env do "
             "(docs/guides/toolchains-and-ci.md).",
             file=sys.stderr,
         )

@@ -39,10 +39,6 @@ jobs:
       - name: Run the checks
         run: mise run quality:lint
 
-      # The workflow's `env` keeps warnings as errors in the jobs' own builds.
-      - name: Check that warnings are errors
-        run: mise exec -- scripts/check-warnings-gate.py
-
       - name: Run the oracles
         run: mise run oracles
 
@@ -92,6 +88,12 @@ jobs:
         with:
           xcode: ${{ matrix.xcode || '26.6' }}
           swift-version: ${{ matrix.swift-version || '' }}
+
+      # Read in the job's own environment, without mise: the workflow's `env` is the only
+      # thing that keeps warnings as errors in what this job compiles.
+      - name: Check that warnings are errors
+        shell: bash
+        run: '"$(command -v python3 || command -v python)" scripts/check-warnings-gate.py'
 
       - name: Restore SwiftPM cache
         id: swiftpm-cache

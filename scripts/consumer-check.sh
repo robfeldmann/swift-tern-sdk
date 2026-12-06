@@ -17,8 +17,20 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/tern-consumer-check.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-trap 'exit 130' INT TERM
+build=""
+# An index store still being written when xcodebuild dies can make a single `rm -rf` fail.
+cleanup() { rm -rf "$work" 2> /dev/null || { sleep 1; rm -rf "$work"; }; }
+# xcodebuild runs in the background so that a signal stops it and waits for it before the
+# folder goes: bash otherwise runs its trap only after the build has ended.
+interrupted() {
+  if [[ -n "$build" ]]; then
+    kill "$build" 2> /dev/null || true
+    wait "$build" 2> /dev/null || true
+  fi
+  exit 130
+}
+trap cleanup EXIT
+trap interrupted INT TERM
 
 # A path dependency's identity is its folder's name, lower-cased.
 package="$(basename "$repo_root" | tr '[:upper:]' '[:lower:]')"
@@ -60,8 +72,15 @@ SWIFT
 
 xcodebuild -version | sed -n 1p
 cd "$work/consumer"
-if ! env -u SWIFT_TERN_SDK_WARNINGS_AS_ERRORS xcodebuild build -scheme Consumer \
-  -destination 'platform=macOS' -derivedDataPath "$work/derived-data" > "$work/build.log" 2>&1; then
+# The check needs no index of the build, which is also slower with one.
+env -u SWIFT_TERN_SDK_WARNINGS_AS_ERRORS xcodebuild build -scheme Consumer \
+  -destination 'platform=macOS' -derivedDataPath "$work/derived-data" \
+  COMPILER_INDEX_STORE_ENABLE=NO > "$work/build.log" 2>&1 &
+build=$!
+status=0
+wait "$build" || status=$?
+build=""
+if ((status != 0)); then
   echo "error: a package that depends on this one does not build with xcodebuild:" >&2
   grep -m1 'error:' "$work/build.log" >&2 || tail -n 20 "$work/build.log" >&2
   exit 1
