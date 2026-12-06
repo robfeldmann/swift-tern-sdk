@@ -6,7 +6,9 @@ public import TernSDK
 /// Its input is a list of ``Step``s, which reads take in order. Every write is kept in
 /// the ``Log``, which the test holds after the session takes the terminal; a write that
 /// begins with one of the refused prefixes is refused once, and a write the terminal
-/// takes may queue an answer.
+/// takes may queue an answer. The steps and the refused prefixes still to come are
+/// ``Pending``, which the test adds to while the session holds the terminal. A terminal
+/// dropped unrestored restores itself, as a tty's own end does.
 ///
 /// Time is a ``ManualClock`` the terminal shares with the code under test, and only a
 /// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
@@ -18,8 +20,9 @@ public import TernSDK
 /// A read with no timeout waits through ``Step/quiet``. At the end of the script it waits
 /// for a wake when the terminal has a waker, and finds the input ended when it has none,
 /// since nothing could end its wait. A task cancelled while it waits for a wake, as a
-/// test's time limit cancels one, finds the input ended too, so a wake that never comes
-/// fails the test instead of hanging it.
+/// test's time limit cancels one, finds its read woken, and every later read with no
+/// timeout returns woken at once, so a wake that never comes fails the test instead of
+/// hanging it.
 public struct ScriptedTerminal: Terminal, ~Copyable {
   /// One thing the terminal does when the program reads.
   public enum Step: Equatable, Sendable {
@@ -70,8 +73,25 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     init() {}
   }
 
+  /// What the terminal has yet to do, shared between the terminal and the test, which
+  /// adds to it while the program holds the terminal.
+  public final class Pending {
+    /// The steps the next reads take, in order.
+    public var steps: [Step]
+    /// The prefixes of the writes the terminal refuses, each once.
+    public var refusals: [[UInt8]]
+
+    init(steps: [Step], refusals: [[UInt8]]) {
+      self.steps = steps
+      self.refusals = refusals
+    }
+  }
+
   /// What the program did to the terminal.
   public let log = Log()
+
+  /// What the terminal has yet to do.
+  public let pending: Pending
 
   /// The clock the terminal's reads move.
   public let clock: ManualClock
@@ -80,11 +100,19 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   public let size: TerminalSize?
 
   private let wake: ScriptedWaker?
-  private var steps: [Step]
-  private var refusals: [[UInt8]]
   private let answer: ([UInt8]) -> [Step]
   private var modes: TerminalModes = []
   private var restored = false
+
+  private var steps: [Step] {
+    get { pending.steps }
+    nonmutating set { pending.steps = newValue }
+  }
+
+  private var refusals: [[UInt8]] {
+    get { pending.refusals }
+    nonmutating set { pending.refusals = newValue }
+  }
 
   /// The waker that ends this terminal's reads, when it has one.
   public var waker: (any TerminalWaker)? {
@@ -102,8 +130,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     clock: ManualClock = ManualClock(),
     answer: @escaping ([UInt8]) -> [Step] = { _ in [] }
   ) {
-    self.steps = steps
-    self.refusals = refusing
+    self.pending = Pending(steps: steps, refusals: refusing)
     self.size = size
     self.wake = wakes ? ScriptedWaker() : nil
     self.clock = clock
@@ -131,6 +158,14 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
       answered = true
       return answer
     }
+  }
+
+  /// Logs the resets of `modes`, if any, and the restore.
+  private static func leave(_ modes: TerminalModes, log: Log) {
+    if !modes.isEmpty {
+      log.entries.append(.wrote(modes.resets))
+    }
+    log.entries.append(.restored)
   }
 
   /// Takes `bytes`, or refuses them when they begin with a refused prefix.
@@ -194,10 +229,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     guard let wake else {
       return .closed
     }
-    guard await wake.waitForWake() else {
-      steps = [.closed]
-      return .closed
-    }
+    await wake.waitForWake()
     return .woken
   }
 
@@ -214,10 +246,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
       return
     }
     restored = true
-    if !modes.isEmpty {
-      log.entries.append(.wrote(modes.resets))
-    }
-    log.entries.append(.restored)
+    Self.leave(modes, log: log)
   }
 
   /// Moves the clock on by `delay` and says so when a read with `timeout` lasts that
@@ -229,6 +258,13 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     }
     clock.advance(by: timeout)
     return false
+  }
+
+  /// A terminal dropped unrestored restores itself, as a tty's own end does.
+  deinit {
+    if !restored {
+      Self.leave(modes, log: log)
+    }
   }
 }
 
@@ -242,29 +278,39 @@ private func contains(_ bytes: [UInt8], _ part: [UInt8]) -> Bool {
   }
 }
 
-/// A scripted terminal's waker: a wake while no read waits is kept for the next read, and
-/// a read that finds none waits for one, or for its task's cancellation.
+/// A scripted terminal's waker: a wake while no read waits is kept for the next read, a
+/// read that finds none waits for one, and its task's cancellation ends that wait as a
+/// wake that stays set, ending every later wait at once.
+///
+/// A client's own terminal gives a cancelled `next` the same empty answer without this:
+/// the driver wakes the terminal's waker when its task is cancelled, so the terminal
+/// must end a read that waits with ``TerminalRead/woken`` on a wake, and return it at
+/// once from the next read when the wake came while none waited, never `closed`.
 private final class ScriptedWaker: TerminalWaker {
   /// A wake not yet taken, whether a waiting read's task was cancelled, and the read that
-  /// waits for a wake: resumed with true for a wake and false for a cancellation.
+  /// waits for a wake.
   private struct State: ~Copyable {
     var woken = false
     var cancelled = false
-    var waiting: CheckedContinuation<Bool, Never>?
+    var waiting: CheckedContinuation<Void, Never>?
   }
 
   private let state = Mutex(State())
 
+  /// Ends the waiting read, or keeps the wake for the next one; once cancelled, every
+  /// wait ends at once already, so the wake is not kept for a timed read to find.
   func wake() {
-    let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+    let waiting = state.withLock { state -> CheckedContinuation<Void, Never>? in
       guard let waiting = state.waiting else {
-        state.woken = true
+        if !state.cancelled {
+          state.woken = true
+        }
         return nil
       }
       state.waiting = nil
       return waiting
     }
-    waiting?.resume(returning: true)
+    waiting?.resume()
   }
 
   /// Whether a wake came since the last one taken; takes it.
@@ -277,31 +323,29 @@ private final class ScriptedWaker: TerminalWaker {
     }
   }
 
-  /// Returns true at the next wake, or at once for one not yet taken, and false once the
-  /// waiting task is cancelled.
-  func waitForWake() async -> Bool {
+  /// Returns at the next wake or the waiting task's cancellation, and at once for a wake
+  /// not yet taken or a cancellation already seen.
+  func waitForWake() async {
     await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
         state.withLock { state in
-          if state.woken {
+          if state.woken || state.cancelled {
             state.woken = false
-            continuation.resume(returning: true)
-          } else if state.cancelled {
-            continuation.resume(returning: false)
+            continuation.resume()
           } else {
             state.waiting = continuation
           }
         }
       }
     } onCancel: {
-      let waiting = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+      let waiting = state.withLock { state -> CheckedContinuation<Void, Never>? in
         state.cancelled = true
         defer {
           state.waiting = nil
         }
         return state.waiting
       }
-      waiting?.resume(returning: false)
+      waiting?.resume()
     }
   }
 }

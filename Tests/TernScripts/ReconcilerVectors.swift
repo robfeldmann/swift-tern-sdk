@@ -1,19 +1,24 @@
 import Foundation
-import TernCore
-import TernWire
+package import TernCore
+package import TernWire
 
 /// The reconciler's vector files in `Tests/Vectors/`, read as every vector is: split on
 /// the byte `\n` alone, since a line may hold a raw U+2028, U+2029 or U+0085.
-enum ReconcilerVectors {
+package enum ReconcilerVectors {
   /// A vector that is not of the shape its file's section in `docs/guides/oracles.md`
   /// gives.
-  struct Malformed: Error, CustomStringConvertible {
-    var description: String
+  package struct Malformed: Error, CustomStringConvertible {
+    package var description: String
+
+    /// A malformation that `description` says.
+    package init(description: String) {
+      self.description = description
+    }
   }
 
   /// The lines of the vector file `name`, each parsed. A file that is absent or empty
   /// fails.
-  static func lines(_ name: String) throws -> [JSONValue] {
+  package static func lines(_ name: String) throws -> [JSONValue] {
     let file = URL(filePath: #filePath)
       .deletingLastPathComponent()
       .deletingLastPathComponent()
@@ -29,7 +34,7 @@ enum ReconcilerVectors {
   }
 
   /// The field `name` of `line`, which must have it.
-  static func field(_ name: String, of line: JSONValue) throws -> JSONValue {
+  package static func field(_ name: String, of line: JSONValue) throws -> JSONValue {
     guard case .object(let fields) = line, let value = fields[name] else {
       throw Malformed(description: "no `\(name)` in \(text(line))")
     }
@@ -37,7 +42,7 @@ enum ReconcilerVectors {
   }
 
   /// The string field `name` of `line`.
-  static func string(_ name: String, of line: JSONValue) throws -> String {
+  package static func string(_ name: String, of line: JSONValue) throws -> String {
     guard case .string(let value) = try field(name, of: line) else {
       throw Malformed(description: "`\(name)` is not a string")
     }
@@ -47,7 +52,7 @@ enum ReconcilerVectors {
   /// A view as a case's `input` or a pair's regions writes it, as the reconciler is
   /// given it: null, or an object of regions, each null or a node. A node's `id`, if it
   /// has one, is not kept: the reconciler derives every id.
-  static func view(_ json: JSONValue) throws -> SurfaceRegions {
+  package static func view(_ json: JSONValue) throws -> SurfaceRegions {
     switch json {
     case .null:
       return SurfaceRegions()
@@ -101,7 +106,7 @@ enum ReconcilerVectors {
   }
 
   /// Whether a view as a case writes it after the SDK built it is a refusal.
-  static func isRefusal(_ json: JSONValue) -> Bool {
+  package static func isRefusal(_ json: JSONValue) -> Bool {
     guard case .object(let fields) = json else {
       return false
     }
@@ -110,7 +115,7 @@ enum ReconcilerVectors {
 
   /// A document's regions as a vector writes them: `{"main", "dock", "layer"}`, null
   /// for a region absent, every node with its id.
-  static func json(_ document: ReconciledDocument) -> JSONValue {
+  package static func json(_ document: ReconciledDocument) -> JSONValue {
     let regions = document.regions
     return [
       "dock": regions.dock?.json ?? .null, "layer": regions.layer?.json ?? .null,
@@ -119,19 +124,19 @@ enum ReconcilerVectors {
   }
 
   /// The operations as a vector writes them.
-  static func json(_ operations: [FrameOperation]) -> JSONValue {
+  package static func json(_ operations: [FrameOperation]) -> JSONValue {
     .array(operations.map(\.json))
   }
 
   /// The bytes of `json`, keys sorted: two values with the same bytes are the same,
   /// scalar for scalar, as `JSONValue`'s `==`, which compares strings by canonical
   /// equivalence, would not say.
-  static func bytes(_ json: JSONValue) -> [UInt8] {
+  package static func bytes(_ json: JSONValue) -> [UInt8] {
     json.encoded()
   }
 
   /// `json` as text, to show in a failure.
-  static func text(_ json: JSONValue) -> String {
+  package static func text(_ json: JSONValue) -> String {
     String(validating: json.encoded(), as: UTF8.self) ?? "\(json)"
   }
 }
