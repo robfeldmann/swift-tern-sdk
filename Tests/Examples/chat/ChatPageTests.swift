@@ -44,3 +44,92 @@ private func outline(_ node: Node, depth: Int, into lines: inout [String]) {
         seg dock.bar.keys
     """)
 }
+
+/// The whole page after one message, against the props the TypeScript example's recording
+/// draws: the transcript's three cards, and the composer with its status strip.
+@Test func `the page after one message draws the transcript and the composer`() throws {
+  var chat = Chat()
+  let pasted = chat.handle(Key(name: "paste", text: "hello there"))
+  let sent = chat.handle(Key(name: "enter"))
+  #expect(pasted && sent)
+  let regions = chat.page().render().regions
+  expectNoDifference(
+    regions.main,
+    Node(
+      id: "main", kind: "col",
+      children: [
+        Node(
+          id: "main.m0", kind: "card",
+          props: [
+            "head": .string("tern"), "key": .string("m0"), "tone": .string("neutral"),
+          ],
+          children: [
+            Node(
+              id: "main.m0.t", kind: "md",
+              props: [
+                "key": .string("t"),
+                "text": .string("Type a message and press **Enter**. **Escape** quits."),
+              ])
+          ]),
+        Node(
+          id: "main.m1", kind: "card",
+          props: ["head": .string("you"), "key": .string("m1"), "tone": .string("user")],
+          children: [
+            Node(
+              id: "main.m1.t", kind: "md",
+              props: ["key": .string("t"), "text": .string("hello there")])
+          ]),
+        Node(
+          id: "main.m2", kind: "card",
+          props: [
+            "head": .string("tern"), "key": .string("m2"), "tone": .string("neutral"),
+          ],
+          children: [
+            Node(
+              id: "main.m2.t", kind: "md",
+              props: [
+                "key": .string("t"),
+                "text": .string("You said *hello there* (2 words)."),
+              ])
+          ]),
+      ]))
+  expectNoDifference(
+    regions.dock,
+    Node(
+      id: "dock", kind: "col",
+      children: [
+        Node(
+          id: "dock.ed", kind: "editor",
+          props: [
+            "cursor": .integer(0), "key": .string("ed"),
+            "placeholder": .string("Message"),
+            "prompt": .string("> "), "text": .string(""),
+          ]),
+        Node(
+          id: "dock.bar", kind: "status", props: ["key": .string("bar")],
+          children: [
+            Node(
+              id: "dock.bar.n", kind: "seg",
+              props: [
+                "icon": .string("message"), "key": .string("n"),
+                "text": .string("3 messages"),
+              ]),
+            Node(
+              id: "dock.bar.keys", kind: "seg",
+              props: [
+                "key": .string("keys"), "side": .string("right"),
+                "text": .string("Enter sends, Esc quits"),
+              ]),
+          ]),
+      ]))
+}
+
+/// A draft of only spaces is blank: sending it adds no message and empties the draft.
+@Test func `sending a blank draft adds no message`() {
+  var chat = Chat()
+  let pasted = chat.handle(Key(name: "paste", text: "   "))
+  let sent = chat.handle(Key(name: "enter"))
+  #expect(pasted && sent)
+  #expect(chat.messages.count == 1)
+  expectNoDifference(chat.draft, Draft())
+}

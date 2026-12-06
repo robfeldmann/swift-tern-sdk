@@ -79,7 +79,7 @@ struct Chat {
           .prompt("> ")
           .id("ed")
         Status {
-          Seg("\(messages.count) messages", icon: IconName(rawValue: "message"))
+          Seg("\(messages.count) messages", icon: "message")
             .id("n")
           Seg("Enter sends, Esc quits", side: .right)
             .id("keys")
