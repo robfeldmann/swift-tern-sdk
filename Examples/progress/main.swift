@@ -27,7 +27,7 @@ func plainRun(clock: ExampleClock, started: Date) async throws {
   }
 
   /// Runs the build on a flow surface: a card whose log and bar grow with each step,
-  /// until the steps are done or Control-C stops them; closes the session, and returns the
+  /// until the steps are done or Control-C, with any other modifiers, stops them; closes the session, and returns the
   /// line to print once the terminal is back as it was.
   @MainActor
   func run(_ session: Session<Never>, clock: ExampleClock, started: Date) async throws
@@ -36,7 +36,7 @@ func plainRun(clock: ExampleClock, started: Date) async throws {
     let stop = Stop()
     let watcher = Task { @MainActor in
       for try await input in session {
-        if case .key(let key) = input, key.matches("ctrl+c") {
+        if case .key(let key) = input, key.modifiers.contains(.control), key.name == "c" {
           stop.requested = true
         }
       }
@@ -65,6 +65,7 @@ func plainRun(clock: ExampleClock, started: Date) async throws {
     } catch {
       watcher.cancel()
       try? await session.close()
+      try? await watcher.value
       throw error
     }
   }

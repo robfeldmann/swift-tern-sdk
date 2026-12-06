@@ -72,7 +72,8 @@ struct ProgressLoopTests {
 
   /// A run of the build under the pinned clock. After the frame whose number is
   /// `keyAfterFrame`, the terminal sends `key`, and the sleep that follows waits until the
-  /// session's loop has taken it.
+  /// session's loop has taken it: the scripted terminal's steps are all taken, and a scripted
+  /// read returns without suspending, so the loop has set its flag before the sleep ends.
   static func play(sending key: [UInt8] = [], afterFrame keyAfterFrame: Int = 2)
     async throws -> Outcome
   {
@@ -107,9 +108,6 @@ struct ProgressLoopTests {
         sleeps.durations.append(duration)
         if !key.isEmpty, sleeps.durations.count == 1 {
           while !pending.steps.isEmpty {
-            await Task.yield()
-          }
-          for _ in 0..<50 {
             await Task.yield()
           }
         }
@@ -166,10 +164,17 @@ struct ProgressLoopTests {
   }
 
   /// Control-C read while the first step sleeps lets that step end, draws the finished card
-  /// at once with 450 ms on its clock, closes, and returns `Stopped.`.
-  @Test func `Control-C between two steps stops the build after that step`() async throws
+  /// at once with 450 ms on its clock, closes, and returns `Stopped.`. TypeScript stops on
+  /// any key named `c` with Control held, so Shift, Option and Command with it stop too, in
+  /// the kitty encoding and as the legacy Escape-prefixed byte.
+  @Test(arguments: [
+    [0x03], [0x1B, 0x03], Array("\u{1B}[99;5u".utf8), Array("\u{1B}[99;6u".utf8),
+    Array("\u{1B}[99;7u".utf8), Array("\u{1B}[99;13u".utf8),
+  ])
+  func `Control-C between two steps stops the build after that step`(key: [UInt8])
+    async throws
   {
-    let outcome = try await Self.play(sending: [0x03])
+    let outcome = try await Self.play(sending: key)
 
     expectNoDifference(outcome.verbs, ["q", "o", "f", "f", "f", "f", "x"])
     expectNoDifference(
@@ -199,12 +204,61 @@ struct ProgressLoopTests {
     expectNoDifference(outcome.line, "Stopped.")
   }
 
-  /// A key that is not Control-C, `c` alone and Control-D, changes nothing.
-  @Test(arguments: [[UInt8(ascii: "c")], [UInt8(0x04)]])
+  /// A key that is not Control-C, `c` alone or with Shift or Option, and Control-D, changes
+  /// nothing.
+  @Test(arguments: [
+    [UInt8(ascii: "c")], [0x04], Array("\u{1B}[99;2u".utf8), Array("\u{1B}[99;3u".utf8),
+  ])
   func `a key that is not Control-C leaves the run alone`(key: [UInt8]) async throws {
     let outcome = try await Self.play(sending: key)
 
     expectNoDifference(outcome.frames, try Self.recordedFrames())
     expectNoDifference(outcome.line, "Done in 2.7s")
+  }
+
+  /// A write that fails during the run ends it with that error, after the session is
+  /// closed, the input modes reset and the terminal restored, and with the session's
+  /// input ended, so nothing still reads it.
+  @Test func `a failed write closes the session and restores the terminal`() async throws
+  {
+    let terminal = ScriptedTerminal(
+      steps: [.bytes(Self.hello)], refusing: [Array("\u{1B}_tsp;f;".utf8)], wakes: true)
+    let log = terminal.log
+    let terminalClock = terminal.clock
+    var held: ScriptedTerminal? = terminal
+    let session = try #require(
+      try await Session<Never>.connect(
+        .init(hello: .init(versions: [1], app: "progress")), environment: [:],
+        isTerminal: { true }, tmux: { _ in nil },
+        terminal: { () throws(TerminalError) -> ScriptedTerminal in
+          guard let taken = held.take() else {
+            throw .notATerminal
+          }
+          return taken
+        }, clock: terminalClock, modes: [.bracketedPaste, .kittyKeyboard]))
+    let clock = ExampleClock(
+      environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { _ in }
+
+    await #expect(throws: SessionError.self) {
+      try await run(session, clock: clock, started: clock.now)
+    }
+
+    #expect(
+      log.entries.contains(
+        .wrote(TerminalModes([.bracketedPaste, .kittyKeyboard]).resets)))
+    #expect(log.entries.last == .restored)
+    #expect(
+      log.entries.contains {
+        if case .refused = $0 {
+          return true
+        }
+        return false
+      })
+    #expect(Self.messages(of: log).map(\.verb).last == "x")
+    var inputs = 0
+    for try await _ in session {
+      inputs += 1
+    }
+    #expect(inputs == 0)
   }
 }

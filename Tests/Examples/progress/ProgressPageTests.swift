@@ -406,12 +406,14 @@ struct ProgressPageTests {
         logLine("Linking", at: noon.addingTimeInterval(1.35)),
         logLine("Packaging", at: noon.addingTimeInterval(11 * 3_600 + 59 * 60 + 59.9)),
         logLine("Next", at: noon.addingTimeInterval(12 * 3_600)),
+        logLine("Tens", at: noon.addingTimeInterval(-7_200 + 10 * 60 + 10)),
       ],
       [
         "\u{1B}[2m12:00:00\u{1B}[0m Resolving...",
         "\u{1B}[2m12:00:01\u{1B}[0m Linking...",
         "\u{1B}[2m23:59:59\u{1B}[0m Packaging...",
         "\u{1B}[2m00:00:00\u{1B}[0m Next...",
+        "\u{1B}[2m10:10:10\u{1B}[0m Tens...",
       ])
   }
 
