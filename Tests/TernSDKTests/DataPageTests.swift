@@ -25,16 +25,6 @@ extension KindCoverage {
   }
 }
 
-/// A `md` node, a kind of the text page, as a slide of a carousel.
-private struct MarkdownSlide<Action>: Element {
-  var anyElement: AnyElement<Action>
-
-  init(_ text: String) {
-    anyElement = AnyElement(kind: "md")
-    anyElement.set("text", text)
-  }
-}
-
 /// The sample blobs the recording sends before its frames, by name.
 private enum Blob {
   static let photo = "4997455740e2d08e30bedd110a63c52c2fdd9ddbaf841a104c1ed84241edb94f"
@@ -665,18 +655,18 @@ struct DataPageTests {
       Carousel(index: 1) {
         Image(blob: Blob.photo, alt: "Mountain").help("screenshot-1.png").id("slide-1")
         Image(blob: Blob.chart, alt: "Chart").help("screenshot-2.png").id("slide-2")
-        MarkdownSlide("## Release notes\n\n- faster sync").id("slide-3")
+        Md("## Release notes\n\n- faster sync").id("slide-3")
       }
       .help("Screenshots").variant(.peek).slideHeight(.pixels(200)).id("shots")
       Carousel(index: 2) {
         Image(blob: Blob.photo, alt: "Mountain").help("frame-1.png").id("slide-1")
         Image(blob: Blob.chart, alt: "Chart").help("frame-2.png").id("slide-2")
-        MarkdownSlide("## Release notes\n\n- faster sync").id("slide-3")
+        Md("## Release notes\n\n- faster sync").id("slide-3")
       }
       .variant(.arrows).loop().slideHeight(.lines(10)).id("gallery")
       Carousel {
         Image(blob: Blob.photo, alt: "Mountain").help("frame-1.png").id("slide-1")
-        MarkdownSlide("## Release notes\n\n- faster sync").id("slide-2")
+        Md("## Release notes\n\n- faster sync").id("slide-2")
       }
       .variant(.strip).slideHeight(.characters(40)).loop(false).id("filmstrip")
     }

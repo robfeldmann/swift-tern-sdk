@@ -21,8 +21,8 @@ struct ChromePageTests {
   init() throws { page = try RecordedPage("chrome") }
 
   private func closeButton() -> Button<SampleAction> {
-    Button("", icon: "x").controlSize(.sm).variant(.quiet).help("Close")
-      .gestures(click: "close").prop("text", nil)
+    Button(icon: "x").controlSize(.sm).variant(.quiet).help("Close")
+      .gestures(click: "close")
   }
 
   @Test func `a status strip with segments of both groups`() {
@@ -166,18 +166,18 @@ struct ChromePageTests {
     }
   }
 
-  // The completion list (`list` and `item`, the lists page's kinds) is not written here:
-  // the overlay's own props are compared with the recording's, and the list left out.
-  @Test func `an overlay at a caret`() throws {
-    let recorded = try #require(
-      page.states(of: "overlay anchor").last?.regions.layer?.children.first)
-    let rendered = Page(
-      layer: Col<SampleAction> { Overlay(anchor: .caret("dock.draft")) {}.id("complete") }
-    )
-    let sdk = try #require(
-      ReconciledDocument(rendered.render().regions).regions.layer?.children.first)
-    #expect(recorded.id == sdk.id)
-    #expect(recorded.props["anchor"] == sdk.props["anchor"])
+  @Test func `an overlay at a caret with a completion list`() {
+    page.expect(layer: "overlay anchor", state: 4) {
+      Overlay(anchor: .caret("dock.draft")) {
+        List(selection: "layer.complete.items.review") {
+          Item("/review").detail("check the working tree").id("review")
+          Item("/revert").detail("discard the last change").id("revert")
+          Item("/rename").detail("retitle the session").id("rename")
+        }
+        .id("items")
+      }
+      .id("complete")
+    }
   }
 
   @Test func `a modal sheet on the right`() {
