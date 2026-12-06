@@ -25,35 +25,35 @@ go	go/tern/session_regression_test.go	TestAckWriteFailureReachesNext	10	pending
 go	go/tern/session_regression_test.go	TestAdoptPreservesMainAndSequence	6	ported	adopting keeps main and the sequence of a kept surface and resets an unknown one
 go	go/tern/session_regression_test.go	TestAskReturnsHandledSubmit	11	pending
 go	go/tern/session_regression_test.go	TestCancelledBlobReplyKeepsOwnership	6	ported	a reply that comes after its query timed out is dropped, and the next query gets its own
-go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	pending
+go	go/tern/session_regression_test.go	TestCloseJoinsCustomReader	10	not applicable	Swift has no reader task to join, since the session reads the terminal on the caller's actor inside next, so a close leaves nothing running
 go	go/tern/session_regression_test.go	TestCloseRestoresAfterModeResetFailure	10	pending
-go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	10	pending
+go	go/tern/session_regression_test.go	TestCloseRestoresAndClosesAfterFrameFailure	10	ported	close writes x and restores when the last frame and the resets fail
 go	go/tern/session_regression_test.go	TestFrameWriteFailureRetainsState	10	pending
 go	go/tern/session_regression_test.go	TestHandshakeArrivalAndTrailingInput	10	pending
 go	go/tern/session_regression_test.go	TestIdleFlushAndQueuedInputUnderExpiredDeadline	10	pending
-go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	pending
-go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	pending
+go	go/tern/session_regression_test.go	TestInputBytesPrecedeEOF	10	ported	the end of the input comes after what is in hand, and again
+go	go/tern/session_regression_test.go	TestRawSetupFailureRollsBack	10	ported	a refused raw mode throws its code, keeps the modes and frees the terminal
 go	go/tern/session_regression_test.go	TestSplitClickAndDoubleClickActions	8	ported	a click and a double click whose acts carry values answer those values
 go	go/tern/session_test.go	TestAsk	11	pending
 go	go/tern/session_test.go	TestBlobs	6	ported	a blob is sent once per session and the terminal is asked what it holds
 go	go/tern/session_test.go	TestCloseSequence	10	pending
-go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	10	pending
+go	go/tern/session_test.go	TestConnectDA1FirstIsUnsupported	10	ported	a DA1 answer first means no Tern, and the terminal comes back restored
 go	go/tern/session_test.go	TestConnectHandshake	10	pending
 go	go/tern/session_test.go	TestConnectInTmux	10	pending
 go	go/tern/session_test.go	TestConnectInTmuxTimeoutRestoresTitles	10	pending
-go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	10	pending
-go	go/tern/session_test.go	TestConnectOptOuts	10	pending
-go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	10	pending
+go	go/tern/session_test.go	TestConnectInTmuxTitlesRefused	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
+go	go/tern/session_test.go	TestConnectOptOuts	10	ported	environments that skip the probe touch nothing and run no tmux
+go	go/tern/session_test.go	TestConnectTimeoutIsUnsupported	10	ported	no reply in time means no Tern, and the terminal comes back restored
 go	go/tern/session_test.go	TestCreditsCoalesceOnAck	6	ported	four renders under two credits go out as two frames and one coalesced
 go	go/tern/session_test.go	TestEventsCarryNewKindsPayloads	4	ported	the events of the new kinds carry their payloads
-go	go/tern/session_test.go	TestHandlersRouteEvents	10	pending
+go	go/tern/session_test.go	TestHandlersRouteEvents	10	ported	a click, a menu row, a hold row and a change each reach their handler
 go	go/tern/session_test.go	TestHelloHour12	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 go	go/tern/session_test.go	TestListenFalseSendsAtOnce	6	ported	a surface that does not listen sends every render at once and closes kept
 go	go/tern/session_test.go	TestOnHoldAddsNamesBesideMenu	8	ported	a hold handler adds its row to the hold menu once, beside the menu's
 go	go/tern/session_test.go	TestOnMenuKeepsRichEntries	8	ported	a menu row of its own shape is kept, and a handler adds only the acts it lacks
 go	go/tern/session_test.go	TestPrint	11	pending
 go	go/tern/session_test.go	TestPrintFallback	11	pending
-go	go/tern/session_test.go	TestProbe	10	pending
+go	go/tern/session_test.go	TestProbe	10	ported	the probe follows the environment and the tmux option
 go	go/tern/session_test.go	TestResizeAndGone	10	pending
 go	go/tern/session_test.go	TestStringActionValuesStillRoute	8	ported	an act written with a value answers that value only as a string
 go	go/tern/ui/ui_test.go	TestAgentStates	9	ported	an agent goes out in each status, and in one the reference has not named
@@ -221,13 +221,13 @@ rust	rust/src/reconcile.rs	reordered_and_inserted_children_diff_as_when_built_af
 rust	rust/src/reconcile.rs	retaining_main_drops_only_transient_regions	5	ported	removing the transient regions keeps main, which a view of it leaves alone
 rust	rust/src/reconcile.rs	slotted_nodes_become_keyed_children_sent_by_id	8	ported	a card's slotted nodes become keyed children, named by their ids
 rust	rust/src/reconcile.rs	text_after_a_slotted_head_drops_the_child	8	ported	a prop given after a slot's node replaces it
-rust	rust/src/session.rs	doctest (module)	10	pending
-rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	pending
-rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	pending
+rust	rust/src/session.rs	doctest (module)	10	ported	a session whose loop reads, renders and closes once Tern answers
+rust	rust/src/session.rs	probe_follows_the_environment_and_the_tmux_option	10	ported	the probe follows the environment and the tmux option
+rust	rust/src/session.rs	tmux_refusing_titles_off_means_no_tsp	10	ported	inside tmux, refusing the titles off means no TSP and nothing is written
 rust	rust/src/session.rs	tmux_sends_hello_alone_and_restores_titles_on_close	10	pending
-rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	10	pending
-rust	rust/src/term.rs	console_text_reaches_the_program_as_utf8	10	pending
-rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	pending
+rust	rust/src/session.rs	tmux_without_a_reply_restores_titles	10	ported	inside tmux, no reply restores the titles after the terminal
+rust	rust/src/term.rs	console_text_reaches_the_program_as_utf8	10	ported	console text reaches the program as UTF-8, a split pair whole
+rust	rust/src/term.rs	tty_ownership_is_exclusive_and_released_by_drop	10	ported	a second open is refused while one holds the terminal, and a restore frees it
 rust	rust/src/ui/html.rs	doctest (module)	9	ported	an element's tag, text, attributes and children go out as written
 rust	rust/src/ui/mod.rs	agent_statuses_have_their_own_vocabulary	9	ported	an agent goes out in each status, and in one the reference has not named
 rust	rust/src/ui/mod.rs	code_bars_folds_and_overview_serialize	9	ported	a code's marks, folds, hover cards and overview go out as given
@@ -254,28 +254,28 @@ rust	rust/src/wire.rs	doc_events_decode	4	ported	the events of a doc decode
 rust	rust/src/wire.rs	doctest encode	4	ported	an open is one string with its body as compact JSON
 rust	rust/src/wire.rs	selects_take_an_integer_item	4	ported	a select takes an integer item
 rust	rust/src/wire.rs	toggles_carry_open_and_item_without_collapsed	4	ported	a toggle carries open and item, and no collapsed when it has none
-rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	10	pending
-rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	10	pending
+rust	rust/tests/session.rs	a_lone_escape_becomes_a_key_after_quiet	10	ported	a lone Escape becomes a key 30 ms after its bytes
+rust	rust/tests/session.rs	a_wake_ends_an_unbounded_wait	10	ported	a wake ends an unbounded wait
 rust	rust/tests/session.rs	adopting_reuses_main_and_sequence_but_not_live_regions	6	ported	adopting reuses main and sequence but not live regions
 rust	rust/tests/session.rs	adopting_unknown_surface_resets_main_once	6	ported	adopting unknown surface resets main once
-rust	rust/tests/session.rs	close_attempts_x_and_restores_even_when_final_frame_and_resets_fail	10	pending
-rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restores	10	pending
-rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	10	pending
+rust	rust/tests/session.rs	close_attempts_x_and_restores_even_when_final_frame_and_resets_fail	10	ported	close writes x and restores when the last frame and the resets fail
+rust	rust/tests/session.rs	close_flushes_closes_surfaces_undoes_modes_and_restores	10	ported	close flushes the stored view, closes the surfaces, and restores
+rust	rust/tests/session.rs	da1_first_means_no_tsp_and_restores_the_tty	10	ported	a DA1 answer first means no Tern and restores the terminal
 rust	rust/tests/session.rs	default_surface_listens_and_is_kept	6	ported	default surface listens and is kept
 rust	rust/tests/session.rs	duplicate_ids_reject_the_view_and_send_nothing	6	ported	duplicate ids reject the view and send nothing
-rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	10	pending
+rust	rust/tests/session.rs	events_route_to_handlers_and_the_rest_reach_the_loop	10	ported	events a page's handlers take come back as actions, and the rest reach the loop
 rust	rust/tests/session.rs	failed_frame_preserves_view_ops_sequence_and_credit	6	ported	failed frame preserves view ops sequence and credit
-rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	pending
+rust	rust/tests/session.rs	failed_mode_setup_resets_attempted_modes_and_restores	10	ported	failed mode setup resets the modes it tried and restores
 rust	rust/tests/session.rs	gone_closes_the_surface	6	ported	gone closes the surface
 rust	rust/tests/session.rs	handshake_keeps_trailing_input_and_obeys_same_read_order	10	pending
-rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	10	pending
+rust	rust/tests/session.rs	handshake_reads_the_reply_and_enables_modes	10	ported	the handshake reads the reply and turns the modes on
 rust	rust/tests/session.rs	hour12_follows_the_hello_and_defaults_to_24_hour	6	ported	hour12 follows the hello and defaults to the 24-hour clock
 rust	rust/tests/session.rs	listen_false_sends_without_acks	6	ported	listen false sends without acks
-rust	rust/tests/session.rs	recording_logs_both_directions	10	pending
+rust	rust/tests/session.rs	recording_logs_both_directions	10	ported	a session's recording holds what the driver wrote and read, in order
 rust	rust/tests/session.rs	renders_while_blocked_coalesce_into_one_frame_on_ack	6	ported	renders while blocked coalesce into one frame on ack
 rust	rust/tests/session.rs	sans_font_goes_out_in_the_open_message	6	ported	sans font goes out in the open message
-rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	pending
-rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	pending
+rust	rust/tests/session.rs	short_polls_do_not_flush_input_and_zero_polls_dispatch_ready_acks	10	ported	short polls do not flush input, and a poll releases an acknowledged frame
+rust	rust/tests/session.rs	silence_times_out_and_restores_the_tty	10	ported	silence times the handshake out and restores the terminal
 rust	rust/tests/session.rs	table_row_actions_route_with_the_row_as_item	8	ported	an action event's item reaches the action its handler makes
 typescript	typescript/test/chat.test.ts	chat edits pasted emoji at code point boundaries with UTF-16 cursors	13	pending
 typescript	typescript/test/chat.test.ts	table example renders an entry named head without colliding with its header	13	pending
