@@ -102,7 +102,7 @@ For every port, the value's half of a session test that waits for a later slice 
 
 A Python, Go or TypeScript test has the slice of the layer whose behaviour its assertions pin, which only the body tells (a file holds tests of the session, the keys and the terminal together); a test of a port's example program is slice 13 in every port. A test that pins two layers takes the one whose behaviour it is named for. A new test of these ports lands as `?` and the check fails until its slice is set.
 
-The TypeScript test `slot nodes become children keyed by slot, sent as their ids` is slice 11, not 9, because it also asserts `plain()`'s output, which slice 11 holds; its Swift test of `plain` reads a card's and an overlay's slots as text, and the test of the slots as children is the Go and Python line's. The TypeScript doc test's `plain` check is a line of its Swift test of the doc.
+The TypeScript test `slot nodes become children keyed by slot, sent as their ids` is slice 11, not 9, because it also asserts `plain()`'s output, which slice 11 holds. The TypeScript doc test's `plain` check is a line of its Swift test of the doc.
 
 ## Porting a test
 

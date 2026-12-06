@@ -174,10 +174,9 @@ struct LayoutPortTests {
   }
 
   /// Follows the TypeScript test of slot nodes: a card of a head node, a meta and an end
-  /// button, and an overlay of a head and a foot button, read as text by `plain`: the
-  /// head, the meta and the end on a line over the indented body, and the overlay's
-  /// head over its body and foot. (The test's check of the slots as children, with their
-  /// ids, is the test above's.)
+  /// button become the card's children with their derived ids, and with an overlay of a
+  /// head and a foot button are read as text by `plain`: the head, the meta and the end on
+  /// a line over the indented body, and the overlay's head over its body and foot.
   @Test
   func `a card's and an overlay's slot nodes read as text where a head, meta and end go`()
   {
@@ -187,6 +186,25 @@ struct LayoutPortTests {
         content: { Text("body") }, header: { Text("Jobs") },
         end: { Button("Refresh") })
     }
+    expectNoDifference(
+      Port.json(of: Port.node(card), ids: true),
+      [
+        "id": "main", "k": "col",
+        "c": [
+          [
+            "id": "main.0", "k": "card",
+            "p": ["meta": "3 running", "head": "main.0.head", "end": "main.0.end"],
+            "c": [
+              ["id": "main.0.0", "k": "text", "p": ["text": "body"]],
+              ["id": "main.0.head", "k": "text", "p": ["text": "Jobs", "key": "head"]],
+              [
+                "id": "main.0.end", "k": "button",
+                "p": ["text": "Refresh", "key": "end"],
+              ],
+            ],
+          ]
+        ],
+      ])
     expectNoDifference(plain(card, columns: 80), "Jobs  3 running  [Refresh]\n  body\n")
     expectNoDifference(
       plain(Page<SampleAction>(main: card), columns: 80),
