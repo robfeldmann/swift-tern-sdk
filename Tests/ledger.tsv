@@ -1,6 +1,6 @@
 port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
-go	go/tern/example_test.go	ExampleConnect	10	pending
+go	go/tern/example_test.go	ExampleConnect	10	ported	a process whose terminal is not a terminal gets no connection
 go	go/tern/example_test.go	ExampleHandlers	9	ported	a button element with a click handler asks for the click action
 go	go/tern/example_test.go	ExampleParser	10	ported	the protocol's messages come out between the keys the decoder names
 go	go/tern/example_test.go	ExamplePlain	11	ported	plain writes a bar and a list for a width of zero
