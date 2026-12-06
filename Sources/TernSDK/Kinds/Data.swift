@@ -250,7 +250,7 @@ public struct Attachment<Action>: Element {
     anyElement.set("mime", mime)
   }
 
-  /// This attachment's look (`variant`), by default ``AttachmentVariant/chip``.
+  /// This attachment's look (`variant`), by default ``AttachmentVariant-swift.struct/chip``.
   public func variant(_ variant: AttachmentVariant) -> Self {
     setting("variant", variant)
   }
@@ -278,9 +278,9 @@ public struct Attachment<Action>: Element {
     setting("path", path)
   }
 
-  /// This attachment's upload state (`state`), by default ``AttachmentState/idle``: the
-  /// busy states shimmer the name and draw the progress line, and
-  /// ``AttachmentState/error`` rings it red.
+  /// This attachment's upload state (`state`), by default
+  /// ``AttachmentState-swift.struct/idle``: the busy states shimmer the name and draw the
+  /// progress line, and ``AttachmentState-swift.struct/error`` rings it red.
   public func state(_ state: AttachmentState) -> Self {
     setting("state", state)
   }

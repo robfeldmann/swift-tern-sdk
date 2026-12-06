@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="The gate: the tests with Swift 6.3 and 6.4, the build for iOS on a Mac, the build of a package that depends on this one with `xcodebuild`, the pages that must not build, which must fail on the line of the mistake, the oracles against the committed vectors, the ledger of the ports' tests, the tests of the VM script's pure functions and of the wire's comparison, a build of `core-example` and its run against a scripted terminal on a pseudo-terminal, then every check on every file"
+#MISE description="The gate: the tests with Swift 6.3 and 6.4, the build for iOS on a Mac, the build of a package that depends on this one with `xcodebuild`, the pages that must not build, which must fail on the line of the mistake, the oracles against the committed vectors, the ledger of the ports' tests, the tests of the VM script's pure functions and of the wire's comparison, builds of `core-example` and `tty-example` and their runs against a scripted terminal on a pseudo-terminal, then every check on every file"
 #MISE depends=["build-failures", "build-ios", "consumer-check", "ledger", "oracles", "test-scripts", "test", "test-swift-6.4", "wire:test"]
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"

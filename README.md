@@ -11,7 +11,7 @@ Stencil's own SDKs are the reference for what a program's half does; the protoco
 
 ## Modules
 
-Three modules exist, and `TernSDK` is what a program's author imports.
+Three modules exist, and `TernSDK` is what a program's author imports: it re-exports the other two, so `import TernSDK` alone names the wire's types (`HelloQuery`, `Blob`) and the session's (`ProgramSession.Configuration`) that its calls take.
 
 | Module     | What it is                                                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,6 +60,8 @@ _ = session.close()
 `TernSDK` imports `TernCore` and `TernWire`; a kind's types and the rules a new one follows are in `docs/guides/adding-a-kind.md`.
 
 `Examples/core-example/` is a counter that uses `TernWire` and `TernCore` alone, the two modules a terminal UI framework that adds Tern as a backend builds on: the program has its own view tree, which one function turns into the wire's nodes, owns its terminal's raw mode, standard input and output, and keeps the one `ProgramSession` in an actor that writes every response's writes, handles its inputs in order and times its waits. It asks DA1 itself after the `hello` query (`Probe.alone`). In a terminal that is not Tern it does what such a framework does there: it closes the session, which hands out the bytes it held, and goes on in plain text, reading standard input itself with a key reader of its own (`+` and `-` change the count, `q`, Control-C and Control-D quit) and drawing the count as one line it rewrites in place. `swift run core-example` starts it. In Tern it draws the count over `+1`, `-1` and Quit buttons, counts by clicks and ends on Quit or on the same quit keys. `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal. It needs a POSIX terminal, and elsewhere it only says so. It does not restore the terminal when a signal ends it.
+
+`Examples/tty-example/` is the same counter on `TernSDK`, written as a program's author writes one, with `import TernSDK` alone: a `Page` of a text and two buttons, `Session.connect` and the surface it opens in Tern, a loop over the clicks and keys it reads (`+1`, then Quit, `q`, Control-C or Control-D), and the plain counter anywhere else. `swift run tty-example` starts it; `mise run test-scripts` plays it against a scripted terminal on a pseudo-terminal.
 
 ## Installation
 

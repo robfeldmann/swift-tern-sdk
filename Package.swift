@@ -73,6 +73,14 @@ let package = Package(
       path: "Examples/core-example",
       swiftSettings: settings
     ),
+    // The counter of `core-example` on `TernSDK`, as a program's author writes it: not a
+    // product.
+    .executableTarget(
+      name: "tty-example",
+      dependencies: ["TernSDK"],
+      path: "Examples/tty-example",
+      swiftSettings: settings
+    ),
     .target(name: "TernCore", dependencies: ["TernWire"], swiftSettings: settings),
     .testTarget(
       name: "TernCoreTests",
