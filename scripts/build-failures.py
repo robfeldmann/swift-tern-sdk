@@ -305,11 +305,20 @@ def prepare(root: Path, scratch: str | None) -> tuple[list[str], list[str]]:
     products = Path(location.stdout.strip())
     # SwiftPM's build system puts the modules in `Modules`, the next one beside the products.
     paths = [str(path) for path in (products, products / "Modules") if path.is_dir()]
+    # A C target's module is found through the module map SwiftPM writes for it, which a
+    # Swift module that imports it names; the package's own compiles pass the same flag. The
+    # native build system keeps each beside the target's objects, SwiftPM's build system all
+    # in `GeneratedModuleMaps`, two levels above the products.
+    maps = sorted(products.glob("*.build/module.modulemap")) + sorted(
+        products.parents[1].glob("Intermediates.noindex/GeneratedModuleMaps/*.modulemap")
+    )
     manifest = swift(root, scratch, "package", "dump-package")
     if manifest.returncode != 0:
         raise ToolchainError(f"swift package dump-package failed:\n{manifest.stderr}")
     flags = compiler_flags(json.loads(manifest.stdout), platform.system(), platform.machine())
-    return flags, [argument for path in paths for argument in ("-I", path)]
+    searches = [argument for path in paths for argument in ("-I", path)]
+    modules = [argument for path in maps for argument in ("-Xcc", f"-fmodule-map-file={path}")]
+    return flags, searches + modules
 
 
 def compile_case(
