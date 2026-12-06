@@ -2,14 +2,14 @@ port	file	test	slice	status	note
 go	go/tern/example_test.go	ExampleAsk	11	pending
 go	go/tern/example_test.go	ExampleConnect	10	pending
 go	go/tern/example_test.go	ExampleHandlers	9	ported	a button element with a click handler asks for the click action
-go	go/tern/example_test.go	ExampleParser	10	pending
+go	go/tern/example_test.go	ExampleParser	10	ported	the protocol's messages come out between the keys the decoder names
 go	go/tern/example_test.go	ExamplePlain	11	ported	plain writes a bar and a list for a width of zero
 go	go/tern/example_test.go	ExamplePrint	11	pending
 go	go/tern/example_test.go	ExampleReconciler	5	ported	a text that grows is appended, and a child that is new is added
 go	go/tern/examples/chat/main_test.go	TestDraftEditsCodePoints	13	pending
 go	go/tern/examples/table/main_test.go	TestDirectoryViewPlainAlignsSizes	13	pending
-go	go/tern/keys_test.go	TestKeyDecoderFlushBoundaries	10	pending
-go	go/tern/keys_test.go	TestKeyDecoderRegressions	10	pending
+go	go/tern/keys_test.go	TestKeyDecoderFlushBoundaries	10	ported	a flush drops an incomplete sequence and leaves a paste's end marker waiting
+go	go/tern/keys_test.go	TestKeyDecoderRegressions	10	ported	Control, CSI, SS3 and kitty keys decode the same cut at any byte, then flushed
 go	go/tern/keys_test.go	TestParserDropsOversizedCompleteMessage	4	ported	a message over the cap is dropped whole however it is cut
 go	go/tern/keys_test.go	TestParserPasteFlushBoundaries	4	ported	a paste's partial end marker stays held through a flush
 go	go/tern/plain_test.go	TestPlain	11	ported	plain of a node tree writes cards, rows, bars, tables and lists as lines
@@ -103,7 +103,7 @@ python	python/tests/test_regressions.py	test_close_records_late_replies_without_
 python	python/tests/test_regressions.py	test_direct_failed_frame_can_retry	6	ported	a frame the terminal refused goes out again with the next render
 python	python/tests/test_regressions.py	test_failed_frame_preserves_view_sequence_and_queue	6	ported	failed frame preserves view ops sequence and credit
 python	python/tests/test_regressions.py	test_handshake_keeps_items_after_hello_in_the_same_read	10	pending
-python	python/tests/test_regressions.py	test_incomplete_key_sequences_drop_on_flush	10	pending
+python	python/tests/test_regressions.py	test_incomplete_key_sequences_drop_on_flush	10	ported	an incomplete key sequence drops on a flush, and the next key is read
 python	python/tests/test_regressions.py	test_input_iterator_flushes_ack_before_waiting_for_another_key	10	pending
 python	python/tests/test_regressions.py	test_kind_props_replace_common_meanings	9	ported	a kind's own title, max and actions go out in place of the common ones
 python	python/tests/test_regressions.py	test_mode_setup_failure_resets_and_restores	10	pending
@@ -116,7 +116,7 @@ python	python/tests/test_regressions.py	test_submit_is_returned_after_its_handle
 python	python/tests/test_regressions.py	test_tty_cannot_be_armed_twice	10	pending
 python	python/tests/test_regressions.py	test_typed_meter_cells_render_values_and_parts	11	not applicable	Swift's plain follows Rust, which writes nothing for a meter of parts alone, not Python's bar of the parts
 python	python/tests/test_regressions.py	test_unknown_adopt_deletes_main_once	6	ported	adopting unknown surface resets main once
-python	python/tests/test_regressions.py	test_unknown_kitty_functional_codes_are_not_text	10	pending
+python	python/tests/test_regressions.py	test_unknown_kitty_functional_codes_are_not_text	10	ported	unknown kitty functional codes are no key and no text, and the text after them is
 python	python/tests/test_regressions.py	test_windows_console_skips_noncharacters_and_preserves_unicode	10	pending
 python	python/tests/test_regressions.py	test_windows_partial_raw_setup_rolls_back	10	pending
 python	python/tests/test_session.py	test_a_frame_without_ops_is_never_sent	6	ported	a frame without operations is never sent
@@ -192,8 +192,8 @@ rust	rust/src/helpers.rs	doctest print	11	pending
 rust	rust/src/input.rs	clipboard_packet_inside_paste_stays_keys	4	ported	a clipboard packet inside a paste passes through as the paste's bytes
 rust	rust/src/input.rs	clipboard_packet_split_across_feeds_is_one_item	4	not applicable	a clipboard packet passes through unread, as bytes
 rust	rust/src/input.rs	doctest Parser	4	ported	a message between keys comes out between them
-rust	rust/src/keys.rs	doctest Decoder	10	pending
-rust	rust/src/keys.rs	doctest Key::is	10	pending
+rust	rust/src/keys.rs	doctest Decoder	10	ported	a Control and right arrow sequence is the chord ctrl+right
+rust	rust/src/keys.rs	doctest Key::is	10	ported	a key with Control held is the chord ctrl+c and not the chord c
 rust	rust/src/lib.rs	doctest (module)	13	pending
 rust	rust/src/plain.rs	bare_builder_infers_a_message_free_view	11	ported	plain writes a bare builder's view as its text alone
 rust	rust/src/plain.rs	bars_clamp_and_round	11	ported	plain clamps a bar's value to 0 and 100 percent and rounds it
