@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Run the tests in the UTM Windows guest with the floor's Swift, stopping the guest and quitting the UTM.app it started after (pass `-- --filter <name>` for some of them). Run through focus:watch; an agent runs it only before a milestone's review, and then at night, when nobody is using the Mac"
+#MISE description="Run the tests in the UTM Windows guest with the floor's Swift and then check `tty-example` in its real console (scripts/windows-console-check.py), stopping the guest and quitting the UTM.app it started after (pass `-- --filter <name>` for some of the tests, which leaves the console check out). Run through focus:watch; an agent runs it only before a milestone's review, and then at night, when nobody is using the Mac"
 #USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
 #USAGE flag "--timeout <minutes>" help="Deadline of the test run (default: 30, CI's limit)"
+#USAGE flag "--no-console-check" help="Run the tests only, not the console check after them"
 #USAGE arg "[args]..." help="Extra swift test arguments, for example --filter FramingTests" var=#true
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"

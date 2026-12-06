@@ -9,8 +9,10 @@ import fcntl
 import json
 import os
 import pty
+import re
 import select
 import signal
+import struct
 import subprocess
 import termios
 import time
@@ -26,15 +28,31 @@ def message(verb: bytes, body: dict[str, object]) -> bytes:
     return ESC + b"_tsp;" + verb + b";" + json.dumps(body, separators=(",", ":")).encode() + ST
 
 
-def hello_reply(
+def osc_message(verb: bytes, body: dict[str, object]) -> bytes:
+    """A TSP message as Tern writes it into a Windows ConPTY: an OSC 877 string, the body's
+    U+0080 to U+009F as their JSON escapes, since a C1 code point would end the string."""
+    text = json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+    text = re.sub(r"[\u0080-\u009f]", lambda match: f"\\u{ord(match.group()):04x}", text)
+    return ESC + b"]877;tsp;" + verb + b";" + text.encode() + ST
+
+
+def hello_body(
     credits: int = 4, kinds: tuple[str, ...] = ("col", "row", "text", "button"), apc: int | None = None
-) -> bytes:
-    """The reply of a terminal that draws `kinds`, every kind the program uses unless said
-    otherwise, with `credits`, and with `apc`, the largest APC string it takes, when given."""
+) -> dict[str, object]:
+    """The body of the reply of a terminal that draws `kinds`, every kind the program uses
+    unless said otherwise, with `credits`, and with `apc`, the largest APC string it takes,
+    when given."""
     body: dict[str, object] = {"r": "hello", "v": 1, "term": "tern", "kinds": list(kinds), "credits": credits}
     if apc is not None:
         body["apc"] = apc
-    return message(b"r", body)
+    return body
+
+
+def hello_reply(
+    credits: int = 4, kinds: tuple[str, ...] = ("col", "row", "text", "button"), apc: int | None = None
+) -> bytes:
+    """The reply of a terminal that draws `kinds` (see `hello_body`), as an APC string."""
+    return message(b"r", hello_body(credits, kinds, apc))
 
 
 def ack(sequence: int) -> bytes:
@@ -51,10 +69,15 @@ class Pty:
         ignore_hangup: bool = False,
         environment: dict[str, str] | None = None,
         stderr: int | None = None,
+        arguments: tuple[str, ...] = (),
+        size: tuple[int, int] | None = None,
     ) -> None:
-        """`stderr` is where the program's standard error goes, the pty unless given."""
+        """`stderr` is where the program's standard error goes, the pty unless given;
+        `arguments` follow the program's path, and `size` is the pty's rows and columns."""
         self.master, self.slave = pty.openpty()
         self.modes = termios.tcgetattr(self.slave)
+        if size is not None:
+            fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
         slave = self.slave
 
         def take_controlling_terminal() -> None:
@@ -66,7 +89,7 @@ class Pty:
         # An ignored signal stays ignored through `exec`, so the program inherits this.
         before = signal.signal(signal.SIGHUP, signal.SIG_IGN) if ignore_hangup else None
         self.proc = subprocess.Popen(
-            [binary],
+            [binary, *arguments],
             stdin=self.slave,
             stdout=self.slave,
             stderr=self.slave if stderr is None else stderr,

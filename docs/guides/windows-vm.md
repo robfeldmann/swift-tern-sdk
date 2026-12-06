@@ -15,23 +15,23 @@ Requirements: an Apple silicon Mac, UTM in `/Applications/UTM.app` and a UTM bun
 
 ## Tasks
 
-| Task                            | What it does                                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `mise run vm:windows-create`    | Adds a guest to UTM: `--import <bundle.utm>` copies a bundle under a name that starts with `swift-tern-sdk-`    |
-| `mise run vm:windows-provision` | Converges the guest on the toolchain the checkout names, OpenSSH with the package's key and the UTM guest tools |
-| `mise run vm:windows-check`     | Delivers the working tree, runs `swift test` in the guest with the floor's Swift and exits with its status      |
-| `mise run vm:windows-push`      | Delivers the working tree to the guest's checkout                                                               |
-| `mise run vm:windows-ssh`       | Opens a shell in the guest, or runs the command after `--` there                                                |
-| `mise run vm:windows-start`     | Starts the guest, launching UTM.app in the background when it is not running                                    |
-| `mise run vm:windows-stop`      | Shuts the guest down; `--force` powers it off and `--quit` quits UTM.app afterwards                             |
-| `mise run vm:windows-grant`     | A person's step, once: lets the app that runs the tasks control UTM; an agent never runs it                     |
-| `mise run vm:windows-ip`        | Prints the guest's IPv4 address                                                                                 |
-| `mise run vm:windows-snapshot`  | Clones the stopped guest's data under a name, or lists the snapshots                                            |
-| `mise run vm:windows-restore`   | Puts the stopped guest back to a snapshot                                                                       |
-| `mise run vm:windows-delete`    | Deletes the stopped guest's bundle                                                                              |
-| `mise run vm:status`            | Lists the Lima guests and the UTM guests of this package; sends UTM nothing                                     |
+| Task                            | What it does                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `mise run vm:windows-create`    | Adds a guest to UTM: `--import <bundle.utm>` copies a bundle under a name that starts with `swift-tern-sdk-`               |
+| `mise run vm:windows-provision` | Converges the guest on the toolchain the checkout names, OpenSSH with the package's key and the UTM guest tools            |
+| `mise run vm:windows-check`     | Delivers the working tree, runs `swift test` in the guest with the floor's Swift, then checks `tty-example` in its console |
+| `mise run vm:windows-push`      | Delivers the working tree to the guest's checkout                                                                          |
+| `mise run vm:windows-ssh`       | Opens a shell in the guest, or runs the command after `--` there                                                           |
+| `mise run vm:windows-start`     | Starts the guest, launching UTM.app in the background when it is not running                                               |
+| `mise run vm:windows-stop`      | Shuts the guest down; `--force` powers it off and `--quit` quits UTM.app afterwards                                        |
+| `mise run vm:windows-grant`     | A person's step, once: lets the app that runs the tasks control UTM; an agent never runs it                                |
+| `mise run vm:windows-ip`        | Prints the guest's IPv4 address                                                                                            |
+| `mise run vm:windows-snapshot`  | Clones the stopped guest's data under a name, or lists the snapshots                                                       |
+| `mise run vm:windows-restore`   | Puts the stopped guest back to a snapshot                                                                                  |
+| `mise run vm:windows-delete`    | Deletes the stopped guest's bundle                                                                                         |
+| `mise run vm:status`            | Lists the Lima guests and the UTM guests of this package; sends UTM nothing                                                |
 
-Every task except `vm:windows-grant` takes `--name <guest>`. `vm:windows-ssh` and `vm:windows-check` take everything else to the guest, after any leading `--name <guest>` and, for `vm:windows-check`, `--timeout <minutes>`. Arguments after `--` reach `swift test`: `mise run vm:windows-check -- --filter FramingTests`.
+Every task except `vm:windows-grant` takes `--name <guest>`. `vm:windows-ssh` and `vm:windows-check` take everything else to the guest, after any leading `--name <guest>` and, for `vm:windows-check`, `--timeout <minutes>` and `--no-console-check`. Arguments after `--` reach `swift test`: `mise run vm:windows-check -- --filter FramingTests`.
 
 Run through `mise run focus:watch --`: `vm:windows-start`, `vm:windows-stop`, `vm:windows-provision`, `vm:windows-push`, `vm:windows-check` and `vm:windows-ssh`, each of which may launch UTM.app, send it Apple Events or quit it. Never through it, because it is meant to show a prompt: `vm:windows-grant`. Send UTM nothing, and need no watcher: `vm:status`, `vm:windows-ip`, `vm:windows-snapshot`, `vm:windows-restore`, `vm:windows-create` and `vm:windows-delete`; the last two refuse while UTM.app is open that they did not launch, so quit it first.
 
@@ -66,7 +66,21 @@ Visual Studio usually leaves a reboot pending. Over SSH the script then exits wi
 
 ## Check
 
-`vm:windows-check` starts a stopped guest, waits for SSH, delivers the working tree and runs `scripts/run-windows-tests.ps1`, which prints `swift --version`, fails unless it names the major and minor of `.swift-version`, and runs `swift test` with the arguments after `--`. Like `mise run test`, it cannot pass on another compiler. A guest the task started is stopped again when it ends, also when it fails, times out or is killed with SIGINT, SIGTERM or SIGHUP, and UTM.app with it when the task launched it; a guest that was already started stays started.
+`vm:windows-check` starts a stopped guest, waits for SSH, delivers the working tree and runs `scripts/run-windows-tests.ps1`, which prints `swift --version`, fails unless it names the major and minor of `.swift-version`, and runs `swift test` with the arguments after `--`. Like `mise run test`, it cannot pass on another compiler. When the tests pass, and ran without arguments, it builds `tty-example` in the guest and runs the console check below; `--no-console-check` leaves that out. A guest the task started is stopped again when it ends, also when it fails, times out or is killed with SIGINT, SIGTERM or SIGHUP, and UTM.app with it when the task launched it; a guest that was already started stays started.
+
+The console check is two scripts. `scripts/windows-console-check.ps1` runs in the guest, through `ssh -tt`, which makes Windows' OpenSSH server give the session a ConPTY. It prints three marked lines. `TERN-CONSOLE-BEFORE` holds the console's input and output modes and code pages and the modes of the process's standard input and output handles (`none` for one that is not a console's), the handles the program inherits as its file descriptors 0 and 1. Then it runs `tty-example.exe` attached to that console with nothing redirected, with the variables `Session.connect` reads cleared and with `TERN_TSP_RECORD` set to a temporary file. `TERN-CONSOLE-AFTER` holds the same, the program's exit code and its milliseconds; `TERN-CONSOLE-RECORD` holds the first 8 KiB of the program's recording in base64, and the script removes the file. `scripts/windows-console-check.py` on the Mac runs that `ssh` on a pseudo-terminal of its own, answers the host's queries (`ESC [ 6 n` and DA1) and judges what arrived. It passes when all three marked lines arrived, both standard handles were consoles before and after, the modes and code pages are the same before and after, the program and the command exited 0, the recording holds the `hello` the program sent, and the program printed the counter as plain text in under 5080 ms: the `hello` reply's second, the undecided input's 30 ms in `ProgramSession`, the 50 ms the terminal driver reads for after a handshake with no answer, and four seconds, a guess nothing measured, to start a program in a virtual machine. The standard handles and the recording are what show the program's console code ran: the recorder opens only once the program has opened the terminal, and writes the `hello` first, so a program whose standard handles were not consoles, and that so never reached its console code, fails with a reason of its own. If the `hello` APC string does reach the Mac, the host passes output through, and the script goes on as Tern does through a ConPTY (the OSC 877 reply the moment the `hello` is seen, the DA1 answer when the program's DA1 arrives, the surface's open message, `q`, the close) with no time limit. The summary of what the host did is always printed, with one line for each host query it holds that is none of the four it knows (`ESC [ 6 n`, DA1, `ESC [ ? 9001 h`, `ESC [ ? 1004 h`) and so is not answered, and a failure prints the transcript with its bytes escaped. `mise run test-scripts` tests the judgement against a fake guest; the check against the real guest has the deadlines of 10 minutes for the build and 5 minutes for the run.
+
+To run the Mac-side script alone against a guest, which saves the tests, build the program in the guest first (the script never builds it), then run the check, from the checkout:
+
+``` sh
+mise run vm:windows-start
+mise run vm:windows-push
+mise run vm:windows-ssh -- swift build --product tty-example --package-path swift-tern-sdk
+scripts/windows-console-check.py -- ssh -tt -F ~/.config/swift-tern-sdk/vm-ssh.config swift-tern-sdk-windows-11 powershell -NoProfile -ExecutionPolicy Bypass -File swift-tern-sdk/scripts/windows-console-check.ps1
+mise run vm:windows-stop
+```
+
+`scripts/windows-console-check.py --help` prints the same.
 
 The test run has a deadline of 30 minutes, CI's limit for its Windows job; `--timeout <minutes>` changes it. Every other step has a limit of its own (each `utmctl` call, each SSH and `scp` step, the guest's boot, a delivery, a provisioning pass), and a step that outruns it fails naming itself. Only one task works on a guest at a time: a second waits, printing which command holds the guest, and fails after 40 minutes.
 
