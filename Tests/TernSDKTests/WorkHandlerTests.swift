@@ -154,7 +154,8 @@ import Testing
 
     #expect(
       Self.answer(questions, Self.act("submit", value: all))
-        == "detail=one(\"Sidebar mockup\");dir=one(\"deleg\");scope=many([\"sdk\", \"book\"])"
+        == "detail=one(\"Sidebar mockup\");dir=one(\"deleg\");"
+        + "scope=many([\"sdk\", \"book\"])"
     )
     #expect(Self.answer(questions, Self.act("submit", value: .object([:]))) == .some(""))
     #expect(Self.answer(questions, Self.act("submit", value: "deleg")) == nil)

@@ -93,8 +93,8 @@ public struct ChecklistItem: Hashable, PropValue, Sendable {
     return fields.json
   }
 
-  /// An item with id `id` reading `text`, in state `status` (``ChecklistItemStatus/pending``
-  /// when none), with `note` as a line under it.
+  /// An item with id `id` reading `text`, in state `status`
+  /// (``ChecklistItemStatus/pending`` when none), with `note` as a line under it.
   public init(
     _ text: some SpansConvertible, id: String, status: ChecklistItemStatus? = nil,
     note: (any SpansConvertible)? = nil
@@ -416,7 +416,8 @@ public struct ToolTargetKind: NamedValue, PropValue {
 
 /// A `tool`'s frame (`frame`). Any other name reads as ``card``.
 public struct ToolFrame: NamedValue, PropValue {
-  /// One ring, warning-toned while it waits for approval and red on an error, the default.
+  /// One ring, warning-toned while it waits for approval and red on an error, the
+  /// default.
   public static let card = Self(rawValue: "card")
   /// No ring, tint or status bar: a head line and an indented body.
   public static let inline = Self(rawValue: "inline")
@@ -890,8 +891,8 @@ public struct TraceLine: Hashable, PropValue, Sendable {
     self.target = target?.spans
   }
 
-  /// This step with the glyph `icon` (`clock`, `terminal`, `globe`, `search`, …), tinted by
-  /// its status.
+  /// This step with the glyph `icon` (`clock`, `terminal`, `globe`, `search`, …), tinted
+  /// by its status.
   public func icon(_ icon: IconName) -> Self {
     var copy = self
     copy.icon = icon
@@ -1262,8 +1263,10 @@ public struct PrefsControl: Hashable, PropValue, Sendable {
 
   /// A stepper at `value`, kept within `min` and `max` and moved by `step` (1 when nil),
   /// showing `unit` after the number. A whole number goes out as an integer, any other as
-  /// a fraction. `labels` name values by number and then replace the step: the stepper
-  /// goes to the next key, which is written as JSON writes the number (`"2"`, `"0.5"`).
+  /// a fraction. The numbers are finite: one that is not (infinity, not a number) goes
+  /// out as `null`, as JSON has no such number. `labels` name values by number and then
+  /// replace the step: the stepper goes to the next key, which is written as JSON writes
+  /// the number (`"2"`, `"0.5"`).
   public static func number(
     value: Double, min: Double? = nil, max: Double? = nil, step: Double? = nil,
     unit: String? = nil, labels: [Double: String] = [:]

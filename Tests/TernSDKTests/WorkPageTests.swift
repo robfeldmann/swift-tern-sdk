@@ -153,7 +153,8 @@ struct Foreign<Action>: Element {
         Suggestions(
           [
             SuggestionsItem(
-              "Explain the crash", id: "explain-c", detail: "The lookup returned nothing"),
+              "Explain the crash", id: "explain-c",
+              detail: "The lookup returned nothing"),
             SuggestionsItem(
               "Open a PR", id: "branch-c", detail: "The branch is ahead by 2",
               icon: "branch"),
@@ -181,7 +182,10 @@ struct Foreign<Action>: Element {
           "ansi",
           [
             "text":
-              "NAMESPACE  NAME       READY\nacme       api-1      1/1\nacme       api-2      0/1",
+              """
+            NAMESPACE  NAME       READY\nacme       api-1      1/1\
+            \nacme       api-2      0/1
+            """,
             "cols": 80,
           ]
         ).id("raw")
@@ -1090,7 +1094,8 @@ struct Foreign<Action>: Element {
             id: "net", title: "Network",
             rows: [
               PrefsRow(
-                "host", label: "Host", control: .text(value: "deploy.example.com").mono()),
+                "host", label: "Host",
+                control: .text(value: "deploy.example.com").mono()),
               region,
             ])
         ], editing: PrefsEditing(row: "host", draft: "deploy.acme.io", cursor: 4)
@@ -1193,6 +1198,6 @@ extension WorkPageTests {
 
   @Test func `a tool and a checklist need neither a title nor phases`() {
     #expect(Tool<String>("bash").anyElement.props["title"] == nil)
-    #expect(Checklist<String>().anyElement.props["phases"] == .array([]))
+    #expect(Checklist<String>().anyElement.props["phases"] == nil)
   }
 }

@@ -38,8 +38,8 @@ public struct Agent<Action>: Element {
     setting("stats", stats)
   }
 
-  /// This agent running `tool` now: its icon, name and intent on the second line, while it
-  /// runs.
+  /// This agent running `tool` now: its icon, name and intent on the second line, while
+  /// it runs.
   public func tool(_ tool: AgentTool) -> Self {
     setting("tool", tool)
   }
@@ -65,7 +65,8 @@ public struct Agent<Action>: Element {
   }
 
   /// This agent sending what `action` makes of whether the user folded it (`true`) or
-  /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
+  /// unfolded it (the `toggle` event's `collapsed`).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     answeringCollapsed(action)
   }
@@ -79,8 +80,9 @@ public struct Tool<Action>: Element {
   public var anyElement: AnyElement<Action>
 
   /// A tool `name` (which picks its icon: `bash`, `read`, `edit`, …) titled `title` (the
-  /// verb; none when nil), in `status` (``WorkStatus/pending`` when nil), acting on `target` drawn as
-  /// `targetKind` (``ToolTargetKind/text`` when nil), with its output `content`.
+  /// verb; none when nil), in `status` (``WorkStatus/pending`` when nil), acting on
+  /// `target` drawn as `targetKind` (``ToolTargetKind/text`` when nil), with its output
+  /// `content`.
   public init(
     _ name: String, title: (any SpansConvertible)? = nil, status: WorkStatus? = nil,
     target: (any SpansConvertible)? = nil, targetKind: ToolTargetKind? = nil,
@@ -99,9 +101,10 @@ public struct Tool<Action>: Element {
     setting("href", href)
   }
 
-  /// This tool with short facts after its target; `"+8 −1"` reads like a diff stat.
-  public func meta(_ meta: [Spans]) -> Self {
-    setting("meta", meta.isEmpty ? nil : meta)
+  /// This tool with short facts after its target, each a string or spans; `"+8 −1"`
+  /// reads like a diff stat.
+  public func meta(_ meta: [any SpansConvertible]) -> Self {
+    setting("meta", meta.isEmpty ? nil : meta.map(\.spans))
   }
 
   /// This tool with `badges` in its head.
@@ -183,26 +186,27 @@ public struct Tool<Action>: Element {
   }
 
   /// This tool sending what `action` makes of whether the user folded it (`true`) or
-  /// unfolded it (the `toggle` event's `collapsed`). A later handler replaces this.
+  /// unfolded it (the `toggle` event's `collapsed`).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
     answeringCollapsed(action)
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
-  /// Allow (the `action` event of the act `allow`, whose `value` is the scope). A later
-  /// handler of the act replaces this.
+  /// Allow (the `action` event of the act `allow`, whose `value` is the scope).
+  /// The later of two handlers for one event wins.
   public func onAllow(_ action: @escaping (String?) -> Action) -> Self {
     onApproval("allow", action)
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
-  /// Deny (the act `deny`). A later handler of the act replaces this.
+  /// Deny (the act `deny`). The later of two handlers for one event wins.
   public func onDeny(_ action: @escaping (String?) -> Action) -> Self {
     onApproval("deny", action)
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
-  /// Always (the act `always`). A later handler of the act replaces this.
+  /// Always (the act `always`). The later of two handlers for one event wins.
   public func onAlways(_ action: @escaping (String?) -> Action) -> Self {
     onApproval("always", action)
   }
@@ -275,7 +279,7 @@ public struct Message<Action>: Element {
 
   /// This message sending what `action` makes of the reaction's `text` and whether the
   /// local user's reaction is now on, when the user flips a reaction chip (the `change`
-  /// event's `value` and `on`). A later handler replaces this.
+  /// event's `value` and `on`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String, Bool) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, case .string(let text)? = change.value,
@@ -313,12 +317,14 @@ public struct Stacktrace<Action>: Element {
 
   /// This stack trace sending what `action` makes of the index of the frame the user
   /// clicks (the `select` event's `item`), which shows selected at once.
+  /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (Int) -> Action) -> Self {
     onFrame(.select, action)
   }
 
   /// This stack trace sending what `action` makes of the index of the frame the user
   /// double clicks (the `activate` event's `item`), as Tern opens its file at its line.
+  /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (Int) -> Action) -> Self {
     onFrame(.activate, action)
   }
@@ -338,9 +344,9 @@ public struct Stacktrace<Action>: Element {
   }
 }
 
-/// A trace of work (`trace`): an agent's steps, a chain of thought, a reasoning block with
-/// its sources. Its children are the body, except a child keyed as one of its lines' ids,
-/// which opens under that line.
+/// A trace of work (`trace`): an agent's steps, a chain of thought, a reasoning block
+/// with its sources. Its children are the body, except a child keyed as one of its lines'
+/// ids, which opens under that line.
 public struct Trace<Action>: Element {
   /// This trace, as a node of any kind.
   public var anyElement: AnyElement<Action>
@@ -396,6 +402,7 @@ public struct Trace<Action>: Element {
 
   /// This trace sending what `action` makes of the id of the line the user flipped, nil
   /// for the head, and whether it is now open (the `toggle` event's `item` and `open`).
+  /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (String?, Bool) -> Action) -> Self {
     answering(.toggle) { event in
       guard case .toggle(let toggle) = event, let open = toggle.open else {
@@ -416,8 +423,8 @@ public struct Questions<Action>: Element {
   /// A questionnaire of `items` in `variant` (``QuestionsVariant/steps`` when nil), at
   /// question `step` (from 0; the first when nil), with `answers` by question id (none
   /// sent when empty), a `hint` line for `inline` (`""` hides it; derived when nil) and a
-  /// `submit` label for the last step (`"Submit"` when nil). The `content` holds the Other
-  /// input fields.
+  /// `submit` label for the last step (`"Submit"` when nil). The `content` holds the
+  /// Other input fields.
   public init(
     variant: QuestionsVariant? = nil, items: [Question] = [], step: Int? = nil,
     answers: [String: QuestionAnswer] = [:], hint: String? = nil, submit: String? = nil,
@@ -435,7 +442,7 @@ public struct Questions<Action>: Element {
 
   /// This questionnaire sending what `action` makes of the id of the question the user
   /// answered and its new answer (the `change` event's `item` and `value`), when a choice
-  /// is picked or flipped.
+  /// is picked or flipped. The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String, QuestionAnswer) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, let item = change.item,
@@ -448,25 +455,26 @@ public struct Questions<Action>: Element {
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
-  /// left, when Next is clicked.
+  /// left, when Next is clicked. The later of two handlers for one event wins.
   public func onNext(_ action: @escaping (String) -> Action) -> Self {
     onStep("next", action)
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
-  /// left, when Back is clicked.
+  /// left, when Back is clicked. The later of two handlers for one event wins.
   public func onBack(_ action: @escaping (String) -> Action) -> Self {
     onStep("back", action)
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
-  /// left, when Skip is clicked.
+  /// left, when Skip is clicked. The later of two handlers for one event wins.
   public func onSkip(_ action: @escaping (String) -> Action) -> Self {
     onStep("skip", action)
   }
 
   /// This questionnaire sending what `action` makes of every answer, the user's over the
   /// `answers` prop, when Submit is clicked with every required question answered.
+  /// The later of two handlers for one event wins.
   public func onSubmit(_ action: @escaping ([String: QuestionAnswer]) -> Action) -> Self {
     answering(act: Act(rawValue: "submit")) { submit in
       guard case .object(let fields)? = submit.value
@@ -479,6 +487,7 @@ public struct Questions<Action>: Element {
 
   /// This questionnaire sending what `action` makes of the id of the question the user
   /// clicked, a folded one of a `list` (the `select` event's `item`).
+  /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -535,6 +544,7 @@ public struct Prefs<Action>: Element {
 
   /// This settings page sending what `action` makes of the id of the page the user opened
   /// from the nav or a search result heading, never a disabled one.
+  /// The later of two handlers for one event wins.
   public func onPage(_ action: @escaping (String) -> Action) -> Self {
     answering(act: Act(rawValue: "page")) { page in
       guard case .string(let id)? = page.value else {
@@ -546,6 +556,7 @@ public struct Prefs<Action>: Element {
 
   /// This settings page sending what `action` makes of the row whose popup the user
   /// closed, nil for the Close button or the sheet's x (the `close` act).
+  /// The later of two handlers for one event wins.
   public func onClose(_ action: @escaping (String?) -> Action) -> Self {
     answering(act: Act(rawValue: "close")) { close in
       if case .string(let row)? = close.value {
@@ -557,7 +568,7 @@ public struct Prefs<Action>: Element {
 
   /// This settings page sending what `action` makes of the row whose control the user
   /// changed and the new value, a Reset included (the `change` event's `item` and
-  /// `value`).
+  /// `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String, PrefsValue) -> Action) -> Self {
     answering(.change) { event in
       guard case .change(let change) = event, let row = change.item,
@@ -572,6 +583,7 @@ public struct Prefs<Action>: Element {
 
   /// This settings page sending what `action` makes of the row whose popup button or text
   /// field the user clicked (the `activate` event's `item`).
+  /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
     answering(.activate) { event in
       guard case .activate(let activation) = event,
@@ -586,6 +598,7 @@ public struct Prefs<Action>: Element {
   /// This settings page sending what `action` makes of a click on a row off its control,
   /// or of the pointer on an option of an open menu (the `select` event's `item`, split
   /// at its first `=` into the row and the option).
+  /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (PrefsSelection) -> Action) -> Self {
     answering(.select) { event in
       guard case .select(let selection) = event,

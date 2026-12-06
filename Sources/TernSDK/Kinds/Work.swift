@@ -11,7 +11,7 @@ public struct Checklist<Action>: Element {
   public init(mode: ChecklistMode? = nil, phases: [ChecklistPhase] = []) {
     anyElement = AnyElement(kind: "checklist")
     anyElement.set("mode", mode)
-    anyElement.set("phases", phases)
+    anyElement.set("phases", phases.isEmpty ? nil : phases)
   }
 
   /// This checklist with `note` after the count of a `reminder` ("reminder 1/3")
@@ -22,7 +22,7 @@ public struct Checklist<Action>: Element {
 
   /// This checklist sending `action` when the user clicks the `hud` pill (the `activate`
   /// event, whose `item` is the literal `"hud"`). Phase folds and the reminder's
-  /// disclosure are local and send nothing. A later handler for the event replaces this.
+  /// disclosure are local and send nothing. The later of two handlers for one event wins.
   public func onActivate(_ action: Action) -> Self {
     modified { $0.handle(.event(.activate), .send(action)) }
   }
@@ -43,8 +43,8 @@ public struct Suggestions<Action>: Element {
   }
 
   /// These suggestions sending what `action` makes of the id of the one the user clicks
-  /// (the `activate` event's `item`: its `id`, else its text). A later handler for the
-  /// event replaces this.
+  /// (the `activate` event's `item`: its `id`, else its text).
+  /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
     answering(.activate) { event in
       guard case .activate(let activation) = event,
