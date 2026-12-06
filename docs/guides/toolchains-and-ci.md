@@ -9,22 +9,31 @@ The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
 
 ## On this machine
 
-| Task                      | Toolchain                                                                                               | Build folder                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                                                                     | `.build/`                                     |
-| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                                                                                   | `.build/swift-6.4/`                           |
-| `mise run build-failures` | Xcode 26.6, then Xcode 27.2: Swift 6.3.3, then 6.4                                                      | `.build/`, then `.build/swift-6.4/`           |
-| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                                                                     | `.build/ios-device/`, `.build/ios-simulator/` |
-| `mise run test-ios`       | Xcode 26.6, Swift 6.3.3 (the floor)                                                                     | `.build/test-ios/`                            |
-| `mise run check`          | the oracles, the ledger, both test runs, the pages that must not build, the iOS build, then every check | all                                           |
+| Task                      | Toolchain                                                                                                             | Build folder                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                   | `.build/`                                     |
+| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                                                                                                 | `.build/swift-6.4/`                           |
+| `mise run build-failures` | Xcode 26.6, then Xcode 27.2: Swift 6.3.3, then 6.4                                                                    | `.build/`, then `.build/swift-6.4/`           |
+| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                   | `.build/ios-device/`, `.build/ios-simulator/` |
+| `mise run test-ios`       | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                   | `.build/test-ios/`                            |
+| `mise run consumer-check` | Xcode 26.6 (the floor), then Xcode 27.2: `xcodebuild` builds a package that depends on this one                       | a temporary folder, deleted after             |
+| `mise run check`          | the oracles, the ledger, both test runs, the pages that must not build, the iOS and consumer builds, then every check | all                                           |
 
 `mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run; so does the second half of `build-failures`. The tasks share that code and the `.build/swift-6.4` folder's name in `scripts/swift-toolchain.sh`. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
 
 ## What a Swift 6.3 manifest accepts
 
-`Package.swift` is at tools version 6.3. It takes `.strictMemorySafety()`, `.treatAllWarnings(as: .error)` and the five upcoming features the package enables (`ExistentialAny`, `InferIsolatedConformances`, `InternalImportsByDefault`, `MemberImportVisibility` and `NonisolatedNonsendingByDefault`).
+`Package.swift` is at tools version 6.3. It takes `.strictMemorySafety()`, `.treatAllWarnings(as: .error)` (only in the package's own builds, as the next section says) and the five upcoming features the package enables (`ExistentialAny`, `InferIsolatedConformances`, `InternalImportsByDefault`, `MemberImportVisibility` and `NonisolatedNonsendingByDefault`).
 
 A noncopyable type cannot conform to `Equatable` before Swift 6.4, so `ProgramStreamDecoder`'s conformance sits behind `#if compiler(>=6.4)`.
+
+## Warnings as errors
+
+Every Swift target builds with `.treatAllWarnings(as: .error)` when the environment variable `SWIFT_TERN_SDK_WARNINGS_AS_ERRORS` is set to anything but the empty string, and without it when it is not. The package's own builds set it: `mise.toml`'s `[env]` for every `mise run` task, the `env` of `.github/workflows/ci.yml` for every CI job, and `scripts/vm.py`'s Linux script and `scripts/run-windows-tests.ps1` for the guests, which a Mac's environment does not reach. A command that builds the package outside those sets it itself.
+
+A package that depends on this one never sets it, so its builds take the SDK's targets without the setting. Xcode 26's build system adds `-suppress-warnings` to the targets of a dependency, and the compiler stops on `-warnings-as-errors` beside it (`error: conflicting options '-warnings-as-errors' and '-suppress-warnings'`), so an app built by Xcode 26 could not depend on a package that sets it unconditionally. `swift build` and `swift test` do not add the flag, and Xcode 27 builds the target with it; only `xcodebuild` with Xcode 26 shows the error. SwiftPM keys its cache of an evaluated manifest on the environment as well, so a build with the variable set after one without it takes the setting up, and the reverse.
+
+`scripts/check-warnings-gate.py`, part of `mise run test-scripts`, reads the manifest in the task's environment with `swift package dump-package` and fails unless every target with Swift settings has the setting, so a task that loses the variable fails the gate; CI's `lint` job runs it with the workflow's environment. `scripts/consumer-check.sh` builds a package of one library target that imports `TernWire`, `TernCore` and `TernSDK`, depends on this checkout by path, with the variable unset and on a derived-data folder of its own, and prints the first error of a build that fails. `mise run consumer-check` runs it with Xcode 26.6 and then with Xcode 27.2, and CI's two macOS legs of `test` run it with theirs.
 
 ## What the tests do not cover
 
@@ -34,13 +43,13 @@ No fixture holds a real program's chunked message: the elements recordings are s
 
 `.github/workflows/ci.yml` runs on GitHub's runners, on every push to `main` and every pull request.
 
-| Job                | What it runs                                                                                                                                                                     |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6                                            |
-| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3                                        |
-| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` and `TernCore` for x86_64 and aarch64 musl, no test                                                                                  |
-| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` and `TernCore` for WASI and for Embedded Swift, then `scripts/embedded-client` linked, no test                                               |
-| `iOS`              | `scripts/build-ios.sh`: `TernWire` and `TernCore` for an iOS device and the iOS Simulator, on macOS with Xcode 26.6, then `scripts/test-ios.sh`: their tests on an iOS Simulator |
+| Job                | What it runs                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`             | `mise run quality:lint`, `scripts/check-warnings-gate.py`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6               |
+| `test`             | `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3; on macOS, then `scripts/consumer-check.sh` |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire` and `TernCore` for x86_64 and aarch64 musl, no test                                                                                       |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` and `TernCore` for WASI and for Embedded Swift, then `scripts/embedded-client` linked, no test                                                    |
+| `iOS`              | `scripts/build-ios.sh`: `TernWire` and `TernCore` for an iOS device and the iOS Simulator, on macOS with Xcode 26.6, then `scripts/test-ios.sh`: their tests on an iOS Simulator      |
 
 `scripts/config/swift-sdks.json` pins each SDK's bundle, URL and checksum. A Static Linux SDK or a WebAssembly SDK works only with the swift.org toolchain of the same version, never with Xcode's compiler.
 
@@ -62,7 +71,7 @@ A suite's `.timeLimit` counts a test's wait behind the other tests as well as it
 
 | Platform | Locally                                                                                                                                          | In CI                                                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| macOS    | The tests pass with Swift 6.3.3 and with Swift 6.4.2                                                                                             | The tests pass with Xcode 26.6 (Swift 6.3.3) and with Xcode 27.2 (Swift 6.4.2)                                                 |
+| macOS    | The tests pass with Swift 6.3.3 and with Swift 6.4.2, and a package that depends on this one builds with `xcodebuild` in Xcode 26.6 and 27.2     | The tests pass with Xcode 26.6 (Swift 6.3.3) and with Xcode 27.2 (Swift 6.4.2)                                                 |
 | Linux    | In the Lima guest (aarch64), the tests pass with Swift 6.3.3 and with Swift 6.4.3, and the static Linux SDK build and the WebAssembly build pass | On x86-64, the tests pass with Swift 6.3.3 and with Swift 6.4.3, and the static Linux SDK build and the WebAssembly build pass |
 | Windows  | In the UTM guest (ARM64), the tests pass with Swift 6.3.3                                                                                        | On x86-64, the tests pass with Swift 6.3.3                                                                                     |
 | iOS      | `TernWire` and `TernCore` build for an iOS device and for the iOS Simulator, and 421 tests pass on an iOS 26.5 Simulator, with Xcode 26.6        | The `iOS` job builds them and runs the tests the same way                                                                      |
