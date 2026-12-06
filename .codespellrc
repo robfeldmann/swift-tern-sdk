@@ -1,5 +1,5 @@
 [codespell]
 skip = .git,.build,.tools,./Tests/*/Fixtures,./Tests/Vectors
 # doubleClick names TernSDK's handler of a double click, as onDoubleClick does; inout is
-# Swift's keyword for a parameter a function changes in place.
-ignore-words-list = doubleclick,inout
+# Swift's keyword for a parameter a function changes in place; PENDIN is a termios flag.
+ignore-words-list = doubleclick,inout,pendin
