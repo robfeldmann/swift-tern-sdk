@@ -60,9 +60,22 @@ let package = Package(
       name: "TernCoreTests",
       dependencies: [
         "TernCore",
+        "TernScripts",
         "TernWire",
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
+      swiftSettings: settings
+    ),
+    // The oracle's session scripts and the reconciler's vectors, read and played, for the
+    // tests of `TernCore` and `TernSDK`: not a product.
+    .target(
+      name: "TernScripts",
+      dependencies: [
+        "TernCore",
+        "TernWire",
+        .product(name: "CustomDump", package: "swift-custom-dump"),
+      ],
+      path: "Tests/TernScripts",
       swiftSettings: settings
     ),
     .target(
@@ -82,6 +95,7 @@ let package = Package(
       name: "TernSDKTests",
       dependencies: [
         "TernCore",
+        "TernScripts",
         "TernSDK",
         "TernSDKTesting",
         "TernWire",

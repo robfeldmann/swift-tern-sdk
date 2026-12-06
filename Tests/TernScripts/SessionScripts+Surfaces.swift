@@ -1,5 +1,5 @@
-import TernCore
-import TernWire
+package import TernCore
+package import TernWire
 
 extension SessionScripts {
   /// Plays a surface call of a script: `open`, `render`, `closeSurface`, `focus`,
@@ -9,7 +9,7 @@ extension SessionScripts {
   /// surface that is closed, `DuplicateId` for a view in which two siblings derive one
   /// id. An `open` of an id that is still open is not played: the ports let a second
   /// surface take the id, and the value refuses it.
-  static func playSurfaceCall(
+  package static func playSurfaceCall(
     _ call: [String: JSONValue], on session: inout ProgramSession, state: inout PlayState
   ) -> CallPlay {
     guard case .string(let name)? = call["call"] else {
@@ -106,7 +106,7 @@ extension SessionScripts {
 
   /// What an `open` call's `surface` fields name; a field not given is the value's
   /// default.
-  static func surfaceOptions(
+  package static func surfaceOptions(
     _ fields: [String: JSONValue]
   ) throws(ProgramSessionError) -> ProgramSession.SurfaceOptions {
     var options = ProgramSession.SurfaceOptions()

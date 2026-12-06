@@ -1,5 +1,6 @@
 import CustomDump
 import TernCore
+import TernScripts
 import TernWire
 import Testing
 
