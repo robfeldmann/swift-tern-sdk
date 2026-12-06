@@ -16,13 +16,9 @@ let settings: [SwiftSetting] = [
 
 /// What the targets that call `CTernTty` add: Swift 6.3 imports its counted buffers as a
 /// `Span` only with this feature (Swift 6.4 always does), so only the systems that build
-/// `CTernTty` take it. With explicit modules (Xcode's builds), Swift 6.3 builds a module
-/// that has only an interface, as Swift Testing does, without the feature but against the
-/// C modules precompiled for the target that imports it, and fails ("experimental late
-/// parsing of attributes was enabled in precompiled file"). Xcode builds that module once
-/// for every target that imports it, with the command of whichever it plans first, so a
-/// test target with the feature breaks the build at random; on iOS no target has it.
-/// `TernSDK` imports no module that has only an interface.
+/// `CTernTty` take it. With Xcode's explicit modules, Swift 6.3 sometimes fails to build
+/// Swift Testing for a target that has the feature (docs/guides/toolchains-and-ci.md), so
+/// no target of an iOS build has it.
 let ttySettings: [SwiftSetting] = [
   .enableExperimentalFeature(
     "SafeInteropWrappers", .when(platforms: [.macOS, .linux, .windows]))
