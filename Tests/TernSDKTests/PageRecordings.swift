@@ -4,8 +4,8 @@ import TernCore
 import TernWire
 import Testing
 
-/// The recordings of the screens the page suites rebuild, written for swift-tsp's views to
-/// draw beside the TypeScript program's.
+/// The recordings of the screens the page suites rebuild, written for swift-tsp's views
+/// to draw beside the TypeScript program's.
 ///
 /// Where the environment variable `TERN_PAGE_RECORDINGS` names a folder, each
 /// `RecordedPage.expect(screen:)`, `expect(dock:)` and `expect(layer:)` also writes there
@@ -70,7 +70,7 @@ enum PageRecordings {
   }
 
   /// What `index.json` lists of a recording.
-  private struct Entry: Encodable {
+  private struct Entry: Codable {
     var key: String
     var state: Int
     var file: String
@@ -80,7 +80,7 @@ enum PageRecordings {
   }
 
   /// What `index.json` holds.
-  private struct Index: Encodable {
+  private struct Index: Codable {
     var page: String
     var typescript: String
     var recordings: [Entry]
@@ -98,9 +98,31 @@ enum PageRecordings {
 
   private static let store = Mutex(Store())
 
-  /// Adds `node`, the root of the `region` of the screen `state` shows, to its recording,
-  /// and writes the files again. A call without `node` has nothing to add, and one with no
-  /// folder to write to does nothing; a failure to write is an issue.
+  /// Removes from the page folder `place` what an earlier run wrote there: its
+  /// `index.json` and the `.raw` and `.jsonl` of each recording that index lists, and
+  /// nothing else. A folder without a readable `index.json` is left as it is.
+  static func removeEarlierFiles(in place: URL) throws {
+    let manager = FileManager.default
+    let index = place.appending(path: "index.json")
+    guard let data = try? Data(contentsOf: index),
+      let earlier = try? JSONDecoder().decode(Index.self, from: data)
+    else {
+      return
+    }
+    var files = [index]
+    for entry in earlier.recordings where !entry.file.contains("/") {
+      for pathExtension in ["raw", "jsonl"] {
+        files.append(place.appending(path: "\(entry.file).\(pathExtension)"))
+      }
+    }
+    for file in files where manager.fileExists(atPath: file.path(percentEncoded: false)) {
+      try manager.removeItem(at: file)
+    }
+  }
+
+  /// Adds `node`, the root of the `region` of the screen `state` shows, to its
+  /// recording, and writes the files again. A call without `node` has nothing to add, and
+  /// one with no folder to write to does nothing; a failure to write is an issue.
   static func add(
     _ node: Node?, as region: Region, of state: RecordedPage.State, in page: RecordedPage,
     sourceLocation: SourceLocation
@@ -131,18 +153,13 @@ enum PageRecordings {
   }
 
   /// Writes the recording `slot` and its page's index. The first write for a page removes
-  /// the files an earlier run left in its folder, so none outlives the screen it was of.
+  /// the files an earlier run wrote there, so none outlives the screen it was of.
   private static func write(_ slot: Slot, of store: inout Store, into folder: URL) throws
   {
     let manager = FileManager.default
     let place = folder.appending(path: slot.page, directoryHint: .isDirectory)
-    if store.cleaned.insert(slot.page).inserted, manager.fileExists(atPath: place.path())
-    {
-      for file in try manager.contentsOfDirectory(
-        at: place, includingPropertiesForKeys: nil)
-      where ["raw", "jsonl", "json"].contains(file.pathExtension) {
-        try manager.removeItem(at: file)
-      }
+    if store.cleaned.insert(slot.page).inserted {
+      try removeEarlierFiles(in: place)
     }
     try manager.createDirectory(at: place, withIntermediateDirectories: true)
     guard let held = store.held[slot] else {
@@ -173,10 +190,11 @@ enum PageRecordings {
   }
 
   /// The two files of the session that sent `hello`, was answered, opened the surface as
-  /// `page`'s program did and rendered `regions`: every byte the program wrote, and a line
-  /// for each message of the protocol, with the step clock the fixtures keep: 0.25 s for
-  /// each message before it.
-  private static func recording(
+  /// `page`'s program did, offered the blobs `regions`' nodes name (the recording's own,
+  /// in its order) and rendered `regions`: every byte the program wrote, and a line for
+  /// each message of the protocol, with the step clock the fixtures keep: 0.25 s for each
+  /// message before it.
+  static func recording(
     of regions: SurfaceRegions, in page: RecordedPage
   ) throws -> (raw: [UInt8], jsonl: Data) {
     var session = ProgramSession(
@@ -191,6 +209,13 @@ enum PageRecordings {
         listen: open.listen ?? true, adopt: open.adopt ?? false,
         closable: open.closable ?? false, font: open.font))
     writes += opened.writes
+    var named: Set<String> = []
+    for case let node? in [regions.main, regions.dock, regions.layer] {
+      collectStrings(in: node, into: &named)
+    }
+    for blob in page.blobs where named.contains(blob.id) {
+      writes += try session.offer(blob).response.writes
+    }
     writes += try session.render(regions, on: surface).writes
     var jsonl = Data()
     for (number, write) in writes.enumerated() {
@@ -201,10 +226,54 @@ enum PageRecordings {
         "params": .array(
           write.message.parameters.map { .string("\($0.key)=\($0.value)") }),
         "bytes": .integer(body.count),
-        "body": try JSONValue(parsing: body),
+        "body": try Self.json(of: body, sentBy: write.message),
       ])
       jsonl.append(contentsOf: line.encoded() + [0x0A])
     }
     return (writes.flatMap(\.bytes), jsonl)
+  }
+
+  /// A message's body as the recordings keep it: its JSON, or for a blob, whose body is
+  /// base64 text, that text and its length as `raw` and `bytes`, as the fixtures do.
+  private static func json(of body: [UInt8], sentBy message: ProgramMessage) throws
+    -> JSONValue
+  {
+    guard case .blob = message else {
+      return try JSONValue(parsing: body)
+    }
+    guard let text = String(bytes: body, encoding: .utf8) else {
+      throw Failure(description: "a blob's base64 is not text")
+    }
+    return .object(["raw": .string(text), "bytes": .integer(body.count)])
+  }
+
+  /// Adds to `strings` every string a prop of `node` or of a node under it holds.
+  private static func collectStrings(in node: Node, into strings: inout Set<String>) {
+    for value in node.props.values {
+      collectStrings(in: value, into: &strings)
+    }
+    for child in node.children {
+      collectStrings(in: child, into: &strings)
+    }
+  }
+
+  /// Adds to `strings` every string `value` holds, however deep.
+  private static func collectStrings(
+    in value: JSONValue, into strings: inout Set<String>
+  ) {
+    switch value {
+    case .array(let values):
+      for element in values {
+        collectStrings(in: element, into: &strings)
+      }
+    case .object(let fields):
+      for element in fields.values {
+        collectStrings(in: element, into: &strings)
+      }
+    case .string(let text):
+      strings.insert(text)
+    default:
+      break
+    }
   }
 }

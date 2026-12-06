@@ -44,8 +44,8 @@ struct RecordedPage {
     /// The frame's 0-based place among the recording's frames.
     var frame: Int
     /// The frame's number among the recording's messages as the viewer numbers them, from
-    /// 1 (`render --message`): its line in the `.jsonl` less the terminal's `hello` reply,
-    /// which the viewer does not list.
+    /// 1 (`render --message`): its line in the `.jsonl` less the terminal's `hello`
+    /// reply, which the viewer does not list.
     var message: Int
     /// The frame's line in the `.jsonl`, from 1.
     var line: Int
@@ -67,6 +67,8 @@ struct RecordedPage {
   let reply: JSONValue
   /// The program's `o` for the surface, as the recording holds it.
   let open: JSONValue
+  /// The blobs the program sent (`b`), in order.
+  let blobs: [Blob]
   /// The regions after each frame, in order.
   let states: [State]
 
@@ -82,6 +84,7 @@ struct RecordedPage {
     var query: JSONValue?
     var reply: JSONValue?
     var open: JSONValue?
+    var blobs: [Blob] = []
     var regions = SurfaceRegions()
     var states: [State] = []
     var line = 0
@@ -107,6 +110,20 @@ struct RecordedPage {
         }
         surface = id
         open = body
+      case "b":
+        guard case .array(let parameters)? = fields["params"],
+          case .object(let blob) = body, case .string(let encoded)? = blob["raw"],
+          let bytes = Data(base64Encoded: encoded)
+        else {
+          throw Unreadable(description: "\(name): a blob is not base64")
+        }
+        let mime = parameters.compactMap { parameter -> String? in
+          guard case .string(let text) = parameter, text.hasPrefix("mime=") else {
+            return nil
+          }
+          return String(text.dropFirst("mime=".count))
+        }.last
+        blobs.append(Blob(mime: mime, bytes: Array(bytes)))
       case "f":
         let frame = try Frame(json: body)
         guard frame.surface == surface else {
@@ -132,6 +149,7 @@ struct RecordedPage {
     self.query = query
     self.reply = reply
     self.open = open
+    self.blobs = blobs
     self.states = states
   }
 
