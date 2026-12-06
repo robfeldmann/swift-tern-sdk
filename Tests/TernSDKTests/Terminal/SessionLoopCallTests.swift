@@ -11,6 +11,8 @@ import Testing
 final class ReadWatch {
   /// The isolation of each read, in order, nil for none.
   private(set) var isolations: [ObjectIdentifier?] = []
+  /// How many entries the terminal's log held when each read began, in order.
+  private(set) var entriesAtRead: [Int] = []
   /// How many writes began.
   private(set) var writes = 0
   /// Whether a write that begins waits until this is false again before it is made.
@@ -19,9 +21,10 @@ final class ReadWatch {
   /// How many reads began.
   var reads: Int { isolations.count }
 
-  /// Notes a read on `isolation`.
-  func record(_ isolation: (any Actor)?) {
+  /// Notes a read on `isolation` that began with `entries` entries in the log.
+  func record(_ isolation: (any Actor)?, entries: Int) {
     isolations.append(isolation.map { ObjectIdentifier($0) })
+    entriesAtRead.append(entries)
   }
 
   /// Notes a write, and waits while writes are held.
@@ -89,7 +92,8 @@ private final class Outcome<Value> {
   var result: Result<Value, any Error>?
 }
 
-/// A scripted terminal whose reads note the isolation they run on.
+/// A scripted terminal whose reads note the isolation they run on and how much the log
+/// held.
 struct WatchedTerminal: Terminal, ~Copyable {
   /// The terminal under it.
   private var base: ScriptedTerminal
@@ -112,7 +116,7 @@ struct WatchedTerminal: Terminal, ~Copyable {
   }
 
   mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
-    watch.record(#isolation)
+    watch.record(#isolation, entries: base.log.entries.count)
     return try await base.read(timeout: timeout)
   }
 
@@ -298,5 +302,152 @@ struct SessionLoopCallTests {
     }
     try await cooperatively { try await session.close() }
     #expect(log.entries.count == before + 4)
+  }
+
+  /// Go's `TestCloseSequence`, Python's `test_close_sequence` and TypeScript's `closes
+  /// surfaces with keep, undoes the modes, drains, restores the tty`.
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `close sends the waiting frame, each x with its keep, and the resets`()
+    async throws
+  {
+    let terminal = ScriptedTerminal(
+      steps: [.bytes(SessionLoop.hello(credits: 1))], wakes: true)
+    let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
+    let watch = ReadWatch()
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock, modes: [.bracketedPaste])
+    func page(_ text: String) -> Page<SessionLoop.Action> {
+      Page(main: div { text }.id("n"))
+    }
+    let kept = try await session.open()
+    let discarded = try await session.open(.init(keep: false))
+    let early = try await session.open()
+    try await session.closeSurface(early, keep: false)
+    try await session.render(page("one"), on: kept)
+    try await session.render(page("two"), on: kept)
+    let late = SessionLoop.event(#"{"ev":"ack","sf":"s1","s":1}"#) + Array("late".utf8)
+    // A `next` that waits across the close ends with nil, and is handed nothing.
+    let reads = watch.reads
+    let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
+    try await watch.waitForReads(reads + 1)
+    pending.steps += [.bytes(late, after: .milliseconds(10))]
+    let before = log.entries.count
+    let start = clock.now
+
+    try await cooperatively { try await session.close() }
+
+    let written = SessionLoop.written(log.entries.dropFirst(before))
+      .replacing("\u{1B}", with: "<E>")
+    expectNoDifference(
+      written,
+      #"<E>_tsp;f;{"ops":[["text","main","replace","two"]],"s":2,"sf":"s1"}<E>\"#
+        + #"<E>_tsp;x;{"id":"s1","keep":true}<E>\"#
+        + #"<E>_tsp;x;{"id":"s2","keep":false}<E>\"#
+        + "<E>[?2004l")
+    expectNoDifference(
+      log.entries.suffix(2),
+      [.modes([]), .restored])
+    // The late reply was read by the drain, which ran its 50 ms.
+    #expect(pending.steps.isEmpty)
+    #expect(clock.now == start.advanced(by: .milliseconds(50)))
+    _ = discarded
+    let waited = try await cooperatively { try await reading.value }
+    expectNoDifference(waited, [])
+    let next = try await cooperatively {
+      var loop = session.makeAsyncIterator()
+      return try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
+    }
+    #expect(next == nil)
+    await #expect(throws: SessionError.closed) {
+      try await cooperatively { try await session.render(page("late"), on: kept) }
+    }
+    let count = log.entries.count
+    try await cooperatively { try await session.close() }
+    #expect(log.entries.count == count)
+  }
+
+  /// Python's `test_gone_closes_the_surface` and TypeScript's `a gone for the surface
+  /// closes it`.
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `a gone tells the loop, closes the surface, and close writes no x for it`()
+    async throws
+  {
+    let terminal = SessionLoop.terminal([
+      .bytes(SessionLoop.event(#"{"ev":"gone","sf":"s1","ids":["s1"]}"#))
+    ])
+    let log = terminal.log
+    let session = try await SessionLoop.connected(terminal)
+    let surface = try await session.open()
+    let before = log.entries.count
+
+    let seen = try await SessionLoop.readAll(session)
+
+    guard case .input(.surfaceGone(let gone))? = seen.first, seen.count == 2,
+      case .input(.event)? = seen.last
+    else {
+      Issue.record("not a surface gone and its event: \(seen)")
+      return
+    }
+    #expect(gone == surface)
+    await #expect(throws: SessionError.session(.surfaceClosed(surface))) {
+      try await cooperatively {
+        try await session.render(Page(main: div { "x" }), on: surface)
+      }
+    }
+    try await cooperatively { try await session.close() }
+    #expect(SessionLoop.written(log.entries.dropFirst(before)).isEmpty)
+  }
+
+  /// Python's `test_input_iterator_flushes_ack_before_waiting_for_another_key`: the loop
+  /// writes the frame an `ack` released before it reads again, not once the next key
+  /// comes.
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `the loop writes the frame an ack released before it waits for another key`()
+    async throws
+  {
+    let terminal = ScriptedTerminal(steps: [
+      .bytes(SessionLoop.hello(credits: 2)), .bytes(Array("a".utf8)),
+    ])
+    let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
+    let watch = ReadWatch()
+    let session = try await SessionLoop.connected(
+      WatchedTerminal(terminal, watch: watch), clock: clock)
+    let surface = try await session.open()
+    func page(_ text: String) -> Page<SessionLoop.Action> {
+      Page(main: div { text }.id("n"))
+    }
+    try await session.render(page("first"), on: surface)
+    try await session.render(page("second"), on: surface)
+    var loop = session.makeAsyncIterator()
+    var seen = try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
+    #expect(seen == .key("a"))
+    let before = log.entries.count
+    try await session.render(page("coalesced"), on: surface)
+    try await session.focus("main.n", on: surface)
+    // With no credit left, neither call wrote a frame.
+    #expect(log.entries.count == before)
+    pending.steps += [
+      .bytes(SessionLoop.event(#"{"ev":"ack","sf":"s1","s":2}"#)),
+      .bytes(Array("z".utf8)),
+    ]
+    let reads = watch.reads
+
+    seen = try await loop.next(isolation: MainActor.shared).map(SessionLoop.Seen.init)
+
+    #expect(seen == .key("z"))
+    // One read took the ack, and the read for another key found its frame written.
+    expectNoDifference(watch.reads - reads, 2)
+    let ackRead = watch.entriesAtRead[reads]
+    let waitRead = watch.entriesAtRead[reads + 1]
+    #expect(ackRead == before)
+    expectNoDifference(
+      SessionLoop.written(log.entries[ackRead..<waitRead]),
+      "\u{1B}_tsp;f;"
+        + #"{"ops":[["text","main","replace","coalesced"],["focus","main.n"]],"#
+        + #""s":3,"sf":"s1"}"#
+        + "\u{1B}\\")
   }
 }
