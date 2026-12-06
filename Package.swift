@@ -14,6 +14,16 @@ let settings: [SwiftSetting] = [
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
 ]
 
+/// What the targets that call `CTernTty` add: Swift 6.3 imports its counted buffers as a
+/// `Span` only with this feature (Swift 6.4 always does), so only the systems that build
+/// `CTernTty` take it. With Xcode's explicit modules, Swift 6.3 sometimes fails to build
+/// Swift Testing for a target that has the feature (docs/guides/toolchains-and-ci.md), so
+/// no target of an iOS build has it.
+let ttySettings: [SwiftSetting] = [
+  .enableExperimentalFeature(
+    "SafeInteropWrappers", .when(platforms: [.macOS, .linux, .windows]))
+]
+
 // What a test target links so a failed `expectNoDifference` fails its test on Linux and
 // Windows too: without it CustomDump's issue never reaches Swift Testing there, and is
 // only printed. An Apple platform finds Swift Testing without it, and building the product
@@ -98,7 +108,7 @@ let package = Package(
         .target(
           name: "CTernTty", condition: .when(platforms: [.macOS, .linux, .windows])),
       ],
-      swiftSettings: settings + [.enableExperimentalFeature("SafeInteropWrappers")]
+      swiftSettings: settings + ttySettings
     ),
     // The tty's system calls, which Swift calls with counted buffers and no `unsafe`:
     // the SDK's one C target, and only the systems that have a terminal build it. Its
@@ -123,7 +133,7 @@ let package = Package(
           name: "CTernTtyTestHooks", condition: .when(platforms: [.macOS, .linux])),
         .product(name: "CustomDump", package: "swift-custom-dump"),
       ] + issueReportingTestSupport,
-      swiftSettings: settings + [.enableExperimentalFeature("SafeInteropWrappers")]
+      swiftSettings: settings + ttySettings
     ),
     // A scripted terminal and a clock its tests move, for the tests of `TernSDK`'s
     // terminal: not a product.
