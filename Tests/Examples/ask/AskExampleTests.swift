@@ -15,8 +15,7 @@ func nodes(of node: Node) -> [Node] {
   [node] + node.children.flatMap { nodes(of: $0) }
 }
 
-/// The `ask` example's form, and the values and line it takes from an answer, with no
-/// Tern and no terminal.
+/// The `ask` example's form, and the size its answer gives, with no Tern and no terminal.
 @Suite struct AskExampleTests {
   /// What the form submits, and the line the example prints for it: the three sizes, and
   /// the values that name none.
@@ -69,20 +68,20 @@ func nodes(of node: Node) -> [Node] {
       }
       let submit = ActionEvent(
         surface: "s1", id: "main.ask.go", act: "submit", values: formValues)
-      let answered = try #require(values(of: .submitted(submit, action: nil)))
-      #expect(answerLine(answered) == line)
+      let answer = Answer<Never>.submitted(submit, action: nil)
+      #expect(sizeSource(of: answer) == .formValues(formValues))
+      #expect(answerLine(formValues) == line)
     }
 
     /// A cancelled form has no values, so the example prints `No size picked.`.
-    @Test func `the ask example prints no size when the form is cancelled`() throws {
-      let cancelled = try #require(values(of: .cancelled))
-      #expect(cancelled.isEmpty)
-      #expect(answerLine(cancelled) == "No size picked.")
+    @Test func `the ask example prints no size when the form is cancelled`() {
+      #expect(sizeSource(of: .cancelled) == .formValues([:]))
+      #expect(answerLine([:]) == "No size picked.")
     }
 
     /// Without Tern there are no values, and the example asks on standard input instead.
     @Test func `the ask example asks on standard input when there is no Tern`() {
-      #expect(values(of: .unsupported) == nil)
+      #expect(sizeSource(of: .unsupported) == .standardInput)
     }
   #endif
 }

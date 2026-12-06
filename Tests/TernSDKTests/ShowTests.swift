@@ -70,32 +70,6 @@
         .map { String($0).replacing("\u{1B}", with: "ESC") }
     }
 
-    // MARK: Tern answers
-
-    @Test
-    func `in Tern it writes a flow surface that does not listen, its sheet, a frame, x`()
-      async throws
-    {
-      let terminal = ScriptedTerminal.answeringFirstQuery(
-        with: [.bytes(SessionLoop.hello())])
-      let log = terminal.log
-      let output = try await Self.show(
-        Self.page, stylesheet: ".card{}", fallback: "unused", over: terminal)
-      expectNoDifference(
-        Self.messages(log.entries),
-        [
-          #"ESC_tsp;q;{"app":"show","q":"hello","v":[1]}"#,
-          #"ESC[cESC_tsp;o;{"id":"s1","listen":false,"mode":"flow"}"#,
-          #"ESC_tsp;s;{"css":".card{}","name":"main","sf":"s1"}"#,
-          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"c":[{"id":"main.0.0","k":"text","#
-            + #""p":{"text":"ok"}}],"id":"main.0","k":"card","p":{"head":"Deploy"}},"#
-            + #"{"id":"main.1","k":"rule"}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#,
-          #"ESC_tsp;x;{"id":"s1","keep":true}"#,
-        ])
-      #expect(output.isEmpty)
-      #expect(log.entries.last == .restored)
-    }
-
     /// The frames `show` of a bare `element` with no actions writes in Tern, over the
     /// internal form of the overload for such an element.
     static func framesOfShowing(_ element: some Element<Never>) async throws -> [String] {
@@ -134,6 +108,32 @@
           return taken
         }, clock: clock, columns: { nil }, output: { _ in })
       return Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") }
+    }
+
+    // MARK: Tern answers
+
+    @Test
+    func `in Tern it writes a flow surface that does not listen, its sheet, a frame, x`()
+      async throws
+    {
+      let terminal = ScriptedTerminal.answeringFirstQuery(
+        with: [.bytes(SessionLoop.hello())])
+      let log = terminal.log
+      let output = try await Self.show(
+        Self.page, stylesheet: ".card{}", fallback: "unused", over: terminal)
+      expectNoDifference(
+        Self.messages(log.entries),
+        [
+          #"ESC_tsp;q;{"app":"show","q":"hello","v":[1]}"#,
+          #"ESC[cESC_tsp;o;{"id":"s1","listen":false,"mode":"flow"}"#,
+          #"ESC_tsp;s;{"css":".card{}","name":"main","sf":"s1"}"#,
+          #"ESC_tsp;f;{"ops":[["add","main","s1",null,{"c":[{"c":[{"id":"main.0.0","k":"text","#
+            + #""p":{"text":"ok"}}],"id":"main.0","k":"card","p":{"head":"Deploy"}},"#
+            + #"{"id":"main.1","k":"rule"}],"id":"main","k":"col"}]],"s":1,"sf":"s1"}"#,
+          #"ESC_tsp;x;{"id":"s1","keep":true}"#,
+        ])
+      #expect(output.isEmpty)
+      #expect(log.entries.last == .restored)
     }
 
     @Test
