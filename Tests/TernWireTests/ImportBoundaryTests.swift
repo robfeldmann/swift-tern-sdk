@@ -49,14 +49,16 @@ struct ImportBoundaryTests {
 
   /// The modules files of `Sources/TernSDK` may import inside ``ttyPlatforms``:
   /// `Foundation` for the environment and `tmux` (`Connect.swift`), the recording's file
-  /// and its wall clock (`SessionRecorder+File.swift`) and the tty itself (`Tty.swift`),
-  /// and `Synchronization` for the tty's wake from another thread. The slice that writes
-  /// the tty adds the system modules it calls, file by file.
+  /// and its wall clock (`SessionRecorder+File.swift`) and the tty's reading thread
+  /// (`Tty.swift`), and `CTernTty`, the package's C target, for the tty's system calls
+  /// (`Tty.swift`) and the recording file's open, write and close
+  /// (`SessionRecorder+File.swift`).
   private static let sdkExceptions: [String: Exception] = [
+    "CTernTty": Exception(
+      files: ["SessionRecorder+File.swift", "Tty.swift"], condition: ttyPlatforms),
     "Foundation": Exception(
       files: ["Connect.swift", "SessionRecorder+File.swift", "Tty.swift"],
       condition: ttyPlatforms),
-    "Synchronization": Exception(files: ["Tty.swift"], condition: ttyPlatforms),
   ]
 
   /// The words that may come between an import's attributes and `import`.
