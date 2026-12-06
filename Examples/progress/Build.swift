@@ -42,14 +42,22 @@ func milliseconds(from started: Date, to now: Date) -> Int {
 }
 
 /// `Done in 2.7s` for `took` milliseconds, to a tenth of a second as JavaScript's
-/// `toFixed(1)` gives it: a tie, which only a multiple of 250 ms that is not one of 500
-/// ms is, rounds up where `printf` rounds to even.
+/// `(took / 1000).toFixed(1)` gives it: the tenth nearest the double's exact value. Only a
+/// multiple of 50 ms that is not of 100 is a tie in decimal, and there the double
+/// `took / 1000` lies above, on or below the tie: `x * 1000 - took`, which one fused
+/// multiply-add gives exactly, says which, and the tenth rounds up unless it is below.
 func doneLine(took: Int) -> String {
-  if took.isMultiple(of: 250) && !took.isMultiple(of: 500) {
-    let tenths = (took + 50) / 100
-    return "Done in \(tenths / 10).\(tenths % 10)s"
+  var tenths = took / 100
+  let rest = took % 100
+  if rest > 50 {
+    tenths += 1
+  } else if rest == 50 {
+    let seconds = Double(took) / 1_000
+    if (-Double(took)).addingProduct(seconds, 1_000) >= 0 {
+      tenths += 1
+    }
   }
-  return "Done in \(unsafe String(format: "%.1f", Double(took) / 1_000))s"
+  return "Done in \(tenths / 10).\(tenths % 10)s"
 }
 
 /// The build's card with `done` steps finished: running while `took` is nil, done once it

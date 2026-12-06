@@ -404,18 +404,25 @@ struct ProgressPageTests {
       ])
   }
 
-  /// `((t / 1000).toFixed(1))` for the times run in bun: 3150 ms and 1050 ms are not ties
-  /// in binary, 2250 ms and 1250 ms are.
+  /// `(took / 1000).toFixed(1)` as bun printed it for every `took` from 0 to 5,000 ms in
+  /// steps of 50, so every tie and every boundary beside one: a table made once with
+  /// `for (let t = 0; t <= 5000; t += 50) out.push((t / 1000).toFixed(1))`.
+  private static let toFixed = """
+    0.0 0.1 0.1 0.1 0.2 0.3 0.3 0.3 0.4 0.5 0.5 0.6 0.6 0.7 0.7 0.8 0.8 0.8 0.9 0.9 1.0 1.1
+    1.1 1.1 1.2 1.3 1.3 1.4 1.4 1.4 1.5 1.6 1.6 1.6 1.7 1.8 1.8 1.9 1.9 1.9 2.0 2.0 2.1 2.1
+    2.2 2.3 2.3 2.4 2.4 2.5 2.5 2.5 2.6 2.6 2.7 2.8 2.8 2.9 2.9 3.0 3.0 3.0 3.1 3.1 3.2 3.3
+    3.3 3.4 3.4 3.5 3.5 3.5 3.6 3.6 3.7 3.8 3.8 3.9 3.9 4.0 4.0 4.0 4.1 4.2 4.2 4.3 4.3 4.3
+    4.4 4.5 4.5 4.5 4.6 4.7 4.7 4.8 4.8 4.8 4.9 5.0 5.0
+    """.split(whereSeparator: \.isWhitespace).map(String.init)
+
   @Test func `the done line gives seconds to a tenth as JavaScript's toFixed does`() {
     expectNoDifference(
-      [0, 450, 2_700, 2_250, 3_150, 1_250, 2_749, 1_050, 999, 60_000, 12_345].map {
-        doneLine(took: $0)
-      },
-      [
-        "Done in 0.0s", "Done in 0.5s", "Done in 2.7s", "Done in 2.3s", "Done in 3.1s",
-        "Done in 1.3s", "Done in 2.7s", "Done in 1.1s", "Done in 1.0s", "Done in 60.0s",
-        "Done in 12.3s",
-      ])
+      stride(from: 0, through: 5_000, by: 50).map { doneLine(took: $0) },
+      Self.toFixed.map { "Done in \($0)s" })
+    expectNoDifference(doneLine(took: 2_700), "Done in 2.7s")
+    expectNoDifference(
+      [2_749, 999, 60_000, 12_345].map { doneLine(took: $0) },
+      ["Done in 2.7s", "Done in 1.0s", "Done in 60.0s", "Done in 12.3s"])
   }
 
   /// The six steps, in the order the recording's spinner labels name them.
