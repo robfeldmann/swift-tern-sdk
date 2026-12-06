@@ -9,18 +9,6 @@ import Testing
 /// The dashboard's loop over a scripted terminal that answers `hello`, with what the
 /// recording's scenario presses, clicks and waits for.
 struct LoopTests {
-  /// The bytes of a `hello` reply that grants plenty of credits.
-  static let hello = Array(
-    ("\u{1B}_tsp;r;"
-      + #"{"r":"hello","v":1,"term":"tern","ver":"0.4.3","kinds":[],"features":[],"#
-      + #""apc":65536,"credits":1000,"cols":100,"dark":false,"reduceMotion":false}"#
-      + "\u{1B}\\").utf8)
-
-  /// The pinned environment the recordings were made under.
-  static let pinned = [
-    "TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z", "TERN_EXAMPLE_SEED": "1",
-  ]
-
   /// An input of the scenario: the bytes of a key, or of a click on a node.
   struct Input: Sendable {
     let bytes: [UInt8]
@@ -32,6 +20,48 @@ struct LoopTests {
       return Self(bytes: Array("\u{1B}_tsp;e;\(body)\u{1B}\\".utf8))
     }
   }
+
+  /// What a run of the loop left.
+  struct Outcome {
+    let log: ScriptedTerminal.Log
+    let session: Session<Action>
+    let sleeps: [Duration]
+  }
+
+  /// The durations the clock was asked to sleep for.
+  final class Sleeps {
+    var durations: [Duration] = []
+  }
+
+  /// What the watchdog needs of the terminal.
+  final class Watch {
+    var frames = 0
+    var fired = false
+    var waker: (any TerminalWaker)?
+    var pending: ScriptedTerminal.Pending?
+
+    /// Types `q`, unless it was typed.
+    func release() {
+      guard !fired, let pending else {
+        return
+      }
+      fired = true
+      pending.steps.append(.bytes(LoopTests.quit.bytes))
+      waker?.wake()
+    }
+  }
+
+  /// The bytes of a `hello` reply that grants plenty of credits.
+  static let hello = Array(
+    ("\u{1B}_tsp;r;"
+      + #"{"r":"hello","v":1,"term":"tern","ver":"0.4.3","kinds":[],"features":[],"#
+      + #""apc":65536,"credits":1000,"cols":100,"dark":false,"reduceMotion":false}"#
+      + "\u{1B}\\").utf8)
+
+  /// The pinned environment the recordings were made under.
+  static let pinned = [
+    "TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z", "TERN_EXAMPLE_SEED": "1",
+  ]
 
   static let down = Input.key("\u{1B}[B")
   static let tab = Input.key("\t")
@@ -54,15 +84,8 @@ struct LoopTests {
 
   /// How many frames the program wrote, from what the terminal took.
   static func frames(in log: ScriptedTerminal.Log) -> Int {
-    String(decoding: log.written, as: UTF8.self).components(separatedBy: "\u{1B}_tsp;f;")
-      .count - 1
-  }
-
-  /// What a run of the loop left.
-  struct Outcome {
-    let log: ScriptedTerminal.Log
-    let session: Session<Action>
-    let sleeps: [Duration]
+    let text = String(validating: log.written, as: UTF8.self) ?? ""
+    return text.components(separatedBy: "\u{1B}_tsp;f;").count - 1
   }
 
   /// Runs the loop on `terminal`, whose handshake the reply answers, with a clock for
@@ -110,11 +133,6 @@ struct LoopTests {
     return Outcome(log: log, session: session, sleeps: sleeps.durations)
   }
 
-  /// The durations the clock was asked to sleep for.
-  final class Sleeps {
-    var durations: [Duration] = []
-  }
-
   /// A terminal that answers `hello`, then reads `inputs`. With `frames`, its reads wait
   /// for a wake once the inputs are spent, and after that many frames it types `q`; the
   /// `watch`'s release types it too, which the watchdog calls after 5 s, so a loop that
@@ -141,24 +159,6 @@ struct LoopTests {
     watch.waker = terminal.waker
     watch.pending = terminal.pending
     return terminal
-  }
-
-  /// What the watchdog needs of the terminal.
-  final class Watch {
-    var frames = 0
-    var fired = false
-    var waker: (any TerminalWaker)?
-    var pending: ScriptedTerminal.Pending?
-
-    /// Types `q`, unless it was typed.
-    func release() {
-      guard !fired, let pending else {
-        return
-      }
-      fired = true
-      pending.steps.append(.bytes(LoopTests.quit.bytes))
-      waker?.wake()
-    }
   }
 
   @Test @MainActor
