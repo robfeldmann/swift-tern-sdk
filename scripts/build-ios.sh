@@ -6,6 +6,9 @@
 # simulator. Only a Mac has them: CI's `iOS` job runs this script, and `mise run
 # build-ios` skips it elsewhere.
 set -euo pipefail
+# Package.swift makes warnings errors only when this is set; a build of the package's own
+# code never depends on the caller's environment for it (docs/guides/toolchains-and-ci.md).
+export SWIFT_TERN_SDK_WARNINGS_AS_ERRORS=1
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"

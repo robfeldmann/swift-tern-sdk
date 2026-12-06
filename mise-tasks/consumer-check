@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Build a minimal package that depends on this one with xcodebuild, as an app's package would and without SWIFT_TERN_SDK_WARNINGS_AS_ERRORS, on a cold derived-data folder: with Xcode 26.6, then with Xcode 27 (on a Mac only; elsewhere it says so and does nothing)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "The consumer check needs a Mac with Xcode; skipping."
+  exit 0
+fi
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+require_swift_floor
+scripts/consumer-check.sh
+use_swift_6_4
+scripts/consumer-check.sh

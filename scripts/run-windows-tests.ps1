@@ -25,6 +25,9 @@ $env:Path = (@($machine, $user) | Where-Object { $_ }) -join ";"
 
 Set-Location $RepoPath
 
+# Package.swift makes warnings errors only when this is set (mise.toml sets it on the Mac).
+$env:SWIFT_TERN_SDK_WARNINGS_AS_ERRORS = "1"
+
 $floor = ($SwiftVersion -split "\.")[0..1] -join "."
 $version = (& swift --version) -join "`n"
 Write-Host $version

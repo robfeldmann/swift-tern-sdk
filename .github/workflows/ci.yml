@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# The package's own builds keep warnings as errors: Package.swift reads this, and a client
+# of the package, which does not set it, builds without (docs/guides/toolchains-and-ci.md).
+env:
+  SWIFT_TERN_SDK_WARNINGS_AS_ERRORS: "1"
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -84,6 +89,12 @@ jobs:
           xcode: ${{ matrix.xcode || '26.6' }}
           swift-version: ${{ matrix.swift-version || '' }}
 
+      # Read in the job's own environment, without mise: the workflow's `env` is the only
+      # thing that keeps warnings as errors in what this job compiles.
+      - name: Check that warnings are errors
+        shell: bash
+        run: '"$(command -v python3 || command -v python)" scripts/check-warnings-gate.py'
+
       - name: Restore SwiftPM cache
         id: swiftpm-cache
         if: runner.os != 'Windows'
@@ -108,6 +119,12 @@ jobs:
 
       - name: Test
         run: swift test
+
+      # A package that depends on this one, built by xcodebuild with the SDK's warnings
+      # setting off, as an app's would be (Xcode 26 refuses the setting in a dependency).
+      - name: Build a package that depends on this one
+        if: runner.os == 'macOS'
+        run: scripts/consumer-check.sh
 
   static-linux:
     name: static Linux SDK
