@@ -212,8 +212,7 @@ struct DataPortTests {
   /// and a reason, one that is only disabled, stats, tabs of a variant, and a table of every
   /// kind of cell, a selection, an empty text, a monospaced column and a row's menu. Tabs
   /// of none still send their empty `items`. Go's button takes its key as a list, so a
-  /// single key is a list of one; the call that gives one key goes out as a bare string
-  /// today, which is a known issue until `Button` sends the list the reference asks for.
+  /// single key is a list of one, whichever call gives it.
   @Test
   func `a button, stats, tabs and a table of every kind of cell go out as written`() {
     let go: [String: JSONValue] = [

@@ -296,7 +296,7 @@ typescript	typescript/test/jsx.test.tsx	TSX > layout transition props keep their
 typescript	typescript/test/jsx.test.tsx	TSX > meter cells carry the required meter wrapper on the wire	11	pending
 typescript	typescript/test/jsx.test.tsx	TSX > regions given by name; a list is wrapped in a col	9	not applicable	a page takes its main, dock and layer as elements, and no list is wrapped in a col
 typescript	typescript/test/jsx.test.tsx	TSX > text kinds refuse node children	9	not applicable	a text takes spans, not nodes, so a node child cannot be written and the compiler refuses it
-typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	9	ported	a doc takes its source, comments, a jump and doc handlers
+typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > a doc takes its source as children, comments, a jump and doc handlers	11	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > cited spans go on the wire and print numbered markers	11	pending
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds and extended props go on the wire as typed	9	ported	a table's bar, charts, an input's addons, an overlay, a tool asking and a rule go out
 typescript	typescript/test/jsx.test.tsx	controls, chat and work kinds > new kinds have plain fallbacks	11	pending
