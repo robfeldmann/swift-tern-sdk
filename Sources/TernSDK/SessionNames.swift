@@ -7,8 +7,8 @@ public import TernCore
 public typealias SurfaceID = ProgramSession.SurfaceID
 
 /// What a surface is opened with: its id, mode, title, role and font, and whether it
-/// listens, adopts a surface the terminal still holds, is kept at its close or can be
-/// closed without asking. ``Session/openSurface(_:)`` takes it.
+/// listens, adopts a surface the terminal still holds, is kept at its close, can be
+/// closed without asking or is a chat. ``Session/openSurface(_:)`` takes it.
 public typealias SurfaceOptions = ProgramSession.SurfaceOptions
 
 /// How a session starts: the `hello` query it opens with, whether a DA1 request goes with

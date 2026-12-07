@@ -16,7 +16,7 @@ package protocol TerminalSessionValue: ~Copyable {
   var phase: ProgramSession.Phase { get }
 
   /// A session that has sent nothing.
-  init(_ configuration: ProgramSession.Configuration)
+  init(_ configuration: SessionConfiguration)
 
   /// Starts the session: its `hello` query and the wait for the reply.
   mutating func start() -> Response

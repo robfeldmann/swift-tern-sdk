@@ -13,7 +13,7 @@ enum OtherAction {
 /// send another action is refused where it is given, not when an event comes back.
 func render(
   _ page: Page<OtherAction>, in s: inout PageSession<AppAction>,
-  on id: ProgramSession.SurfaceID
+  on id: SurfaceID
 ) throws {
   _ = try s.render(page, on: id)  // error: 'Page<OtherAction>' to expected argument
 }

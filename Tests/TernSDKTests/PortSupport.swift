@@ -65,7 +65,7 @@ enum Port {
   /// A session whose `hello` reply grants eight credits.
   static func connectedSession() -> PageSession<SampleAction> {
     var session = PageSession<SampleAction>(
-      ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "test")))
+      SessionConfiguration(hello: HelloQuery(versions: [1], app: "test")))
     _ = session.start()
     let hello =
       #"{"r":"hello","v":1,"term":"tern","ver":"0.4.3","kinds":[],"features":[],"#

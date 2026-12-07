@@ -297,7 +297,7 @@
   func connect<
     Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
   >(
-    _ configuration: ProgramSession.Configuration,
+    _ configuration: SessionConfiguration,
     as value: Value.Type,
     environment: [String: String],
     isTerminal: () -> Bool,
