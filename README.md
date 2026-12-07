@@ -77,6 +77,8 @@ and, in a target's dependencies:
 .product(name: "TernWire", package: "swift-tern-sdk"),
 ```
 
+[MIGRATING.md](MIGRATING.md) says what to change when a release deprecates, removes or breaks an API.
+
 ## Requirements
 
 Swift 6.3 or later, in Swift 6 language mode. The package declares macOS 26 and iOS 26 as its minimum platforms.
