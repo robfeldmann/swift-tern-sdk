@@ -6,12 +6,15 @@ func say(_ text: String) throws {
   try FileHandle.standardOutput.write(contentsOf: Data(text.utf8))
 }
 
-/// Chats line by line on standard input, with a `> ` prompt, where Tern is not.
+/// Chats line by line on standard input, with a `> ` prompt, where Tern is not. Nothing
+/// reads a key there, so the greeting names the line that quits, `/quit`, and not Escape;
+/// a line that holds an Escape (as one does when a terminal in line mode sends the key
+/// and then Enter) quits as well, as the end of the input does.
 func plain() throws {
-  try say(greeting.replacing("**", with: "") + "\n")
+  try say("Type a message and press Enter. /quit quits.\n")
   try say("> ")
   while let line = readLine() {
-    if trimmed(line) == "/quit" {
+    if trimmed(line) == "/quit" || line.unicodeScalars.contains("\u{1B}") {
       break
     }
     if !trimmed(line).isEmpty {
