@@ -27,43 +27,35 @@ func plain() throws {
   }
 }
 
-#if os(macOS) || os(Linux) || os(Windows)
-  /// Runs the chat in Tern, on an inline surface, until the user quits; where Tern is not,
-  /// chats as plain text instead. The session is closed when this returns or throws, so
-  /// the terminal is as it was before the caller writes anything.
-  func run() async throws {
-    guard
-      let session = try await Session<Never>.connect(
-        .init(hello: .init(versions: [1], app: "chat")))
-    else {
-      try plain()
-      return
-    }
-    do {
-      let surface = try await session.open(.init(mode: .inline, title: "Chat"))
-      var chat = Chat()
-      try await session.render(chat.page(), on: surface)
-      try await session.focus("dock.ed", on: surface)
-      for try await input in session {
-        if case .key(let key) = input {
-          guard chat.handle(key) else { break }
-        }
-        try await session.render(chat.page(), on: surface)
-      }
-    } catch {
-      try? await session.close()
-      throw error
-    }
-    try await session.close()
+/// Runs the chat in Tern, on an inline surface, until the user quits; where Tern is not,
+/// chats as plain text instead. The session is closed when this returns or throws, so
+/// the terminal is as it was before the caller writes anything.
+func run() async throws {
+  guard let session = try await Session<Never>.connect(app: "chat") else {
+    try plain()
+    return
   }
-#endif
+  do {
+    let surface = try await session.openSurface(
+      SurfaceOptions(mode: .inline, title: "Chat"))
+    var chat = Chat()
+    try await session.render(chat.page(), on: surface)
+    try await session.focus("dock.ed", on: surface)
+    for try await input in session {
+      if case .key(let key) = input {
+        guard chat.handle(key) else { break }
+      }
+      try await session.render(chat.page(), on: surface)
+    }
+  } catch {
+    try? await session.close()
+    throw error
+  }
+  try await session.close()
+}
 
 do {
-  #if os(macOS) || os(Linux) || os(Windows)
-    try await run()
-  #else
-    try plain()
-  #endif
+  try await run()
 } catch {
   try? FileHandle.standardError.write(contentsOf: Data("chat: \(error)\n".utf8))
   exit(1)

@@ -24,7 +24,7 @@ struct ScalarNameTests {
 
   private static func connected() -> PageSession<AppAction> {
     var session = PageSession<AppAction>(
-      ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "test")))
+      SessionConfiguration(hello: HelloQuery(versions: [1], app: "test")))
     _ = session.start()
     _ = session.read(
       Array(

@@ -70,7 +70,7 @@ struct TerminalDriverRecordingTests {
       write: { sink.lines.append($0) }, milliseconds: { milliseconds(clock.now) })
     return Driver(
       value: ProgramSession(
-        ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "demo"))),
+        SessionConfiguration(hello: HelloQuery(versions: [1], app: "demo"))),
       terminal: terminal, clock: clock, modes: [.bracketedPaste, .kittyKeyboard],
       recorder: recorder)
   }

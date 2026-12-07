@@ -13,7 +13,7 @@
   @Suite(.timeLimit(.minutes(1)))
   struct ShowTests {
     /// The configuration `show` is given here.
-    static let configuration = ProgramSession.Configuration(
+    static let configuration = SessionConfiguration(
       hello: HelloQuery(versions: [1], app: "show"))
 
     /// A card with a line of text, over a rule, whose plain text depends on the width.

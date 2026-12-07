@@ -101,7 +101,7 @@
       _ value: Value.Type, _ terminal: consuming ScriptedTerminal,
       environment: [String: String] = [:], tmux: FakeTmux = FakeTmux(),
       opening: Opening = Opening(), failing: TerminalError? = nil,
-      configuration: ProgramSession.Configuration = SessionLoop.configuration,
+      configuration: SessionConfiguration = SessionLoop.configuration,
       modes: TerminalModes = both, isTerminal: Bool = true
     ) async throws(TerminalError) -> Connected<Value>? {
       let clock = terminal.clock
@@ -272,7 +272,7 @@
       let log = terminal.log
       let (opening, configuration) = (
         Opening(),
-        ProgramSession.Configuration(
+        SessionConfiguration(
           hello: HelloQuery(versions: [1], app: "test", features: [.edit, .send]))
       )
       var writtenAtOpen: Int?
@@ -474,7 +474,7 @@
       let clock = terminal.clock
       let result = try await Self.connecting(
         ProgramSession.self, terminal,
-        configuration: ProgramSession.Configuration(
+        configuration: SessionConfiguration(
           hello: HelloQuery(versions: [1], app: "test"),
           start: .assuming(assumed, timeout: .seconds(1))))
       guard let driver = Self.driver(of: result) else {

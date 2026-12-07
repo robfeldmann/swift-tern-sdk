@@ -53,8 +53,9 @@ struct ImportBoundaryTests {
   /// clock in `SessionRecorder+File.swift` and the tty's reading thread in `Tty.swift`,
   /// and `CTernTty`, the package's C target, for the tty's system calls (`Tty.swift`)
   /// and the recording file's open, write and close (`SessionRecorder+File.swift`).
-  /// `Session+Connect.swift` is gated too and imports `TernCore` alone: it takes the
-  /// environment, `tmux` and the `Tty` from `Connect.swift` and `Tty.swift`.
+  /// `Session+Connect.swift` imports `TernCore` and `TernWire` alone: it takes the
+  /// environment, `tmux` and the `Tty` from `Connect.swift` and `Tty.swift` inside
+  /// ``ttyPlatforms``, and outside them its `connect` gives nil.
   private static let sdkExceptions: [String: Exception] = [
     "CTernTty": Exception(
       files: ["SessionRecorder+File.swift", "Tty.swift"], condition: ttyPlatforms),

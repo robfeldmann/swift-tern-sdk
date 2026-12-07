@@ -31,8 +31,8 @@ struct TerminalDriverTests {
 
   private static func configuration(
     start: ProgramSession.Start = .afterReply(timeout: ProgramSession.helloTimeout)
-  ) -> ProgramSession.Configuration {
-    ProgramSession.Configuration(
+  ) -> SessionConfiguration {
+    SessionConfiguration(
       hello: HelloQuery(versions: [1], app: "demo"), start: start)
   }
 
@@ -46,7 +46,7 @@ struct TerminalDriverTests {
   }
 
   private static func driver(
-    _ terminal: consuming ScriptedTerminal, configuration: ProgramSession.Configuration,
+    _ terminal: consuming ScriptedTerminal, configuration: SessionConfiguration,
     recorder: consuming SessionRecorder? = nil
   ) -> Driver {
     let clock = terminal.clock

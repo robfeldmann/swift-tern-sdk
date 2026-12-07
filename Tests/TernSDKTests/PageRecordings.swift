@@ -198,13 +198,13 @@ enum PageRecordings {
     of regions: SurfaceRegions, in page: RecordedPage
   ) throws -> (raw: [UInt8], jsonl: Data) {
     var session = ProgramSession(
-      ProgramSession.Configuration(hello: try HelloQuery(json: page.query)))
+      SessionConfiguration(hello: try HelloQuery(json: page.query)))
     var writes = session.start().writes
     _ = session.read(
       [0x1B] + Array("_tsp;r;".utf8) + page.reply.encoded() + [0x1B, UInt8(ascii: "\\")])
     let open = try Open(json: page.open)
     let (surface, opened) = try session.openSurface(
-      ProgramSession.SurfaceOptions(
+      SurfaceOptions(
         id: open.id, mode: open.mode ?? .inline, title: open.title, role: open.role,
         listen: open.listen ?? true, adopt: open.adopt ?? false,
         closable: open.closable ?? false, font: open.font))

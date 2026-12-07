@@ -100,7 +100,7 @@
         return
       }
       #expect(log.entries.contains(.modes(Self.both)))
-      let surface = try await session.open()
+      let surface = try await session.openSurface()
       try await session.render(Self.page, on: surface)
       pending.steps += [
         .bytes(
@@ -134,7 +134,7 @@
         Issue.record("no session")
         return
       }
-      let surface = try await session.open()
+      let surface = try await session.openSurface()
       try await session.render(Self.page, on: surface)
       pending.steps += [
         .bytes(
@@ -269,6 +269,12 @@
       }
       #expect(log.written.isEmpty)
       #expect(log.entries.last == .restored)
+    }
+
+    @Test func `an app name alone makes a hello for protocol version 1`() {
+      let configuration = SessionConfiguration(app: "tty-example")
+      #expect(configuration.hello.app == "tty-example")
+      #expect(configuration.hello.versions == [1])
     }
 
     // MARK: Isolation

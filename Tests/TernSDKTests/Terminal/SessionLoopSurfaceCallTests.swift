@@ -13,12 +13,12 @@ struct SessionLoopSurfaceCallTests {
   /// What `call` writes on the first surface of a session whose handshake answered.
   @MainActor
   private static func written(
-    by call: (Session<SessionLoop.Action>, ProgramSession.SurfaceID) async throws -> Void
+    by call: (Session<SessionLoop.Action>, SurfaceID) async throws -> Void
   ) async throws -> String {
     let terminal = SessionLoop.terminal([])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     try await session.render(Page(main: div { "x" }.id("n")), on: surface)
     let before = log.entries.count
     try await call(session, surface)
@@ -139,7 +139,7 @@ struct SessionLoopSurfaceCallTests {
     let terminal = SessionLoop.terminal([])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     try await session.closeSurface(surface)
     let before = log.entries.count
 
@@ -160,7 +160,7 @@ struct SessionLoopSurfaceCallTests {
     let log = terminal.log
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
     try await watch.waitForReads(reads + 1)
@@ -189,8 +189,8 @@ struct SessionLoopSurfaceCallTests {
     let log = terminal.log
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
-    let surface = try await session.open()
-    let other = try await session.open()
+    let surface = try await session.openSurface()
+    let other = try await session.openSurface()
     // A call that holds the turn in its write, so the render waits behind it.
     let writes = watch.writes
     watch.holdsWrites = true
@@ -222,7 +222,7 @@ struct SessionLoopSurfaceCallTests {
     async throws
   {
     let session = try await SessionLoop.connected(SessionLoop.terminal([]))
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
 
     session.markStale(surface)
     try await session.render(Page(main: div { "x" }), on: surface)
@@ -239,7 +239,7 @@ struct SessionLoopSurfaceCallTests {
     let clock = terminal.clock
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let writes = watch.writes
     watch.holdsWrites = true
     let rendering = Task { @MainActor in
@@ -259,7 +259,7 @@ struct SessionLoopSurfaceCallTests {
   @Test
   func `a mark on a closed surface is dropped`() async throws {
     let session = try await SessionLoop.connected(SessionLoop.terminal([]))
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     try await session.closeSurface(surface)
 
     session.markStale(surface)
@@ -272,8 +272,8 @@ struct SessionLoopSurfaceCallTests {
   @Test
   func `two marks of one surface give it once`() async throws {
     let session = try await SessionLoop.connected(SessionLoop.terminal([]))
-    let first = try await session.open()
-    let second = try await session.open()
+    let first = try await session.openSurface()
+    let second = try await session.openSurface()
 
     session.markStale(second)
     session.markStale(first)

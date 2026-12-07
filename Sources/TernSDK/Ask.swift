@@ -67,8 +67,7 @@
   ) async throws(SessionError) -> Answer<Action> {
     try await ask(
       page, submit: submit, font: font, stylesheet: stylesheet, update: update,
-      configuration: ProgramSession.Configuration(
-        hello: HelloQuery(versions: [1], app: executableName)),
+      configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
       clock: ContinuousClock(), modes: defaultConnectionModes)
@@ -80,7 +79,7 @@
   func ask<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ page: Page<Action>, submit: Act, font: SurfaceFont?, stylesheet: String?,
     update: (Action) -> Page<Action>?,
-    configuration: ProgramSession.Configuration,
+    configuration: SessionConfiguration,
     environment: [String: String],
     isTerminal: () -> Bool,
     tmux: @escaping ([String]) -> String?,
@@ -111,11 +110,7 @@
       try? await session.close()
       throw error
     }
-    do {
-      try await session.close()
-    } catch {
-      throw .terminal(error)
-    }
+    try await session.close()
     return answer
   }
 
@@ -127,7 +122,7 @@
       _ page: Page<Action>, submit: Act, font: SurfaceFont?, stylesheet: String?,
       update: (Action) -> Page<Action>?
     ) async throws(SessionError) -> Answer<Action> {
-      let surface = try await open(ProgramSession.SurfaceOptions(mode: .flow, font: font))
+      let surface = try await openSurface(SurfaceOptions(mode: .flow, font: font))
       if let stylesheet {
         try await setStylesheet("main", to: stylesheet, on: surface)
       }

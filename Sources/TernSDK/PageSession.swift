@@ -20,21 +20,21 @@ public struct PageSession<Action>: ~Copyable {
   /// The handlers of the page each surface last rendered, by surface. A surface's id
   /// names one opening, so a closed surface's handlers never answer an event; they are
   /// dropped once its close can no longer be refused.
-  private var tables: [ProgramSession.SurfaceID: Handlers<Action>] = [:]
+  private var tables: [SurfaceID: Handlers<Action>] = [:]
   /// The surfaces marked as needing a render, in the order they were first marked; a
   /// closed one stays only while its close can still be refused.
-  private var marks: [ProgramSession.SurfaceID] = []
+  private var marks: [SurfaceID] = []
   /// The surface the latest call closed, whose `x` the terminal may still refuse and so
   /// open it again with its page.
-  private var closing: ProgramSession.SurfaceID?
+  private var closing: SurfaceID?
 
   /// The open surfaces marked as needing a render, in the order they were first marked.
-  public var staleSurfaces: [ProgramSession.SurfaceID] {
+  public var staleSurfaces: [SurfaceID] {
     marks.filter { program.isOpen($0) }
   }
 
   /// A session that has sent nothing: ``start()`` sends its `hello` query.
-  public init(_ configuration: ProgramSession.Configuration) {
+  public init(_ configuration: SessionConfiguration) {
     program = ProgramSession(configuration)
   }
 
@@ -48,7 +48,7 @@ public struct PageSession<Action>: ~Copyable {
   /// - Throws: what ``TernCore/ProgramSession/render(_:on:)`` throws; nothing is sent,
   ///   and the last page's handlers stay, as its view does, and so does a stale mark.
   public mutating func render(
-    _ page: Page<Action>, on surface: ProgramSession.SurfaceID
+    _ page: Page<Action>, on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     let rendering = page.render()
     let response = try program.render(rendering.regions, on: surface)
@@ -59,7 +59,7 @@ public struct PageSession<Action>: ~Copyable {
 
   /// Marks `surface` as needing a render, because what its page shows changed. A surface
   /// that is not open is not marked, and one marked already keeps its place.
-  public mutating func markStale(_ surface: ProgramSession.SurfaceID) {
+  public mutating func markStale(_ surface: SurfaceID) {
     guard program.isOpen(surface), !marks.contains(surface) else {
       return
     }
@@ -68,7 +68,7 @@ public struct PageSession<Action>: ~Copyable {
 
   /// The open surfaces marked as needing a render, in the order they were first marked,
   /// and no mark left on them.
-  public mutating func takeStaleSurfaces() -> [ProgramSession.SurfaceID] {
+  public mutating func takeStaleSurfaces() -> [SurfaceID] {
     let stale = staleSurfaces
     if !stale.isEmpty {
       marks = marks.filter { !program.isOpen($0) }
@@ -141,9 +141,8 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/openSurface(_:)`` throws.
   public mutating func openSurface(
-    _ options: ProgramSession.SurfaceOptions = ProgramSession.SurfaceOptions()
-  ) throws(ProgramSessionError) -> (ProgramSession.SurfaceID, PageSessionResponse<Action>)
-  {
+    _ options: SurfaceOptions = SurfaceOptions()
+  ) throws(ProgramSessionError) -> (SurfaceID, PageSessionResponse<Action>) {
     let (surface, response) = try program.openSurface(options)
     return (surface, finish(response))
   }
@@ -154,7 +153,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/closeSurface(_:)`` throws.
   public mutating func closeSurface(
-    _ surface: ProgramSession.SurfaceID
+    _ surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     let response = try program.closeSurface(surface)
     return finish(response, closing: surface)
@@ -166,7 +165,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/closeSurface(_:keep:)`` throws.
   public mutating func closeSurface(
-    _ surface: ProgramSession.SurfaceID, keep: Bool
+    _ surface: SurfaceID, keep: Bool
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     let response = try program.closeSurface(surface, keep: keep)
     return finish(response, closing: surface)
@@ -179,7 +178,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/send(_:on:)`` throws.
   public mutating func send(
-    _ operations: [FrameOperation], on surface: ProgramSession.SurfaceID
+    _ operations: [FrameOperation], on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.send(operations, on: surface))
   }
@@ -189,7 +188,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/focus(_:on:)`` throws.
   public mutating func focus(
-    _ node: String?, on surface: ProgramSession.SurfaceID
+    _ node: String?, on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.focus(node, on: surface))
   }
@@ -199,7 +198,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/reveal(_:at:on:)`` throws.
   public mutating func reveal(
-    _ node: String, at position: RevealPosition, on surface: ProgramSession.SurfaceID
+    _ node: String, at position: RevealPosition, on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.reveal(node, at: position, on: surface))
   }
@@ -208,7 +207,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/scroll(_:by:on:)`` throws.
   public mutating func scroll(
-    _ node: String, by amount: ScrollAmount, on surface: ProgramSession.SurfaceID
+    _ node: String, by amount: ScrollAmount, on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.scroll(node, by: amount, on: surface))
   }
@@ -217,7 +216,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/settle(_:on:)`` throws.
   public mutating func settle(
-    _ node: String, on surface: ProgramSession.SurfaceID
+    _ node: String, on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.settle(node, on: surface))
   }
@@ -227,7 +226,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/suspend(on:)`` throws.
   public mutating func suspend(
-    on surface: ProgramSession.SurfaceID
+    on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.suspend(on: surface))
   }
@@ -237,7 +236,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/resume(on:)`` throws.
   public mutating func resume(
-    on surface: ProgramSession.SurfaceID
+    on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.resume(on: surface))
   }
@@ -247,7 +246,7 @@ public struct PageSession<Action>: ~Copyable {
   ///
   /// - Throws: what ``TernCore/ProgramSession/setStylesheet(_:to:on:)`` throws.
   public mutating func setStylesheet(
-    _ name: String, to css: String?, on surface: ProgramSession.SurfaceID
+    _ name: String, to css: String?, on surface: SurfaceID
   ) throws(ProgramSessionError) -> PageSessionResponse<Action> {
     finish(try program.setStylesheet(name, to: css, on: surface))
   }
@@ -278,7 +277,7 @@ public struct PageSession<Action>: ~Copyable {
   /// of an earlier response can no longer be refused, so every closed surface but
   /// `closing`, the one this call closed, drops its handlers and its mark.
   private mutating func finish(
-    _ response: ProgramSessionResponse, closing: ProgramSession.SurfaceID? = nil
+    _ response: ProgramSessionResponse, closing: SurfaceID? = nil
   ) -> PageSessionResponse<Action> {
     let resolved = resolve(response)
     self.closing = closing
@@ -316,7 +315,7 @@ public struct PageSession<Action>: ~Copyable {
   }
 
   /// Whether `surface` is closed and its close can no longer be refused.
-  private func isClosedForGood(_ surface: ProgramSession.SurfaceID) -> Bool {
+  private func isClosedForGood(_ surface: SurfaceID) -> Bool {
     surface != closing && !program.isOpen(surface)
   }
 }

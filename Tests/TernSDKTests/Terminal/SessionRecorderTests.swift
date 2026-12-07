@@ -66,8 +66,8 @@ struct SessionRecorderTests {
     Array(text.utf8)
   }
 
-  private static func configuration() -> ProgramSession.Configuration {
-    ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "demo"))
+  private static func configuration() -> SessionConfiguration {
+    SessionConfiguration(hello: HelloQuery(versions: [1], app: "demo"))
   }
 
   /// The writes of a session that is started and answered, then opens a surface, offers

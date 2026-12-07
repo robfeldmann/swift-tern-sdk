@@ -58,7 +58,7 @@ struct PageSessionTests {
   /// A session whose `hello` reply granted `credits` credits.
   private static func connected(credits: Int = 8) -> PageSession<AppAction> {
     var session = PageSession<AppAction>(
-      ProgramSession.Configuration(hello: HelloQuery(versions: [1], app: "test")))
+      SessionConfiguration(hello: HelloQuery(versions: [1], app: "test")))
     _ = session.start()
     _ = session.read(hello(credits: credits))
     return session
@@ -472,7 +472,7 @@ struct PageSessionTests {
     let assumed = TerminalCapabilities(
       HelloReply(version: 1, terminal: "tern", kinds: nil, credits: 8))
     var session = PageSession<AppAction>(
-      ProgramSession.Configuration(
+      SessionConfiguration(
         hello: HelloQuery(versions: [1], app: "test"),
         start: .assuming(assumed, timeout: .seconds(1))))
     _ = session.start()
