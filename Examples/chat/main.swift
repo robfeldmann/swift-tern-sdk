@@ -20,7 +20,7 @@ func plain() throws {
     if message == "/quit" || escapes {
       break
     }
-    if !trimmed(line).isEmpty {
+    if !message.isEmpty {
       try say("tern: \(reply(line).replacing("*", with: ""))\n")
     }
     try say("> ")
