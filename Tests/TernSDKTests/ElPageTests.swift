@@ -164,7 +164,7 @@ struct ElPageTests {
         div { "shared props" }
           .role("demo.note")
           .tone(.success)
-          .mark("drop")
+          .mark(.drop)
           .link("https://example.com/docs")
           .help("Hover tooltip")
           .accessibilityLabel("Demo note")

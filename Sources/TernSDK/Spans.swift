@@ -83,10 +83,10 @@ public struct TextSpan: ExpressibleByStringInterpolation, Hashable, PropValue, S
   }
 }
 
-/// A style token of a span (`s`): one the reference lists with a static member, a theme
-/// token (`"toolDiffAdded"`) or a program's own token with a string literal. A token the
-/// terminal does not know draws no class.
-public struct SpanToken: NamedValue, PropValue {
+/// A style token of a span (`s`): one the reference lists with a static member. A theme
+/// names its own tokens (`"toolDiffAdded"`), and a program names its own, so a token is
+/// also written with a string literal. A token the terminal does not know draws no class.
+public struct SpanToken: ExpressibleByStringLiteral, NamedValue, PropValue {
   /// The accent color.
   public static let accent = Self(rawValue: "accent")
   /// An inline code chip.
@@ -140,6 +140,11 @@ public struct SpanToken: NamedValue, PropValue {
   /// The token named `rawValue`.
   public init(rawValue: String) {
     self.rawValue = rawValue
+  }
+
+  /// The token named `value`.
+  public init(stringLiteral value: String) {
+    self.init(rawValue: value)
   }
 }
 
