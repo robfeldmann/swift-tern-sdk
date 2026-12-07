@@ -23,7 +23,7 @@
   ) async throws(SessionError) {
     try await show(
       page, stylesheet: stylesheet, fallback: fallback,
-      configuration: .init(hello: .init(versions: [1], app: executableName)),
+      configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
       clock: ContinuousClock(),
@@ -45,7 +45,7 @@
   ) async throws(SessionError) {
     try await show(
       element, stylesheet: stylesheet, fallback: fallback,
-      configuration: .init(hello: .init(versions: [1], app: executableName)),
+      configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
       clock: ContinuousClock(), columns: { Tty.columns(of: 1) },
@@ -62,7 +62,7 @@
   ) async throws(SessionError) {
     try await show(
       element, stylesheet: stylesheet, fallback: fallback,
-      configuration: .init(hello: .init(versions: [1], app: executableName)),
+      configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
       clock: ContinuousClock(), columns: { Tty.columns(of: 1) },
@@ -74,7 +74,7 @@
   /// and a manual one.
   func show<E: Element, T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ element: E, stylesheet: String?, fallback: String?,
-    configuration: ProgramSession.Configuration, environment: [String: String],
+    configuration: SessionConfiguration, environment: [String: String],
     isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
     clock: C, columns: () -> Int?, output: (String) -> Void
@@ -90,7 +90,7 @@
   /// one.
   func show<E: Element<Never>, T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ element: E, stylesheet: String?, fallback: String?,
-    configuration: ProgramSession.Configuration, environment: [String: String],
+    configuration: SessionConfiguration, environment: [String: String],
     isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
     clock: C, columns: () -> Int?, output: (String) -> Void
@@ -109,7 +109,7 @@
   /// The terminal is read on the caller's isolation, as the session's own reads are.
   func show<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ page: Page<Action>, stylesheet: String?, fallback: String?,
-    configuration: ProgramSession.Configuration, environment: [String: String],
+    configuration: SessionConfiguration, environment: [String: String],
     isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
     clock: C, columns: () -> Int?, output: (String) -> Void
@@ -131,7 +131,7 @@
       return
     }
     do {
-      let surface = try await session.open(.init(mode: .flow, listen: false))
+      let surface = try await session.openSurface(.init(mode: .flow, listen: false))
       if let stylesheet {
         try await session.setStylesheet("main", to: stylesheet, on: surface)
       }
@@ -142,10 +142,6 @@
       try? await session.close()
       throw error
     }
-    do {
-      try await session.close()
-    } catch {
-      throw .terminal(error)
-    }
+    try await session.close()
   }
 #endif

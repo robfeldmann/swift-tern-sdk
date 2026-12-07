@@ -183,7 +183,7 @@ struct SessionLoopCallTests {
     let log = terminal.log
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
     try await watch.waitForReads(reads + 1)
@@ -212,7 +212,7 @@ struct SessionLoopCallTests {
     let log = terminal.log
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
     try await watch.waitForReads(reads + 1)
@@ -264,10 +264,10 @@ struct SessionLoopCallTests {
       SessionLoop.terminal([], refusing: [opening]))
 
     await #expect(throws: SessionError.terminal(.system(.write, code: 5))) {
-      try await cooperatively { try await session.open() }
+      try await cooperatively { try await session.openSurface() }
     }
     // The refused surface keeps its id, so the second takes the next one.
-    let surface = try await cooperatively { try await session.open() }
+    let surface = try await cooperatively { try await session.openSurface() }
     #expect(surface.wireID == "s2")
   }
 
@@ -279,7 +279,7 @@ struct SessionLoopCallTests {
     let terminal = SessionLoop.terminal([])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal, modes: [.bracketedPaste])
-    _ = try await cooperatively { try await session.open() }
+    _ = try await cooperatively { try await session.openSurface() }
     let before = log.entries.count
 
     try await cooperatively { try await session.close() }
@@ -298,10 +298,28 @@ struct SessionLoopCallTests {
     }
     #expect(next == nil)
     await #expect(throws: SessionError.closed) {
-      try await cooperatively { try await session.open() }
+      try await cooperatively { try await session.openSurface() }
     }
     try await cooperatively { try await session.close() }
     #expect(log.entries.count == before + 4)
+  }
+
+  @MainActor
+  @Test(.timeLimit(.minutes(1)))
+  func `close on a terminal that is gone throws the failure inside the session's error`()
+    async throws
+  {
+    let closing = Array("\u{1B}_tsp;x;".utf8)
+    let session = try await SessionLoop.connected(
+      SessionLoop.terminal([], refusing: [closing]))
+    _ = try await cooperatively { try await session.openSurface() }
+
+    await #expect(throws: SessionError.terminal(.system(.write, code: 5))) {
+      try await cooperatively { try await session.close() }
+    }
+    await #expect(throws: SessionError.closed) {
+      try await cooperatively { try await session.openSurface() }
+    }
   }
 
   /// Go's `TestCloseSequence`, Python's `test_close_sequence` and TypeScript's `closes
@@ -320,9 +338,9 @@ struct SessionLoopCallTests {
     func page(_ text: String) -> Page<SessionLoop.Action> {
       Page(main: div { text }.id("n"))
     }
-    let kept = try await session.open()
-    let discarded = try await session.open(.init(keep: false))
-    let early = try await session.open()
+    let kept = try await session.openSurface()
+    let discarded = try await session.openSurface(.init(keep: false))
+    let early = try await session.openSurface()
     try await session.closeSurface(early, keep: false)
     try await session.render(page("one"), on: kept)
     try await session.render(page("two"), on: kept)
@@ -379,7 +397,7 @@ struct SessionLoopCallTests {
     ])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let before = log.entries.count
 
     let seen = try await SessionLoop.readAll(session)
@@ -415,7 +433,7 @@ struct SessionLoopCallTests {
     let watch = ReadWatch()
     let session = try await SessionLoop.connected(
       WatchedTerminal(terminal, watch: watch), clock: clock)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     func page(_ text: String) -> Page<SessionLoop.Action> {
       Page(main: div { text }.id("n"))
     }

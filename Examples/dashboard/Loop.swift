@@ -36,8 +36,8 @@ import TernSDK
   /// Throws the first error the loop or a task met, or the close's.
   func run() async throws {
     do {
-      let surface = try await session.open(
-        .init(mode: .screen, title: "Services", font: .sans))
+      let surface = try await session.openSurface(
+        SurfaceOptions(mode: .screen, title: "Services", font: .sans))
       draw = { [self] in
         try await session.render(dashboard.page(), on: surface)
       }

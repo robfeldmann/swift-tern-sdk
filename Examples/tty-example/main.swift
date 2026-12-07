@@ -34,52 +34,44 @@ func counter(_ count: Int) -> Page<Action> {
     })
 }
 
-#if os(macOS) || os(Linux) || os(Windows)
-  /// Runs the counter in Tern, or prints it where Tern is not; the session is closed when
-  /// it returns or throws, so the terminal is as it was before the caller writes anything.
-  func run() async throws {
-    guard
-      let session = try await Session<Action>.connect(
-        .init(hello: .init(versions: [1], app: "tty-example")))
-    else {
-      // swiftlint:disable:next no_print
-      print(plain(counter(0), columns: 80), terminator: "")
-      return
-    }
-    do {
-      let surface = try await session.open(.init(title: "Counter"))
-      var count = 0
-      try await session.render(counter(count), on: surface)
-      reading: for try await input in session {
-        switch input {
-        case .action(.increment, _):
-          count += 1
-        case .key(let key) where key.typed == "+":
-          count += 1
-        case .action(.quit, _):
-          break reading
-        case .key(let key)
-        where key.matches("q") || key.matches("ctrl+c") || key.matches("ctrl+d"):
-          break reading
-        default:
-          continue
-        }
-        try await session.render(counter(count), on: surface)
-      }
-    } catch {
-      try? await session.close()
-      throw error
-    }
-    try await session.close()
+/// Runs the counter in Tern, or prints it where Tern is not; the session is closed when
+/// it returns or throws, so the terminal is as it was before the caller writes anything.
+func run() async throws {
+  guard let session = try await Session<Action>.connect(app: "tty-example") else {
+    // swiftlint:disable:next no_print
+    print(plain(counter(0), columns: 80), terminator: "")
+    return
   }
-
   do {
-    try await run()
+    let surface = try await session.openSurface(SurfaceOptions(title: "Counter"))
+    var count = 0
+    try await session.render(counter(count), on: surface)
+    reading: for try await input in session {
+      switch input {
+      case .action(.increment, _):
+        count += 1
+      case .key(let key) where key.typed == "+":
+        count += 1
+      case .action(.quit, _):
+        break reading
+      case .key(let key)
+      where key.matches("q") || key.matches("ctrl+c") || key.matches("ctrl+d"):
+        break reading
+      default:
+        continue
+      }
+      try await session.render(counter(count), on: surface)
+    }
   } catch {
-    try? FileHandle.standardError.write(contentsOf: Data("tty-example: \(error)\n".utf8))
-    exit(1)
+    try? await session.close()
+    throw error
   }
-#else
-  // swiftlint:disable:next no_print
-  print(plain(counter(0), columns: 80), terminator: "")
-#endif
+  try await session.close()
+}
+
+do {
+  try await run()
+} catch {
+  try? FileHandle.standardError.write(contentsOf: Data("tty-example: \(error)\n".utf8))
+  exit(1)
+}

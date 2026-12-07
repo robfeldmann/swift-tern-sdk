@@ -106,13 +106,13 @@ struct LoopTests {
     let description = "no terminal today"
   }
 
-  /// What `runDashboard` did: its status, what it wrote, and the configuration it
+  /// What `runDashboard` did: its status, what it wrote, and the app name it
   /// connected with.
   struct Run {
     var status: Int32 = 0
     var output = ""
     var errors = ""
-    var configuration: ProgramSession.Configuration?
+    var app: String?
     var log: ScriptedTerminal.Log?
   }
 
@@ -245,14 +245,14 @@ struct LoopTests {
   /// `runDashboard` with a connect that gives `session` (made by the caller), nothing or
   /// an error.
   @MainActor static func runDashboard(
-    connecting: (ProgramSession.Configuration) async throws -> Session<Action>?
+    connecting: (String) async throws -> Session<Action>?
   ) async -> Run {
     var run = Run()
     run.status = await dashboard.runDashboard(
       environment: pinned,
-      connect: { configuration in
-        run.configuration = configuration
-        return try await connecting(configuration)
+      connect: { app in
+        run.app = app
+        return try await connecting(app)
       },
       standardOutput: { run.output += $0 },
       standardError: { run.errors += $0 })
@@ -287,7 +287,7 @@ struct LoopTests {
     #expect(Self.frames(in: outcome.log) == 1, "the key after q is never read")
     #expect(outcome.log.entries.last == .restored)
     await #expect(throws: SessionError.self) {
-      _ = try await outcome.session.open()
+      _ = try await outcome.session.openSurface()
     }
   }
 
@@ -447,8 +447,7 @@ struct LoopTests {
     #expect(run.output != plain(dashboard.main(stacked: false), columns: 100))
     #expect(run.status == 0)
     #expect(run.errors.isEmpty)
-    #expect(run.configuration?.hello.app == "dashboard")
-    #expect(run.configuration?.hello.versions == [1])
+    #expect(run.app == "dashboard")
   }
 
   @Test @MainActor

@@ -62,7 +62,7 @@ enum SessionLoop {
   }
 
   /// The configuration of every session here.
-  static let configuration = ProgramSession.Configuration(
+  static let configuration = SessionConfiguration(
     hello: HelloQuery(versions: [1], app: "test"))
 
   /// The bytes of a `hello` reply that grants `credits` credits.
@@ -152,7 +152,7 @@ struct SessionLoopTests {
       events.map { .bytes(SessionLoop.event($0)) } + [.bytes(Array("q".utf8))])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let page = Page<SessionLoop.Action>(
       main: Col {
         form {
@@ -207,7 +207,7 @@ struct SessionLoopTests {
       events.map { .bytes(SessionLoop.event($0)) } + [.bytes(Array("q\u{1B}[A".utf8))])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal)
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     let page = Page<SessionLoop.Action>(
       main: Col {
         button { "Go" }.onClick(.clicked).onMenu("sort=name", action: .menu)
@@ -242,7 +242,7 @@ struct SessionLoopTests {
       SessionLoop.terminal([
         .bytes(SessionLoop.event(#"{"ev":"action","sf":"s9","id":"main","act":"click"}"#))
       ]))
-    let surface = try await session.open()
+    let surface = try await session.openSurface()
     try await session.render(
       Page(main: button { "Go" }.id("go").onClick(SessionLoop.Action.go)), on: surface)
 
@@ -267,8 +267,8 @@ struct SessionLoopTests {
       events.map { .bytes(SessionLoop.event($0)) } + [.bytes(Array("z".utf8))])
     let log = terminal.log
     let session = try await SessionLoop.connected(terminal)
-    let surface = try await session.open(
-      ProgramSession.SurfaceOptions(mode: .screen, font: .sans))
+    let surface = try await session.openSurface(
+      SurfaceOptions(mode: .screen, font: .sans))
     #expect(
       SessionLoop.written(log.entries).contains(
         "\u{1B}_tsp;o;" + #"{"font":"sans","id":"s1","mode":"screen"}"#))

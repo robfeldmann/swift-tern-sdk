@@ -52,7 +52,7 @@ public final class Session<Action>: AsyncSequence {
   private var inputEnded = false
   /// The surfaces marked stale since the last turn of a call, in the order they were
   /// marked; the next call's turn marks them in the session before its own change.
-  private var pendingMarks: [ProgramSession.SurfaceID] = []
+  private var pendingMarks: [SurfaceID] = []
   /// Whether a call or a read has its turn.
   private var hasTurn = false
   /// Whether the turn is a read's, from the moment it is handed the turn.
@@ -83,9 +83,9 @@ public final class Session<Action>: AsyncSequence {
   /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/openSurface(_:)``
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
-  public func open(
-    _ options: ProgramSession.SurfaceOptions = ProgramSession.SurfaceOptions()
-  ) async throws(SessionError) -> ProgramSession.SurfaceID {
+  public func openSurface(
+    _ options: SurfaceOptions = SurfaceOptions()
+  ) async throws(SessionError) -> SurfaceID {
     try await update { session throws(ProgramSessionError) in
       try session.openSurface(options)
     }
@@ -98,7 +98,7 @@ public final class Session<Action>: AsyncSequence {
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
   public func render(
-    _ page: Page<Action>, on surface: ProgramSession.SurfaceID
+    _ page: Page<Action>, on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.render(page, on: surface))
@@ -111,8 +111,7 @@ public final class Session<Action>: AsyncSequence {
   /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/closeSurface(_:)``
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
-  public func closeSurface(_ surface: ProgramSession.SurfaceID) async throws(SessionError)
-  {
+  public func closeSurface(_ surface: SurfaceID) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.closeSurface(surface))
     }
@@ -126,7 +125,7 @@ public final class Session<Action>: AsyncSequence {
   ///   ``SessionError/terminal(_:)`` when a write fails; ``SessionError/closed`` once
   ///   the session is closed.
   public func closeSurface(
-    _ surface: ProgramSession.SurfaceID, keep: Bool
+    _ surface: SurfaceID, keep: Bool
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.closeSurface(surface, keep: keep))
@@ -141,7 +140,7 @@ public final class Session<Action>: AsyncSequence {
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
   public func send(
-    _ operations: [FrameOperation], on surface: ProgramSession.SurfaceID
+    _ operations: [FrameOperation], on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.send(operations, on: surface))
@@ -155,7 +154,7 @@ public final class Session<Action>: AsyncSequence {
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
   public func focus(
-    _ node: String?, on surface: ProgramSession.SurfaceID
+    _ node: String?, on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.focus(node, on: surface))
@@ -169,7 +168,7 @@ public final class Session<Action>: AsyncSequence {
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
   public func reveal(
-    _ node: String, at position: RevealPosition, on surface: ProgramSession.SurfaceID
+    _ node: String, at position: RevealPosition, on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.reveal(node, at: position, on: surface))
@@ -183,7 +182,7 @@ public final class Session<Action>: AsyncSequence {
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
   public func scroll(
-    _ node: String, by amount: ScrollAmount, on surface: ProgramSession.SurfaceID
+    _ node: String, by amount: ScrollAmount, on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.scroll(node, by: amount, on: surface))
@@ -197,7 +196,7 @@ public final class Session<Action>: AsyncSequence {
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
   public func settle(
-    _ node: String, on surface: ProgramSession.SurfaceID
+    _ node: String, on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.settle(node, on: surface))
@@ -210,7 +209,7 @@ public final class Session<Action>: AsyncSequence {
   /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/suspend(on:)``
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
-  public func suspend(on surface: ProgramSession.SurfaceID) async throws(SessionError) {
+  public func suspend(on surface: SurfaceID) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.suspend(on: surface))
     }
@@ -222,7 +221,7 @@ public final class Session<Action>: AsyncSequence {
   /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/resume(on:)``
   ///   throws, and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails; ``SessionError/closed`` once the session is closed.
-  public func resume(on surface: ProgramSession.SurfaceID) async throws(SessionError) {
+  public func resume(on surface: SurfaceID) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.resume(on: surface))
     }
@@ -237,7 +236,7 @@ public final class Session<Action>: AsyncSequence {
   ///   ``SessionError/terminal(_:)`` when a write fails; ``SessionError/closed`` once
   ///   the session is closed.
   public func setStylesheet(
-    _ name: String, to css: String?, on surface: ProgramSession.SurfaceID
+    _ name: String, to css: String?, on surface: SurfaceID
   ) async throws(SessionError) {
     try await update { session throws(ProgramSessionError) in
       ((), try session.setStylesheet(name, to: css, on: surface))
@@ -283,7 +282,7 @@ public final class Session<Action>: AsyncSequence {
   /// nothing: the mark is kept for the next call made after it, which applies it in its
   /// turn before its own change. So a mark made once a ``render(_:on:)`` was called,
   /// while it waits for its turn or writes, outlives that render.
-  public func markStale(_ surface: ProgramSession.SurfaceID) {
+  public func markStale(_ surface: SurfaceID) {
     pendingMarks.append(surface)
   }
 
@@ -292,8 +291,7 @@ public final class Session<Action>: AsyncSequence {
   /// takes its turn, as a call does, and writes nothing.
   ///
   /// - Throws: ``SessionError/closed`` once the session is closed.
-  public func takeStaleSurfaces() async throws(SessionError) -> [ProgramSession.SurfaceID]
-  {
+  public func takeStaleSurfaces() async throws(SessionError) -> [SurfaceID] {
     let marks = takeMarks()
     await takeTurn(isRead: false)
     defer {
@@ -312,16 +310,20 @@ public final class Session<Action>: AsyncSequence {
   /// then ends, and every later call is refused with ``SessionError/closed``; a second
   /// close does nothing.
   ///
-  /// - Throws: the first error of a write or of giving the terminal back, once every
-  ///   step ran.
-  public func close() async throws(TerminalError) {
+  /// - Throws: ``SessionError/terminal(_:)`` with the first error of a write or of giving
+  ///   the terminal back, once every step ran.
+  public func close() async throws(SessionError) {
     await takeTurn(isRead: false)
     defer {
       passTurn()
     }
     inHand = []
     inputEnded = true
-    try await box.close()
+    do {
+      try await box.close()
+    } catch {
+      throw .terminal(error)
+    }
   }
 
   // MARK: Turns
@@ -349,7 +351,7 @@ public final class Session<Action>: AsyncSequence {
   }
 
   /// The marks made since the last call began, and none left.
-  private func takeMarks() -> [ProgramSession.SurfaceID] {
+  private func takeMarks() -> [SurfaceID] {
     let marks = pendingMarks
     pendingMarks = []
     return marks
@@ -436,7 +438,9 @@ public enum SessionError: Error, Equatable {
   /// The session refused the call, as ``TernCore/ProgramSession`` says; nothing was
   /// written.
   case session(ProgramSessionError)
-  /// A write to the terminal failed: the session takes it back, as
+  /// The terminal failed. A write failed: the session takes it back, as
   /// ``TernCore/ProgramSession/writeRefused(_:)`` says, and the call can be made again.
+  /// Or ``Session/close()`` could not write what ends the session or give the terminal
+  /// back, and the session is closed all the same.
   case terminal(TerminalError)
 }
