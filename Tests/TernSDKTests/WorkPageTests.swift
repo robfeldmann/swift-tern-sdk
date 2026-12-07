@@ -636,14 +636,14 @@ struct Foreign<Action>: Element {
             col: 5
           ).app(false),
           StackFrame(fn: "main", file: "src/index.ts", line: 8, col: 3).app(true),
-        ], selected: 0, lang: "typescript"
+        ], selected: 0, language: "typescript"
       ).id("split")
       Stacktrace(
         variant: .split, error: StackError(type: "panic", message: "index out of bounds"),
         frames: [
           StackFrame(fn: "rollback", file: "src/deploy/plan.rs", line: 21, col: 9)
             .code(StackCode(start: 20, lines: ["let x = steps[i];", "x.undo();"]))
-        ], lang: "rust"
+        ], language: "rust"
       ).id("split-numbered")
     }
   }

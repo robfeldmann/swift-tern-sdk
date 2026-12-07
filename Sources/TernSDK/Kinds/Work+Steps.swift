@@ -300,19 +300,19 @@ public struct Stacktrace<Action>: Element {
 
   /// A stack trace of `frames` under `error`, in `variant` (``StacktraceVariant/frames``
   /// when nil), with frame `selected` lit (the first app frame when nil; a change wins
-  /// over the user's last pick) and `lang` highlighting the excerpts (by the first
-  /// excerpt's file name when nil). No frames sends none.
+  /// over the user's last pick) and `language` highlighting the excerpts (`lang`; by the
+  /// first excerpt's file name when nil). No frames sends none.
   public init(
     variant: StacktraceVariant? = nil, error: StackError? = nil,
     frames: [StackFrame] = [],
-    selected: Int? = nil, lang: String? = nil
+    selected: Int? = nil, language: String? = nil
   ) {
     anyElement = AnyElement(kind: "stacktrace")
     anyElement.set("variant", variant)
     anyElement.set("error", error)
     anyElement.set("frames", frames.isEmpty ? nil : frames)
     anyElement.set("selected", selected)
-    anyElement.set("lang", lang)
+    anyElement.set("lang", language)
   }
 
   /// This stack trace sending what `action` makes of the index of the frame the user

@@ -14,15 +14,16 @@ public struct Code<Action>: Element {
     anyElement.set("text", text)
   }
 
-  /// This code highlighted with the grammar named `lang`, a language name or extension
-  /// (`lang`); it wins over ``path(_:)``. Without it and a path the code is plain.
-  public func lang(_ lang: String) -> Self {
-    setting("lang", lang)
+  /// This code highlighted with the grammar named `language`, a language name or
+  /// extension (`lang`); it wins over ``path(_:)``. Without it and a path the code is
+  /// plain.
+  public func language(_ language: String) -> Self {
+    setting("lang", language)
   }
 
   /// This code of the file `path` (`path`): it picks the grammar by file name when there
-  /// is no ``lang(_:)``, and shows a header with a file icon, the dim directory and the
-  /// file name.
+  /// is no ``language(_:)``, and shows a header with a file icon, the dim directory and
+  /// the file name.
   public func path(_ path: String) -> Self {
     setting("path", path)
   }

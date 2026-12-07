@@ -38,6 +38,77 @@ struct KeyChordsTests {
   }
 
   @Test
+  func `control, option and command are read as ctrl, alt and meta`() {
+    let control = Key(name: "c", text: nil, modifiers: .control)
+    #expect(control.matches("control+c"))
+    #expect(!control.matches("option+c"))
+    #expect(!control.matches("command+c"))
+    let option = Key(name: "c", text: nil, modifiers: .option)
+    #expect(option.matches("option+c"))
+    #expect(!option.matches("control+c"))
+    #expect(!option.matches("command+c"))
+    let command = Key(name: "c", text: nil, modifiers: .command)
+    #expect(command.matches("command+c"))
+    #expect(!command.matches("control+c"))
+    #expect(!command.matches("option+c"))
+  }
+
+  @Test
+  func `control, option and command mix with ctrl, alt and meta in any order`() {
+    let key = Key(name: "b", text: nil, modifiers: [.control, .option])
+    #expect(key.matches("control+alt+b"))
+    #expect(key.matches("ctrl+option+b"))
+    #expect(key.matches("option+ctrl+b"))
+    #expect(key.matches("alt+control+b"))
+    #expect(!key.matches("control+b"))
+    #expect(!key.matches("control+option+shift+b"))
+    let all = Key(
+      name: "tab", text: nil, modifiers: [.control, .option, .shift, .command])
+    #expect(all.matches("command+shift+option+control+tab"))
+    #expect(all.matches("control+alt+shift+cmd+tab"))
+  }
+
+  @Test
+  func `a modifier named twice, by one word or two, is named once`() {
+    let control = Key(name: "c", text: nil, modifiers: .control)
+    #expect(control.matches("ctrl+control+c"))
+    #expect(control.matches("control+control+c"))
+    #expect(control.matches("ctrl+ctrl+c"))
+    #expect(!control.matches("ctrl+control+alt+c"))
+    let command = Key(name: "c", text: nil, modifiers: .command)
+    #expect(command.matches("meta+cmd+super+command+c"))
+  }
+
+  @Test
+  func `a key named like a modifier word is that word only as the last one`() {
+    // As with `ctrl`: only a word followed by `+` is a modifier, and the last word is
+    // the name.
+    for word in ["ctrl", "control", "alt", "option", "shift", "meta", "command"] {
+      let named = Key(name: word, text: nil, modifiers: [])
+      #expect(named.matches(word))
+      #expect(!named.matches("shift+\(word)"))
+      let held = Key(name: word, text: nil, modifiers: .control)
+      #expect(held.matches("ctrl+\(word)"))
+      #expect(held.matches("control+\(word)"))
+      #expect(!held.matches(word))
+    }
+    #expect(!Key(name: "c", text: nil, modifiers: .control).matches("control"))
+    #expect(!Key(name: "c", text: nil, modifiers: []).matches("option+c"))
+  }
+
+  @Test
+  func `a modifier word is lowercase, and a misspelled one is part of the name`() {
+    let control = Key(name: "c", text: nil, modifiers: .control)
+    #expect(!control.matches("Control+c"))
+    #expect(!control.matches("CONTROL+c"))
+    #expect(!control.matches("controls+c"))
+    #expect(!control.matches("ctr+c"))
+    #expect(!Key(name: "c", text: nil, modifiers: .option).matches("Option+c"))
+    #expect(!Key(name: "c", text: nil, modifiers: .command).matches("Command+c"))
+    #expect(!Key(name: "c", text: nil, modifiers: []).matches("opt+c"))
+  }
+
+  @Test
   func `a key is written as its chord, with its modifiers in a fixed order`() {
     let key = Key(
       name: "right", text: nil, modifiers: [.command, .shift, .option, .control])

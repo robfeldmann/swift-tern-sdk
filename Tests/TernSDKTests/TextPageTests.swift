@@ -340,7 +340,7 @@ struct TextPageTests {
           + "  local sockt = socket.bind(cfg.host, cfg.port)\n"
           + "  log(\"bound \" .. cfg.port)\n  return sockt\nend\n\nreturn M\n"
       )
-      .lang("lua")
+      .language("lua")
       .numbers()
       .start(40)
       .marks([
@@ -361,7 +361,7 @@ struct TextPageTests {
       Code(
         "const a = 1\nconst b = 2\nconst c = 3\nconst d = 4\nconst e = 5\nconst f = 6\n"
       )
-      .lang("ts")
+      .language("ts")
       .numbers()
       .start(1)
       .marks([
@@ -380,7 +380,7 @@ struct TextPageTests {
           + "for _, row in ipairs(rows) do\n  row.hot = row.heat > cutoff\nend\n"
           + "local kept = filter(rows)\nreturn kept\n"
       )
-      .lang("lua")
+      .language("lua")
       .numbers()
       .start(1)
       .overview()
@@ -399,7 +399,7 @@ struct TextPageTests {
       ])
       .id("scored")
       Code("a = 1\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\ng = 7\nh = 8\ni = 9\n")
-        .lang("lua")
+        .language("lua")
         .numbers()
         .start(10)
         .folds([
@@ -419,12 +419,12 @@ struct TextPageTests {
           + "    let server = Server::new(cfg);\n    server.run();\n"
           + "    println!(\"done\");\n}\n"
       )
-      .lang("rust")
+      .language("rust")
       .numbers()
       .preview(lines: 3)
       .id("clamped")
       Code("let a = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;\nlet e = 5;\n")
-        .lang("rust")
+        .language("rust")
         .nums([3, 4, 5, 20, 21])
         .marks([CodeMark(line: 20, tone: .accent, ranges: [4..<9])])
         .id("excerpt")
@@ -457,7 +457,7 @@ struct TextPageTests {
           ]),
         DiffHunk(oldStart: 40, newStart: 42, lines: [" end", "+return M"]),
       ])
-      .lang("lua")
+      .language("lua")
       .mode(.auto)
       .id("hunks")
       Diff("").id("empty")
