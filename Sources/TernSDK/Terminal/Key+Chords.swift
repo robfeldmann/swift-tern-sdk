@@ -11,20 +11,23 @@ extension Key {
   /// Whether this is the chord `chord`: modifiers and a name joined by `+` (`ctrl+c`,
   /// `shift+tab`, `escape`, `ctrl++`), every modifier matching exactly.
   ///
-  /// The modifiers are `ctrl`, `alt`, `shift` and `meta` (also written `cmd` or `super`),
-  /// in any order; the name is what is left after them, compared as the scalars it is
-  /// made of. A key with a modifier the chord does not name is not that chord, and the
-  /// chord `c` is not `ctrl+c`.
+  /// The modifiers are `ctrl` (also `control`), `alt` (also `option`), `shift` and `meta`
+  /// (also `command`, `cmd` or `super`), in any order, each in lowercase and each word
+  /// naming the same modifier as its synonyms, so naming one twice names it once; the
+  /// name is what is left after them, compared as the scalars it is made of. A word is a
+  /// modifier only when a `+` follows it: the last word is always the name, so `option`
+  /// alone is a key named `option`. A key with a modifier the chord does not name is not
+  /// that chord, and the chord `c` is not `ctrl+c`.
   public func matches(_ chord: String) -> Bool {
     var wanted: Modifiers = []
     var name = chord.unicodeScalars[...]
     while let plus = name.firstIndex(of: "+") {
       let modifier: Modifiers
       switch String(name[..<plus]) {
-      case "ctrl": modifier = .control
-      case "alt": modifier = .option
+      case "ctrl", "control": modifier = .control
+      case "alt", "option": modifier = .option
       case "shift": modifier = .shift
-      case "meta", "cmd", "super": modifier = .command
+      case "meta", "command", "cmd", "super": modifier = .command
       default: modifier = []
       }
       if modifier.isEmpty {

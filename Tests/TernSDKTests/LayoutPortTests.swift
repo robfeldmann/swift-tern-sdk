@@ -80,7 +80,7 @@ struct LayoutPortTests {
       Port.json(
         Card("Deploy") {
           Md("**bold**")
-          Code(source).lang("rust")
+          Code(source).language("rust")
           Badge("v2").tone(.accent)
         }
         .status(.running)

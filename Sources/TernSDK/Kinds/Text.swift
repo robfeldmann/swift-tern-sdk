@@ -188,15 +188,15 @@ public struct Diff<Action>: Element {
   }
 
   /// This diff of the file `path`, whose name picks the grammar when there is no
-  /// ``lang(_:)`` (`path`). Not drawn.
+  /// ``language(_:)`` (`path`). Not drawn.
   public func path(_ path: String) -> Self {
     setting("path", path)
   }
 
-  /// This diff highlighted with the grammar named `lang` (`lang`), which wins over
+  /// This diff highlighted with the grammar named `language` (`lang`), which wins over
   /// ``path(_:)``.
-  public func lang(_ lang: String) -> Self {
-    setting("lang", lang)
+  public func language(_ language: String) -> Self {
+    setting("lang", language)
   }
 
   /// This diff laid out by `mode` (`mode`).
