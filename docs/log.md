@@ -83,4 +83,4 @@
 
 ## 2026-12-07
 
-- Added the guide to deprecating a public API ([API deprecation](guides/api-deprecation.md)): deprecated in one release with its replacement beside it, removed in the next with an `unavailable` stub, the stub deleted at the next major release; old declarations in each module's `Deprecations.swift`, and a migration guide for each release that deprecates or removes.
+- Added the guide to deprecating a public API ([API deprecation](guides/api-deprecation.md)): deprecated in one release with its replacement beside it, removed in a later one with an `unavailable` stub, the stub deleted at the next major release; the changes Swift cannot stage that way (an enum's cases, a thrown error type, a parameter's type, a protocol's requirements) are breaking changes; old declarations in each module's `Deprecations.swift`, and a section of `MIGRATING.md` for each release that deprecates, removes or breaks.

@@ -20,27 +20,36 @@ Before 1.0 a deprecation lasts one minor release: SemVer lets a `0.x` minor rele
 ## What it covers
 
 - A public declaration of a product (`TernWire`, `TernCore`, `TernSDK`) that a tagged release held. A declaration no tag has held yet changes freely: it is renamed in place, with every caller, and leaves nothing behind.
-- A rename, a removal, a changed label, a changed parameter or result type, and a changed thrown error type: each is a new declaration beside a deprecated old one.
-- Not a change of behavior under the same declaration, which no attribute can mark: the release's migration guide says it, and the declaration's documentation comment says what it does now.
+- A rename, a removal, a changed label and a changed result type: each is a new declaration beside a deprecated old one.
+- Not a change of behavior under the same declaration, which no attribute can mark: the release's section of `MIGRATING.md` says it, and the declaration's documentation comment says what it does now.
 - Not the targets that are not products (`TernSDKTesting`, `ExampleSupport`, the examples), and not the wire's bytes, which the protocol's reference decides.
+
+## What cannot be staged
+
+Some changes have no deprecated step, because Swift refuses the old declaration beside the new one or breaks the caller anyway. Each is a breaking change: before 1.0 it lands in a minor release, from 1.0 only in a major one, and the release's section of `MIGRATING.md` says what to write instead.
+
+- A case added to a public enum, or renamed: a caller's exhaustive `switch` stops building whether or not the old case stays, deprecated. A removed or renamed case stays in the enum's own body as an `unavailable` case, which a `switch` need not name, since a case cannot be declared in another file.
+- A changed thrown error type: two declarations that differ only in what they throw are a redeclaration. The new one takes a new name or label, or the change is made in place.
+- A changed parameter type under the same name and labels, where a literal argument still picks the old declaration even when it is disfavored. The new one takes a new name or label.
+- A requirement added to or removed from a public protocol.
 
 ## Spelling
 
 - Deprecations are hard: `@available(*, deprecated, …)`, which warns on every platform. Platform-specific soft deprecation (`@available(macOS, deprecated: 9999, …)`) is not used, because the package builds on Linux, Windows and WebAssembly, where it is ignored.
-- Prefer `renamed:` whenever the replacement is a direct substitution, since it drives Xcode's fix-it. Otherwise `message:` names the replacement in single quotes and the section of the migration guide that covers it.
-- An `unavailable` stub keeps the old signature (a `typealias` where the old declaration was a type), so the fix-it and the documentation stay correct. A deprecated or unavailable declaration that would collide with its replacement in overload resolution takes `@_disfavoredOverload`.
+- Prefer `renamed:` whenever the replacement is a direct substitution, since it drives Xcode's fix-it. Otherwise `message:` names the replacement in single quotes and the release whose section of `MIGRATING.md` covers it.
+- An `unavailable` stub keeps the old signature (a `typealias` where the old declaration was a type), so the fix-it and the documentation stay correct. A deprecated or unavailable declaration that differs from its replacement only in its result type takes `@_disfavoredOverload`, so a call that names no type picks the replacement.
 - A use of a deprecated declaration is a warning, and so an error in the package's own build: the package's sources, examples and tests move to the replacement in the change that deprecates. A test that must still call the old declaration, to hold what it does until it is removed, is itself marked `@available(*, deprecated)`, inside which the call does not warn.
 - `TernWire` and `TernCore` also build for Embedded Swift, so a deprecated declaration and its stub there keep to what `AGENTS.md` asks of those modules, such as passing no key path.
 
 ## Where old API lives
 
-- Each module keeps its deprecated and unavailable declarations in one file, `Sources/<Module>/Deprecations.swift`, grouped newest first under a banner naming the release that deprecated them: `// NB: Deprecated in 0.5.0:`. Deleting stubs at a major release is deleting banner sections.
+- Each module keeps its old API, the declarations deprecated or made unavailable by this rule, in one file, `Sources/<Module>/Deprecations.swift`, grouped newest first under a banner naming the release that deprecated them: `// NB: Deprecated in 0.5.0:`. Deleting stubs at a major release is deleting banner sections. An `unavailable` declaration that is there to report a mistake, as the closure overloads of `ClosureHandlers.swift` are, is not old API and stays where it is.
 - The declaration keeps its documentation comment, so the symbol still says what it did.
 
 ## What a release says
 
-- A release that deprecates or removes API has a migration guide, `docs/guides/migrating-to-<version>.md`, linked from the README beside the newest release. Each deprecated or removed API gets a section of its own with the code before and after; a reader who skipped releases follows the guides in order, oldest first.
-- The release's annotated tag lists each deprecation under `Deprecated` and each removal under `Removed`, and names the migration guide.
+- `MIGRATING.md`, at the repository's root and linked from the README's Installation section, has a section for each release that deprecates, removes or breaks API, newest first. Each API has a part of its own there with the code before and after; a reader who skipped releases follows the sections from the oldest they have not yet applied. A section stays after its stubs are deleted.
+- The release's annotated tag lists each deprecation under `Deprecated` and each removal under `Removed`, and names `MIGRATING.md`.
 
 ## Package traits for staging a major release
 
