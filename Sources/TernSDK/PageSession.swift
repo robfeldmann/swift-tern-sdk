@@ -142,8 +142,7 @@ public struct PageSession<Action>: ~Copyable {
   /// - Throws: what ``TernCore/ProgramSession/openSurface(_:)`` throws.
   public mutating func openSurface(
     _ options: SurfaceOptions = SurfaceOptions()
-  ) throws(ProgramSessionError) -> (SurfaceID, PageSessionResponse<Action>)
-  {
+  ) throws(ProgramSessionError) -> (SurfaceID, PageSessionResponse<Action>) {
     let (surface, response) = try program.openSurface(options)
     return (surface, finish(response))
   }
