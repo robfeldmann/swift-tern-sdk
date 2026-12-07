@@ -30,12 +30,11 @@ extension Array: PropValue where Self.Element: PropValue {
   var json: JSONValue { .array(map { $0.json }) }
 }
 
-/// A prop whose values are names: the props of this kind name a value the reference
-/// lists with a static member, and any other name with a string literal, which the
-/// terminal reads as its default.
-public protocol NamedValue: ExpressibleByStringLiteral, Hashable, RawRepresentable,
-  Sendable
-where RawValue == String, StringLiteralType == String {
+/// A prop whose values are names. A name the reference lists is a static member; any
+/// other name is `init(rawValue:)`, which the terminal reads as its default when it does
+/// not know the name.
+public protocol NamedValue: Hashable, RawRepresentable, Sendable
+where RawValue == String {
   /// The value named `rawValue`.
   init(rawValue: String)
 }
@@ -43,11 +42,6 @@ where RawValue == String, StringLiteralType == String {
 extension NamedValue {
   /// The name, as the wire carries it.
   var json: JSONValue { .string(rawValue) }
-
-  /// The value named `value`.
-  public init(stringLiteral value: String) {
-    self.init(rawValue: value)
-  }
 }
 
 /// Where a `row`'s or `col`'s children line up across it (`align`).
@@ -220,8 +214,12 @@ public struct WorkStatus: NamedValue, PropValue {
   }
 }
 
-/// The name of an icon in Tern's set (`icon`).
-public struct IconName: NamedValue, PropValue {
+/// The name of an icon in Tern's set (`icon`). The protocol's reference lists the 208
+/// icons Tern ships and also open families a program picks from (`app-*` for programs
+/// Tern knows, `mi-*` for Material Icon Theme's file and folder glyphs, `provider-*` for
+/// model providers' logos). This type lists no names, so every name is written as a
+/// string literal; a name Tern does not know draws an empty box.
+public struct IconName: ExpressibleByStringLiteral, NamedValue, PropValue {
   /// The name.
   public let rawValue: String
 
@@ -229,11 +227,17 @@ public struct IconName: NamedValue, PropValue {
   public init(rawValue: String) {
     self.rawValue = rawValue
   }
+
+  /// The icon named `value`, as Tern's set spells it (`icon`).
+  public init(stringLiteral value: String) {
+    self.init(rawValue: value)
+  }
 }
 
 /// A name a handler answers: the `act` of the `action` event the terminal sends when a
 /// node's pointer action or menu row runs it. `copy` and `open` are the terminal's own.
-public struct Act: NamedValue {
+/// A program names its own acts, so an act is also written with a string literal.
+public struct Act: ExpressibleByStringLiteral, NamedValue {
   /// Copies the node's text, or its `href`; the terminal runs it.
   public static let copy = Self(rawValue: "copy")
   /// Opens the node's `href`; the terminal runs it.
@@ -245,6 +249,11 @@ public struct Act: NamedValue {
   /// The act named `rawValue`.
   public init(rawValue: String) {
     self.rawValue = rawValue
+  }
+
+  /// The act named `value`.
+  public init(stringLiteral value: String) {
+    self.init(rawValue: value)
   }
 }
 
