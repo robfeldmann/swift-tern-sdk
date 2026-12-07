@@ -214,8 +214,11 @@ public struct WorkStatus: NamedValue, PropValue {
   }
 }
 
-/// The name of an icon in Tern's set (`icon`). The SDK lists none of the set's names, so
-/// an icon is written with a string literal, as the set names it.
+/// The name of an icon in Tern's set (`icon`). The protocol's reference lists the 208
+/// icons Tern ships and also open families a program picks from (`app-*` for programs
+/// Tern knows, `mi-*` for Material Icon Theme's file and folder glyphs, `provider-*` for
+/// model providers' logos). This type lists no names, so every name is written as a
+/// string literal; a name Tern does not know draws an empty box.
 public struct IconName: ExpressibleByStringLiteral, NamedValue, PropValue {
   /// The name.
   public let rawValue: String
@@ -225,7 +228,7 @@ public struct IconName: ExpressibleByStringLiteral, NamedValue, PropValue {
     self.rawValue = rawValue
   }
 
-  /// The icon named `value`.
+  /// The icon named `value`, as Tern's set spells it (`icon`).
   public init(stringLiteral value: String) {
     self.init(rawValue: value)
   }

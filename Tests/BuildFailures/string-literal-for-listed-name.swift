@@ -9,5 +9,5 @@ enum AppAction {
 /// as its default (`control-raw-value-for-unlisted-name.swift` writes the line correctly).
 func page() -> some Element<AppAction> {
   Button("Refresh", action: .refresh)
-    .variant("primry")  // error: cannot convert value of type 'String'
+    .variant("primry")  // error: expected argument type 'ButtonVariant'
 }

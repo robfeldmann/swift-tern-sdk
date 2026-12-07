@@ -11,6 +11,11 @@ struct NamedValueTests {
     Page<Never>(main: element).render().regions.main?.props ?? [:]
   }
 
+  /// Whether `type` conforms to `ExpressibleByStringLiteral`, checked at run time.
+  static func takesStringLiteral(_ type: Any.Type) -> Bool {
+    type is any ExpressibleByStringLiteral.Type
+  }
+
   @Test func `a name the SDK does not list reaches the wire as written`() {
     let act = Act(rawValue: "brand-new")
     let token = SpanToken(rawValue: "brand-new")
@@ -39,5 +44,17 @@ struct NamedValueTests {
     #expect(
       Self.props(Menu<Never>(items: [MenuItem(act, label: "Open")]))["items"]
         == [["id": "open-file", "label": "Open"]])
+  }
+
+  @Test func `a listed name takes no string literal; an act, icon or span token does`() {
+    #expect(!Self.takesStringLiteral(ButtonVariant.self))
+    #expect(!Self.takesStringLiteral(Tone.self))
+    #expect(!Self.takesStringLiteral(Mark.self))
+    #expect(!Self.takesStringLiteral(Alignment.self))
+    #expect(!Self.takesStringLiteral(Justification.self))
+    #expect(!Self.takesStringLiteral(WorkStatus.self))
+    #expect(Self.takesStringLiteral(Act.self))
+    #expect(Self.takesStringLiteral(IconName.self))
+    #expect(Self.takesStringLiteral(SpanToken.self))
   }
 }
