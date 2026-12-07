@@ -8,13 +8,16 @@ func say(_ text: String) throws {
 
 /// Chats line by line on standard input, with a `> ` prompt, where Tern is not. Nothing
 /// reads a key there, so the greeting names the line that quits, `/quit`, and not Escape;
-/// a line that holds an Escape (as one does when a terminal in line mode sends the key
-/// and then Enter) quits as well, as the end of the input does.
+/// a line of Escape alone (what a terminal in line mode sends for the key and then Enter)
+/// quits as well, as the end of the input does. An Escape inside a line, as an arrow key
+/// leaves one, is part of the message.
 func plain() throws {
   try say("Type a message and press Enter. /quit quits.\n")
   try say("> ")
   while let line = readLine() {
-    if trimmed(line) == "/quit" || line.unicodeScalars.contains("\u{1B}") {
+    let message = trimmed(line)
+    let escapes = !message.isEmpty && message.unicodeScalars.allSatisfy { $0 == "\u{1B}" }
+    if message == "/quit" || escapes {
       break
     }
     if !trimmed(line).isEmpty {

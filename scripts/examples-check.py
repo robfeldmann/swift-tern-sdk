@@ -7,10 +7,10 @@ a scratch home and a working folder the script makes, with standard input from t
 standard output and standard error piped back. The check asserts the exit status, that
 standard output is exactly the text in `scripts/config/examples/` and that standard error is
 empty, or for an error begins as the case says. The cases: `ask` given an answer, one in
-spaces, a wrong one and none; `chat` given no line, lines, a line that quits, a line that
-holds Escape and a last line with no newline; `dashboard`'s stacked page; `progress` in real
-time; `table` over a folder, a folder with a dangling link and a folder it cannot read
-(skipped as root, which can read it).
+spaces, a wrong one and none; `chat` given no line, lines, a line that quits, a line of
+Escape alone, a line with an arrow key's escape in it and a last line with no newline;
+`dashboard`'s stacked page; `progress` in real time; `table` over a folder, a folder with a
+dangling link and a folder it cannot read (skipped as root, which can read it).
 Takes the folder that holds the built programs (`swift build --show-bin-path`); `mise run
 test-scripts` runs it after the builds.
 """
@@ -51,8 +51,8 @@ def expected(name: str) -> str:
       width of a terminal, and the Swift example always 100.
     - every `chat` file: TypeScript prints "Escape quits." in its greeting, and Swift prints
       "/quit quits.", since a program reading lines cannot read the key.
-    - `chat-escape`: a line that holds Escape quits, as `/quit` does; TypeScript answers
-      such a line.
+    - `chat-escape`: a line of Escape alone quits, as `/quit` does; TypeScript answers such
+      a line.
     - `chat-unterminated`: a last line with no newline is answered and `> ` is written again;
       TypeScript fails with `ERR_USE_AFTER_CLOSE` and exits 1.
     - `table-dangling`: a link to nothing is listed with its own size, and the program exits
@@ -111,7 +111,8 @@ CASES = [
         output="chat-lines",
     ),
     Case("chat, a line that quits", "chat", b"hello\n/quit\nnever\n", output="chat-quit"),
-    Case("chat, a line with Escape", "chat", b"hello\n\x1b\nnever\n", output="chat-escape"),
+    Case("chat, a line of Escape alone", "chat", b"hello\n\x1b\nnever\n", output="chat-escape"),
+    Case("chat, an arrow key in a line", "chat", b"helo\x1b[Dl\n", output="chat-arrow"),
     Case("chat, a last line with no newline", "chat", b"hello", output="chat-unterminated"),
     Case("dashboard", "dashboard", output="dashboard"),
     Case("progress", "progress", output="progress"),
