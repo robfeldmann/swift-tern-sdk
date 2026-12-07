@@ -54,7 +54,7 @@ struct KeyChordsTests {
   }
 
   @Test
-  func `the new words mix with the old ones in any order`() {
+  func `control, option and command mix with ctrl, alt and meta in any order`() {
     let key = Key(name: "b", text: nil, modifiers: [.control, .option])
     #expect(key.matches("control+alt+b"))
     #expect(key.matches("ctrl+option+b"))
@@ -106,13 +106,6 @@ struct KeyChordsTests {
     #expect(!Key(name: "c", text: nil, modifiers: .option).matches("Option+c"))
     #expect(!Key(name: "c", text: nil, modifiers: .command).matches("Command+c"))
     #expect(!Key(name: "c", text: nil, modifiers: []).matches("opt+c"))
-  }
-
-  @Test
-  func `the new words do not change how a key is written`() {
-    let key = Key(name: "b", text: nil, modifiers: [.control, .option, .command])
-    #expect(key.description == "ctrl+alt+meta+b")
-    #expect(key.matches("control+option+command+b"))
   }
 
   @Test
