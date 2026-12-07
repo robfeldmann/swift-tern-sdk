@@ -10,6 +10,7 @@ okf_version: '0.2'
 # Guides
 
 - [Adding a kind](guides/adding-a-kind.md): how a kind of the reference becomes a type of `TernSDK`, the files each page owns, the spans, keys and shared values its kinds take, their handlers kept beside the nodes, slots and ids, what no kind promises, and the test that compares a page with its recording.
+- [API deprecation](guides/api-deprecation.md): how a public API that a release held is deprecated, removed and kept as an unavailable stub, before and after 1.0, where the old declarations live, and what a release says about them.
 - [Ledger](guides/ledger.md): the list of every test Stencil's SDKs hold, which Swift test ports it or why none does, how a slice marks a test, and how a new release of the SDKs shows up.
 - [Oracles](guides/oracles.md): the oracles that write the vector files the tests are held to, the pinned Stencil SDKs they call, and how to run, add or check one.
 - [The Linux guest](guides/vms.md): the Lima guest the package's tests run in on this Mac, how it is made, where it lives, how a run uses it, and how to delete it.
