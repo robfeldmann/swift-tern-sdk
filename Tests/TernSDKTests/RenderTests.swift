@@ -319,8 +319,8 @@ struct RenderTests {
       main: Row {
         Text("deploy-notes")
           .gestures(menu: [
-            MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
-            MenuItem("reveal", label: "Open folder", icon: "folder")
+            MenuItem("open", label: "Open", icon: .file).keyboardShortcut("enter"),
+            MenuItem("reveal", label: "Open folder", icon: .folder)
               .keyboardShortcut("cmd", "alt", "R"),
             MenuItem("deploy", label: "Last run").keyboardShortcut(["D"]),
           ])
@@ -720,7 +720,7 @@ struct RenderTests {
   @Test
   func `a menu row of its own shape is kept, and a handler adds only the acts it lacks`()
   {
-    let open = MenuItem("open", label: "Open", icon: "file")
+    let open = MenuItem("open", label: "Open", icon: .file)
     let rendering = Page<AppAction>(
       main: Text("deploy.log")
         .gestures(menu: [open, .separator])
@@ -765,7 +765,7 @@ struct RenderTests {
   /// `actions.hold` beside the menu.
   @Test
   func `a hold handler adds its row to the hold menu once, beside the menu's`() {
-    let copy = MenuItem("copy", label: "Copy", icon: "copy")
+    let copy = MenuItem("copy", label: "Copy", icon: .copy)
     let rich = Page<AppAction>(
       main: Text("x")
         .gestures(menu: ["copy"], hold: [copy, .separator])

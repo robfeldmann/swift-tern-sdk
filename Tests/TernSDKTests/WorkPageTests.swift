@@ -51,9 +51,9 @@ struct Foreign<Action>: Element {
     ])
 
   static let general = PrefsPage(
-    "general", label: "General", group: "Deploy", icon: "sliders")
+    "general", label: "General", group: "Deploy", icon: .sliders)
   static let targets = PrefsPage(
-    "targets", label: "Targets", group: "Deploy", icon: "server")
+    "targets", label: "Targets", group: "Deploy", icon: .server)
 
   /// The action the first child of a column holding `element` sends for `event`.
   static func action(_ element: some Element<String>, _ event: Event) -> String? {
@@ -135,7 +135,7 @@ struct Foreign<Action>: Element {
           [
             SuggestionsItem(
               "Explain this failure", id: "explain", detail: "Reads the stack trace"),
-            SuggestionsItem("Add a unit test", id: "test", icon: "check"),
+            SuggestionsItem("Add a unit test", id: "test", icon: .check),
             SuggestionsItem("Fix lint", id: "lint"),
           ], variant: .chips
         ).id("chips")
@@ -147,7 +147,7 @@ struct Foreign<Action>: Element {
             SuggestionsItem("Fix the 2 lint errors", id: "lint-r", detail: "src/user.ts")
               .keyboardShortcut([]),
             SuggestionsItem(
-              "Run the suite", id: "run-r", detail: "pnpm test", icon: "run"),
+              "Run the suite", id: "run-r", detail: "pnpm test", icon: .run),
           ], variant: .rows
         ).id("rows")
         Suggestions(
@@ -157,7 +157,7 @@ struct Foreign<Action>: Element {
               detail: "The lookup returned nothing"),
             SuggestionsItem(
               "Open a PR", id: "branch-c", detail: "The branch is ahead by 2",
-              icon: "branch"),
+              icon: .branch),
             SuggestionsItem(
               "Summarize", id: "plain-c", detail: "Short recap of the change"),
           ], variant: .cards
@@ -490,14 +490,14 @@ struct Foreign<Action>: Element {
           .actions(
             [
               IconAct(.copy), IconAct("retry", help: "Regenerate"),
-              IconAct("edit", icon: "pen"),
+              IconAct("edit", icon: .pen),
             ], reveal: .always
           ).id("answer")
         Message(variant: .auto, side: .start, author: "omp", time: "14:03") {
           Text("Then re-run the apply.").id("c-body")
         } avatar: {
           omp
-        }.continued().actions([IconAct("more", icon: "more", help: "More")])
+        }.continued().actions([IconAct("more", icon: .more, help: "More")])
           .id("continued")
         Message(variant: .auto, side: .end, author: "Ada", time: "14:04") {
           Text("Thanks, trying it now.").id("s-body")
@@ -528,7 +528,7 @@ struct Foreign<Action>: Element {
         Message(variant: .bubble, side: .end, author: "Ada", time: "14:04") {
           Text("Merging now.").id("m2-body")
         }.continued().pending()
-          .actions([IconAct("edit", icon: "pen", help: "Edit")], reveal: .always)
+          .actions([IconAct("edit", icon: .pen, help: "Edit")], reveal: .always)
           .id("me-2")
       }.id("messenger")
     }
@@ -544,7 +544,7 @@ struct Foreign<Action>: Element {
         } avatar: {
           Foreign("avatar", ["text": "Lin", "size": "lg"])
         }.actions([
-          IconAct("reply", icon: "corner-down-right", help: "Reply"), IconAct(.copy),
+          IconAct("reply", icon: .cornerDownRight, help: "Reply"), IconAct(.copy),
         ]).id("flat-1")
         Message(variant: .flat, side: .start, author: "omp", time: "09:14") {
           Foreign("md", ["text": "Regenerated `pnpm-lock.yaml`."]).id("f2-body")
@@ -690,18 +690,18 @@ struct Foreign<Action>: Element {
       Trace(
         variant: .rail, title: "Fixing the manifest", status: .running,
         lines: [
-          TraceLine(id: "think", title: "Weighed the options").icon("clock").status(.done)
+          TraceLine(id: "think", title: "Weighed the options").icon(.clock).status(.done)
             .took(5_000),
-          TraceLine(id: "v", title: "Ran", target: "node --version").icon("terminal")
+          TraceLine(id: "v", title: "Ran", target: "node --version").icon(.terminal)
             .status(.done).took(420),
           TraceLine(id: "diff", title: "Ran", target: "git show --stat HEAD")
-            .icon("terminal").status(.done).took(180).open(),
+            .icon(.terminal).status(.done).took(180).open(),
           TraceLine(id: "inst", title: "Failed", target: "pnpm install --filter acme-api")
-            .icon("terminal").status(.error).took(3_100).detail(
+            .icon(.terminal).status(.error).took(3_100).detail(
               "ERR_PNPM_STALE_LOCKFILE"),
-          TraceLine(id: "search", title: "Searching").icon("search").status(.running)
+          TraceLine(id: "search", title: "Searching").icon(.search).status(.running)
             .age(1_200),
-          TraceLine(id: "src", title: "Checked 2 pages").icon("globe").status(.done)
+          TraceLine(id: "src", title: "Checked 2 pages").icon(.globe).status(.done)
             .sources([
               Self.pnpm,
               TraceSource(
@@ -721,9 +721,9 @@ struct Foreign<Action>: Element {
 
   @Test func `a trace as a summary, folded, failed, live, and unfolded`() throws {
     let page = try RecordedPage("work")
-    let searched = TraceLine(id: "a", title: "Searched").icon("search").status(.done)
+    let searched = TraceLine(id: "a", title: "Searched").icon(.search).status(.done)
       .took(300)
-    let read = TraceLine(id: "b", title: "Read", target: "docs/rollback.md").icon("globe")
+    let read = TraceLine(id: "b", title: "Read", target: "docs/rollback.md").icon(.globe)
       .status(.done)
 
     page.expect(screen: "trace summary", state: 0) {
@@ -733,7 +733,7 @@ struct Foreign<Action>: Element {
         variant: .summary, status: .error,
         lines: [
           TraceLine(id: "cmd", title: "Failed", target: "cargo nextest run")
-            .icon("terminal").status(.error).took(1_200).detail("exit 101")
+            .icon(.terminal).status(.error).took(1_200).detail("exit 101")
             .sources([
               TraceSource(
                 title: "Cargo test", href: "https://doc.rust-lang.org/cargo/",
@@ -758,7 +758,7 @@ struct Foreign<Action>: Element {
     page.expect(screen: "trace card") {
       Trace(variant: .card, status: .running) {
         Text("The frozen install fails because the lockfile was not updated.").id("prose")
-      }.age(4_000).icon("lightbulb").open().sources([Self.pnpm]).id("reasoning")
+      }.age(4_000).icon(.lightbulb).open().sources([Self.pnpm]).id("reasoning")
       Trace(variant: .card, title: "Compared two fixes", status: .done) {
         Text("Pinned the version.").id("settled-prose")
       }.took(4_000).open().id("settled")
@@ -948,7 +948,7 @@ struct Foreign<Action>: Element {
         title: "Release settings",
         pages: [
           Self.general, Self.targets.changed(2),
-          PrefsPage("keys", label: "Shortcuts", group: "Help", icon: "keyboard")
+          PrefsPage("keys", label: "Shortcuts", group: "Help", icon: .keyboard)
             .disabled("Needs a plan"),
         ], page: "general", lead: "Pick the target for each push.",
         sections: [
@@ -1076,7 +1076,7 @@ struct Foreign<Action>: Element {
 
   @Test func `a settings page editing a text row, then a choice row`() throws {
     let page = try RecordedPage("work")
-    let general = PrefsPage("general", label: "General", icon: "sliders")
+    let general = PrefsPage("general", label: "General", icon: .sliders)
     let region = PrefsRow(
       "region", label: "Region",
       control: .choice(

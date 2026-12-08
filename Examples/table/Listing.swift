@@ -93,7 +93,7 @@ func listingTable(_ entries: [Entry]) -> Table<Never> {
       TableRow(
         entry.name,
         cells: [
-          "name": .text(entry.name, icon: entry.isFolder ? "folder" : "file"),
+          "name": .text(entry.name, icon: entry.isFolder ? .folder : .file),
           "size": TableCell(entry.size),
         ])
     })

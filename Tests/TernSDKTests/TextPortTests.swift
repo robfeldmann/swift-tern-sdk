@@ -82,7 +82,7 @@ struct TextPortTests {
         ]
       ])
     expectNoDifference(
-      Port.props(Seg(Spans(TextSpan("main")), icon: "branch")),
+      Port.props(Seg(Spans(TextSpan("main")), icon: .branch)),
       ["spans": ["main"], "icon": "branch"])
   }
 

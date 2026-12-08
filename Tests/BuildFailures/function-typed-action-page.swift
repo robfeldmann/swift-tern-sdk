@@ -19,7 +19,7 @@ func page() -> some Element<() -> Void> {
     // swiftlint:disable:next trailing_closure
     .onHold(.copy, action: {})
     // swiftlint:disable:next trailing_closure
-    Button(icon: "branch", action: {})
+    Button(icon: .branch, action: {})
     Item("Deploy")
       .onSelect {}
       .onActivate {}

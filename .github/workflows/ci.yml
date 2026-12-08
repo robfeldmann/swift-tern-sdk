@@ -184,12 +184,12 @@ jobs:
       - name: Set up Swift
         uses: ./.github/actions/setup-swift
 
-      # The build proves that the wire and the reconciler compile for an iOS device and
-      # for the Simulator.
-      - name: Build TernWire and TernCore for an iOS device and the iOS Simulator
+      # The build proves that the wire, the reconciler and the SDK compile for an iOS device
+      # and for the Simulator.
+      - name: Build TernWire, TernCore and TernSDK for an iOS device and the iOS Simulator
         run: scripts/build-ios.sh
 
       # The tests run on a simulator that the script creates, boots with no window and
       # deletes.
-      - name: Test TernWire and TernCore on an iOS Simulator
+      - name: Test TernWire, TernCore and TernSDK on an iOS Simulator
         run: scripts/test-ios.sh

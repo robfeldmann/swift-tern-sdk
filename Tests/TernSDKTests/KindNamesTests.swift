@@ -49,7 +49,7 @@ struct KindNamesTests {
       Avatars([AvatarsItem("Ada")])
       Badge("passed")
       Carousel { Image(builtin: .omp) }
-      Icon("branch")
+      Icon(.branch)
       Image(blob: "0")
       JSON(.null)
       Kbd("cmd", "p")

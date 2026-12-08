@@ -12,7 +12,7 @@ extension KindCoverage {
       Avatars([AvatarsItem("Ada")])
       Badge("passed")
       Carousel { Image(builtin: .omp) }
-      Icon("branch")
+      Icon(.branch)
       Image(blob: "0")
       JSON(.null)
       Kbd("cmd", "p")
@@ -200,7 +200,7 @@ struct DataPageTests {
               "name": .text("api", dot: .success, help: "Live"),
               "state": .badge("live", tone: .success, help: "Serving traffic"),
               "act": .button(
-                TableButton("Restart", act: "restart", icon: "repeat")
+                TableButton("Restart", act: "restart", icon: .repeat)
                   .keyboardShortcut(["r"]).variant(.primary)),
               "trend": .spark(
                 [4, 5, 3, 6, 4], tone: .success, min: 0, max: 10, help: "last hour"),
@@ -214,7 +214,7 @@ struct DataPageTests {
           TableRow(
             "worker",
             cells: [
-              "name": .text("worker", icon: "cpu", tone: .warning),
+              "name": .text("worker", icon: .cpu, tone: .warning),
               "state": .badge("degraded", tone: .warning),
               "act": .button(
                 TableButton("Promote", act: "promote").variant(.quiet).disabled()),
@@ -271,7 +271,7 @@ struct DataPageTests {
           TableRow(
             "legacy",
             cells: [
-              "name": .text("legacy", dot: .muted, icon: "box"),
+              "name": .text("legacy", dot: .muted, icon: .box),
               "state": .badge("waiting", tone: .pending), "version": "0.9.8",
               "p95": "340 ms",
               "trend": .spark([5, 5, 5, 5, 5], tone: .muted, min: 0, max: 10),
@@ -346,7 +346,7 @@ struct DataPageTests {
       .picked(["billing", "web"])
       .sort(TableSort("name", .descending))
       .bar([
-        TableButton("Restart", act: "restart", icon: "repeat"),
+        TableButton("Restart", act: "restart", icon: .repeat),
         TableButton("Delete", act: "delete").variant(.danger)
           .help("Delete the picked services"),
         TableButton("Hold", act: "hold").variant(.quiet).disabled(),
@@ -374,7 +374,7 @@ struct DataPageTests {
             "main",
             cells: [
               "branch": "main",
-              "status": .text("protected", icon: "lock", tone: .muted), "age": "2d",
+              "status": .text("protected", icon: .lock, tone: .muted), "age": "2d",
             ]
           )
           .disabled(),
@@ -404,7 +404,7 @@ struct DataPageTests {
       .sort(TableSort("age", .descending))
       .hint(openHint)
       .bar([
-        TableButton("Merge", act: "merge", icon: "merge"),
+        TableButton("Merge", act: "merge", icon: .merge),
         TableButton("Delete", act: "delete").variant(.danger).keyboardShortcut(["delete"]
         ),
         TableButton("Rebase", act: "rebase").variant(.quiet).disabled()
@@ -418,20 +418,20 @@ struct DataPageTests {
     page.expect(screen: "tree") {
       Tree([
         TreeNode(
-          "src", id: "src", icon: "folder",
+          "src", id: "src", icon: .folder,
           children: [
-            TreeNode("main.rs", id: "src/main.rs", icon: "file-code"),
-            TreeNode([TextSpan("lib.rs", .muted)], id: "src/lib.rs", icon: "file-code"),
+            TreeNode("main.rs", id: "src/main.rs", icon: .fileCode),
+            TreeNode([TextSpan("lib.rs", .muted)], id: "src/lib.rs", icon: .fileCode),
             TreeNode(
-              "kinds", id: "src/kinds", icon: "folder",
-              children: [TreeNode("data.rs", id: "src/kinds/data.rs", icon: "file-code")]
+              "kinds", id: "src/kinds", icon: .folder,
+              children: [TreeNode("data.rs", id: "src/kinds/data.rs", icon: .fileCode)]
             )
             .open(false),
           ]
         )
         .open(),
-        TreeNode("docs", id: "docs", icon: "folder", children: []).open(),
-        TreeNode("Cargo.toml", id: "Cargo.toml", icon: "file"),
+        TreeNode("docs", id: "docs", icon: .folder, children: []).open(),
+        TreeNode("Cargo.toml", id: "Cargo.toml", icon: .file),
       ])
       .id("files")
     }
@@ -518,21 +518,21 @@ struct DataPageTests {
   @Test func `icon extras`() {
     page.expect(screen: "icon extras") {
       Row(alignment: .center, spacing: .sm) {
-        Icon("branch").tone(.accent).id("toned")
-        Icon("warn").accessibilityLabel("Warning").id("labelled")
-        Icon("icon.folder").id("dotted")
-        Icon("success").id("success")
-        Icon("error").id("error")
-        Icon("warning").id("warning")
-        Icon("pending").id("pending")
-        Icon("git").id("git")
-        Icon("omp").id("omp")
-        Icon("path").id("path")
-        Icon("provider-anthropic").id("provider-anthropic")
-        Icon("provider:openai").id("provider-openai")
-        Icon("provider:llama.cpp").id("provider-llama")
-        Icon("mi-rust").id("mi-rust")
-        Icon("mi-folder-src-open").id("mi-folder-src-open")
+        Icon(.branch).tone(.accent).id("toned")
+        Icon(.warn).accessibilityLabel("Warning").id("labelled")
+        Icon(IconName(rawValue: "icon.folder")).id("dotted")
+        Icon(IconName(rawValue: "success")).id("success")
+        Icon(IconName(rawValue: "error")).id("error")
+        Icon(IconName(rawValue: "warning")).id("warning")
+        Icon(IconName(rawValue: "pending")).id("pending")
+        Icon(IconName(rawValue: "git")).id("git")
+        Icon(IconName(rawValue: "omp")).id("omp")
+        Icon(IconName(rawValue: "path")).id("path")
+        Icon(IconName(rawValue: "provider-anthropic")).id("provider-anthropic")
+        Icon(.provider("openai")).id("provider-openai")
+        Icon(.provider("llama.cpp")).id("provider-llama")
+        Icon(.material("rust")).id("mi-rust")
+        Icon(.material("folder-src-open")).id("mi-folder-src-open")
       }
       .wrap()
       .id("extras")
@@ -581,12 +581,12 @@ struct DataPageTests {
   @Test func `avatar sources`() {
     page.expect(screen: "avatar sources") {
       row("sources", alignment: .center) {
-        Avatar(icon: "provider:anthropic").help("Anthropic").size(.lg).id("provider")
-        Avatar(icon: "provider:openai").help("OpenAI").size(.md).id("openai")
-        Avatar("main", icon: "branch").variant(.square).size(.md).id("square-icon")
+        Avatar(icon: .provider("anthropic")).help("Anthropic").size(.lg).id("provider")
+        Avatar(icon: .provider("openai")).help("OpenAI").size(.md).id("openai")
+        Avatar("main", icon: .branch).variant(.square).size(.md).id("square-icon")
         Avatar("Ben", seed: "ben@example.com", blob: Blob.face).id("picture")
         Avatar("ci", blob: Blob.face).variant(.square).id("square-picture")
-        Avatar("Eve", icon: "not-an-icon").id("unknown-icon")
+        Avatar("Eve", icon: IconName(rawValue: "not-an-icon")).id("unknown-icon")
         Avatar().id("blank")
       }
     }
@@ -604,9 +604,9 @@ struct DataPageTests {
       .id("reviewers")
       Avatars(
         [
-          AvatarsItem(icon: "provider:anthropic", help: "Anthropic"),
-          AvatarsItem(icon: "provider:openai", help: "OpenAI"),
-          AvatarsItem(icon: "provider:llama.cpp", help: "llama.cpp"),
+          AvatarsItem(icon: .provider("anthropic"), help: "Anthropic"),
+          AvatarsItem(icon: .provider("openai"), help: "OpenAI"),
+          AvatarsItem(icon: .provider("llama.cpp"), help: "llama.cpp"),
         ], size: .lg
       )
       .id("providers")
@@ -688,7 +688,7 @@ struct DataPageTests {
     page.expect(screen: "attachment chips") {
       Attachment("homepage-feedback.pdf", size: 2_400_000).variant(.chip)
         .path("/tmp/homepage-feedback.pdf")
-        .actions([IconAct("download", icon: "download", help: "Download")]).id("pdf")
+        .actions([IconAct("download", icon: .download, help: "Download")]).id("pdf")
       Attachment("shot-1.png", size: 183_000, mime: "image/png").blob(Blob.photo)
         .meta("PNG - 183 KB").id("image")
       Attachment("runs-2026-10.csv", size: 4_200).state(.uploading).progress(0.62)
@@ -696,7 +696,7 @@ struct DataPageTests {
       Attachment("export", size: 88_000).fileExtension("json").state(.processing)
         .id("processing")
       Attachment("export.parquet").state(.error).error("Upload failed - network lost")
-        .removable().actions([IconAct("open", icon: "open", help: "Open")]).id("error")
+        .removable().actions([IconAct("open", icon: .open, help: "Open")]).id("error")
       Attachment("notes.md", size: 1_500, mime: "text/markdown").state(.done)
         .link("https://example.com/notes").id("done")
       Attachment("clip", size: 3_100_000, mime: "audio/mpeg").fileExtension("mp3")

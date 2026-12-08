@@ -187,7 +187,7 @@ struct MotionPageTests {
       Meter(0.84).thresholds(Thresholds(warn: 0.8, bad: 0.95))
         .marks([
           MeterMark(at: 0.9, tone: .warning, title: "quota"),
-          MeterMark(at: 0.5, title: "trims here", icon: "bolt"),
+          MeterMark(at: 0.5, title: "trims here", icon: .bolt),
         ])
         .label("84%").total("512G").id("quota")
       Meter(0.5).style(.bar).size(.sm).label("sm").id("size-sm")
