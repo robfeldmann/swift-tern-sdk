@@ -6,16 +6,20 @@ page's program and of the examples. For each picture this builds the program (th
 examples with `swift build`, the landing page's program as a package of its own in a
 temporary folder, made from the first `swift` block of README.md), plays it in light and
 dark through swift-tsp's `mise run tern:shot`, with the clock and the seed the examples'
-checks pin, and crops the picture to the surface the program drew: the box the layout file
-gives for it, widened to every visible element inside it (Tern draws some, such as a
-table's rules, past the box), and clamped to the pane. A crop holds that surface and
+checks pin, and crops the picture to the surface the program drew: sideways the box the
+layout file gives for it, widened to every visible element inside it (Tern draws some,
+such as a table's rules, past the box); vertically, for a block in the scrollback, that
+block's own box alone (or the program's named card), since the shell's typed command, with
+its path, is right above and below it, and for a surface that covers the pane everything
+it drew; all clamped to the pane. A crop holds that surface and
 nothing of Tern's own window: no tab bar, toolbar, shell prompt or path. The crops are
 written to `Sources/TernSDK/TernSDK.docc/Resources/` as `<name>@2x.png` and
 `<name>~dark@2x.png`, the names DocC picks the image variants by. The script fails, naming
 the picture, when a layout holds no single surface box, when the picture was not drawn at
-scale 2 (the `@2x` in its name), or when the crop is empty or its left or right edge cuts
-through something drawn; it never writes an uncropped picture, and writes nothing until
-every picture was made.
+scale 2 (the `@2x` in its name), or when the crop is empty or any of its four edges is not
+the pane body's plain background (its `backgroundColor` in the layout file); it never
+writes an uncropped picture, and writes nothing until every picture was made.
+`--self-check` runs the cropping's checks on made-up layouts, with no Tern.
 
 Every picture is shot in a viewport 860 CSS pixels wide, as wide as the README's column on
 GitHub (about 830 CSS pixels), which shows an image at its pixel size and ignores `@2x`:
@@ -25,9 +29,11 @@ which does use `@2x`, shows it at that size too.
 Takes the path of a swift-tsp checkout, as an argument or as `SWIFT_TSP_PATH`. Not part of
 the gate and not part of CI: it starts Tern, which only a Mac with a desktop session and
 swift-tsp's tools can. Run it as `mise run focus:watch -- mise run docs-pictures --
-<swift-tsp checkout>`, so that the run fails when another app becomes the frontmost one;
-it fails on any non-zero status of `tern:shot`. The uncropped shots show Tern's window;
-they are kept only where `--raw` names, and are never committed.
+<swift-tsp checkout>`: `focus:watch` lets the run end, then exits 70 when another app was
+the frontmost one meanwhile, by which time the pictures are written, so a run that exits
+70 is run again before its pictures are committed. The script itself fails on any non-zero
+status of `tern:shot`. The uncropped shots show Tern's window; they are kept only where
+`--raw` names, and are never committed.
 """
 
 from __future__ import annotations
@@ -315,18 +321,24 @@ def card_element(path: str, card: str) -> bool:
 
 
 def surface_box(layout: dict, card: str | None) -> Rect:
-    """The box, in CSS pixels, to crop to: everything the surface the program drew holds,
-    which is its one block or cover, with the dock at its foot when it has one. That is the
-    box the layout gives for it, widened to the visible elements inside it, since Tern
-    draws some past the box (a table's rules), and clamped to the pane; with a few pixels
-    of the pane's own background around it, at the sides always and above and below only
-    where nothing of the shell can be (a screen or a dock, since a block in the scrollback
-    has the prompt's lines right above and below it). Given `card`, the box is narrowed
-    vertically to the program's own element of that class and what is inside it, which must
-    lie inside the surface; it keeps the surface's full width, so every picture is as wide
-    as the pane and GitHub shows them all at the same scale."""
+    """The box, in CSS pixels, to crop to.
+
+    Sideways, the box is the surface's full width: the box the layout gives for the
+    surface (its one block or cover, with the dock at its foot when it has one), widened to
+    every visible element inside it, since Tern draws some past the box (a table's rules),
+    with MARGIN of background on each side, clamped to the pane body.
+
+    Vertically it depends on what lies above and below the surface in the pane:
+
+    - A block in the scrollback (a flow or inline surface) has the shell's lines right above
+      and below it: the typed command, with its path. So its top and bottom come from the
+      block's own box alone (or from the named `card`'s own box alone, which must lie
+      inside the block), plus MARGIN limited to the block's box. Whatever a descendant
+      draws above or below the block is never taken in.
+    - A cover or a dock fills the pane, and nothing of the shell is in it, so it takes in
+      everything the surface drew, with MARGIN, clamped to the pane body."""
     elements = [e for e in layout["elements"] if e.get("visible") and e["rect"][2] > 0 and e["rect"][3] > 0]
-    panes = [tuple(e["rect"]) for e in elements if PANE.search(e["path"])]
+    panes = [e for e in elements if PANE.search(e["path"])]
     blocks = [e for e in elements if BLOCK.search(e["path"])]
     docks = [e for e in elements if DOCK.search(e["path"])]
     if len(panes) != 1:
@@ -336,21 +348,58 @@ def surface_box(layout: dict, card: str | None) -> Rect:
     roots = [e["path"] for e in blocks + docks]
     covered = bool(docks) or any(COVER.search(e["path"]) for e in elements)
     x, y, width, height = drawn_extent(elements, roots)
-    if card is not None:
-        cards = [e["path"] for e in elements if card_element(e["path"], card)]
-        if len(cards) != 1:
-            raise Failure(f"the layout holds {len(cards)} elements of class {card}, not one")
-        if not any(cards[0].startswith(root + ">") for root in roots):
-            raise Failure(f"the element of class {card} is not inside the surface")
-        _, y, _, height = drawn_extent(elements, cards)
-    margin_y = MARGIN if covered else 0.0
-    px, py, pw, ph = panes[0]
+    px, py, pw, ph = panes[0]["rect"]
     px, py, pw, ph = px + INSET, py + INSET, pw - 2 * INSET, ph - 2 * INSET
-    left, top = max(x - MARGIN, px), max(y - margin_y, py)
-    right, bottom = min(x + width + MARGIN, px + pw), min(y + height + margin_y, py + ph)
+    top, bottom = y - MARGIN, y + height + MARGIN
+    if not covered:
+        bx, by, bw, bh = blocks[0]["rect"]
+        top, bottom = by, by + bh
+        if card is not None:
+            cards = [e for e in elements if card_element(e["path"], card)]
+            if len(cards) != 1:
+                raise Failure(f"the layout holds {len(cards)} elements of class {card}, not one")
+            if not cards[0]["path"].startswith(blocks[0]["path"] + ">"):
+                raise Failure(f"the element of class {card} is not inside the surface")
+            _, cy, _, ch = cards[0]["rect"]
+            top, bottom = max(cy - MARGIN, by), min(cy + ch + MARGIN, by + bh)
+    elif card is not None:
+        raise Failure("a card is named for a surface that covers the pane: only a block in the scrollback has one")
+    left, right = max(x - MARGIN, px), min(x + width + MARGIN, px + pw)
+    top, bottom = max(top, py), min(bottom, py + ph)
     if right <= left or bottom <= top:
         raise Failure("the surface's box is empty")
     return (left, top, right - left, bottom - top)
+
+
+def background(layout: dict) -> bytes:
+    """The pane body's own background colour, as the layout file gives it (`backgroundColor`
+    of the one `div.tn-body`): an opaque `rgb(r, g, b)`."""
+    bodies = [e for e in layout["elements"] if PANE.search(e["path"])]
+    if len(bodies) != 1:
+        raise Failure(f"the layout holds {len(bodies)} pane bodies, not one")
+    match = re.fullmatch(r"rgb\((\d+), (\d+), (\d+)\)", bodies[0].get("backgroundColor", ""))
+    if match is None:
+        raise Failure(f"the pane body's background is not an opaque colour: {bodies[0].get('backgroundColor')!r}")
+    return bytes(int(group) for group in match.groups())
+
+
+def check_edges(image: Image, box: tuple[int, int, int, int], plain: bytes) -> None:
+    """Fails unless all four edges of the crop (its first and last rows and columns) are
+    the pane's plain background, so that nothing drawn, and nothing of the shell, is cut or
+    let in at an edge. No edge is exempt: every surface keeps MARGIN of background (or, for
+    a block in the scrollback, the block's own padding) on all four sides."""
+    left, top, right, bottom = box
+    channels = image.channels
+    edges = {
+        "top": image.rows[top][left * channels : right * channels],
+        "bottom": image.rows[bottom - 1][left * channels : right * channels],
+        "left": b"".join(row[left * channels : (left + 1) * channels] for row in image.rows[top:bottom]),
+        "right": b"".join(row[(right - 1) * channels : right * channels] for row in image.rows[top:bottom]),
+    }
+    for side, pixels in edges.items():
+        for i in range(0, len(pixels), channels):
+            if pixels[i : i + 3] != plain:
+                raise Failure(f"the crop's {side} edge is not the pane's plain background: it cuts through, or lets in, something drawn")
 
 
 def pixel_box(box: Rect, layout: dict, image: Image) -> tuple[int, int, int, int]:
@@ -380,12 +429,54 @@ def crop(picture: Path, layout_path: Path, card: str | None) -> bytes:
     top_rows = math.ceil((box[1] + box[3]) * layout["viewport"]["deviceScaleFactor"])
     image = read_png(data, top_rows)
     left, top, right, bottom = pixel_box(box, layout, image)
-    channels = image.channels
-    for side, column in (("left", left), ("right", right - 1)):
-        pixels = {row[column * channels : (column + 1) * channels] for row in image.rows[top:bottom]}
-        if len(pixels) != 1:
-            raise Failure(f"the crop's {side} edge cuts through something drawn")
+    check_edges(image, (left, top, right, bottom), background(layout))
     return write_png(image, left, top, right, bottom)
+
+
+def self_check() -> None:
+    """Checks of the cropping on made-up layouts and images, which need no Tern: a
+    descendant of a block in the scrollback that sticks out above or below it (a popover, a
+    focus ring) must not stretch the crop onto the shell's command line, and an edge that is
+    not the pane's background must fail the crop, naming what is wrong. Run by `--self-check`."""
+    body = "main#panel>div.tn-stage>section.tn-pane.lone>div.tn-body"
+    block = body + ">div.tv>div.tv-grid>div.tv-blocks>div.tv-block"
+
+    def element(path: str, rect: Rect, **extra: str) -> dict:
+        return {"path": path, "rect": list(rect), "visible": True, **extra}
+
+    def layout(*more: dict) -> dict:
+        return {
+            "elements": [
+                element(body, (6, 40, 848, 374), backgroundColor="rgb(248, 248, 248)"),
+                element(block, (16, 100, 828, 60)),
+                *more,
+            ]
+        }
+
+    sticking = [
+        element(block + ">div.above", (16, 50, 60, 10)),
+        element(block + ">div.below", (16, 200, 60, 10)),
+        element(block + ">div.wide", (10, 110, 840, 2)),
+    ]
+    assert surface_box(layout(*sticking), None) == (8, 100, 844, 60), surface_box(layout(*sticking), None)
+    card = element(block + ">div.panel", (20, 108, 300, 40))
+    assert surface_box(layout(card, *sticking), "panel") == (8, 104, 844, 48), surface_box(layout(card, *sticking), "panel")
+    near = element(block + ">div.panel", (20, 101, 300, 58))
+    assert surface_box(layout(near), "panel") == (12, 100, 836, 60), "a card's margin stays inside the block"
+
+    plain = bytes((248, 248, 248))
+    rows = [plain * 6 for _ in range(4)]
+    check_edges(Image(6, 4, 3, rows, False), (0, 0, 6, 4), plain)
+    for y, x, side in ((0, 3, "top"), (3, 3, "bottom"), (2, 0, "left"), (2, 5, "right")):
+        marked = [bytearray(row) for row in rows]
+        marked[y][x * 3 : x * 3 + 3] = b"\x00\x00\x00"
+        try:
+            check_edges(Image(6, 4, 3, [bytes(r) for r in marked], False), (0, 0, 6, 4), plain)
+        except Failure as failure:
+            assert side in str(failure), failure
+        else:
+            raise AssertionError(f"the {side} edge was not checked")
+    print("self-check: ok")
 
 
 # --- Building and playing ----------------------------------------------------------------
@@ -523,7 +614,11 @@ def main() -> int:
     parser.add_argument("--only", action="append", metavar="NAME", help="make only this picture (repeatable); one of " + ", ".join(p.name for p in PICTURES))
     parser.add_argument("--raw", metavar="DIR", help="also keep Tern's uncropped shots in DIR (they show Tern's window: never commit them)")
     parser.add_argument("--out", metavar="DIR", default=str(RESOURCES), help="where the crops go (default: the documentation catalog's Resources folder)")
+    parser.add_argument("--self-check", action="store_true", help="check the cropping on made-up layouts and images, which needs no Tern, and exit")
     args = parser.parse_args()
+    if args.self_check:
+        self_check()
+        return 0
 
     given = args.swift_tsp or os.environ.get("SWIFT_TSP_PATH")
     if not given:
