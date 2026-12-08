@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#MISE description="Build the documentation (`mise run docs`) as the static site GitHub Pages serves under /swift-tern-sdk, in .build/docs/site (SWIFT_TERN_SDK_DOCS_BASE_PATH names another base path)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+mise run docs
+
+base="${SWIFT_TERN_SDK_DOCS_BASE_PATH:-/swift-tern-sdk}"
+site=.build/docs/site
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  docc=(xcrun docc)
+else
+  docc=(docc)
+fi
+
+rm -rf "$site"
+"${docc[@]}" process-archive transform-for-static-hosting \
+  .build/docs/swift-tern-sdk.doccarchive \
+  --hosting-base-path "$base" \
+  --output-path "$site"
+
+# The transform writes a page under the base path for every route of the documentation
+# and leaves the root's page loading its scripts from the host's root, where they are
+# not; the root sends a reader on to the documentation instead.
+cat > "$site/index.html" << 'HTML'
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="0; url=documentation/" />
+    <link rel="canonical" href="documentation/" />
+    <title>swift-tern-sdk</title>
+  </head>
+  <body>
+    <p><a href="documentation/">The documentation of swift-tern-sdk</a></p>
+  </body>
+</html>
+HTML
+echo "The site is in $site, for $base/documentation/"

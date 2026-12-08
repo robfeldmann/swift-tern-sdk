@@ -96,3 +96,4 @@
 ## 2026-12-08
 
 - `mise run docs` builds the documentation of `TernWire`, `TernCore` and `TernSDK` and merges the three archives into `.build/docs/swift-tern-sdk.doccarchive`: each module is built from its own catalog and symbol graphs and links to the modules before it, so a comment links a symbol of another module with its absolute path (``` ``/TernWire/Blob`` ```), as the comments of `TernSDK` and `TernCore` now do where they named one in code voice.
+- The documentation is published by GitHub Pages from `main`, at <https://robfeldmann.com/swift-tern-sdk/documentation/>: `.github/workflows/pages.yml` runs `mise run docs-site`, which turns the merged archive into a static site under `/swift-tern-sdk`, and deploys it on every push to `main`. `mise run docs-preview` serves the same site on this machine ([Toolchains and CI](guides/toolchains-and-ci.md)).
