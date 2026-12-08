@@ -5,20 +5,29 @@ The README and the documentation of `TernSDK` show what Tern itself draws of the
 page's program and of the examples. For each picture this builds the program (the
 examples with `swift build`, the landing page's program as a package of its own in a
 temporary folder, made from the first `swift` block of README.md), plays it in light and
-dark through swift-tsp's `mise run tern:shot`, inside `mise run focus:watch --`, with the
-clock and the seed the examples' checks pin, and crops the picture to the box the layout
-file gives for the surface the program drew. A crop holds that surface and nothing of
-Tern's own window: no tab bar, toolbar, shell prompt or path. The crops are written to
-`Sources/TernSDK/TernSDK.docc/Resources/` as `<name>@2x.png` and `<name>~dark@2x.png`, the
-names DocC picks the image variants by. The script fails, naming the picture, when a
-layout holds no single surface box, rather than writing an uncropped picture, and writes
-nothing until every picture was made.
+dark through swift-tsp's `mise run tern:shot`, with the clock and the seed the examples'
+checks pin, and crops the picture to the surface the program drew: the box the layout file
+gives for it, widened to every visible element inside it (Tern draws some, such as a
+table's rules, past the box), and clamped to the pane. A crop holds that surface and
+nothing of Tern's own window: no tab bar, toolbar, shell prompt or path. The crops are
+written to `Sources/TernSDK/TernSDK.docc/Resources/` as `<name>@2x.png` and
+`<name>~dark@2x.png`, the names DocC picks the image variants by. The script fails, naming
+the picture, when a layout holds no single surface box, when the picture was not drawn at
+scale 2 (the `@2x` in its name), or when the crop is empty or its left or right edge cuts
+through something drawn; it never writes an uncropped picture, and writes nothing until
+every picture was made.
+
+Every picture is shot in a viewport 860 CSS pixels wide, as wide as the README's column on
+GitHub (about 830 CSS pixels), which shows an image at its pixel size and ignores `@2x`:
+a crop that is about 1,660 pixels wide is shown at about the size Tern drew it, and DocC,
+which does use `@2x`, shows it at that size too.
 
 Takes the path of a swift-tsp checkout, as an argument or as `SWIFT_TSP_PATH`. Not part of
-the gate and not part of CI: it starts Tern, which only a Mac with swift-tsp's tools can,
-and `focus:watch` exits 70 when another app became the frontmost one while it ran (the
-pictures are used when they were written). The uncropped shots show Tern's window; they
-are kept only where `--raw` names, and are never committed.
+the gate and not part of CI: it starts Tern, which only a Mac with a desktop session and
+swift-tsp's tools can. Run it as `mise run focus:watch -- mise run docs-pictures --
+<swift-tsp checkout>`, so that the run fails when another app becomes the frontmost one;
+it fails on any non-zero status of `tern:shot`. The uncropped shots show Tern's window;
+they are kept only where `--raw` names, and are never committed.
 """
 
 from __future__ import annotations
@@ -53,19 +62,26 @@ MARGIN = 4.0
 SCALE = 2
 TIMEOUT = 90
 
-# The terminal's pane in the layout file, and the boxes that hold a program's surface in
-# it: the block of a surface in the scrollback (a flow, inline or default surface), the
-# cover of a screen surface, and the dock a surface keeps at the pane's foot.
-PANE = re.compile(r">section\.tn-pane[^>]*$")
+# The terminal's pane body in the layout file, and the boxes that hold a program's surface
+# in it: the block of a surface in the scrollback (a flow, inline or default surface), the
+# cover of a screen surface, and the dock a surface keeps at the pane's foot. The body has
+# a faint line of its own along its edge, which a crop must not hold: it stays INSET inside.
+PANE = re.compile(r">section\.tn-pane[^>]*>div\.tn-body$")
+INSET = 2.0
 BODY = r">div\.tn-body>div\.tv(?:\.covered)?>"
 COVER = re.compile(BODY + r"div\.tv-cover$")
 BLOCK = re.compile(BODY + r"(?:div\.tv-grid>div\.tv-blocks>div\.tv-block|div\.tv-cover)$")
 DOCK = re.compile(BODY + r"div\.tv-dock$")
 
-# The folder the `table` example lists, as scripts/examples-check.py makes it: names and
-# sizes alone, since the table shows no date.
+# The folder the `table` example lists: two folders and three files of fixed names and
+# sizes, a smaller folder than the one scripts/examples-check.py makes (no `.git`, no link),
+# and without a date, since the table shows none. It is made in the scratch folder, so
+# that no real path or name is drawn.
 FIXTURE_FILES = (("README.md", 312), ("notes.txt", 2150), ("archive.tar", 14_680_064))
 FIXTURE_FOLDERS = ("docs", "src")
+
+# The viewport's width of every picture, in CSS pixels; see the header for why.
+WIDTH = 860
 
 
 @dataclass(frozen=True)
@@ -88,13 +104,13 @@ class Picture:
 
 
 PICTURES = (
-    Picture("landing", "landing", (520, 360)),
-    Picture("table", "table", (520, 420), in_fixture=True),
-    Picture("progress", "progress", (560, 460)),
+    Picture("landing", "landing", (WIDTH, 360)),
+    Picture("table", "table", (WIDTH, 420), in_fixture=True),
+    Picture("progress", "progress", (WIDTH, 460)),
     Picture(
         "ask",
         "ask",
-        (520, 360),
+        (WIDTH, 360),
         stays=True,
         steps=("wait 1500",),
         ends=("key Escape",),
@@ -103,7 +119,7 @@ PICTURES = (
     Picture(
         "chat",
         "chat",
-        (640, 348),
+        (WIDTH, 348),
         stays=True,
         steps=("wait 1500", 'type "deploy went fine"', "key Enter", "wait 800"),
         ends=("key Escape",),
@@ -111,7 +127,7 @@ PICTURES = (
     Picture(
         "dashboard",
         "dashboard",
-        (720, 476),
+        (WIDTH, 476),
         stays=True,
         steps=("wait 2000",),
         ends=("key q",),
@@ -119,7 +135,7 @@ PICTURES = (
     Picture(
         "tty-example",
         "tty-example",
-        (360, 240),
+        (WIDTH, 240),
         stays=True,
         steps=("wait 1500", "key +", "wait 500"),
         ends=("key q",),
@@ -280,6 +296,17 @@ def union(rects: list[Rect]) -> Rect:
     return (left, top, right - left, bottom - top)
 
 
+def drawn_extent(elements: list[dict], roots: list[str]) -> Rect:
+    """The box of every visible element at or inside one of the root paths."""
+    return union(
+        [
+            tuple(e["rect"])
+            for e in elements
+            if any(e["path"] == root or e["path"].startswith(root + ">") for root in roots)
+        ]
+    )
+
+
 def card_element(path: str, card: str) -> bool:
     """Whether the path's last step is an element with the class `card` (an element with an
     id, whose classes name its ancestors', is not)."""
@@ -288,44 +315,48 @@ def card_element(path: str, card: str) -> bool:
 
 
 def surface_box(layout: dict, card: str | None) -> Rect:
-    """The box, in CSS pixels, to crop to: the surface the program drew, which is its one
-    block or cover, with the dock at its foot when it has one, and a few pixels of the
-    pane's own background around it, at the sides always and above and below only where
-    nothing of the shell can be (a screen or a dock, since a block in the scrollback has
-    the prompt's lines right above and below it). Given `card`, the box of the program's
-    own element of that class inside the surface, with the same margin."""
+    """The box, in CSS pixels, to crop to: everything the surface the program drew holds,
+    which is its one block or cover, with the dock at its foot when it has one. That is the
+    box the layout gives for it, widened to the visible elements inside it, since Tern
+    draws some past the box (a table's rules), and clamped to the pane; with a few pixels
+    of the pane's own background around it, at the sides always and above and below only
+    where nothing of the shell can be (a screen or a dock, since a block in the scrollback
+    has the prompt's lines right above and below it). Given `card`, the same for the
+    program's own element of that class and what is inside it, which must lie inside the
+    surface."""
     elements = [e for e in layout["elements"] if e.get("visible") and e["rect"][2] > 0 and e["rect"][3] > 0]
     panes = [tuple(e["rect"]) for e in elements if PANE.search(e["path"])]
-    blocks = [tuple(e["rect"]) for e in elements if BLOCK.search(e["path"])]
-    docks = [tuple(e["rect"]) for e in elements if DOCK.search(e["path"])]
+    blocks = [e for e in elements if BLOCK.search(e["path"])]
+    docks = [e for e in elements if DOCK.search(e["path"])]
     if len(panes) != 1:
-        raise Failure(f"the layout holds {len(panes)} panes, not one")
+        raise Failure(f"the layout holds {len(panes)} pane bodies, not one")
     if len(blocks) != 1:
         raise Failure(f"the layout holds {len(blocks)} surface boxes, not one")
-    surface = union(blocks + docks)
+    roots = [e["path"] for e in blocks + docks]
     covered = bool(docks) or any(COVER.search(e["path"]) for e in elements)
-    target = surface
     if card is not None:
-        cards = [tuple(e["rect"]) for e in elements if card_element(e["path"], card)]
+        cards = [e["path"] for e in elements if card_element(e["path"], card)]
         if len(cards) != 1:
             raise Failure(f"the layout holds {len(cards)} elements of class {card}, not one")
-        target = cards[0]
+        if not any(cards[0].startswith(root + ">") for root in roots):
+            raise Failure(f"the element of class {card} is not inside the surface")
+        roots = cards
+    x, y, width, height = drawn_extent(elements, roots)
     margin_y = MARGIN if covered else 0.0
-    left = max(target[0] - MARGIN, surface[0] - MARGIN)
-    top = max(target[1] - MARGIN, surface[1] - margin_y)
-    right = min(target[0] + target[2] + MARGIN, surface[0] + surface[2] + MARGIN)
-    bottom = min(target[1] + target[3] + MARGIN, surface[1] + surface[3] + margin_y)
-    box = (left, top, right - left, bottom - top)
-    # Nothing of the window around the pane: the box lies inside it.
     px, py, pw, ph = panes[0]
-    if box[0] < px or box[1] < py or box[0] + box[2] > px + pw or box[1] + box[3] > py + ph:
-        raise Failure(f"the surface's box {box} is not inside the pane {panes[0]}")
-    return box
+    px, py, pw, ph = px + INSET, py + INSET, pw - 2 * INSET, ph - 2 * INSET
+    left, top = max(x - MARGIN, px), max(y - margin_y, py)
+    right, bottom = min(x + width + MARGIN, px + pw), min(y + height + margin_y, py + ph)
+    if right <= left or bottom <= top:
+        raise Failure("the surface's box is empty")
+    return (left, top, right - left, bottom - top)
 
 
 def pixel_box(box: Rect, layout: dict, image: Image) -> tuple[int, int, int, int]:
     viewport = layout["viewport"]
     scale = viewport["deviceScaleFactor"]
+    if scale != SCALE:
+        raise Failure(f"the layout's scale is {scale}, not {SCALE}, the `@2x` of the file's name")
     if image.width != round(viewport["width"] * scale) or image.height != round(viewport["height"] * scale):
         raise Failure(
             f"the picture is {image.width}x{image.height}, not the layout's viewport"
@@ -348,6 +379,11 @@ def crop(picture: Path, layout_path: Path, card: str | None) -> bytes:
     top_rows = math.ceil((box[1] + box[3]) * layout["viewport"]["deviceScaleFactor"])
     image = read_png(data, top_rows)
     left, top, right, bottom = pixel_box(box, layout, image)
+    channels = image.channels
+    for side, column in (("left", left), ("right", right - 1)):
+        pixels = {row[column * channels : (column + 1) * channels] for row in image.rows[top:bottom]}
+        if len(pixels) != 1:
+            raise Failure(f"the crop's {side} edge cuts through something drawn")
     return write_png(image, left, top, right, bottom)
 
 
@@ -437,16 +473,13 @@ def play(tsp: Path, picture: Picture, scenario: Path, out: Path) -> None:
     width, height = picture.size
     out.mkdir(parents=True)
     command = [
-        "mise", "run", "focus:watch", "--",
         "mise", "run", "tern:shot", "--",
         "--scenario", str(scenario), "--out", str(out),
         "--size", f"{width}x{height}@{SCALE}", "--theme", "both", "--timeout", str(TIMEOUT),
-    ]  # fmt: skip
+    ]
     result = subprocess.run(command, cwd=tsp, capture_output=True, text=True, check=False)
     written = all((out / f"{picture.name}{suffix}").is_file() for suffix in (".png", "-dark.png", ".layout.json", "-dark.layout.json"))
-    if result.returncode == 70 and written:
-        print("  focus:watch exited 70 (the frontmost app changed); the pictures were written")
-    elif result.returncode != 0 or not written:
+    if result.returncode != 0 or not written:
         sys.stderr.write(result.stdout + result.stderr)
         raise Failure(f"{picture.name}: Tern did not draw it (exit {result.returncode})")
 
