@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the tests of TernWire and TernCore on an iOS Simulator that this script creates,
-# boots with no window and deletes however the run ends, with the Xcode that
+# Runs the tests of TernWire, TernCore and TernSDK on an iOS Simulator that this script
+# creates, boots with no window and deletes however the run ends, with the Xcode that
 # DEVELOPER_DIR selects and the newest iOS runtime that Xcode's SDK is not older than.
 #
 # It builds the test bundles with `xcodebuild build-for-testing`, then runs each bundle
@@ -31,7 +31,7 @@ fi
 work=".build/test-ios"
 derived="$repo_root/$work/DerivedData"
 products="$derived/Build/Products/Debug-iphonesimulator"
-bundles=(TernWireTests TernCoreTests)
+bundles=(TernWireTests TernCoreTests TernSDKTests)
 limit="${TEST_IOS_BUNDLE_SECONDS:-600}"
 name="tern-sdk-tests-$$"
 say() { echo "test-ios: $*" >&2; }
@@ -163,7 +163,7 @@ for bundle in "${bundles[@]}"; do
   child=
   grep -E '^✘ Test .* (failed|recorded an issue)' "$log" | grep -v 'Test run with' |
     head -n 40 >&2 || true
-  grep -E '^(✔|✘) Test run with' "$log" >&2 || true
+  grep -E '^(✔|✘|━) Test run with' "$log" >&2 || true
   if [[ "$timed_out" == true ]]; then
     say "$bundle: no end after $limit s; the log is $log"
     status=1

@@ -71,26 +71,24 @@ func answerLine(_ values: [String: JSONValue]) -> String {
   return "Picked \(size.label) (\(picked))."
 }
 
-#if os(macOS) || os(Linux) || os(Windows)
-  /// Where the size comes from: the values the form submitted, or standard input where
-  /// there is no Tern to ask in.
-  enum SizeSource: Equatable {
-    /// The form's values: the submitted ones, or none when the user cancelled.
-    case formValues([String: JSONValue])
-    /// Standard input, which the example asks on itself.
-    case standardInput
-  }
+/// Where the size comes from: the values the form submitted, or standard input where
+/// there is no Tern to ask in.
+enum SizeSource: Equatable {
+  /// The form's values: the submitted ones, or none when the user cancelled.
+  case formValues([String: JSONValue])
+  /// Standard input, which the example asks on itself.
+  case standardInput
+}
 
-  /// The source of the size an answer gives: a submit's values, none when the user
-  /// cancelled, and standard input when there is no Tern.
-  func sizeSource(of answer: Answer<Never>) -> SizeSource {
-    switch answer {
-    case .cancelled:
-      return .formValues([:])
-    case .submitted(let event, _):
-      return .formValues(event.values)
-    case .unsupported:
-      return .standardInput
-    }
+/// The source of the size an answer gives: a submit's values, none when the user
+/// cancelled, and standard input when there is no Tern.
+func sizeSource(of answer: Answer<Never>) -> SizeSource {
+  switch answer {
+  case .cancelled:
+    return .formValues([:])
+  case .submitted(let event, _):
+    return .formValues(event.values)
+  case .unsupported:
+    return .standardInput
   }
-#endif
+}

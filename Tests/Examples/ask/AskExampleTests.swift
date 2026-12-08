@@ -52,36 +52,34 @@ func nodes(of node: Node) -> [Node] {
       ])
   }
 
-  #if os(macOS) || os(Linux) || os(Windows)
-    /// The example reads only the values a submit carries: its three radios send nothing
-    /// of their own, and each submitted value gives its line or `No size picked.`.
-    @Test(arguments: zip(Self.submissions, Self.lines))
-    func `the ask example reads only the submitted values`(
-      formValues: [String: JSONValue], line: String
-    ) throws {
-      let rendering = askPage().render()
-      let radios = nodes(of: try #require(rendering.regions.main))
-        .filter { $0.props["type"] == .string("radio") }
-      #expect(radios.count == 3)
-      for radio in radios {
-        #expect(!rendering.handlers.ids.contains(radio.id))
-      }
-      let submit = ActionEvent(
-        surface: "s1", id: "main.ask.go", act: "submit", values: formValues)
-      let answer = Answer<Never>.submitted(submit, action: nil)
-      #expect(sizeSource(of: answer) == .formValues(formValues))
-      #expect(answerLine(formValues) == line)
+  /// The example reads only the values a submit carries: its three radios send nothing
+  /// of their own, and each submitted value gives its line or `No size picked.`.
+  @Test(arguments: zip(Self.submissions, Self.lines))
+  func `the ask example reads only the submitted values`(
+    formValues: [String: JSONValue], line: String
+  ) throws {
+    let rendering = askPage().render()
+    let radios = nodes(of: try #require(rendering.regions.main))
+      .filter { $0.props["type"] == .string("radio") }
+    #expect(radios.count == 3)
+    for radio in radios {
+      #expect(!rendering.handlers.ids.contains(radio.id))
     }
+    let submit = ActionEvent(
+      surface: "s1", id: "main.ask.go", act: "submit", values: formValues)
+    let answer = Answer<Never>.submitted(submit, action: nil)
+    #expect(sizeSource(of: answer) == .formValues(formValues))
+    #expect(answerLine(formValues) == line)
+  }
 
-    /// A cancelled form has no values, so the example prints `No size picked.`.
-    @Test func `the ask example prints no size when the form is cancelled`() {
-      #expect(sizeSource(of: .cancelled) == .formValues([:]))
-      #expect(answerLine([:]) == "No size picked.")
-    }
+  /// A cancelled form has no values, so the example prints `No size picked.`.
+  @Test func `the ask example prints no size when the form is cancelled`() {
+    #expect(sizeSource(of: .cancelled) == .formValues([:]))
+    #expect(answerLine([:]) == "No size picked.")
+  }
 
-    /// Without Tern there are no values, and the example asks on standard input instead.
-    @Test func `the ask example asks on standard input when there is no Tern`() {
-      #expect(sizeSource(of: .unsupported) == .standardInput)
-    }
-  #endif
+  /// Without Tern there are no values, and the example asks on standard input instead.
+  @Test func `the ask example asks on standard input when there is no Tern`() {
+    #expect(sizeSource(of: .unsupported) == .standardInput)
+  }
 }
