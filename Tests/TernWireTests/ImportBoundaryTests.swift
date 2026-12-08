@@ -55,7 +55,9 @@ struct ImportBoundaryTests {
   /// and the recording file's open, write and close (`SessionRecorder+File.swift`).
   /// `Session+Connect.swift` imports `TernCore` and `TernWire` alone: it takes the
   /// environment, `tmux` and the `Tty` from `Connect.swift` and `Tty.swift` inside
-  /// ``ttyPlatforms``, and outside them its `connect` gives nil.
+  /// ``ttyPlatforms``, and outside them its `connect(_:)` gives nil. Its `connect` over
+  /// the caller's terminal is built everywhere, from `Handshake.swift`, which imports
+  /// `TernCore` alone and is outside ``ttyPlatforms``.
   private static let sdkExceptions: [String: Exception] = [
     "CTernTty": Exception(
       files: ["SessionRecorder+File.swift", "Tty.swift"], condition: ttyPlatforms),
