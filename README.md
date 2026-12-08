@@ -105,7 +105,7 @@ The pictures are made by `mise run docs-pictures` from the examples as they are 
 
 `dashboard`, as it first draws its screen:
 
-![The dashboard example drawn by Tern: a heading with an open incidents badge and a Refresh button, four stats, three tabs, a table of five services beside the card of the api-gateway service, and a line of keys (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/dashboard@2x.png#gh-light-mode-only)![The dashboard example drawn by Tern: a heading with an open incidents badge and a Refresh button, four stats, three tabs, a table of five services beside the card of the api-gateway service, and a line of keys (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/dashboard~dark@2x.png#gh-dark-mode-only)
+![The dashboard example drawn by Tern: a heading with an open incidents badge and a Refresh button, four stats, three tabs, a table of five services with their health badges, beside the card of the api-gateway service, and a line of keys (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/dashboard@2x.png#gh-light-mode-only)![The dashboard example drawn by Tern: a heading with an open incidents badge and a Refresh button, four stats, three tabs, a table of five services with their health badges, beside the card of the api-gateway service, and a line of keys (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/dashboard~dark@2x.png#gh-dark-mode-only)
 
 `progress`, its card when the build has finished:
 
