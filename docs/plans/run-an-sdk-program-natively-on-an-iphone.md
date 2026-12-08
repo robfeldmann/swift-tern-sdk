@@ -1,7 +1,8 @@
 ---
 type: plan
-stage: active
+stage: done
 created: 2026-12-07
+completed: 2026-12-07
 order: 3
 description: A spike that runs the dashboard example inside an iPhone app with no terminal, drawn by swift-tsp's native views, to learn what the SDK's session needs for a host with no tty before the tag, and the public entry it found missing.
 ---
@@ -18,7 +19,7 @@ Goal: answer whether a program written on `TernSDK` can run inside an iPhone app
 - [x] 4 The public entry's design: its signature and what it gives back, picked by the owner (2026-12-07: the proposal is `design/public-connect.md` in the spike's folder, three shapes with its compiler claims built with Swift 6.3; the owner picked the optional session and the label `terminal:` in chat, and the defaulted `clock:` on a card in the Inbox thread "Big picture")
 - [x] 5 The public entry in `TernSDK`, with the spike's reach replaced by it (2026-12-07: `Session.connect(_:terminal:clock:)` on the branch `session-over-terminal`, with `main` merged in, at `881f4ed`. `mise run check` exited 0 there with no `warning:`; `mise run focus:watch -- mise run test-ios` exited 0 with 292, 179 and 557 tests in the three bundles, `SessionOverTerminalTests`' 12 among them; two reviewers, one for each change, ended on "ship" with their findings applied. The spike's `RunOverBytes.swift` calls the entry and no source of the spike imports `TernSDK` with `@testable`: `scripts/run-ios.sh` exited 0 against the branch and the lead read `shots/01-first-frame.png` and `shots/03-after-event.png`, and the implementing agent reports that `join-check` exits 0 and that `swift build -c release` builds)
 
-**Next:** the milestone review of the branch `session-over-terminal` in the Inbox thread "Big picture". On the owner's approval the branch merges into `main`, the gate runs there, and the spike's `README.md` names `main` as the checkout that has the entry.
+**Next:** nothing in this plan. The owner approved the review of the branch `session-over-terminal`, which merges into `main`. Keys from an iPhone's keyboard, a change of width and a run on a device are for a plan of their own.
 
 ## Approach
 
@@ -62,6 +63,7 @@ Goal: answer whether a program written on `TernSDK` can run inside an iPhone app
 - 2026-12-07 A handshake that throws restores the terminal in the shared handshake, through a new internal `TerminalDriver.restoreAndDrop()`, and not in the driver's own cleanup after a failed mode write, which `TerminalDriverTests` holds to leaving that to `close()`. A restore that fails there is dropped so that the write's error is the one thrown; on the cancelled and unanswered paths a failed restore is still the error thrown. The implementing agent's calls, which the reviewer checked. (owner to weigh)
 - 2026-12-07 `main` moved while the second change was built, and was merged into the branch, not the branch rebased onto it: the branch's commits were already reviewed by their hashes. The two conflicts, the `TernSDK` imports bullet of `AGENTS.md` and `docs/log.md`, keep both sides. (owner to weigh)
 - 2026-12-07 The progress example's loop tests moved to the public entry with the dashboard's, which the brief named alone, and lost their gate for macOS, Linux and Windows, which the internal `connect` had needed. Two of their three sessions had no input modes and now have the entry's, bracketed paste and the kitty keyboard flag; the reviewer found no assertion weaker for it. The table example's `ListingTests` keeps `@testable import TernSDK`, for `rootedInColumn` and not for a session. (owner to weigh)
+- 2026-12-07 The owner approved the guided review of the branch, "A session over a terminal the program supplies", in the Inbox thread "Big picture", with no comment. (owner)
 
 ## Discoveries
 
@@ -77,6 +79,7 @@ Goal: answer whether a program written on `TernSDK` can run inside an iPhone app
 - 2026-12-07 The first build of the entry left the program's terminal in raw mode when a write after `hello` was refused (the modes' write, with the reply in or on assumed capabilities). `connect(_:)` never showed it, since the `TmuxTitledTerminal` it wraps every terminal in restores when dropped, and the entry's ten tests could not, since `ScriptedTerminal` logs a restore when it is dropped. The reviewer found both; the suite now counts explicit restores on a terminal that does not restore itself.
 - 2026-12-07 While the second change was built, `main` gained the build of `TernSDK` for iOS and the run of `TernSDKTests` on the Simulator, with `show` and `ask` on every system. So the second change touched no script: the entry's suite ran on the Simulator as it was.
 - 2026-12-07 The spike's Xcode build folder, `.build/xcode`, keeps the SDK checkout it last resolved: built against another `SWIFT_TERN_SDK_PATH` it fails with `Missing package product` and errors from the first checkout's sources, until the folder is deleted. The spike's `README.md` says so.
+- 2026-12-07 `main` moved a second time, after the review was sent: it gained the documentation catalog of `TernSDK` and `mise run docs`, which fails on a link the catalog cannot resolve. It was merged into the branch again (`cb9f57a`), with one conflict in `AGENTS.md`, both sides kept, and the entry's and the handshake's comments now name `ProgramSession`'s members in code voice, as that rule asks. `mise run check`, with the documentation's build in it, exited 0 there with no `warning:`.
 
 ## Outcome
 
