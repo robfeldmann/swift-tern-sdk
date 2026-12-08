@@ -15,7 +15,9 @@ import TernCore
 ///
 /// On a system where a program is not started in a terminal (any but macOS, Linux and
 /// Windows, as iOS and WebAssembly), there is no terminal to connect to: it writes the
-/// same text at 80 columns to standard output and throws nothing.
+/// same text at 80 columns to standard output with `print` and throws nothing. It does
+/// not flush that text, so what comes out before anything written later holds on
+/// macOS, Linux and Windows only.
 ///
 /// - Throws: ``SessionError/session(_:)`` when the session refuses the page, as two
 ///   siblings that derive one id make it, once the session is ended;
@@ -89,11 +91,11 @@ public func show(
 
 /// The text ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` writes where there is no
 /// Tern: `fallback`, or the plain text of `page` at `columns`, with a newline after it
-/// unless it ends with one.
+/// unless it ends with one. `columns` is evaluated only when there is no `fallback`.
 func plainOutput<Action>(
-  of page: Page<Action>, fallback: String?, columns: Int
+  of page: Page<Action>, fallback: String?, columns: @autoclosure () -> Int
 ) -> String {
-  var text = fallback ?? plain(page, columns: columns)
+  var text = fallback ?? plain(page, columns: columns())
   if text.utf8.last != UInt8(ascii: "\n") {
     text += "\n"
   }
