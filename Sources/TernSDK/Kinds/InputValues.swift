@@ -286,8 +286,8 @@ public struct EditorDecor: Hashable, PropValue, Sendable {
 
 /// A button attached to an `input` or an `editor` (`buttons`, one entry): it sends the
 /// `action` event of its act when clicked, which a handler of the field answers
-/// (``Element/onAction(_:action:)``). The act `copy` copies the field's text; `x=y` sends
-/// the act `x` with the value `y`.
+/// (``Element/onAction(_:action:)-(_,Self.Action)``). The act `copy` copies the field's
+/// text; `x=y` sends the act `x` with the value `y`.
 public struct EditorButton: Hashable, PropValue, Sendable {
   /// The act a click sends.
   let act: Act
