@@ -5,7 +5,7 @@ A Swift package for the program's half of the Tern Surface Protocol (TSP), the p
 > [!IMPORTANT]
 > This package is unofficial and unfinished, and it is not affiliated with Stencil, who make Tern and the protocol.
 >
-> Tern and Stencil are names of Stencil Labs, Inc., used here only to say what this package works with; no logo of theirs appears here, and Stencil has not reviewed or endorsed this package.
+> Tern and Stencil are names of Stencil Labs, Inc., used here only to say what this package works with; no logo of theirs appears here, and Stencil has not reviewed or endorsed this package. The pictures here show Tern's rendering of the programs, cropped to what each program draws, with none of Tern's own interface around it.
 
 Stencil's own SDKs are the reference for what a program's half does; the protocol's reference is <https://docs.stencil.so/tern/protocol/>.
 
@@ -20,6 +20,10 @@ try await show(
   }
   .status(.done))
 ```
+
+In Tern, it draws:
+
+![The Deploy card Tern draws: a Done badge, and the pairs service api and region eu-west-1 (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/landing@2x.png#gh-light-mode-only)![The Deploy card Tern draws: a Done badge, and the pairs service api and region eu-west-1 (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/landing~dark@2x.png#gh-dark-mode-only)
 
 In a terminal that is not Tern, it prints:
 
@@ -86,6 +90,34 @@ Each example is an executable target of this package, and `swift run <name>` in 
 | `tty-example` | A counter on `TernSDK` alone: a `Page` of a text and two buttons, `Session.connect`, and a loop over the clicks and keys it reads | Prints the counter as plain text |
 
 `mise run test-scripts` plays `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal, and runs the other five on their plain path against the text each must print.
+
+### What Tern draws
+
+The pictures are made by `mise run docs-pictures` from the examples as they are built, with the clock and the seed the examples' checks pin.
+
+`ask`, its form before an answer:
+
+![The form of the ask example drawn by Tern: the question Which size?, three radio buttons named Small, Medium and Large, and a Create button (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/ask@2x.png#gh-light-mode-only)![The form of the ask example drawn by Tern: the question Which size?, three radio buttons named Small, Medium and Large, and a Create button (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/ask~dark@2x.png#gh-dark-mode-only)
+
+`chat`, after a message and its reply:
+
+![The chat example drawn by Tern: three message cards, the greeting, the message deploy went fine and the reply, then an editor and a status strip (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/chat@2x.png#gh-light-mode-only)![The chat example drawn by Tern: three message cards, the greeting, the message deploy went fine and the reply, then an editor and a status strip (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/chat~dark@2x.png#gh-dark-mode-only)
+
+`dashboard`, as it first draws its screen:
+
+![The dashboard example drawn by Tern: a heading with an open incidents badge and a Refresh button, four stats, three tabs, a table of five services beside the card of the api-gateway service, and a line of keys (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/dashboard@2x.png#gh-light-mode-only)![The dashboard example drawn by Tern: a heading with an open incidents badge and a Refresh button, four stats, three tabs, a table of five services beside the card of the api-gateway service, and a line of keys (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/dashboard~dark@2x.png#gh-dark-mode-only)
+
+`progress`, its card when the build has finished:
+
+![The progress example drawn by Tern: a card Building tern-sdk with a Done badge, six finished steps with their times and a full bar reading 6/6 (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/progress@2x.png#gh-light-mode-only)![The progress example drawn by Tern: a card Building tern-sdk with a Done badge, six finished steps with their times and a full bar reading 6/6 (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/progress~dark@2x.png#gh-dark-mode-only)
+
+`table`, the listing of a folder:
+
+![The table example drawn by Tern: a table of names and sizes, with two folders, docs and src, and three files (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/table@2x.png#gh-light-mode-only)![The table example drawn by Tern: a table of names and sizes, with two folders, docs and src, and three files (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/table~dark@2x.png#gh-dark-mode-only)
+
+`tty-example`, its counter after one `+`:
+
+![The tty-example drawn by Tern: the text count 1 and two buttons, +1 and Quit (light appearance)](Sources/TernSDK/TernSDK.docc/Resources/tty-example@2x.png#gh-light-mode-only)![The tty-example drawn by Tern: the text count 1 and two buttons, +1 and Quit (dark appearance)](Sources/TernSDK/TernSDK.docc/Resources/tty-example~dark@2x.png#gh-dark-mode-only)
 
 ## Requirements
 

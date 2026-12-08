@@ -20,6 +20,10 @@ try await show(
   .status(.done))
 ```
 
+In Tern, it draws:
+
+![The Deploy card Tern draws: a Done badge, and the pairs service api and region eu-west-1](landing)
+
 In a terminal that is not Tern, it prints:
 
 ```text

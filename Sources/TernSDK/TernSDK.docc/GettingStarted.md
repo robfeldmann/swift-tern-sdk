@@ -24,6 +24,10 @@ do {
 }
 ```
 
+In Tern, the page is a table of the folder's entries:
+
+![The table example drawn by Tern: a table of names and sizes, with two folders, docs and src, and three files](table)
+
 ``plain(_:columns:)-(Element<Never>,_)`` gives the same plain text as a string, for a program that writes it somewhere else.
 
 ### Ask a question
@@ -50,6 +54,10 @@ func sizeSource(of answer: Answer<Never>) -> SizeSource {
   }
 }
 ```
+
+Tern draws the form, before an answer, as:
+
+![The form of the ask example drawn by Tern: the question Which size?, three radio buttons named Small, Medium and Large, and a Create button](ask)
 
 ### Run a session
 
@@ -96,5 +104,9 @@ func run() async throws {
   try await session.close()
 }
 ```
+
+In Tern, the counter after one `+1` reads:
+
+![The tty-example drawn by Tern: the text count 1 and two buttons, +1 and Quit](tty-example)
 
 Two larger examples run the same loop: [`Examples/chat`](https://github.com/robfeldmann/swift-tern-sdk/tree/main/Examples/chat) edits a message in an inline surface and reads lines on standard input where Tern is not, and [`Examples/dashboard`](https://github.com/robfeldmann/swift-tern-sdk/tree/main/Examples/dashboard) fills the terminal with tabs, a table and a menu whose actions are an `enum`, and renders from a timer as well as from the loop.
