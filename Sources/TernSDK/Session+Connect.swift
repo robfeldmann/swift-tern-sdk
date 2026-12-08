@@ -102,8 +102,13 @@ extension Session {
   ///   (one already cancelled when it calls gets nil with nothing written). The terminal
   ///   is restored and dropped. The keys typed during a handshake that found no Tern
   ///   were read with it and are dropped.
+  ///
+  ///   A task cancelled while it waits is noticed when a read of the terminal returns:
+  ///   at once for a terminal with a ``Terminal/waker``, which the cancellation wakes,
+  ///   and no later than the hello timeout for one with none.
   /// - Throws: ``TerminalError`` from a write the terminal refused (`hello` and the
-  ///   modes included), with the terminal restored first.
+  ///   modes included), with the terminal restored first, or from a restore that failed;
+  ///   the first error is the one thrown.
   public static func connect<T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ configuration: SessionConfiguration, terminal: consuming T,
     clock: C = ContinuousClock()

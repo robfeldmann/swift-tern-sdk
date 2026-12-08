@@ -37,11 +37,14 @@ let defaultConnectionModes: TerminalModes = [.bracketedPaste, .kittyKeyboard]
 /// It ends one of these ways, each with the terminal as it found it:
 ///
 /// - ``Connection/connected(_:)``.
-/// - ``Connection/notTern(_:_:)``: the terminal comes back restored. An input that ended
-///   skips the 50 ms drain that a reply that never came, or a cancelled task, gets, so
-///   that the answers the terminal asked for do not reach the shell.
+/// - ``Connection/notTern(_:_:)``: the terminal comes back restored. A handshake that
+///   went unanswered ends without a drain, as does an input that ended. The handshake of
+///   a cancelled task first reads what the terminal still sends for 50 ms and drops it
+///   (``TerminalDriver/abandon()``), so that the answers the terminal asked for do not
+///   reach the shell.
 /// - A throw: a write the terminal refused, `hello` and the modes included, with the
-///   terminal restored and dropped.
+///   terminal restored first, or a restore that failed. The first error is the one
+///   thrown.
 func handshake<
   Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
 >(
@@ -55,7 +58,12 @@ func handshake<
   var driver = TerminalDriver(
     value: Value(configuration), terminal: terminal, clock: clock, modes: modes,
     recorder: recorder)
-  try await driver.start()
+  do throws(TerminalError) {
+    try await driver.start()
+  } catch {
+    driver.restoreAndDrop()
+    throw error
+  }
   guard driver.value.phase == .waiting else {
     return .connected(driver)
   }
@@ -77,7 +85,13 @@ func handshake<
   }
   var early: [DriverInput<Value.Response.Input>] = []
   while true {
-    var inputs = try await driver.next(timeout: nil)
+    var inputs: [DriverInput<Value.Response.Input>]
+    do throws(TerminalError) {
+      inputs = try await driver.next(timeout: nil)
+    } catch {
+      driver.restoreAndDrop()
+      throw error
+    }
     for index in inputs.indices {
       guard let phase = phase(of: inputs[index]) else {
         continue
