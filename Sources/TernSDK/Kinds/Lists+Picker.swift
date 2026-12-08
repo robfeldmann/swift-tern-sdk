@@ -3,8 +3,8 @@ import TernWire
 /// A data-first modal sheet (`picker`): you send the catalog and what to show, and Tern
 /// draws a sheet with a search head, scopes, tabs, fact columns, virtualized rows, a
 /// preview pane and an action bar. Place it in the `layer` region; its keys are yours, so
-/// handle them and update ``query(_:)``, ``selection(_:)`` and the rest. Its trailing
-/// closure is the preview pane.
+/// handle them and render it again with a new `selection`, ``query(_:)`` and the rest.
+/// Its trailing closure is the preview pane.
 public struct Picker<Action>: Element {
   /// This picker, as a node of any kind.
   public var anyElement: AnyElement<Action>

@@ -19,7 +19,7 @@ extension Session {
   /// ``connect(_:terminal:clock:)``.
   ///
   /// - Returns: The session, once Tern answered `hello` (or at once, for a
-  ///   configuration whose ``ProgramSession/Configuration/start`` assumes
+  ///   configuration whose `ProgramSession.Configuration.start` assumes
   ///   capabilities), with bracketed paste and the kitty keyboard protocol's first flag
   ///   on. Keys, clipboard packets and events the terminal sent before the reply, with
   ///   it or after it reach the read loop, in the order they came and before anything
@@ -63,7 +63,7 @@ extension Session {
   }
 
   /// Connects as ``connect(_:)`` does, for a program named `app` that speaks the
-  /// protocol versions this package does (``TSPProtocol/version``), with no features
+  /// protocol versions this package does (`TSPProtocol.version`), with no features
   /// beyond version 1 and the handshake's usual probe and wait.
   ///
   /// `app` is the name the terminal shows for the pane.
@@ -78,7 +78,7 @@ extension Session {
   /// Starts a session over `terminal`, a terminal the program supplies (a pseudo-terminal
   /// it opened, a pair of byte queues in memory, a scripted one), with the session's
   /// waits on `clock`: writes the `hello` query, with a DA1 request after it unless the
-  /// configuration's probe is ``ProgramSession/Probe/alone``, and reads until the
+  /// configuration's probe is `ProgramSession.Probe.alone`, and reads until the
   /// terminal answers, as ``connect(_:)`` does, on every system the package builds for.
   ///
   /// It reads nothing of the process: not `TERN_TSP`, `TERN_TSP_RECORD` or `tmux`, and it
@@ -92,7 +92,7 @@ extension Session {
   ///   - terminal: The program's terminal, which the session owns until it ends.
   ///   - clock: The clock the session's waits are kept on.
   /// - Returns: The session, once Tern answered `hello` (or at once, for a configuration
-  ///   whose ``ProgramSession/Configuration/start`` assumes capabilities), with
+  ///   whose `ProgramSession.Configuration.start` assumes capabilities), with
   ///   bracketed paste and the kitty keyboard protocol's first flag on. Keys, clipboard
   ///   packets and events the terminal sent before the reply, with it or after it reach
   ///   the read loop, in the order they came and before anything newer.

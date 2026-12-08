@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Build the documentation of TernSDK, its catalog (Sources/TernSDK/TernSDK.docc) and its symbols' comments, with Swift 6.3 and the toolchain's own `docc`, failing on any warning; the archive is .build/docs/TernSDK.doccarchive"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+require_swift_floor
+
+# The symbols of TernSDK alone: those of TernWire and TernCore, which it re-exports, have
+# no catalog of their own, and a module's archive cannot link to another's.
+graphs=.build/docs/symbol-graphs
+rm -rf "$graphs" .build/docs/TernSDK.doccarchive
+mkdir -p "$graphs"
+# dump-symbol-graph loads every module of the package, the test runner's included, which
+# only a build of the tests makes; after `mise run test` this build does nothing.
+swift build --build-tests
+swift package dump-symbol-graph --minimum-access-level public
+dumped="$(swift build --show-bin-path)/../symbolgraph"
+cp "$dumped"/TernSDK.symbols.json "$dumped"/TernSDK@*.symbols.json "$graphs"/
+
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  docc=(xcrun docc)
+else
+  docc=(docc)
+fi
+"${docc[@]}" convert Sources/TernSDK/TernSDK.docc \
+  --additional-symbol-graph-dir "$graphs" \
+  --output-dir .build/docs/TernSDK.doccarchive \
+  --fallback-display-name TernSDK \
+  --fallback-bundle-identifier TernSDK \
+  --warnings-as-errors

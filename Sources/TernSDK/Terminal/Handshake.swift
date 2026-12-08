@@ -25,8 +25,8 @@ let defaultConnectionModes: TerminalModes = [.bracketedPaste, .kittyKeyboard]
 /// the process.
 ///
 /// The `hello` query goes out with the driver's start, with a DA1 request after it
-/// unless the configuration's probe is ``ProgramSession/Probe/alone``. A session whose
-/// ``ProgramSession/Configuration/start`` assumes capabilities is connected as soon as
+/// unless the configuration's probe is `ProgramSession.Probe.alone`. A session whose
+/// `ProgramSession.Configuration.start` assumes capabilities is connected as soon as
 /// that write is done. Otherwise the terminal is read on the caller's isolation until
 /// the reply, a DA1 answer, the end of the input, or a cancellation; keys, clipboard
 /// packets and events that came before the reply or with it stay in the connected

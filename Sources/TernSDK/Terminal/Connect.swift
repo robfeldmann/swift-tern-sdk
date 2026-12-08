@@ -254,7 +254,7 @@
   ///   dropped. A write the terminal refuses, `hello` and the modes included, throws its
   ///   error, as the four SDKs do.
   ///
-  /// A session whose ``ProgramSession/Configuration/start`` assumes capabilities is
+  /// A session whose `ProgramSession.Configuration.start` assumes capabilities is
   /// connected as soon as `hello` is written, without waiting for the reply.
   ///
   /// A task already cancelled when it calls returns nil at once, with nothing written and
