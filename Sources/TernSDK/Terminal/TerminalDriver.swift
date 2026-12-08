@@ -189,6 +189,16 @@ struct TerminalDriver<
     terminal
   }
 
+  /// Ends a handshake that threw: restores the terminal, with the resets of the modes it
+  /// was told of, unless the driver did already, and drops it with the session. A
+  /// restore that fails is not reported, so that the error the handshake threw is the
+  /// one its owner sees.
+  consuming func restoreAndDrop() {
+    if !isRestored {
+      try? terminal.restore()
+    }
+  }
+
   /// Gives the terminal up after a handshake that ended without an answer: reads what it
   /// still sends for 50 ms, unless its input ended, and drops it, so the answers the
   /// handshake asked for never reach the shell, then restores it and gives it back.

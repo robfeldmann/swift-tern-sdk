@@ -14,7 +14,9 @@ extension Session {
   ///
   /// It is there on every system the package builds for, so a program needs no
   /// conditional compilation around it; on a system with no tty, which is any but macOS,
-  /// Linux and Windows (iOS and WebAssembly, for one), it gives nil and writes nothing.
+  /// Linux and Windows (iOS and WebAssembly, for one), it gives nil and writes nothing. A
+  /// program with no tty of its own that has a terminal to give a session starts it with
+  /// ``connect(_:terminal:clock:)``.
   ///
   /// - Returns: The session, once Tern answered `hello` (or at once, for a
   ///   configuration whose `ProgramSession.Configuration.start` assumes
@@ -71,6 +73,59 @@ extension Session {
   public static func connect(app: String) async throws(TerminalError) -> Session<Action>?
   {
     try await connect(SessionConfiguration(app: app))
+  }
+
+  /// Starts a session over `terminal`, a terminal the program supplies (a pseudo-terminal
+  /// it opened, a pair of byte queues in memory, a scripted one), with the session's
+  /// waits on `clock`: writes the `hello` query, with a DA1 request after it unless the
+  /// configuration's probe is `ProgramSession.Probe.alone`, and reads until the
+  /// terminal answers, as ``connect(_:)`` does, on every system the package builds for.
+  ///
+  /// It reads nothing of the process: not `TERN_TSP`, `TERN_TSP_RECORD` or `tmux`, and it
+  /// does not ask whether the process has a tty. Whether to speak TSP is the caller's to
+  /// decide. `terminal` is in raw mode when it is given, and is read on the caller's
+  /// isolation, as the session's own reads are.
+  ///
+  /// - Parameters:
+  ///   - configuration: The `hello` query, the probe and when the session may open
+  ///     surfaces.
+  ///   - terminal: The program's terminal, which the session owns until it ends.
+  ///   - clock: The clock the session's waits are kept on.
+  /// - Returns: The session, once Tern answered `hello` (or at once, for a configuration
+  ///   whose `ProgramSession.Configuration.start` assumes capabilities), with
+  ///   bracketed paste and the kitty keyboard protocol's first flag on. Keys, clipboard
+  ///   packets and events the terminal sent before the reply, with it or after it reach
+  ///   the read loop, in the order they came and before anything newer.
+  ///
+  ///   Nil when no Tern answered, and the program is to draw as plain text: a DA1 answer
+  ///   came first, nothing answered in time, the input ended, or the task was cancelled
+  ///   (one already cancelled when it calls gets nil with nothing written). The terminal
+  ///   is restored and dropped. The keys typed during a handshake that found no Tern
+  ///   were read with it and are dropped.
+  ///
+  ///   A task cancelled while it waits is noticed at once for a terminal with a
+  ///   ``Terminal/waker``, which the cancellation wakes, and for one with none when it
+  ///   next hands the handshake input, or at the hello timeout at the latest.
+  /// - Throws: ``TerminalError`` from a write the terminal refused (`hello` and the
+  ///   modes included), with the terminal restored first, or from a restore that failed;
+  ///   the first error is the one thrown.
+  public static func connect<T: Terminal & ~Copyable, C: Clock<Duration>>(
+    _ configuration: SessionConfiguration, terminal: consuming T,
+    clock: C = ContinuousClock()
+  ) async throws(TerminalError) -> Session<Action>? {
+    guard !Task.isCancelled else {
+      try terminal.restore()
+      return nil
+    }
+    let connection = try await handshake(
+      configuration, as: PageSession<Action>.self, terminal: terminal, clock: clock,
+      modes: defaultConnectionModes, recorder: nil)
+    switch consume connection {
+    case .connected(let driver):
+      return Session(driver: driver)
+    case .notTern:
+      return nil
+    }
   }
 }
 
