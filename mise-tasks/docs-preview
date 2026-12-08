@@ -4,13 +4,21 @@ set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 mise run docs-site
 
+# The base path with one slash before it and none after: nothing for the host's root.
 base="${SWIFT_TERN_SDK_DOCS_BASE_PATH:-/swift-tern-sdk}"
+while [[ "$base" == /* ]]; do base="${base#/}"; done
+while [[ "$base" == */ ]]; do base="${base%/}"; done
+[[ -z "$base" ]] || base="/$base"
 port="${SWIFT_TERN_SDK_DOCS_PORT:-8000}"
 # The pages name their scripts and data under the base path, so the server's root is a
-# folder that holds the site at that path.
-root=.build/docs/preview
-rm -rf "$root"
-mkdir -p "$root$(dirname "$base")"
-ln -s "$PWD/.build/docs/site" "$root$base"
+# folder that holds the site at that path, or the site itself when the path is the root.
+if [[ -z "$base" ]]; then
+  root=.build/docs/site
+else
+  root=.build/docs/preview
+  rm -rf "$root"
+  mkdir -p "$root$(dirname "$base")"
+  ln -s "$PWD/.build/docs/site" "$root$base"
+fi
 echo "http://localhost:$port$base/documentation/"
 exec python3 -m http.server "$port" --bind 127.0.0.1 --directory "$root"
