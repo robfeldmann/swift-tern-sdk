@@ -9,15 +9,16 @@ The package's floor is Swift 6.3, and it is tested with Swift 6.4 as well.
 
 ## On this machine
 
-| Task                      | Toolchain                                                                                                             | Build folder                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                   | `.build/`                                     |
-| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                                                                                                 | `.build/swift-6.4/`                           |
-| `mise run build-failures` | Xcode 26.6, then Xcode 27.2: Swift 6.3.3, then 6.4                                                                    | `.build/`, then `.build/swift-6.4/`           |
-| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                   | `.build/ios-device/`, `.build/ios-simulator/` |
-| `mise run test-ios`       | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                   | `.build/test-ios/`                            |
-| `mise run consumer-check` | Xcode 26.6 (the floor), then Xcode 27.2: `xcodebuild` builds a package that depends on this one                       | a temporary folder, deleted after             |
-| `mise run check`          | the oracles, the ledger, both test runs, the pages that must not build, the iOS and consumer builds, then every check | all                                           |
+| Task                      | Toolchain                                                                                                                                | Build folder                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `mise run test`           | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                                      | `.build/`                                     |
+| `mise run test-swift-6.4` | Xcode 27.2, Swift 6.4                                                                                                                    | `.build/swift-6.4/`                           |
+| `mise run build-failures` | Xcode 26.6, then Xcode 27.2: Swift 6.3.3, then 6.4                                                                                       | `.build/`, then `.build/swift-6.4/`           |
+| `mise run build-ios`      | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                                      | `.build/ios-device/`, `.build/ios-simulator/` |
+| `mise run test-ios`       | Xcode 26.6, Swift 6.3.3 (the floor)                                                                                                      | `.build/test-ios/`                            |
+| `mise run consumer-check` | Xcode 26.6 (the floor), then Xcode 27.2: `xcodebuild` builds a package that depends on this one                                          | a temporary folder, deleted after             |
+| `mise run docs`           | Xcode 26.6, Swift 6.3.3 (the floor), and that Xcode's `docc`: the documentation of `TernSDK`                                             | `.build/`, the archive in `.build/docs/`      |
+| `mise run check`          | the oracles, the ledger, both test runs, the pages that must not build, the iOS and consumer builds, the documentation, then every check | all                                           |
 
 `mise.toml`'s `DEVELOPER_DIR` selects Xcode 26.6 for every task, and `test-swift-6.4` looks for the installed Xcode whose `swift --version` says 6.4 and uses it for its own run; so does the second half of `build-failures`. The tasks share that code and the `.build/swift-6.4` folder's name in `scripts/swift-toolchain.sh`. Each test run prints its compiler and stops unless it is the one it is named for, so a Mac whose `DEVELOPER_DIR` falls back to a single Xcode 27 fails the floor run instead of passing it with Swift 6.4; on Linux the `swift` first on `PATH` must be the right one. The two runs keep separate build folders, so neither rebuilds the other's modules.
 
@@ -38,6 +39,14 @@ A package that depends on this one never sets it, so its builds take the SDK's t
 ## What the tests do not cover
 
 No fixture holds a real program's chunked message: the elements recordings are sent with an `apc` that fits every frame in one string, so chunking is tested only by `FramingTests`, with streams the tests build.
+
+## The documentation
+
+`mise run docs` builds the documentation of `TernSDK`: its catalog, `Sources/TernSDK/TernSDK.docc/` (the landing page and the getting-started article), and the documentation comments of its public symbols. It needs no package plugin, which every client of the package would resolve: `swift package dump-symbol-graph` writes the symbol graphs of the floor's build, and the toolchain's own `docc convert` (`xcrun docc` on a Mac) turns `TernSDK`'s graphs and the catalog into `.build/docs/TernSDK.doccarchive`, with `--warnings-as-errors`, so a link that resolves to nothing or to more than one symbol fails it. `xcrun docc preview` over the same inputs serves the pages.
+
+Only `TernSDK` has a catalog. A link from its comments to a symbol of `TernWire` or `TernCore` cannot resolve in its archive, since `docc` resolves a symbol link within one module (its `--dependency` option for other archives is experimental, and resolved few of those links here), so such a name is written in code voice and not as a link.
+
+`mise run check` runs the task, a few seconds once the tests have built. CI does not: the lint job runs no build, and the test jobs run `swift build` and `swift test` alone. A `.docc` folder is a documentation catalog to SwiftPM, never a resource, so the package builds the same with it on every system, with warnings as errors.
 
 ## CI
 
