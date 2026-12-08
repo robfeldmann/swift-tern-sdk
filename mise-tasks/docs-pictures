@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Make the pictures of what Tern draws of the landing page's program and the examples (`mise run docs-pictures -- <swift-tsp folder>`, or SWIFT_TSP_PATH): each is built, played in light and dark through swift-tsp's `mise run tern:shot`, cropped to the surface it drew, and written to Sources/TernSDK/TernSDK.docc/Resources/ as <name>@2x.png and <name>~dark@2x.png; not part of the gate or of CI"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+require_swift_floor
+scripts/docs-pictures.py "$@"

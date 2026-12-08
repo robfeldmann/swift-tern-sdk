@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""Make the pictures of what Tern draws of the package's examples.
+
+The README and the documentation of `TernSDK` show what Tern itself draws of the landing
+page's program and of the examples. For each picture this builds the program (the
+examples with `swift build`, the landing page's program as a package of its own in a
+temporary folder, made from the first `swift` block of README.md), plays it in light and
+dark through swift-tsp's `mise run tern:shot`, inside `mise run focus:watch --`, with the
+clock and the seed the examples' checks pin, and crops the picture to the box the layout
+file gives for the surface the program drew. A crop holds that surface and nothing of
+Tern's own window: no tab bar, toolbar, shell prompt or path. The crops are written to
+`Sources/TernSDK/TernSDK.docc/Resources/` as `<name>@2x.png` and `<name>~dark@2x.png`, the
+names DocC picks the image variants by. The script fails, naming the picture, when a
+layout holds no single surface box, rather than writing an uncropped picture, and writes
+nothing until every picture was made.
+
+Takes the path of a swift-tsp checkout, as an argument or as `SWIFT_TSP_PATH`. Not part of
+the gate and not part of CI: it starts Tern, which only a Mac with swift-tsp's tools can,
+and `focus:watch` exits 70 when another app became the frontmost one while it ran (the
+pictures are used when they were written). The uncropped shots show Tern's window; they
+are kept only where `--raw` names, and are never committed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RESOURCES = ROOT / "Sources" / "TernSDK" / "TernSDK.docc" / "Resources"
+README = ROOT / "README.md"
+
+# What the examples' checks pin (scripts/examples-check.py), so a picture shows the same
+# clock and the same random numbers on every run.
+PINS = {"TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z", "TERN_EXAMPLE_SEED": "1"}
+
+# The pane's plain background kept around the surface, in CSS pixels, so that its rounded
+# corners are whole; the pane's own border and corners are further out.
+MARGIN = 4.0
+
+SCALE = 2
+TIMEOUT = 90
+
+# The terminal's pane in the layout file, and the boxes that hold a program's surface in
+# it: the block of a surface in the scrollback (a flow, inline or default surface), the
+# cover of a screen surface, and the dock a surface keeps at the pane's foot.
+PANE = re.compile(r">section\.tn-pane[^>]*$")
+BODY = r">div\.tn-body>div\.tv(?:\.covered)?>"
+COVER = re.compile(BODY + r"div\.tv-cover$")
+BLOCK = re.compile(BODY + r"(?:div\.tv-grid>div\.tv-blocks>div\.tv-block|div\.tv-cover)$")
+DOCK = re.compile(BODY + r"div\.tv-dock$")
+
+# The folder the `table` example lists, as scripts/examples-check.py makes it: names and
+# sizes alone, since the table shows no date.
+FIXTURE_FILES = (("README.md", 312), ("notes.txt", 2150), ("archive.tar", 14_680_064))
+FIXTURE_FOLDERS = ("docs", "src")
+
+
+@dataclass(frozen=True)
+class Picture:
+    """One picture: the program, how Tern plays it, and what is cropped."""
+
+    name: str
+    program: str
+    size: tuple[int, int]
+    # Run in the folder the `table` example lists.
+    in_fixture: bool = False
+    # A program that ends by itself is waited for; one that stays on screen is played
+    # with the steps (Tern's scenario commands) between its start and the shot.
+    stays: bool = False
+    steps: tuple[str, ...] = ()
+    # The steps that end a program that stays.
+    ends: tuple[str, ...] = ()
+    # A class of the program's own card, to narrow the crop to inside the surface.
+    card: str | None = None
+
+
+PICTURES = (
+    Picture("landing", "landing", (520, 360)),
+    Picture("table", "table", (520, 420), in_fixture=True),
+    Picture("progress", "progress", (560, 460)),
+    Picture(
+        "ask",
+        "ask",
+        (520, 360),
+        stays=True,
+        steps=("wait 1500",),
+        ends=("key Escape",),
+        card="ask",
+    ),
+    Picture(
+        "chat",
+        "chat",
+        (640, 348),
+        stays=True,
+        steps=("wait 1500", 'type "deploy went fine"', "key Enter", "wait 800"),
+        ends=("key Escape",),
+    ),
+    Picture(
+        "dashboard",
+        "dashboard",
+        (720, 476),
+        stays=True,
+        steps=("wait 2000",),
+        ends=("key q",),
+    ),
+    Picture(
+        "tty-example",
+        "tty-example",
+        (360, 240),
+        stays=True,
+        steps=("wait 1500", "key +", "wait 500"),
+        ends=("key q",),
+    ),
+)
+
+EXAMPLES = ("ask", "chat", "dashboard", "progress", "table", "tty-example")
+
+
+class Failure(Exception):
+    """What went wrong, said for the person who ran the script."""
+
+
+# --- PNG ---------------------------------------------------------------------------------
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+CHANNELS = {2: 3, 6: 4}
+ABSOLUTE = [min(value, 256 - value) for value in range(256)]
+
+
+def chunk(kind: bytes, data: bytes) -> bytes:
+    body = kind + data
+    return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+
+@dataclass
+class Image:
+    width: int
+    height: int
+    channels: int
+    # One bytes object per row, `channels` bytes per pixel.
+    rows: list[bytes]
+    srgb: bool
+
+
+def read_png(data: bytes, rows_needed: int) -> Image:
+    """The first `rows_needed` rows of an 8-bit RGB or RGBA PNG that is not interlaced."""
+    if not data.startswith(PNG_SIGNATURE):
+        raise Failure("not a PNG")
+    position = len(PNG_SIGNATURE)
+    header = None
+    srgb = False
+    compressed = bytearray()
+    while position < len(data):
+        length, kind = struct.unpack(">I4s", data[position : position + 8])
+        body = data[position + 8 : position + 8 + length]
+        position += 12 + length
+        if kind == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"sRGB":
+            srgb = True
+        elif kind == b"IDAT":
+            compressed += body
+    if header is None:
+        raise Failure("a PNG with no header")
+    width, height, depth, color, _, _, interlace = header
+    if depth != 8 or color not in CHANNELS or interlace != 0:
+        raise Failure(
+            f"a PNG of bit depth {depth}, color type {color}, interlace {interlace}"
+            " (8-bit RGB or RGBA is read)"
+        )
+    channels = CHANNELS[color]
+    stride = width * channels
+    raw = zlib.decompress(bytes(compressed))
+    rows: list[bytes] = []
+    previous = bytes(stride)
+    for y in range(min(rows_needed, height)):
+        start = y * (stride + 1)
+        kind = raw[start]
+        row = bytearray(raw[start + 1 : start + 1 + stride])
+        unfilter(kind, row, previous, channels)
+        rows.append(bytes(row))
+        previous = rows[-1]
+    return Image(width, height, channels, rows, srgb)
+
+
+def unfilter(kind: int, row: bytearray, previous: bytes, bpp: int) -> None:
+    n = len(row)
+    if kind == 0:
+        return
+    if kind == 1:
+        for i in range(bpp, n):
+            row[i] = (row[i] + row[i - bpp]) & 255
+    elif kind == 2:
+        for i in range(n):
+            row[i] = (row[i] + previous[i]) & 255
+    elif kind == 3:
+        for i in range(n):
+            left = row[i - bpp] if i >= bpp else 0
+            row[i] = (row[i] + ((left + previous[i]) >> 1)) & 255
+    elif kind == 4:
+        for i in range(n):
+            left = row[i - bpp] if i >= bpp else 0
+            up = previous[i]
+            corner = previous[i - bpp] if i >= bpp else 0
+            row[i] = (row[i] + paeth(left, up, corner)) & 255
+    else:
+        raise Failure(f"a PNG row with filter {kind}")
+
+
+def paeth(a: int, b: int, c: int) -> int:
+    estimate = a + b - c
+    da, db, dc = abs(estimate - a), abs(estimate - b), abs(estimate - c)
+    if da <= db and da <= dc:
+        return a
+    return b if db <= dc else c
+
+
+def filtered(row: bytes, previous: bytes, bpp: int) -> bytes:
+    """The row as the filter that leaves the smallest sum of magnitudes writes it."""
+    shifted = bytes(bpp) + row
+    candidates = [
+        b"\x00" + row,
+        b"\x01" + bytes([(a - b) & 255 for a, b in zip(row, shifted)]),
+        b"\x02" + bytes([(a - b) & 255 for a, b in zip(row, previous)]),
+    ]
+    paeth_row = bytearray(len(row))
+    for i, value in enumerate(row):
+        left = row[i - bpp] if i >= bpp else 0
+        corner = previous[i - bpp] if i >= bpp else 0
+        paeth_row[i] = (value - paeth(left, previous[i], corner)) & 255
+    candidates.append(b"\x04" + bytes(paeth_row))
+    return min(candidates, key=lambda c: sum(map(ABSOLUTE.__getitem__, c[1:])))
+
+
+def write_png(image: Image, left: int, top: int, right: int, bottom: int) -> bytes:
+    """The part of `image` inside the box, with no metadata but sRGB, and no alpha channel
+    when every pixel is opaque."""
+    rows = [row[left * image.channels : right * image.channels] for row in image.rows[top:bottom]]
+    channels = image.channels
+    if channels == 4 and all(row[3::4] == b"\xff" * (right - left) for row in rows):
+        rows = [bytes(b for i, b in enumerate(row) if i % 4 != 3) for row in rows]
+        channels = 3
+    out = bytearray()
+    previous = bytes(len(rows[0]))
+    for row in rows:
+        out += filtered(row, previous, channels)
+        previous = row
+    header = struct.pack(">IIBBBBB", right - left, bottom - top, 8, 2 if channels == 3 else 6, 0, 0, 0)
+    parts = [PNG_SIGNATURE, chunk(b"IHDR", header)]
+    if image.srgb:
+        parts.append(chunk(b"sRGB", b"\x00"))
+    parts.append(chunk(b"IDAT", zlib.compress(bytes(out), 9)))
+    parts.append(chunk(b"IEND", b""))
+    return b"".join(parts)
+
+
+# --- The layout --------------------------------------------------------------------------
+
+Rect = tuple[float, float, float, float]
+
+
+def union(rects: list[Rect]) -> Rect:
+    left = min(r[0] for r in rects)
+    top = min(r[1] for r in rects)
+    right = max(r[0] + r[2] for r in rects)
+    bottom = max(r[1] + r[3] for r in rects)
+    return (left, top, right - left, bottom - top)
+
+
+def card_element(path: str, card: str) -> bool:
+    """Whether the path's last step is an element with the class `card` (an element with an
+    id, whose classes name its ancestors', is not)."""
+    step = path.rsplit(">", 1)[-1]
+    return "#" not in step and card in step.split(".")[1:]
+
+
+def surface_box(layout: dict, card: str | None) -> Rect:
+    """The box, in CSS pixels, to crop to: the surface the program drew, which is its one
+    block or cover, with the dock at its foot when it has one, and a few pixels of the
+    pane's own background around it, at the sides always and above and below only where
+    nothing of the shell can be (a screen or a dock, since a block in the scrollback has
+    the prompt's lines right above and below it). Given `card`, the box of the program's
+    own element of that class inside the surface, with the same margin."""
+    elements = [e for e in layout["elements"] if e.get("visible") and e["rect"][2] > 0 and e["rect"][3] > 0]
+    panes = [tuple(e["rect"]) for e in elements if PANE.search(e["path"])]
+    blocks = [tuple(e["rect"]) for e in elements if BLOCK.search(e["path"])]
+    docks = [tuple(e["rect"]) for e in elements if DOCK.search(e["path"])]
+    if len(panes) != 1:
+        raise Failure(f"the layout holds {len(panes)} panes, not one")
+    if len(blocks) != 1:
+        raise Failure(f"the layout holds {len(blocks)} surface boxes, not one")
+    surface = union(blocks + docks)
+    covered = bool(docks) or any(COVER.search(e["path"]) for e in elements)
+    target = surface
+    if card is not None:
+        cards = [tuple(e["rect"]) for e in elements if card_element(e["path"], card)]
+        if len(cards) != 1:
+            raise Failure(f"the layout holds {len(cards)} elements of class {card}, not one")
+        target = cards[0]
+    margin_y = MARGIN if covered else 0.0
+    left = max(target[0] - MARGIN, surface[0] - MARGIN)
+    top = max(target[1] - MARGIN, surface[1] - margin_y)
+    right = min(target[0] + target[2] + MARGIN, surface[0] + surface[2] + MARGIN)
+    bottom = min(target[1] + target[3] + MARGIN, surface[1] + surface[3] + margin_y)
+    box = (left, top, right - left, bottom - top)
+    # Nothing of the window around the pane: the box lies inside it.
+    px, py, pw, ph = panes[0]
+    if box[0] < px or box[1] < py or box[0] + box[2] > px + pw or box[1] + box[3] > py + ph:
+        raise Failure(f"the surface's box {box} is not inside the pane {panes[0]}")
+    return box
+
+
+def pixel_box(box: Rect, layout: dict, image: Image) -> tuple[int, int, int, int]:
+    viewport = layout["viewport"]
+    scale = viewport["deviceScaleFactor"]
+    if image.width != round(viewport["width"] * scale) or image.height != round(viewport["height"] * scale):
+        raise Failure(
+            f"the picture is {image.width}x{image.height}, not the layout's viewport"
+            f" {viewport['width']}x{viewport['height']} at {scale}"
+        )
+    x, y, w, h = box
+    return (
+        max(0, math.floor(x * scale)),
+        max(0, math.floor(y * scale)),
+        min(image.width, math.ceil((x + w) * scale)),
+        min(image.height, math.ceil((y + h) * scale)),
+    )
+
+
+def crop(picture: Path, layout_path: Path, card: str | None) -> bytes:
+    layout = json.loads(layout_path.read_text(encoding="utf-8"))
+    box = surface_box(layout, card)
+    data = picture.read_bytes()
+    # The rows below the box are never read.
+    top_rows = math.ceil((box[1] + box[3]) * layout["viewport"]["deviceScaleFactor"])
+    image = read_png(data, top_rows)
+    left, top, right, bottom = pixel_box(box, layout, image)
+    return write_png(image, left, top, right, bottom)
+
+
+# --- Building and playing ----------------------------------------------------------------
+
+
+def run(command: list[str], cwd: Path, what: str) -> str:
+    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        sys.stderr.write(result.stdout + result.stderr)
+        raise Failure(f"{what} exited {result.returncode}")
+    return result.stdout.strip()
+
+
+def build_examples(programs: set[str]) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    wanted = [p for p in EXAMPLES if p in programs]
+    for example in wanted:
+        run(["swift", "build", "--product", example], ROOT, f"swift build of {example}")
+    if wanted:
+        bin_path = Path(run(["swift", "build", "--show-bin-path"], ROOT, "swift build --show-bin-path"))
+        found.update({example: bin_path / example for example in wanted})
+    return found
+
+
+def landing_program() -> str:
+    """The first `swift` block of README.md, the program the landing page shows."""
+    match = re.search(r"^```swift\n(import TernSDK\n.*?)^```", README.read_text(encoding="utf-8"), re.S | re.M)
+    if match is None:
+        raise Failure("README.md has no `swift` block that starts with `import TernSDK`")
+    return match.group(1)
+
+
+def build_landing(scratch: Path) -> Path:
+    """The landing page's program as a package of its own, which depends on this one by
+    path, as a client's does; it is never committed."""
+    package = scratch / "landing"
+    (package / "Sources" / "landing").mkdir(parents=True)
+    # A path dependency's identity is its folder's name, lower-cased.
+    identity = ROOT.name.lower()
+    (package / "Package.swift").write_text(
+        f"""// swift-tools-version: 6.3
+import PackageDescription
+
+let package = Package(
+  name: "landing",
+  platforms: [.macOS(.v26)],
+  dependencies: [.package(path: "{ROOT}")],
+  targets: [
+    .executableTarget(
+      name: "landing",
+      dependencies: [.product(name: "TernSDK", package: "{identity}")],
+      swiftSettings: [.swiftLanguageMode(.v6)])
+  ])
+""",
+        encoding="utf-8",
+    )
+    (package / "Sources" / "landing" / "main.swift").write_text(landing_program(), encoding="utf-8")
+    run(["swift", "build", "--package-path", str(package)], ROOT, "swift build of the landing page's program")
+    bin_path = run(["swift", "build", "--package-path", str(package), "--show-bin-path"], ROOT, "swift build --show-bin-path")
+    return Path(bin_path) / "landing"
+
+
+def make_fixture(folder: Path) -> None:
+    folder.mkdir()
+    for name in FIXTURE_FOLDERS:
+        (folder / name).mkdir()
+    for name, size in FIXTURE_FILES:
+        with open(folder / name, "wb") as file:
+            file.truncate(size)
+
+
+def scenario_text(picture: Picture, program: Path, fixture: Path) -> str:
+    environment = " ".join(f"{key}={value}" for key, value in PINS.items())
+    command = f"{environment} {shlex.quote(str(program))}"
+    if picture.in_fixture:
+        command = f"cd {shlex.quote(str(fixture))} && {command}"
+    quoted = command.replace("\\", "\\\\").replace('"', '\\"')
+    lines = ["ready", f'run "{quoted}"' + ("" if picture.stays else " done")]
+    lines += picture.steps
+    lines.append(f"shot {picture.name}")
+    lines += picture.ends
+    return "\n".join(lines) + "\n"
+
+
+def play(tsp: Path, picture: Picture, scenario: Path, out: Path) -> None:
+    width, height = picture.size
+    out.mkdir(parents=True)
+    command = [
+        "mise", "run", "focus:watch", "--",
+        "mise", "run", "tern:shot", "--",
+        "--scenario", str(scenario), "--out", str(out),
+        "--size", f"{width}x{height}@{SCALE}", "--theme", "both", "--timeout", str(TIMEOUT),
+    ]  # fmt: skip
+    result = subprocess.run(command, cwd=tsp, capture_output=True, text=True, check=False)
+    written = all((out / f"{picture.name}{suffix}").is_file() for suffix in (".png", "-dark.png", ".layout.json", "-dark.layout.json"))
+    if result.returncode == 70 and written:
+        print("  focus:watch exited 70 (the frontmost app changed); the pictures were written")
+    elif result.returncode != 0 or not written:
+        sys.stderr.write(result.stdout + result.stderr)
+        raise Failure(f"{picture.name}: Tern did not draw it (exit {result.returncode})")
+
+
+def make(tsp: Path, pictures: list[Picture], raw: Path | None, out: Path) -> None:
+    programs = {p.program for p in pictures}
+    scratch = Path(tempfile.mkdtemp(prefix="docs-pictures."))
+    try:
+        built = build_examples(programs)
+        if "landing" in programs:
+            built["landing"] = build_landing(scratch)
+        fixture = scratch / "fixture"
+        make_fixture(fixture)
+        results: dict[str, bytes] = {}
+        for picture in pictures:
+            print(f"{picture.name}: {picture.program} at {picture.size[0]}x{picture.size[1]}")
+            scenario = scratch / f"{picture.name}.txt"
+            scenario.write_text(scenario_text(picture, built[picture.program], fixture), encoding="utf-8")
+            shots = scratch / "shots" / picture.name
+            play(tsp, picture, scenario, shots)
+            for appearance, stem, file in (("light", picture.name, f"{picture.name}@2x.png"), ("dark", f"{picture.name}-dark", f"{picture.name}~dark@2x.png")):
+                try:
+                    results[file] = crop(shots / f"{stem}.png", shots / f"{stem}.layout.json", picture.card)
+                except Failure as failure:
+                    raise Failure(f"{picture.name} ({appearance}): {failure}") from failure
+        out.mkdir(parents=True, exist_ok=True)
+        for file, data in results.items():
+            (out / file).write_bytes(data)
+            width, height = struct.unpack(">II", data[16:24])
+            print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}/{file}: {width}x{height}, {len(data)} bytes")
+    finally:
+        if raw is not None and (scratch / "shots").is_dir():
+            shutil.copytree(scratch / "shots", raw, dirs_exist_ok=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("swift_tsp", nargs="?", help="the path of a swift-tsp checkout (or set SWIFT_TSP_PATH)")
+    parser.add_argument("--only", action="append", metavar="NAME", help="make only this picture (repeatable); one of " + ", ".join(p.name for p in PICTURES))
+    parser.add_argument("--raw", metavar="DIR", help="also keep Tern's uncropped shots in DIR (they show Tern's window: never commit them)")
+    parser.add_argument("--out", metavar="DIR", default=str(RESOURCES), help="where the crops go (default: the documentation catalog's Resources folder)")
+    args = parser.parse_args()
+
+    given = args.swift_tsp or os.environ.get("SWIFT_TSP_PATH")
+    if not given:
+        print("docs-pictures: give the path of a swift-tsp checkout, as an argument or as SWIFT_TSP_PATH: the pictures are drawn by its `mise run tern:shot`", file=sys.stderr)
+        return 2
+    tsp = Path(given).expanduser()
+    if not (tsp / "mise-tasks" / "tern" / "shot").is_file():
+        print(f"docs-pictures: {tsp} is not a swift-tsp checkout: it has no mise-tasks/tern/shot", file=sys.stderr)
+        return 2
+    chosen = [p for p in PICTURES if args.only is None or p.name in args.only]
+    unknown = set(args.only or ()) - {p.name for p in PICTURES}
+    if unknown:
+        print(f"docs-pictures: no picture named {', '.join(sorted(unknown))}", file=sys.stderr)
+        return 2
+    try:
+        make(tsp.resolve(), chosen, Path(args.raw).resolve() if args.raw else None, Path(args.out).resolve())
+    except Failure as failure:
+        print(f"docs-pictures: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
