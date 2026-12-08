@@ -97,7 +97,7 @@ struct DataPortTests {
     expectNoDifference(
       Port.props(
         Avatars<SampleAction>(
-          [AvatarsItem("Ann"), AvatarsItem("Bo", icon: "provider:anthropic")],
+          [AvatarsItem("Ann"), AvatarsItem("Bo", icon: .provider("anthropic"))],
           max: 4, label: "2 reviewers")),
       [
         "items": [["text": "Ann"], ["text": "Bo", "icon": "provider:anthropic"]],
@@ -129,7 +129,9 @@ struct DataPortTests {
       Port.props(Carousel<SampleAction> {}.slideHeight(.pixels(240))), ["h": 240])
     expectNoDifference(
       Port.props(
-        Empty<SampleAction>("No deploys", icon: "") {}.variant(.inline).framed()),
+        Empty<SampleAction>("No deploys", icon: IconName(rawValue: "")) {}.variant(
+          .inline
+        ).framed()),
       ["title": "No deploys", "icon": "", "variant": "inline", "frame": true])
     expectNoDifference(
       Port.props(
@@ -152,7 +154,7 @@ struct DataPortTests {
       ["shape": "rows", "rows": 8, "variant": "wire"])
     expectNoDifference(
       Port.props(
-        Rule<SampleAction>("Checkpoint", icon: "history", time: "14:02").variant(.note)),
+        Rule<SampleAction>("Checkpoint", icon: .history, time: "14:02").variant(.note)),
       ["label": "Checkpoint", "icon": "history", "time": "14:02", "variant": "note"])
     expectNoDifference(
       Port.props(
@@ -286,7 +288,10 @@ struct DataPortTests {
     let table = Table<SampleAction>(
       columns: [TableColumn("name", head: "Name", sortable: true)], rows: []
     ).sort(TableSort("name", .descending)).multi().picked(["a"]).variant(.bar)
-      .bar([TableButton("Restart", act: "restart", icon: "refresh").variant(.primary)])
+      .bar([
+        TableButton("Restart", act: "restart", icon: IconName(rawValue: "refresh"))
+          .variant(.primary)
+      ])
       .hint("r restarts").onSort { SampleAction(stringLiteral: "sorted-" + $0.column) }
     expectNoDifference(
       Port.props(table),
@@ -336,9 +341,9 @@ struct DataPortTests {
 
     expectNoDifference(
       Port.props(
-        Input<SampleAction>("abc").icon("search").keyboardShortcut("cmd", "f").clear()
+        Input<SampleAction>("abc").icon(.search).keyboardShortcut("cmd", "f").clear()
           .secret()
-          .prefix("https://").buttons([EditorButton("copy", icon: "copy").help("Copy")])),
+          .prefix("https://").buttons([EditorButton("copy", icon: .copy).help("Copy")])),
       [
         "text": "abc", "icon": "search", "keys": ["cmd", "f"], "clear": true,
         "secret": true,
@@ -485,7 +490,9 @@ struct DataPortTests {
     expectNoDifference(carousel.props, ["index": 1, "loop": true, "h": "10lines"])
     #expect(carousel.children.map { $0.kind.rawValue } == ["image"])
     let empty = Port.node(
-      Empty<SampleAction>("No runs", icon: "", text: TextSpan("Start one")) {
+      Empty<SampleAction>(
+        "No runs", icon: IconName(rawValue: ""), text: TextSpan("Start one")
+      ) {
         Button("Retry")
       }.tone(.error))
     expectNoDifference(
@@ -505,7 +512,7 @@ struct DataPortTests {
     expectNoDifference(
       Port.props(
         Avatars<SampleAction>(
-          [AvatarsItem("Ann"), AvatarsItem(nil, icon: "provider:anthropic")], max: 3,
+          [AvatarsItem("Ann"), AvatarsItem(nil, icon: .provider("anthropic"))], max: 3,
           label: "reviewers")),
       [
         "items": [["text": "Ann"], ["icon": "provider:anthropic"]], "max": 3,
@@ -523,7 +530,7 @@ struct DataPortTests {
       ])
     expectNoDifference(
       Port.props(
-        Attachment<SampleAction>("a.png").actions([IconAct("open", icon: "eye")])),
+        Attachment<SampleAction>("a.png").actions([IconAct("open", icon: .eye)])),
       ["name": "a.png", "actions": [["act": "open", "icon": "eye"]]])
   }
 

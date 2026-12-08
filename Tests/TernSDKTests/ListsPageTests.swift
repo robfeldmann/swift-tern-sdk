@@ -186,8 +186,8 @@ struct ListsPageTests {
       Nav(
         Self.sections + [
           NavItem("Usage", id: "usage"),
-          NavItem("Issues", id: "issues").icon("warning").count(3),
-          NavItem("Settings", id: "settings").icon("jobs"),
+          NavItem("Issues", id: "issues").icon(IconName(rawValue: "warning")).count(3),
+          NavItem("Settings", id: "settings").icon(IconName(rawValue: "jobs")),
         ],
         active: "production"
       )
@@ -245,15 +245,17 @@ struct ListsPageTests {
     page.expect(screen: "item tones") {
       List {
         for tone in tones {
-          Item(tone.rawValue).icon("file").tone(tone).id(tone.rawValue)
+          Item(tone.rawValue).icon(.file).tone(tone).id(tone.rawValue)
         }
         Item(Spans("deploy ", TextSpan("staging", .strong)))
           .detail(TextSpan("3 hosts", .muted)).value(TextSpan("↓5", .warning)).id("spans")
       }
       .id("tones")
-      Item("Deploy").detail("production").icon("jobs").hint("cmd", "enter").tone(.accent)
+      Item("Deploy").detail("production").icon(IconName(rawValue: "jobs")).hint(
+        "cmd", "enter"
+      ).tone(.accent)
         .id("deploy")
-      Item("Stop").icon("trash").hint("cmd", ".").disabled().id("stop")
+      Item("Stop").icon(.trash).hint("cmd", ".").disabled().id("stop")
       Item("Roll back").value(TextSpan("v2.2.0", .muted)).hint("cmd", "shift", "R")
         .id("rollback")
     }
@@ -278,7 +280,7 @@ struct ListsPageTests {
 
   @Test func `menu more`() {
     func more() -> Menu<SampleAction> {
-      Menu("More", icon: "list", items: Self.releaseRows)
+      Menu("More", icon: .list, items: Self.releaseRows)
         .help("Release actions").variant(.default).align(.end).id("more")
     }
     page.expect(screen: "menu more", state: 0) { more().open(false) }
@@ -288,7 +290,7 @@ struct ListsPageTests {
   @Test func `menu sort`() {
     page.expect(screen: "menu sort") {
       Menu(
-        "Sort", icon: "list",
+        "Sort", icon: .list,
         items: [
           .header("Sort by"),
           MenuItem("name", label: "Name").radio("sort").checked(),
@@ -308,13 +310,13 @@ struct ListsPageTests {
   @Test func `menu triggers`() {
     page.expect(screen: "menu triggers") {
       Menu(
-        "Release", icon: "rocket",
+        "Release", icon: .rocket,
         items: [
-          MenuItem("promote", label: "Promote", icon: "rocket")
+          MenuItem("promote", label: "Promote", icon: .rocket)
             .detail("Promote the staging build"),
-          MenuItem("rollback", label: "Roll back", icon: "undo")
+          MenuItem("rollback", label: "Roll back", icon: .undo)
             .detail("Go back one release"),
-          MenuItem("pause", label: "Pause canary", icon: "eye")
+          MenuItem("pause", label: "Pause canary", icon: .eye)
             .detail("Hold after 25% of hosts"),
         ]
       )
@@ -322,25 +324,25 @@ struct ListsPageTests {
       Menu(
         "Run",
         items: [
-          MenuItem("run-now", label: "Run now", icon: "bolt").detail("On this laptop")
+          MenuItem("run-now", label: "Run now", icon: .bolt).detail("On this laptop")
             .keyboardShortcut("cmd", "enter"),
-          MenuItem("schedule", label: "Schedule", icon: "history")
+          MenuItem("schedule", label: "Schedule", icon: .history)
             .detail("Weekdays at 06:15"),
           .separator,
-          MenuItem("cancel", label: "Clear queue", icon: "trash").detail("3 jobs waiting")
+          MenuItem("cancel", label: "Clear queue", icon: .trash).detail("3 jobs waiting")
             .danger(),
         ]
       )
       .trigger(.primary).controlSize(.sm).variant(.dense).id("run")
       Menu(
-        icon: "list",
+        icon: .list,
         items: [
           MenuItem("compact", label: "Compact rows").checked(false),
           MenuItem("wrap", label: "Wrap labels").checked(),
         ]
       )
       .trigger(.quiet).help("View options").id("view")
-      Menu("Pin", icon: "eye", items: []).disabled(reason: "Read-only view").id("pin")
+      Menu("Pin", icon: .eye, items: []).disabled(reason: "Read-only view").id("pin")
       Menu("Archive", items: []).disabled().id("archive")
     }
   }
@@ -367,30 +369,30 @@ struct ListsPageTests {
         MenubarMenu(
           "Deploys", id: "deploys",
           items: [
-            MenuItem("deploy-prod", label: "Deploy to production", icon: "rocket")
+            MenuItem("deploy-prod", label: "Deploy to production", icon: .rocket)
               .keyboardShortcut("cmd", "D"),
-            MenuItem("deploy-staging", label: "Deploy to staging", icon: "rocket"),
+            MenuItem("deploy-staging", label: "Deploy to staging", icon: .rocket),
             .separator,
-            MenuItem("rollback", label: "Roll back", icon: "undo")
+            MenuItem("rollback", label: "Roll back", icon: .undo)
               .disabled(reason: "No previous release"),
           ]),
         MenubarMenu(
           "Services", id: "services",
           items: [
-            MenuItem("all", label: "Every service", icon: "list"),
-            MenuItem("degraded", label: "Degraded", icon: "warning"),
-            MenuItem("paused", label: "Paused", icon: "history"),
+            MenuItem("all", label: "Every service", icon: .list),
+            MenuItem("degraded", label: "Degraded", icon: IconName(rawValue: "warning")),
+            MenuItem("paused", label: "Paused", icon: .history),
             .separator,
             MenuItem("new", label: "New host…").keyboardShortcut(["N"]),
           ]),
         MenubarMenu(
           "Logs", id: "logs",
-          items: [MenuItem("tail", label: "Tail logs", icon: "list")]),
+          items: [MenuItem("tail", label: "Tail logs", icon: .list)]),
         MenubarMenu(
           "Settings", id: "settings",
           items: [MenuItem("prefs", label: "Preferences").keyboardShortcut("cmd", ",")]),
       ])
-      .variant(.pill).icon("bolt").id("services")
+      .variant(.pill).icon(.bolt).id("services")
     }
     page.expect(screen: "menubar pill", state: 0) { bar() }
     page.expect(screen: "menubar pill", state: 1) {
@@ -404,7 +406,7 @@ struct ListsPageTests {
         Self.fileMenu,
         MenubarMenu(
           "Help", id: "help",
-          items: [MenuItem("docs", label: "Documentation", icon: "file")]),
+          items: [MenuItem("docs", label: "Documentation", icon: .file)]),
       ])
       .variant(.strip).open("file").active("open").id("dock")
     }
@@ -422,7 +424,8 @@ struct ListsPageTests {
     page.expect(layer: "picker models", state: 1) {
       Picker(selection: "gpt-4o")
         .size(.md).layout(.rows).preview(.none).title("Model")
-        .subtitle("Used for this session").icon("model").query("cl").cursor(2)
+        .subtitle("Used for this session").icon(IconName(rawValue: "model")).query("cl")
+        .cursor(2)
         .placeholder("Filter models…").noun("models").focus(.list).state(.ready)
         .empty("No models yet").total(141)
         .itemsAdd([
@@ -463,7 +466,7 @@ struct ListsPageTests {
       Picker(
         items: [
           PickerItem("Anthropic", id: "anthropic").detail("API key set, 3 models")
-            .mark(PickerMark("Anthropic", icon: "provider:anthropic")).dot(.success),
+            .mark(PickerMark("Anthropic", icon: .provider("anthropic"))).dot(.success),
           PickerItem("OpenAI", id: "openai").detail("No key yet")
             .mark(PickerMark("OpenAI", seed: "openai")).dot(.warning),
           PickerItem("Ollama", id: "ollama").detail("localhost:11434, not running")
@@ -475,7 +478,7 @@ struct ListsPageTests {
         Text("Anthropic: 3 models, key kept in the keychain.").id("pv")
       }
       .size(.screen).layout(.cards).preview(.below).title("Providers")
-      .subtitle("Logins and keys").icon("model").query("o")
+      .subtitle("Logins and keys").icon(IconName(rawValue: "model")).query("o")
       .placeholder("Search providers…").noun("providers").focus(.list).state(.ready)
       .total(6).hits(["openai": [PickerHit(0, 1)]])
       .actions([PickerAction("Close", id: "close").keyboardShortcut(["esc"])])
@@ -488,10 +491,10 @@ struct ListsPageTests {
       Picker(
         items: [
           PickerItem("Fix the login redirect", id: "t1").node(.user).detail("09:12"),
-          PickerItem("bash: run tests", id: "t2").node(.tool).icon("bolt")
+          PickerItem("bash: run tests", id: "t2").node(.tool).icon(.bolt)
             .detail("3 failed").tone(.error),
           PickerItem("Patched the redirect", id: "t3").node(.assistant).detail("09:14"),
-          PickerItem("bash: run tests again", id: "t4").node(.tool).icon("bolt")
+          PickerItem("bash: run tests again", id: "t4").node(.tool).icon(.bolt)
             .detail("all passed").tone(.success),
         ],
         selection: "t2"
@@ -505,12 +508,12 @@ struct ListsPageTests {
     page.expect(layer: "picker tree") {
       Picker(
         items: [
-          PickerItem("src", id: "src").depth(0).open().icon("folder"),
-          PickerItem("lib", id: "lib").depth(1).open().icon("folder").dot(.accent),
+          PickerItem("src", id: "src").depth(0).open().icon(.folder),
+          PickerItem("lib", id: "lib").depth(1).open().icon(.folder).dot(.accent),
           PickerItem("main.rs", id: "main").mono().depth(2).dot(.accent)
             .hits([PickerHit(0, 4)]),
           PickerItem("util.rs", id: "util").mono().depth(2),
-          PickerItem("docs", id: "docs").depth(0).open(false).icon("folder"),
+          PickerItem("docs", id: "docs").depth(0).open(false).icon(.folder),
         ],
         selection: "main"
       )
@@ -590,15 +593,19 @@ struct ListsPageTests {
     page.expect(layer: "picker actions") {
       Picker(
         items: [
-          PickerItem("build", id: "job-1").detail("12s").icon("jobs").tone(.success),
-          PickerItem("deploy", id: "job-2").detail("staging").icon("rocket").tone(.error)
+          PickerItem("build", id: "job-1").detail("12s").icon(IconName(rawValue: "jobs"))
+            .tone(.success),
+          PickerItem("deploy", id: "job-2").detail("staging").icon(.rocket).tone(.error)
             .badges([Chip("failed", tone: .error)]),
-          PickerItem("migrate", id: "job-3").detail("locked").icon("jobs").disabled(),
+          PickerItem("migrate", id: "job-3").detail("locked").icon(
+            IconName(rawValue: "jobs")
+          ).disabled(),
         ],
         selection: "job-2"
       )
       .size(.lg).layout(.rows).preview(.none).title("Jobs").subtitle("acme-api")
-      .icon("jobs").query("job").cursor(3).placeholder("Search jobs…").noun("jobs")
+      .icon(IconName(rawValue: "jobs")).query("job").cursor(3).placeholder("Search jobs…")
+      .noun("jobs")
       .focus(.strip).total(14)
       .confirm(
         PickerConfirm("Delete 2 jobs?", act: Act(rawValue: "delete"), label: "Remove")
@@ -637,23 +644,23 @@ extension ListsPageTests {
   /// The three levels of folders and the two leaves the breadcrumb screens share.
   static var folders: [BreadcrumbItem] {
     [
-      BreadcrumbItem("acme", id: "acme", icon: "folder"),
-      BreadcrumbItem("infra", id: "infra", icon: "folder"),
-      BreadcrumbItem("k8s", id: "k8s", icon: "folder"),
+      BreadcrumbItem("acme", id: "acme", icon: .folder),
+      BreadcrumbItem("infra", id: "infra", icon: .folder),
+      BreadcrumbItem("k8s", id: "k8s", icon: .folder),
     ]
   }
 
   /// The nav's items, which both looks share.
   static var sections: [NavItem] {
     [
-      NavItem("Overview", id: "overview").icon("eye"),
+      NavItem("Overview", id: "overview").icon(.eye),
       NavItem("Deploys", id: "deploys").items([
         NavSubitem("Production", id: "production").detail("Live in each region")
-          .icon("rocket"),
+          .icon(.rocket),
         NavSubitem("History", id: "history").detail("Full history, undos").icon(
-          "history"),
-        NavSubitem("Previews", id: "previews").detail(12).icon("eye"),
-        NavSubitem("Hooks", id: "hooks").detail("Smoke tests before a push").icon("bolt"),
+          .history),
+        NavSubitem("Previews", id: "previews").detail(12).icon(.eye),
+        NavSubitem("Hooks", id: "hooks").detail("Smoke tests before a push").icon(.bolt),
       ]),
     ]
   }
@@ -661,19 +668,21 @@ extension ListsPageTests {
   /// The files screen's five items.
   static var files: [Item<SampleAction>] {
     [
-      Item("session-log").detail("logs/session.log").value("2.1k").icon("file").id("f1"),
-      Item("fix-login").detail("origin/fix-login").value("↑2").icon("git-branch")
-        .tone(.warning).id("f2"),
-      Item("catalog").detail("no remote").icon("folder").disabled().id("f3"),
-      Item("release-log").detail("tags/v2.3.1").icon("history").hint("cmd", "enter")
+      Item("session-log").detail("logs/session.log").value("2.1k").icon(.file).id("f1"),
+      Item("fix-login").detail("origin/fix-login").value("↑2").icon(
+        IconName(rawValue: "git-branch")
+      )
+      .tone(.warning).id("f2"),
+      Item("catalog").detail("no remote").icon(.folder).disabled().id("f3"),
+      Item("release-log").detail("tags/v2.3.1").icon(.history).hint("cmd", "enter")
         .gestures(click: "open", doubleClick: "run").id("f4"),
-      Item("deploy-notes").detail("docs/deploy.md").icon("file")
+      Item("deploy-notes").detail("docs/deploy.md").icon(.file)
         .gestures(menu: [
-          MenuItem("open", label: "Open", icon: "file").keyboardShortcut("enter"),
-          MenuItem("reveal", label: "Open folder", icon: "folder")
+          MenuItem("open", label: "Open", icon: .file).keyboardShortcut("enter"),
+          MenuItem("reveal", label: "Open folder", icon: .folder)
             .keyboardShortcut("cmd", "alt", "R"),
           .separator,
-          MenuItem("trash", label: "Delete file", icon: "trash").danger(),
+          MenuItem("trash", label: "Delete file", icon: .trash).danger(),
         ])
         .id("f5"),
     ]
@@ -683,15 +692,15 @@ extension ListsPageTests {
   static var releaseRows: [MenuItem] {
     [
       .header("Deployment"),
-      MenuItem("logs", label: "Open logs", icon: "list").keyboardShortcut("cmd", "L"),
-      MenuItem("follow", label: "Tail output", icon: "history").checked(),
+      MenuItem("logs", label: "Open logs", icon: .list).keyboardShortcut("cmd", "L"),
+      MenuItem("follow", label: "Tail output", icon: .history).checked(),
       .separator,
-      MenuItem("copy", label: "Copy URL", icon: "file")
+      MenuItem("copy", label: "Copy URL", icon: .file)
         .keyboardShortcut("cmd", "shift", "C"),
-      MenuItem("share", label: "Send preview", icon: "download")
+      MenuItem("share", label: "Send preview", icon: .download)
         .detail("Expires in 7 days"),
       MenuItem("pin", label: "Bookmark service").disabled(reason: "Needs a sidebar"),
-      MenuItem("export", label: "Export", icon: "download")
+      MenuItem("export", label: "Export", icon: .download)
         .submenu([
           MenuItem("json", label: "JSON"),
           MenuItem("csv", label: "CSV").detail("Spreadsheet"),
@@ -699,7 +708,7 @@ extension ListsPageTests {
         ]),
       .separator,
       MenuItem("mute", label: "Mute alerts").disabled(),
-      MenuItem("delete", label: "Delete…", icon: "trash").danger(),
+      MenuItem("delete", label: "Delete…", icon: .trash).danger(),
       "open-file",
     ]
   }
@@ -741,15 +750,15 @@ extension ListsPageTests {
         "Go", id: "go",
         items: [
           .header("Go to"),
-          MenuItem("deploys", label: "Deploys", icon: "rocket")
+          MenuItem("deploys", label: "Deploys", icon: .rocket)
             .detail("Production and previews"),
-          MenuItem("logs", label: "Logs", icon: "list"),
+          MenuItem("logs", label: "Logs", icon: .list),
           .separator,
           MenuItem("quit", label: "Quit").danger(),
         ]),
       MenubarMenu(
         "Help", id: "help",
-        items: [MenuItem("docs", label: "Documentation", icon: "file")]),
+        items: [MenuItem("docs", label: "Documentation", icon: .file)]),
     ]
   }
 
@@ -768,15 +777,19 @@ extension ListsPageTests {
     Picker(
       items: [
         PickerItem("anthropic/claude-sonnet", id: "sonnet").mono()
-          .mark(PickerMark("Anthropic", seed: "anthropic", icon: "provider:anthropic"))
+          .mark(PickerMark("Anthropic", seed: "anthropic", icon: .provider("anthropic")))
           .detail("balanced").facts(["ctx": 200_000, "price": "$3"])
           .badges([Chip("new", tone: .accent, help: "Released this month")]),
-        PickerItem("anthropic/claude-opus", id: "opus").mono().icon("model")
-          .help("Most capable").facts(["ctx": 200_000, "price": "$15"])
-          .chips([PickerChip("current").on().dot(.success)]),
-        PickerItem("anthropic/claude-haiku", id: "haiku").mono().icon("model")
-          .facts(["ctx": 200_000, "price": "$1"]).dot(.warning)
-          .disabled(reason: "Not on this plan"),
+        PickerItem("anthropic/claude-opus", id: "opus").mono().icon(
+          IconName(rawValue: "model")
+        )
+        .help("Most capable").facts(["ctx": 200_000, "price": "$15"])
+        .chips([PickerChip("current").on().dot(.success)]),
+        PickerItem("anthropic/claude-haiku", id: "haiku").mono().icon(
+          IconName(rawValue: "model")
+        )
+        .facts(["ctx": 200_000, "price": "$1"]).dot(.warning)
+        .disabled(reason: "Not on this plan"),
         PickerItem("ollama/llama3", id: "local-llama").mono().role("model")
           .facts(["ctx": 8_192, "price": "free"]).dot(.muted).tone(.muted)
           .disabled(reason: "ollama is not running"),
@@ -786,7 +799,8 @@ extension ListsPageTests {
     .size(.md).layout(.rows).preview(.none).title("Model").subtitle(
       "Used for this session"
     )
-    .icon("model").query("cl").cursor(2).placeholder("Filter models…").noun("models")
+    .icon(IconName(rawValue: "model")).query("cl").cursor(2).placeholder("Filter models…")
+    .noun("models")
     .focus(.list).state(.ready).empty("No models yet").total(140)
     .order([
       .group("anthropic", label: "Anthropic", count: 3), "sonnet", "opus", "haiku",
@@ -810,11 +824,15 @@ extension ListsPageTests {
   ) -> Picker<SampleAction> {
     Picker(
       items: [
-        PickerItem("Release review", id: "s-1").detail("acme-api · 14 turns").icon("jobs")
-          .facts(["turns": 14, "age": 754_000]),
-        PickerItem("fix-login", id: "s-2").detail("acme-web").icon("git-branch")
-          .hits([PickerHit(0, 3)]).facts(["turns": 6, "age": 320_000]),
-        PickerItem("retry-queue", id: "s-3").detail("acme-worker").icon("list")
+        PickerItem("Release review", id: "s-1").detail("acme-api · 14 turns").icon(
+          IconName(rawValue: "jobs")
+        )
+        .facts(["turns": 14, "age": 754_000]),
+        PickerItem("fix-login", id: "s-2").detail("acme-web").icon(
+          IconName(rawValue: "git-branch")
+        )
+        .hits([PickerHit(0, 3)]).facts(["turns": 6, "age": 320_000]),
+        PickerItem("retry-queue", id: "s-3").detail("acme-worker").icon(.list)
           .tone(.warning).facts(["turns": 31, "age": 5_400_000])
           .badges([
             Chip("slow", tone: .warning),
@@ -840,9 +858,9 @@ extension ListsPageTests {
       PickerScope("This week", id: "week").group("Time").count(12).dot(.accent),
       PickerScope("Mine", id: "mine").group("Owner")
         .mark(PickerMark("Ada", seed: "Ada")),
-      PickerScope("Team", id: "team").group("Owner").icon("folder")
+      PickerScope("Team", id: "team").group("Owner").icon(.folder)
         .disabled(reason: "Needs a team plan"),
-      PickerScope("Archived", id: "archive").icon("history"),
+      PickerScope("Archived", id: "archive").icon(.history),
     ])
     .scope("week")
     .tabs([

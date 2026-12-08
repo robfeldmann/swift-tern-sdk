@@ -15,7 +15,7 @@ struct ListsPortTests {
     expectNoDifference(
       Port.props(
         Breadcrumb<SampleAction>([
-          BreadcrumbItem("acme", id: "acme", icon: "folder"),
+          BreadcrumbItem("acme", id: "acme", icon: .folder),
           BreadcrumbItem("prod", id: "prod", href: "https://x.dev"),
         ]).variant(.path).max(4).open().active("acme")),
       [
@@ -101,7 +101,7 @@ struct ListsPortTests {
 
     let entries: [MenuItem] = [
       "open", .header("Danger"), .separator,
-      MenuItem("trash", label: "Move to Trash", icon: "trash").keyboardShortcut(
+      MenuItem("trash", label: "Move to Trash", icon: .trash).keyboardShortcut(
         "cmd", "backspace"
       )
       .danger(),
@@ -179,7 +179,7 @@ struct ListsPortTests {
     expectNoDifference(
       Port.props(
         Text<SampleAction>("deploy.log").gestures(menu: [
-          MenuItem("open", label: "Open", icon: "file").keyboardShortcut(["enter"]),
+          MenuItem("open", label: "Open", icon: .file).keyboardShortcut(["enter"]),
           .separator, "copy-path",
         ]))["actions"],
       [

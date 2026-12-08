@@ -30,10 +30,10 @@ struct InputPageTests {
   static var models: [SelectOption] {
     [
       SelectOption(
-        "sonnet", label: "Heron 4.5", detail: "$3 / $15", icon: "provider:anthropic",
+        "sonnet", label: "Heron 4.5", detail: "$3 / $15", icon: .provider("anthropic"),
         group: "Anthropic"),
       SelectOption(
-        "opus", label: "Opus 4.1", detail: "$15 / $75", icon: "provider:anthropic",
+        "opus", label: "Opus 4.1", detail: "$15 / $75", icon: .provider("anthropic"),
         group: "Anthropic"),
       SelectOption("haiku", label: "Haiku 4.5", detail: "$1 / $5", group: "Anthropic"),
       SelectOption("legacy", label: "Sonnet 3", detail: "retired", group: "Anthropic")
@@ -46,13 +46,13 @@ struct InputPageTests {
   static var matches: [SelectOption] {
     [
       SelectOption(
-        "sonnet", label: "Heron 4.5", detail: "200k", icon: "provider:anthropic",
+        "sonnet", label: "Heron 4.5", detail: "200k", icon: .provider("anthropic"),
         group: "Anthropic"),
       SelectOption(
-        "sonnet4", label: "Sonnet 4", detail: "200k", icon: "provider:anthropic",
+        "sonnet4", label: "Sonnet 4", detail: "200k", icon: .provider("anthropic"),
         group: "Anthropic"),
       SelectOption(
-        "sonar", label: "Sonar Pro", detail: "200k", icon: "provider:perplexity",
+        "sonar", label: "Sonar Pro", detail: "200k", icon: .provider("perplexity"),
         group: "Perplexity"),
     ]
   }
@@ -60,9 +60,9 @@ struct InputPageTests {
   /// The buttons of the dock's composer.
   static var composerButtons: [EditorButton] {
     [
-      EditorButton("attach", icon: "plus").help("Attach file"),
-      EditorButton("copy", icon: "copy").variant(.quiet).help("Copy draft"),
-      EditorButton("stop", icon: "x").variant(.danger).help("Stop")
+      EditorButton("attach", icon: .plus).help("Attach file"),
+      EditorButton("copy", icon: .copy).variant(.quiet).help("Copy draft"),
+      EditorButton("stop", icon: .x).variant(.danger).help("Stop")
         .disabled(reason: "Nothing running"),
       EditorButton("run", text: "Run").variant(.primary).busy(),
       EditorButton("send", text: "Send").variant(.primary).keyboardShortcut(["enter"])
@@ -93,7 +93,7 @@ struct InputPageTests {
           .placeholder(TextSpan("Write a reply, Enter to send", .em))
           .variant(.field)
           .buttons([
-            EditorButton("attach", icon: "plus").help("Attach file"),
+            EditorButton("attach", icon: .plus).help("Attach file"),
             EditorButton("send", text: "Send").variant(.primary)
               .keyboardShortcut(["enter"]).help("Send"),
           ])
@@ -169,29 +169,29 @@ struct InputPageTests {
     page.expect(screen: "input addons") {
       Col(spacing: .md) {
         Input("alice").variant(.field).accessibilityLabel("Search rows")
-          .placeholder("Search rows").icon("search").keyboardShortcut("cmd", "f")
+          .placeholder("Search rows").icon(.search).keyboardShortcut("cmd", "f")
           .clear().cursor(5).id("find")
         Input("4096").stepper().unit("bytes").id("size")
-        Input("deploy.acme").mono().icon("link").prefix("https://").suffix(".com")
-          .buttons([EditorButton("open", text: "Open", icon: "open").variant(.default)])
+        Input("deploy.acme").mono().icon(.link).prefix("https://").suffix(".com")
+          .buttons([EditorButton("open", text: "Open", icon: .open).variant(.default)])
           .id("url")
         Input("sk-live-4f9a2c").accessibilityLabel("API key").secret().reveal(false)
-          .buttons([EditorButton("copy", icon: "copy").help("Copy key")]).id("token")
+          .buttons([EditorButton("copy", icon: .copy).help("Copy key")]).id("token")
         Input("sk-live-4f9a2c").secret().reveal(true).mono().id("revealed")
         Input("Summarize the logs").placeholder("Ask a question…").cursor(18)
           .buttons([
             EditorButton("send", text: "Send").variant(.primary)
               .keyboardShortcut(["enter"]).help("Send"),
-            EditorButton("clear", icon: "x").variant(.quiet).help("Clear"),
+            EditorButton("clear", icon: .x).variant(.quiet).help("Clear"),
             EditorButton("stop", text: "Stop").variant(.danger)
               .keyboardShortcut(["esc"]).help("Stop run"),
             EditorButton("save", text: "Save").disabled(reason: "Nothing to save"),
             EditorButton("mode=fast", text: "Fast"),
             EditorButton("run", text: "Run").variant(.primary).busy(),
-            EditorButton("delete", icon: "trash").disabled().help("Delete"),
+            EditorButton("delete", icon: .trash).disabled().help("Delete"),
           ])
           .id("ask")
-        Input().icon("search").placeholder("Search").keyboardShortcut("esc")
+        Input().icon(.search).placeholder("Search").keyboardShortcut("esc")
           .id("search-esc")
       }
       .id("addons")
@@ -201,7 +201,7 @@ struct InputPageTests {
   @Test func `input typing`() {
     for (state, text) in [(0, "al"), (1, "alice"), (2, "")] {
       page.expect(screen: "input typing", state: state) {
-        Input(text).icon("search").clear().placeholder("Search rows")
+        Input(text).icon(.search).clear().placeholder("Search rows")
           .cursor(text.count).id("find")
       }
     }
@@ -311,8 +311,8 @@ struct InputPageTests {
           .controlSize(.sm).disabled(reason: "Locked by the plan").id("quiet-off")
         Select(
           [
-            SelectOption("main", label: "main", icon: "branch"),
-            SelectOption("dev", label: "dev", icon: "branch"),
+            SelectOption("main", label: "main", icon: .branch),
+            SelectOption("dev", label: "dev", icon: .branch),
           ], selection: "main"
         )
         .variant(.quiet).controlSize(.sm).id("branch-pick")
@@ -538,7 +538,7 @@ struct InputPageTests {
         Row(spacing: .sm) {
           Button("Deploy", action: "deploy").variant(.primary)
             .keyboardShortcut("cmd", "enter").gestures(click: "deploy").id("deploy")
-          Button("Refresh", icon: "repeat", action: "refresh").keyboardShortcut(["r"])
+          Button("Refresh", icon: .repeat, action: "refresh").keyboardShortcut(["r"])
             .gestures(click: "refresh").id("refresh")
           Button("Follow", action: "follow").variant(.quiet).pressed()
             .gestures(click: "follow").id("follow")
@@ -550,11 +550,11 @@ struct InputPageTests {
         Row(spacing: .sm) {
           Button("Approve", action: "approve").controlSize(.sm)
             .gestures(click: "approve").id("approve")
-          Button("Retry", icon: "repeat").controlSize(.sm).id("retry")
+          Button("Retry", icon: .repeat).controlSize(.sm).id("retry")
           Button("Saving").controlSize(.sm).busy().id("saving")
           Button("Publish").controlSize(.sm).disabled(reason: "Log in to publish")
             .id("publish")
-          Button(icon: "more", action: "more").controlSize(.sm).help("Other choices")
+          Button(icon: .more, action: "more").controlSize(.sm).help("Other choices")
             .accessibilityLabel("Other choices")
             .gestures(click: "more", menu: ["copy", "open"]).id("more")
           Button("Filter").variant(.quiet).controlSize(.sm).pressed().tone(.accent)
@@ -562,8 +562,8 @@ struct InputPageTests {
         }
         .id("sm-row")
         Row(spacing: .sm) {
-          Button("Deploying", icon: "rocket").variant(.primary).busy().id("busy-md")
-          Button("Rerun", icon: "repeat", action: "rerun")
+          Button("Deploying", icon: .rocket).variant(.primary).busy().id("busy-md")
+          Button("Rerun", icon: .repeat, action: "rerun")
             .gestures(click: "rerun", doubleClick: "rerun-all").id("rerun")
         }
         .id("busy-row")
@@ -590,16 +590,16 @@ struct InputPageTests {
       Col(spacing: .md) {
         Row(spacing: .lg) {
           Buttons(label: "History") {
-            Button("Undo", icon: "undo", action: "undo").gestures(click: "undo").id(
+            Button("Undo", icon: .undo, action: "undo").gestures(click: "undo").id(
               "undo")
-            Button("Redo", icon: "redo", action: "redo").gestures(click: "redo").id(
+            Button("Redo", icon: .redo, action: "redo").gestures(click: "redo").id(
               "redo")
           }.variant(.joined)
             .id("history")
           Buttons(label: "Dates") {
-            Button(icon: "arrow-left").help("Previous").id("prev")
+            Button(icon: .arrowLeft).help("Previous").id("prev")
             Button("Today").id("today")
-            Button(icon: "arrow-right").help("Next").id("next")
+            Button(icon: .arrowRight).help("Next").id("next")
           }.variant(.joined)
             .id("nav")
           Buttons {
@@ -613,32 +613,32 @@ struct InputPageTests {
         .id("joined-row")
         Row(spacing: .lg) {
           Buttons {
-            Button("Deploy", icon: "rocket", action: "deploy").variant(.primary)
+            Button("Deploy", icon: .rocket, action: "deploy").variant(.primary)
               .gestures(click: "deploy").id("deploy-go")
-            Button(icon: "chev", action: "deploy-menu").variant(.primary)
+            Button(icon: .chev, action: "deploy-menu").variant(.primary)
               .help("Release options").gestures(click: "deploy-menu").id("deploy-menu")
           }.variant(.split)
             .id("deploy")
           Buttons {
-            Button("Run", icon: "run").id("run-go")
-            Button(icon: "chev").help("Run options").id("run-menu")
+            Button("Run", icon: .run).id("run-go")
+            Button(icon: .chev).help("Run options").id("run-menu")
           }.variant(.split).controlSize(.sm)
             .id("run")
         }
         .id("split-row")
         Row(spacing: .lg) {
           Buttons(label: "View") {
-            Button(icon: "search").help("Find").id("find")
-            Button(icon: "eye").pressed().help("Preview").id("preview")
-            Button(icon: "more").help("More").disabled(reason: "Nothing selected")
+            Button(icon: .search).help("Find").id("find")
+            Button(icon: .eye).pressed().help("Preview").id("preview")
+            Button(icon: .more).help("More").disabled(reason: "Nothing selected")
               .id("more")
-            Button(icon: "trash").variant(.danger).help("Delete").id("trash")
+            Button(icon: .trash).variant(.danger).help("Delete").id("trash")
           }.variant(.toolbar)
             .id("tools")
           Buttons(label: "Format") {
-            Button("Bold", icon: "bold").pressed().id("bold")
-            Button("Italic", icon: "italic").id("italic")
-            Button("Mono", icon: "code").id("mono")
+            Button("Bold", icon: .bold).pressed().id("bold")
+            Button("Italic", icon: .italic).id("italic")
+            Button("Mono", icon: .code).id("mono")
           }.controlSize(.sm)
             .id("format")
         }
@@ -911,8 +911,8 @@ struct InputHandlerTests {
   }
 
   @Test func `a button gives its action for a click`() {
-    let titled = Button("Deploy", icon: "rocket", action: Reply.tapped)
-    let iconOnly = Button(icon: "more", action: Reply.tapped)
+    let titled = Button("Deploy", icon: .rocket, action: Reply.tapped)
+    let iconOnly = Button(icon: .more, action: Reply.tapped)
     for element in [titled, iconOnly] {
       #expect(Self.reply(element, Self.act("click")) == .tapped)
       #expect(Self.reply(element, Self.act("dblclick")) == nil)

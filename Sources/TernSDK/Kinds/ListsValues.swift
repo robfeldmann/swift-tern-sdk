@@ -526,7 +526,7 @@ public struct PickerMark: Hashable, PropValue, Sendable {
   let text: String
   /// What the gradient is made from, else the text.
   let seed: String?
-  /// The icon, such as `provider:anthropic`.
+  /// The icon, such as `IconName.provider("anthropic")`.
   let icon: IconName?
 
   var json: JSONValue {

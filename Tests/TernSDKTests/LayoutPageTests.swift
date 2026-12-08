@@ -173,11 +173,11 @@ struct LayoutPageTests {
   @Test func card() {
     page.expect(screen: "card") {
       Col(spacing: .md) {
-        Card("Services", icon: "server", meta: "18 · 3 slow") {
+        Card("Services", icon: .server, meta: "18 · 3 slow") {
           Text("queue, mailer, cache and 15 more").id("list")
         } end: {
           Row(spacing: .sm) {
-            Button("Refresh", icon: "repeat", action: "refresh")
+            Button("Refresh", icon: .repeat, action: "refresh")
               .keyboardShortcut(["r"]).gestures(click: "refresh").id("refresh")
             Button("More").variant(.quiet).controlSize(.sm).id("more")
           }
@@ -486,26 +486,28 @@ struct LayoutPageTests {
     page.expect(screen: "empty") {
       Col(spacing: .md) {
         Empty(
-          "No releases yet", icon: "inbox", text: "Push to main or run make ship."
+          "No releases yet", icon: .inbox, text: "Push to main or run make ship."
         ) {
-          Button("New release", icon: "rocket").variant(.primary)
+          Button("New release", icon: .rocket).variant(.primary)
             .gestures(click: "deploy").id("new")
         }
         .variant(.center).id("deploys")
-        Empty(icon: "search", text: "Nothing matches “acme”") {
+        Empty(icon: .search, text: "Nothing matches “acme”") {
           Button("Clear").variant(.quiet).controlSize(.sm).keyboardShortcut(["esc"])
             .gestures(click: "clear").id("clear")
         }
         .variant(.inline).framed().id("issues")
         Empty(
-          [TextSpan("Offline", .strong)], icon: "warn", text: "Could not reach acme-api"
+          [TextSpan("Offline", .strong)], icon: .warn, text: "Could not reach acme-api"
         ) {
-          Button("Retry", icon: "repeat").variant(.default).controlSize(.sm)
+          Button("Retry", icon: .repeat).variant(.default).controlSize(.sm)
             .gestures(click: "retry").id("retry")
         }
         .variant(.inline).tone(.error).id("offline")
-        Empty("Nothing indexed", icon: "", text: "Run the indexer first.")
-          .tone(.warning).id("indexing")
+        Empty(
+          "Nothing indexed", icon: IconName(rawValue: ""), text: "Run the indexer first."
+        )
+        .tone(.warning).id("indexing")
       }
       .id("empties")
     }
@@ -516,7 +518,7 @@ struct LayoutPageTests {
       (0, "Drop a .toml file here, or", false), (1, "Let go to import", true),
     ] {
       page.expect(screen: "empty drop", state: state) {
-        Empty("No config yet", icon: "file-plus", text: text) {
+        Empty("No config yet", icon: .filePlus, text: text) {
           Button("Create").variant(.primary).keyboardShortcut(["n"])
             .gestures(click: "create").id("create")
         }
@@ -528,7 +530,7 @@ struct LayoutPageTests {
   @Test func `blank pane`() {
     page.expect(screen: "blank pane") {
       Empty(
-        "Could not load releases", icon: "warn",
+        "Could not load releases", icon: .warn,
         text: "The API said 503 Service Unavailable"
       ) {
         Button("Try again").variant(.primary).gestures(click: "retry").id("retry")
@@ -546,21 +548,21 @@ struct LayoutPageTests {
         Rule("Yesterday").id("yesterday")
         Rule([TextSpan("Yesterday", .strong), TextSpan("  12 files", .muted)])
           .id("counted")
-        Rule("Save point 3", icon: "history", time: "14:02").id("checkpoint")
-        Rule("History trimmed · 96k → 22k", icon: "warn").tone(.warning).id("compacted")
+        Rule("Save point 3", icon: .history, time: "14:02").id("checkpoint")
+        Rule("History trimmed · 96k → 22k", icon: .warn).tone(.warning).id("compacted")
         Rule("Checkpoint 4", time: "14:10") {
           Button("Open").variant(.quiet).controlSize(.sm).gestures(click: "open:4")
         }
         .id("line-end")
-        Rule("Ben joined the session", icon: "user", time: "14:01").variant(.note)
+        Rule("Ben joined the session", icon: .user, time: "14:01").variant(.note)
           .id("joined")
-        Rule("Save point 3", icon: "history", time: "14:02") {
+        Rule("Save point 3", icon: .history, time: "14:02") {
           Button("Restore").variant(.quiet).controlSize(.sm).gestures(click: "restore:3")
         }
         .variant(.note).id("note-restore")
-        Rule("Save point 3", icon: "history", time: "14:02").variant(.pin).id("pin")
-        Rule("Joined", icon: "user", time: "14:05") {
-          Button("Restore", icon: "undo").variant(.quiet).controlSize(.sm)
+        Rule("Save point 3", icon: .history, time: "14:02").variant(.pin).id("pin")
+        Rule("Joined", icon: .user, time: "14:05") {
+          Button("Restore", icon: .undo).variant(.quiet).controlSize(.sm)
             .gestures(click: "restore:4")
         }
         .variant(.pin).tone(.success).id("pin-restore")

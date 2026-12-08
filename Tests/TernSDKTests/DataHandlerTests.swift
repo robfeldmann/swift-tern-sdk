@@ -29,7 +29,7 @@ struct DataHandlerTests {
         }
         .onChange { .moved($0) }
         .id("slides")
-        Tree([TreeNode("src", id: "src", icon: "folder", children: [])])
+        Tree([TreeNode("src", id: "src", icon: .folder, children: [])])
           .onToggle { .collapsed($0, $1) }
           .id("files")
         Table(
