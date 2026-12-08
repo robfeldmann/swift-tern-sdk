@@ -2,22 +2,6 @@
   import Foundation
   import TernCore
 
-  /// How a handshake over a terminal ended.
-  enum Connection<
-    Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
-  >: ~Copyable {
-    /// The terminal answered the `hello` query, or the session starts on assumed
-    /// capabilities: the driver is started, has turned the input modes on, and holds the
-    /// keys, clipboard packets and other inputs that came with the reply or before it,
-    /// in order, for the owner's first ``TerminalDriver/next(timeout:)``.
-    case connected(TerminalDriver<Value, T, C>)
-    /// No Tern is there: a DA1 answer came before the reply, no reply came in time, the
-    /// input ended or the task was cancelled first. The terminal comes back restored, as
-    /// it was before the connection, to draw on without Tern; the keys typed during the
-    /// handshake are dropped, as the Rust SDK drops them.
-    case notTern(ProgramSession.NotTernReason, T)
-  }
-
   /// A terminal inside tmux, with the pane's `allow-set-title` option turned off while the
   /// session speaks TSP.
   ///
@@ -215,10 +199,6 @@
     runCommand("tmux", arguments, timeout: .milliseconds(500))
   }
 
-  /// The input modes a session turns on once Tern answers, unless its owner says
-  /// otherwise: bracketed paste and the kitty keyboard protocol's first flag.
-  let defaultConnectionModes: TerminalModes = [.bracketedPaste, .kittyKeyboard]
-
   /// The environment of the process.
   var processEnvironment: [String: String] {
     ProcessInfo.processInfo.environment
@@ -338,58 +318,8 @@
     }
     var configuration = configuration
     configuration.probe = decided
-    var driver = TerminalDriver(
-      value: Value(configuration), terminal: titled, clock: clock, modes: modes,
+    return try await handshake(
+      configuration, as: value, terminal: titled, clock: clock, modes: modes,
       recorder: recorder)
-    try await driver.start()
-    guard driver.value.phase == .waiting else {
-      return .connected(driver)
-    }
-    func handshake(_ input: DriverInput<Value.Response.Input>) -> ProgramSession.Phase? {
-      guard case .session(let input) = input,
-        case .handshake(let phase)? = Value.Response.programInput(input)
-      else {
-        return nil
-      }
-      return phase
-    }
-    func isCapabilities(_ input: DriverInput<Value.Response.Input>) -> Bool {
-      guard case .session(let input) = input,
-        case .capabilities? = Value.Response.programInput(input)
-      else {
-        return false
-      }
-      return true
-    }
-    var early: [DriverInput<Value.Response.Input>] = []
-    while true {
-      var inputs = try await driver.next(timeout: nil)
-      for index in inputs.indices {
-        guard let phase = handshake(inputs[index]) else {
-          continue
-        }
-        // The reply's capabilities follow the end of the handshake; both are the answer,
-        // which the owner reads off the value.
-        let next = index + 1
-        inputs.removeSubrange(
-          index..<(next < inputs.endIndex && isCapabilities(inputs[next])
-            ? next + 1 : next))
-        guard case .notTern(let reason) = phase else {
-          driver.handBack(early + inputs)
-          return .connected(driver)
-        }
-        return .notTern(reason, driver.takeTerminal())
-      }
-      early += inputs
-      let ended = inputs.contains {
-        if case .ended = $0 {
-          return true
-        }
-        return false
-      }
-      if ended || Task.isCancelled {
-        return .notTern(.unanswered, try await driver.abandon())
-      }
-    }
   }
 #endif
