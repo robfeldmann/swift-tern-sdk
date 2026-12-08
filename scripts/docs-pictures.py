@@ -321,9 +321,10 @@ def surface_box(layout: dict, card: str | None) -> Rect:
     draws some past the box (a table's rules), and clamped to the pane; with a few pixels
     of the pane's own background around it, at the sides always and above and below only
     where nothing of the shell can be (a screen or a dock, since a block in the scrollback
-    has the prompt's lines right above and below it). Given `card`, the same for the
-    program's own element of that class and what is inside it, which must lie inside the
-    surface."""
+    has the prompt's lines right above and below it). Given `card`, the box is narrowed
+    vertically to the program's own element of that class and what is inside it, which must
+    lie inside the surface; it keeps the surface's full width, so every picture is as wide
+    as the pane and GitHub shows them all at the same scale."""
     elements = [e for e in layout["elements"] if e.get("visible") and e["rect"][2] > 0 and e["rect"][3] > 0]
     panes = [tuple(e["rect"]) for e in elements if PANE.search(e["path"])]
     blocks = [e for e in elements if BLOCK.search(e["path"])]
@@ -334,14 +335,14 @@ def surface_box(layout: dict, card: str | None) -> Rect:
         raise Failure(f"the layout holds {len(blocks)} surface boxes, not one")
     roots = [e["path"] for e in blocks + docks]
     covered = bool(docks) or any(COVER.search(e["path"]) for e in elements)
+    x, y, width, height = drawn_extent(elements, roots)
     if card is not None:
         cards = [e["path"] for e in elements if card_element(e["path"], card)]
         if len(cards) != 1:
             raise Failure(f"the layout holds {len(cards)} elements of class {card}, not one")
         if not any(cards[0].startswith(root + ">") for root in roots):
             raise Failure(f"the element of class {card} is not inside the surface")
-        roots = cards
-    x, y, width, height = drawn_extent(elements, roots)
+        _, y, _, height = drawn_extent(elements, cards)
     margin_y = MARGIN if covered else 0.0
     px, py, pw, ph = panes[0]
     px, py, pw, ph = px + INSET, py + INSET, pw - 2 * INSET, ph - 2 * INSET
