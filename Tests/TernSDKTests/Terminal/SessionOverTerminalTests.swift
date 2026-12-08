@@ -300,6 +300,7 @@ struct SessionOverTerminalTests {
       let restores = terminal.restores
       // The task is cancelled once `hello` is written, before the first read.
       terminal.onWrite = { own?.cancel() }
+      terminal.readLimit = 100
       let session = try await Session<Action>.connect(
         SessionLoop.configuration, terminal: terminal, clock: clock)
       return (session == nil, pending.steps, restores.calls)

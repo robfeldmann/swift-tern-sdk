@@ -14,6 +14,11 @@ struct CountingTerminal: Terminal, ~Copyable {
   let restores = Restores()
   /// Runs after each write the terminal takes.
   var onWrite: (() -> Void)?
+  /// How many reads the terminal answers; every later one finds the input ended, so code
+  /// that reads again and again after a wake, and never moves the clock, ends the test
+  /// in a failure and does not spin.
+  var readLimit: Int?
+  private var reads = 0
 
   var waker: (any TerminalWaker)? { scripted.waker }
   var size: TerminalSize? { scripted.size }
@@ -28,7 +33,11 @@ struct CountingTerminal: Terminal, ~Copyable {
   }
 
   mutating func read(timeout: Duration?) async throws(TerminalError) -> TerminalRead {
-    try await scripted.read(timeout: timeout)
+    reads += 1
+    if let readLimit, reads > readLimit {
+      return .closed
+    }
+    return try await scripted.read(timeout: timeout)
   }
 
   mutating func noteModes(_ modes: TerminalModes) {
