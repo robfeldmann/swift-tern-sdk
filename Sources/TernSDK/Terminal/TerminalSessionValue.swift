@@ -1,7 +1,7 @@
 package import TernCore
 
 /// A program's side of a session as a ``TerminalDriver`` drives it: a value that does no
-/// I/O and keeps no clock, as `ProgramSession` is, or one that wraps it.
+/// I/O and keeps no clock, as ``/TernCore/ProgramSession`` is, or one that wraps it.
 ///
 /// The driver hands it every byte the terminal sends with ``read(_:)``, tells it of each
 /// wait that ran out with ``timeOut(_:)`` and of a write the terminal refused with
@@ -11,8 +11,9 @@ package protocol TerminalSessionValue: ~Copyable {
   associatedtype Response: TerminalSessionResponse
 
   /// Where the handshake is: the driver turns the input modes on once the session is
-  /// `ProgramSession.Phase.answered` or `ProgramSession.Phase.assumed`, and gives the
-  /// terminal back once it is `ProgramSession.Phase.notTern(_:)`.
+  /// ``/TernCore/ProgramSession/Phase/answered`` or
+  /// ``/TernCore/ProgramSession/Phase/assumed``, and gives the terminal back once it is
+  /// ``/TernCore/ProgramSession/Phase/notTern(_:)``.
   var phase: ProgramSession.Phase { get }
 
   /// A session that has sent nothing.
@@ -49,14 +50,15 @@ package protocol TerminalSessionResponse {
   var inputs: [Input] { get }
 
   /// The session's own input that `input` is, if it is one: the driver reads the
-  /// `ProgramSessionInput.bytes(_:)` among them as keys and clipboard packets.
+  /// ``/TernCore/ProgramSessionInput/bytes(_:)`` among them as keys and clipboard
+  /// packets.
   static func programInput(_ input: Input) -> ProgramSessionInput?
 }
 
 extension ProgramSession: TerminalSessionValue {}
 
 extension ProgramSessionResponse: TerminalSessionResponse {
-  /// Every input of a `ProgramSession` is its own.
+  /// Every input of a ``/TernCore/ProgramSession`` is its own.
   package static func programInput(_ input: ProgramSessionInput) -> ProgramSessionInput? {
     input
   }

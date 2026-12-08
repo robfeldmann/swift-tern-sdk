@@ -4,7 +4,7 @@ public import TernWire
 public enum ProgramSessionError: Error, Equatable {
   /// A `blobs` query already waits for its reply.
   case blobsQueryPending
-  /// A message could not be encoded: a blob over ``TSPProtocol/blobLimit``.
+  /// A message could not be encoded: a blob over ``/TernWire/TSPProtocol/blobLimit``.
   case encoding(ProgramEncodingError)
   /// The session is not started, waits for the `hello` reply, or is not Tern.
   case notRunning(ProgramSession.Phase)

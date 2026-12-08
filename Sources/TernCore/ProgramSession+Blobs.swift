@@ -9,7 +9,7 @@ extension ProgramSession {
   /// - Throws: ``ProgramSessionError/notRunning(_:)`` before the `hello` reply (unless
   ///   the session assumes the terminal's capabilities) and after a session that is not
   ///   Tern; ``ProgramSessionError/encoding(_:)`` for a blob over
-  ///   ``TSPProtocol/blobLimit``. A refused call changes nothing.
+  ///   ``/TernWire/TSPProtocol/blobLimit``. A refused call changes nothing.
   public mutating func offer(
     _ blob: Blob
   ) throws(ProgramSessionError) -> (id: String, response: ProgramSessionResponse) {

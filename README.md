@@ -29,7 +29,7 @@ Deploy (done)
   region   eu-west-1
 ```
 
-[Getting started](Sources/TernSDK/TernSDK.docc/GettingStarted.md) goes on from there: ask a question and read the answer, then run a session that draws a page and handles what the user does. `mise run docs` builds the documentation of `TernSDK`, that article and every public symbol's.
+[Getting started](Sources/TernSDK/TernSDK.docc/GettingStarted.md) goes on from there: ask a question and read the answer, then run a session that draws a page and handles what the user does. `mise run docs` builds the documentation of `TernWire`, `TernCore` and `TernSDK`, that article and every public symbol's, and merges it into one archive.
 
 ## Modules
 

@@ -17,10 +17,10 @@ import TernWire
 ///
 /// What the program writes reaches the recorder as the writes a session returns, and what
 /// the terminal sends as the bytes its input gave, in pieces of any size: the recorder
-/// reads them with its own ``TerminalStreamDecoder``, so a message that arrives in pieces
-/// is one line, and the bytes that are not the protocol's (keys, pastes, clipboard
-/// packets, DA1 answers), a message of a verb that is not `r` or `e`, and one whose body
-/// cannot be read are not recorded, as the Rust SDK does not record them.
+/// reads them with its own ``/TernWire/TerminalStreamDecoder``, so a message that arrives
+/// in pieces is one line, and the bytes that are not the protocol's (keys, pastes,
+/// clipboard packets, DA1 answers), a message of a verb that is not `r` or `e`, and one
+/// whose body cannot be read are not recorded, as the Rust SDK does not record them.
 ///
 /// The recorder holds a decoder, so it has one owner. When it goes, it runs the `release`
 /// it was made with, which a recorder that holds a file uses to close it.

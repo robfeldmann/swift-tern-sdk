@@ -45,7 +45,7 @@ Some changes have no deprecated step, because Swift refuses the old declaration 
 
 - Each module keeps its old API, the declarations deprecated or made unavailable by this rule, in one file, `Sources/<Module>/Deprecations.swift`, grouped newest first under a banner naming the release that deprecated them: `// NB: Deprecated in 0.5.0:`. Deleting stubs at a major release is deleting banner sections. An `unavailable` declaration that is there to report a mistake, as the closure overloads of `ClosureHandlers.swift` are, is not old API and stays where it is.
 - The declaration keeps its documentation comment, so the symbol still says what it did.
-- A module with a documentation catalog lists its old API on its landing page, under a last topic group, `Deprecated`, so that the declarations leave the groups a reader starts from: `TernSDK`'s is `Sources/TernSDK/TernSDK.docc/TernSDK.md`, which has no such group while the module has no old API. A declaration deprecated to report a mistake, as `CalendarView`'s `frame(minWidth:minHeight:maxWidth:maxHeight:)` is, is not old API and stays on its kind's page. `TernWire` and `TernCore` have no catalog, so their old API is listed nowhere but in `Deprecations.swift`.
+- Each module lists its old API on the landing page of its catalog, `Sources/<Module>/<Module>.docc/<Module>.md`, under a last topic group, `Deprecated`, so that the declarations leave the groups a reader starts from; none has such a group while no module has old API. A declaration deprecated to report a mistake, as `CalendarView`'s `frame(minWidth:minHeight:maxWidth:maxHeight:)` is, is not old API and stays on its kind's page.
 
 ## What a release says
 

@@ -1,9 +1,10 @@
 import TernCore
 
 /// `element` as plain text, as the one child of a `col` that is the root of the `main`
-/// region of a page (see `plain(_:columns:)` of `SurfaceRegions` for how it is written):
-/// what a program prints where there is no Tern. The `col` is written as its children
-/// are, so the text is that of `element` alone.
+/// region of a page (see ``/TernCore/plain(_:columns:)-(SurfaceRegions,_)`` of
+/// ``/TernCore/SurfaceRegions`` for how it is written): what a program prints where
+/// there is no Tern. The `col` is written as its children are, so the text is that of
+/// `element` alone.
 public func plain(_ element: some Element, columns: Int) -> String {
   plain(element.mainRoot(), columns: columns)
 }
@@ -33,7 +34,8 @@ extension Element {
 }
 
 /// `page` as plain text, its regions one after the other, `main` first, then `dock`,
-/// then `layer` (see `plain(_:columns:)` of `SurfaceRegions` for how it is written).
+/// then `layer` (see ``/TernCore/plain(_:columns:)-(SurfaceRegions,_)`` of
+/// ``/TernCore/SurfaceRegions`` for how it is written).
 public func plain<Action>(_ page: Page<Action>, columns: Int) -> String {
   plain(page.render().regions, columns: columns)
 }

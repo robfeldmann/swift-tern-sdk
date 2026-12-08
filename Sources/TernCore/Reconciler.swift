@@ -22,10 +22,10 @@ public struct Reconciler: ~Copyable {
   /// Reconciles `view` against the last view accepted: the operations, in order, that
   /// turn that one into this, which is then the last view. None when nothing changed.
   /// A view in which two siblings derive one id, or a node would be deeper than
-  /// ``TSPProtocol/depthLimit`` levels (64, the surface being the first and a region's
-  /// root the second), is refused whole: nothing is to be sent, and the last view stays.
-  /// The refusal ends at the first node past the limit, with no recursion, however deep
-  /// the view nests.
+  /// ``/TernWire/TSPProtocol/depthLimit`` levels (64, the surface being the first and a
+  /// region's root the second), is refused whole: nothing is to be sent, and the last
+  /// view stays. The refusal ends at the first node past the limit, with no recursion,
+  /// however deep the view nests.
   public mutating func reconcile(_ view: SurfaceRegions) throws(ReconciliationError)
     -> [FrameOperation]
   {

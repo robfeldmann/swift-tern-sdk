@@ -3,11 +3,11 @@
 /// (legacy xterm input, kitty's `CSI <code>[;<mods>] u`, bracketed paste) and clipboard
 /// packets, each as it completes.
 ///
-/// Feed it what ``TerminalStreamDecoder`` passes through, in pieces of any size. A
-/// sequence that is not yet decided (an `ESC` that may begin a key, a partial `CSI`, a
-/// UTF-8 character not yet whole) is held until more bytes decide it or the owner's timer
-/// calls ``flush()``: the owner keeps a short timer, started after a feed that leaves
-/// ``hasPending`` true, since the Escape key arrives as such a prefix.
+/// Feed it what ``/TernWire/TerminalStreamDecoder`` passes through, in pieces of any
+/// size. A sequence that is not yet decided (an `ESC` that may begin a key, a partial
+/// `CSI`, a UTF-8 character not yet whole) is held until more bytes decide it or the
+/// owner's timer calls ``flush()``: the owner keeps a short timer, started after a feed
+/// that leaves ``hasPending`` true, since the Escape key arrives as such a prefix.
 ///
 /// A paste ends only at its end marker, and a clipboard packet only at its terminator, so
 /// ``flush()`` leaves both held. A clipboard packet whose bytes before its terminator
