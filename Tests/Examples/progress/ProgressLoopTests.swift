@@ -3,11 +3,11 @@
   import ExampleSupport
   import Foundation
   import TernCore
+  import TernSDK
   import TernSDKTesting
   import TernWire
   import Testing
 
-  @testable import TernSDK
   @testable import progress
 
   /// The loop over a scripted terminal and a clock whose sleeps return at once: the frames it
@@ -92,17 +92,10 @@
       let log = terminal.log
       let pending = terminal.pending
       let terminalClock = terminal.clock
-      var held: ScriptedTerminal? = terminal
       let session = try #require(
         try await Session<Never>.connect(
-          .init(hello: .init(versions: [1], app: "progress")), environment: [:],
-          isTerminal: { true }, tmux: { _ in nil },
-          terminal: { () throws(TerminalError) -> ScriptedTerminal in
-            guard let taken = held.take() else {
-              throw .notATerminal
-            }
-            return taken
-          }, clock: terminalClock, modes: []))
+          SessionConfiguration(hello: HelloQuery(versions: [1], app: "progress")),
+          terminal: terminal, clock: terminalClock))
       let sleeps = Sleeps()
       let clock = ExampleClock(
         environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { duration in
@@ -228,17 +221,10 @@
         steps: [.bytes(Self.hello)], refusing: [Array("\u{1B}_tsp;f;".utf8)], wakes: true)
       let log = terminal.log
       let terminalClock = terminal.clock
-      var held: ScriptedTerminal? = terminal
       let session = try #require(
         try await Session<Never>.connect(
-          .init(hello: .init(versions: [1], app: "progress")), environment: [:],
-          isTerminal: { true }, tmux: { _ in nil },
-          terminal: { () throws(TerminalError) -> ScriptedTerminal in
-            guard let taken = held.take() else {
-              throw .notATerminal
-            }
-            return taken
-          }, clock: terminalClock, modes: [.bracketedPaste, .kittyKeyboard]))
+          SessionConfiguration(hello: HelloQuery(versions: [1], app: "progress")),
+          terminal: terminal, clock: terminalClock))
       let clock = ExampleClock(
         environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { _ in }
 
@@ -278,17 +264,10 @@
       let log = terminal.log
       let pending = terminal.pending
       let terminalClock = terminal.clock
-      var held: ScriptedTerminal? = terminal
       let session = try #require(
         try await Session<Never>.connect(
-          .init(hello: .init(versions: [1], app: "progress")), environment: [:],
-          isTerminal: { true }, tmux: { _ in nil },
-          terminal: { () throws(TerminalError) -> ScriptedTerminal in
-            guard let taken = held.take() else {
-              throw .notATerminal
-            }
-            return taken
-          }, clock: terminalClock, modes: []))
+          SessionConfiguration(hello: HelloQuery(versions: [1], app: "progress")),
+          terminal: terminal, clock: terminalClock))
       let sleeps = Sleeps()
       let clock = ExampleClock(
         environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { duration in

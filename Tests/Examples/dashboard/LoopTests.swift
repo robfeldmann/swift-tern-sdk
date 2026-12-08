@@ -1,10 +1,10 @@
 import ExampleSupport
 import Foundation
+import TernSDK
 import TernSDKTesting
 import TernWire
 import Testing
 
-@testable import TernSDK
 @testable import dashboard
 
 /// The dashboard's loop and its run over a scripted terminal that answers `hello`, with
@@ -196,14 +196,11 @@ struct LoopTests {
   @MainActor static func session(_ terminal: consuming ScriptedTerminal) async throws
     -> Session<Action>
   {
-    let manual = terminal.clock
-    var driver = TerminalDriver(
-      value: PageSession<Action>(
-        .init(hello: .init(versions: [1], app: "dashboard"))),
-      terminal: terminal, clock: manual, modes: [], recorder: nil)
-    try await driver.start()
-    _ = try await driver.next(timeout: .zero)
-    return Session<Action>(driver: driver)
+    let clock = terminal.clock
+    return try #require(
+      try await Session<Action>.connect(
+        SessionConfiguration(hello: HelloQuery(versions: [1], app: "dashboard")),
+        terminal: terminal, clock: clock))
   }
 
   /// Runs the loop over a terminal for `inputs` (see ``terminal(_:typing:waiting:refusingAfter:watch:)``),
