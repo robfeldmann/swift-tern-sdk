@@ -8,6 +8,6 @@ enum AppAction {
 /// as the titled button's is.
 func page() -> some Element<AppAction> {
   Col {
-    Button(icon: "branch") {}  // error: 'init(icon:action:)' is unavailable
+    Button(icon: .branch) {}  // error: 'init(icon:action:)' is unavailable
   }
 }

@@ -146,18 +146,18 @@ extension Dashboard {
   }
 
   private func restartAction(_ service: Service) -> RowAction {
-    RowAction(label: "Restart", key: "s", icon: "repeat", action: .restart(service.id))
+    RowAction(label: "Restart", key: "s", icon: .repeat, action: .restart(service.id))
   }
 
   private func rollbackAction(_ service: Service) -> RowAction {
     RowAction(
-      label: "Roll back \(service.name)", key: "x", icon: "undo",
+      label: "Roll back \(service.name)", key: "x", icon: .undo,
       action: .ask(.rollback, service.id))
   }
 
   private func approveAction(_ service: Service) -> RowAction {
     RowAction(
-      label: "Approve \(service.version)", key: "a", icon: "check",
+      label: "Approve \(service.version)", key: "a", icon: .check,
       action: .ask(.approve, service.id))
   }
 
@@ -226,8 +226,8 @@ extension Dashboard {
       incident.acknowledged ? "Acknowledged" : [run("Open", tone: .pending)]
     let primary =
       incident.acknowledged
-      ? RowAction(label: "Resolve", key: "a", icon: "check", action: .resolve(id))
-      : RowAction(label: "Acknowledge", key: "a", icon: "bell", action: .acknowledge(id))
+      ? RowAction(label: "Resolve", key: "a", icon: .check, action: .resolve(id))
+      : RowAction(label: "Acknowledge", key: "a", icon: .bell, action: .acknowledge(id))
     return Detail(
       head: incident.id, meta: service.name,
       items: [
@@ -266,7 +266,7 @@ extension Dashboard {
         } else {
           Badge("All clear").tone(.success).id("status")
         }
-        Button("Refresh", icon: "redo", action: .refresh)
+        Button("Refresh", icon: .redo, action: .refresh)
           .keyboardShortcut(["r"]).busy(refreshing).id("refresh")
       }
       .id("end")

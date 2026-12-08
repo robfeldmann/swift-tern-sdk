@@ -182,8 +182,8 @@ struct InputPortTests {
         Input<SampleAction>("s3cr3t").variant(.field).secret().clear().stepper().unit(
           "bytes"
         )
-        .keyboardShortcut("cmd", "f").icon("search")
-        .buttons([EditorButton("copy", icon: "copy").help("Copy token")])),
+        .keyboardShortcut("cmd", "f").icon(.search)
+        .buttons([EditorButton("copy", icon: .copy).help("Copy token")])),
       [
         "text": "s3cr3t", "variant": "field", "secret": true, "clear": true,
         "stepper": true,
@@ -193,7 +193,7 @@ struct InputPortTests {
     expectNoDifference(
       Port.props(
         Input<SampleAction>("hunter2").secret().reveal(false).prefix("https://")
-          .keyboardShortcut("/").buttons([EditorButton("copy", icon: "copy")])),
+          .keyboardShortcut("/").buttons([EditorButton("copy", icon: .copy)])),
       [
         "text": "hunter2", "secret": true, "reveal": false, "prefix": "https://",
         "keys": "/",
@@ -234,8 +234,8 @@ struct InputPortTests {
         Input<SampleAction>("s3cr3t").variant(.field).secret().clear().stepper().unit(
           "bytes"
         )
-        .keyboardShortcut("cmd", "f").icon("search")
-        .buttons([EditorButton("copy", icon: "copy").help("Copy token")])),
+        .keyboardShortcut("cmd", "f").icon(.search)
+        .buttons([EditorButton("copy", icon: .copy).help("Copy token")])),
       [
         "text": "s3cr3t", "variant": "field", "secret": true, "clear": true,
         "stepper": true,
@@ -245,7 +245,7 @@ struct InputPortTests {
     expectNoDifference(
       Port.props(
         Input<SampleAction>("hunter2").secret().reveal(false).prefix("https://")
-          .keyboardShortcut("/").buttons([EditorButton("copy", icon: "copy")])),
+          .keyboardShortcut("/").buttons([EditorButton("copy", icon: .copy)])),
       [
         "text": "hunter2", "secret": true, "reveal": false, "prefix": "https://",
         "keys": "/",

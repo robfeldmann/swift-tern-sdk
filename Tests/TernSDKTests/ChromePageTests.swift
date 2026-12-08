@@ -8,7 +8,7 @@ extension KindCoverage {
   static var chrome: PageKinds {
     PageKinds(unwritten: []) {
       Status { Seg("main") }.transparent()
-      Seg("main", icon: "branch", priority: 3)
+      Seg("main", icon: .branch, priority: 3)
       Toast("Saved").ttl(2_000)
       Overlay("Inspector", side: .right, size: .fraction(0.4)) {}
     }
@@ -21,7 +21,7 @@ struct ChromePageTests {
   init() throws { page = try RecordedPage("chrome") }
 
   private func closeButton() -> Button<SampleAction> {
-    Button(icon: "x").controlSize(.sm).variant(.quiet).help("Close")
+    Button(icon: .x).controlSize(.sm).variant(.quiet).help("Close")
       .gestures(click: "close")
   }
 
@@ -31,12 +31,12 @@ struct ChromePageTests {
     }
     page.expect(dock: "status") {
       Status {
-        Seg("main", icon: "branch", priority: 3).id("branch")
+        Seg("main", icon: .branch, priority: 3).id("branch")
         Seg([TextSpan("src/server.lua", "path")], priority: 5)
           .frame(minWidth: .characters(12)).id("path")
         Seg("ready", priority: 2).tone(.success).frame(minWidth: .fraction(0.3))
           .id("ready")
-        Seg("2", icon: "warn", side: .right, priority: 4).tone(.error)
+        Seg("2", icon: .warn, side: .right, priority: 4).tone(.error)
           .gestures(click: "show-errors").id("errors")
         Seg("menu", side: .right, priority: 0)
           .gestures(doubleClick: "open", menu: ["copy", "open"]).id("menu")
@@ -52,8 +52,8 @@ struct ChromePageTests {
     }
     page.expect(dock: "status transparent") {
       Status {
-        Seg("main", icon: "branch", priority: 3).id("branch")
-        Seg("2", icon: "warn", side: .right, priority: 4).tone(.error).id("errors")
+        Seg("main", icon: .branch, priority: 3).id("branch")
+        Seg("2", icon: .warn, side: .right, priority: 4).tone(.error).id("errors")
       }
       .transparent().accessibilityLabel("Build status").id("bar")
     }
@@ -61,17 +61,17 @@ struct ChromePageTests {
 
   @Test func `a seg of each tone, and one outside a status`() {
     page.expect(screen: "seg tones") {
-      Seg("outside a status", icon: "info").tone(.muted).id("solo")
+      Seg("outside a status", icon: .info).tone(.muted).id("solo")
     }
     page.expect(dock: "seg tones") {
       Status {
         Seg("neutral").tone(.neutral).id("neutral")
         Seg("accent").tone(.accent).id("accent")
-        Seg("info", icon: "info").tone(.info).id("info")
+        Seg("info", icon: .info).tone(.info).id("info")
         Seg("success").tone(.success).id("success")
-        Seg("warning", icon: "warn").tone(.warning).id("warning")
-        Seg("error", icon: "warn").tone(.error).id("error")
-        Seg("pending", icon: "clock").tone(.pending).id("pending")
+        Seg("warning", icon: .warn).tone(.warning).id("warning")
+        Seg("error", icon: .warn).tone(.error).id("error")
+        Seg("pending", icon: .clock).tone(.pending).id("pending")
         Seg("muted").tone(.muted).id("muted")
         Seg("user").tone(.user).id("user")
       }
@@ -101,7 +101,7 @@ struct ChromePageTests {
     page.expect(screen: "overlay center") { Text("Notes: 3 selected").id("body") }
     page.expect(layer: "overlay center") {
       Overlay(
-        TextSpan("Remove 3 notes?", .strong), icon: "trash", meta: "in acme-api",
+        TextSpan("Remove 3 notes?", .strong), icon: .trash, meta: "in acme-api",
         anchor: .center, size: .sm
       ) {
         Text(TextSpan("This can't be undone.", .muted)).id("warn")
@@ -208,7 +208,7 @@ struct ChromePageTests {
   @Test func `a left sheet, a drawer, and two inset docks`() {
     page.expect(layer: "overlay sheet", state: 1) {
       Overlay(
-        "Services", icon: "list", side: .left, variant: .edge, size: .sm
+        "Services", icon: .list, side: .left, variant: .edge, size: .sm
       ) {
         Text([TextSpan("api-gateway", .strong), TextSpan("  4", .num)]).id("api")
         Text("billing  2").id("billing")
@@ -219,7 +219,7 @@ struct ChromePageTests {
     }
     page.expect(layer: "overlay sheet", state: 2) {
       Overlay(
-        "Logs", icon: "terminal", meta: "api-gateway", side: .bottom,
+        "Logs", icon: .terminal, meta: "api-gateway", side: .bottom,
         size: .fraction(0.55)
       ) {
         Text([TextSpan("GET /health ", .muted), TextSpan("200", .success)]).id("l1")
@@ -242,7 +242,7 @@ struct ChromePageTests {
     }
     page.expect(layer: "overlay sheet", state: 4) {
       Overlay(
-        "Restart acme-api?", icon: "repeat", side: .bottom, variant: .inset
+        "Restart acme-api?", icon: .repeat, side: .bottom, variant: .inset
       ) {
         Text("Running requests end.").id("body")
       } foot: {

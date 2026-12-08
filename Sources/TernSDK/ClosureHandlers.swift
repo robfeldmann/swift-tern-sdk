@@ -91,7 +91,7 @@ extension Button {
     *, unavailable,
     message: """
       a button takes a value of the page's action type, not a closure, \
-      such as Button(icon: "branch", action: .refresh)
+      such as Button(icon: .branch, action: .refresh)
       """
   )
   public init(icon: IconName, action: @escaping () -> Void) {
