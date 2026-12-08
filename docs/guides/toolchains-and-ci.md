@@ -44,9 +44,9 @@ No fixture holds a real program's chunked message: the elements recordings are s
 
 `mise run docs` builds the documentation of `TernSDK`: its catalog, `Sources/TernSDK/TernSDK.docc/` (the landing page and the getting-started article), and the documentation comments of its public symbols. It needs no package plugin, which every client of the package would resolve: `swift package dump-symbol-graph` writes the symbol graphs of the floor's build, and the toolchain's own `docc convert` (`xcrun docc` on a Mac) turns `TernSDK`'s graphs and the catalog into `.build/docs/TernSDK.doccarchive`, with `--warnings-as-errors`, so a link that resolves to nothing or to more than one symbol fails it. `xcrun docc preview` over the same inputs serves the pages.
 
-Only `TernSDK` has a catalog. A link from its comments to a symbol of `TernWire` or `TernCore` cannot resolve in its archive, since `docc` resolves a symbol link within one module (its `--dependency` option for other archives is experimental, and resolved few of those links here), so such a name is written in code voice and not as a link.
+Only `TernSDK` has a catalog. A link from its comments to a symbol of `TernWire` or `TernCore` cannot resolve in its archive, since `docc` resolves a symbol link within one module, so such a name is written in code voice and not as a link.
 
-`mise run check` runs the task, a few seconds once the tests have built. CI does not: the lint job runs no build, and the test jobs run `swift build` and `swift test` alone. A `.docc` folder is a documentation catalog to SwiftPM, never a resource, so the package builds the same with it on every system, with warnings as errors.
+`swift package dump-symbol-graph` reads every module of the package, the test runner's included, so the task builds the tests first; after `mise run test`, which shares `.build/` with it, that build has nothing left to do. `mise run check` runs the task. CI does not: the lint job runs no build, and the test jobs run `swift build` and `swift test` alone. A `.docc` folder is a documentation catalog to SwiftPM, never a resource, so the package builds the same with it on every system, with warnings as errors.
 
 ## CI
 

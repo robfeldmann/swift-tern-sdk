@@ -7,10 +7,13 @@ source scripts/swift-toolchain.sh
 require_swift_floor
 
 # The symbols of TernSDK alone: those of TernWire and TernCore, which it re-exports, have
-# no catalog of their own yet, and a module's archive cannot link to another's.
+# no catalog of their own, and a module's archive cannot link to another's.
 graphs=.build/docs/symbol-graphs
 rm -rf "$graphs" .build/docs/TernSDK.doccarchive
 mkdir -p "$graphs"
+# dump-symbol-graph loads every module of the package, the test runner's included, which
+# only a build of the tests makes; after `mise run test` this build does nothing.
+swift build --build-tests
 swift package dump-symbol-graph --minimum-access-level public
 dumped="$(swift build --show-bin-path)/../symbolgraph"
 cp "$dumped"/TernSDK.symbols.json "$dumped"/TernSDK@*.symbols.json "$graphs"/
