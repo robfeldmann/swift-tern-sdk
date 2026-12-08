@@ -11,7 +11,7 @@
 ///
 /// - ``write(_:)`` sends every byte or throws. After a throw the session counts none of
 ///   the write as sent: a write that carried a frame is handed to
-///   `ProgramSession.writeRefused(_:)`, which rolls the frame back.
+///   ``/TernCore/ProgramSession/writeRefused(_:)``, which rolls the frame back.
 /// - ``read(timeout:)`` waits for the terminal's next bytes. ``TerminalRead/timedOut``
 ///   promises only that nothing came for the program this time: a terminal may give it
 ///   before the timeout passed (a tty interrupted by a signal, a console whose event was

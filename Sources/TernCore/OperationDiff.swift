@@ -6,7 +6,7 @@ import TernWire
 /// A region gone is deleted, a region new is added to the surface, and a region whose
 /// root changes kind is deleted and added again. Two nodes with one id and kind diff:
 /// a `set` of the props that changed, with each prop gone set to null; for a text kind
-/// (``TernWire/Kind/isText``), then, a `text` operation that appends when the new text
+/// (``/TernWire/Kind/isText``), then, a `text` operation that appends when the new text
 /// extends a non-empty old one and replaces it otherwise, or a `set` of `text` to null
 /// when the text is gone; then their children. Of the children, those gone are deleted
 /// first, in their old order; then, from the last child back, a new child is added and

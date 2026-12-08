@@ -13,7 +13,7 @@ struct BuiltNode {
 /// `<parent>.<key>`, where `key` is its `key` prop (a string as it is, a number in
 /// decimal), else its index among its siblings. A node the view shares with the last one
 /// accepted, at the same id, keeps the node built for it then. A node deeper than
-/// ``TSPProtocol/depthLimit`` levels, the surface being the first, is refused.
+/// ``/TernWire/TSPProtocol/depthLimit`` levels, the surface being the first, is refused.
 enum IdentityDerivation {
   /// One node whose children are being built.
   private struct Frame {
@@ -100,7 +100,7 @@ enum IdentityDerivation {
   /// The tree of `source` under `id`, where the last view had `last`. Its nodes wait on
   /// a stack, rather than in a recursion, for their children, so a tree as deep as a
   /// view may nest builds within a thread's stack; the walk ends at the first node
-  /// deeper than ``TSPProtocol/depthLimit``, so no view is built deeper.
+  /// deeper than ``/TernWire/TSPProtocol/depthLimit``, so no view is built deeper.
   static func tree(_ source: Node, id: String, last: BuiltNode?)
     throws(ReconciliationError) -> Node
   {

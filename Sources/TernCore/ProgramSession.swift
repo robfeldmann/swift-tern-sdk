@@ -155,7 +155,7 @@ public struct ProgramSession: ~Copyable {
     public var closable: Bool
     /// Whether the surface is a chat: `main` a transcript, `dock` its composer. The
     /// reference names no such field; both ports write `chat:true`, so it goes in the
-    /// `o`'s ``Open/otherFields``.
+    /// `o`'s ``/TernWire/Open/otherFields``.
     public var chat: Bool
     /// The surface's font.
     public var font: SurfaceFont?
@@ -265,9 +265,9 @@ public struct ProgramSession: ~Copyable {
   /// waits for it and its `x`; and, as inputs, whatever the session held for the `hello`
   /// reply, in order, then what the terminal's stream still holds, as other bytes: an
   /// undecided prefix, or a message not yet ended with its introducer and the bytes
-  /// that arrived (see ``TerminalStreamDecoder/finish()``), so an owner that reads the
-  /// `.bytes` inputs in order and then the rest of the terminal's stream finds that
-  /// message whole.
+  /// that arrived (see ``/TernWire/TerminalStreamDecoder/finish()``), so an owner that
+  /// reads the `.bytes` inputs in order and then the rest of the terminal's stream finds
+  /// that message whole.
   /// Its owner writes every write, going on past one the terminal refuses, then resets
   /// its modes.
   public consuming func close() -> ProgramSessionResponse {

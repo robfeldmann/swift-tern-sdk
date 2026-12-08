@@ -3,13 +3,13 @@ public import TernWire
 /// A surface's three regions, `main`, `dock` and `layer`, each the root of a tree of the
 /// wire's nodes, or nil for a region the view leaves out.
 ///
-/// Given to the reconciler, the regions are a view, and a node's ``Node/id`` is not read:
-/// the reconciler derives every id from the node's place. A region's root takes the
-/// region's name, `main`, and a child takes its parent's id, a dot, and its key: its `key`
-/// prop when that is a string, the string as it is; when it is a number, the number in
-/// decimal, a float as the Rust SDK writes it (`1.0`, `0.00001`, `1e+16`); otherwise the
-/// child's index among its siblings. A ``ReconciledDocument`` holds the regions with those
-/// ids, at every level.
+/// Given to the reconciler, the regions are a view, and a node's ``/TernWire/Node/id`` is
+/// not read: the reconciler derives every id from the node's place. A region's root takes
+/// the region's name, `main`, and a child takes its parent's id, a dot, and its key: its
+/// `key` prop when that is a string, the string as it is; when it is a number, the number
+/// in decimal, a float as the Rust SDK writes it (`1.0`, `0.00001`, `1e+16`); otherwise
+/// the child's index among its siblings. A ``ReconciledDocument`` holds the regions with
+/// those ids, at every level.
 ///
 /// Two sets of regions are equal as their nodes are to `TernWire`, whose strings compare
 /// by canonical equivalence; a ``ReconciledDocument`` compares its regions scalar for

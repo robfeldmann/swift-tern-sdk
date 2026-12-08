@@ -33,7 +33,8 @@ struct WriteLedger: Equatable {
   /// The write of `message`: every chunk of it, then `suffix`, as one write that `undo`
   /// takes back.
   ///
-  /// - Throws: ``ProgramEncodingError`` for a blob over the limit; nothing is recorded.
+  /// - Throws: ``/TernWire/ProgramEncodingError`` for a blob over the limit; nothing is
+  ///   recorded.
   mutating func write(
     _ message: ProgramMessage, undo: Undo, encoder: inout ProgramMessageEncoder,
     suffix: [UInt8] = []
