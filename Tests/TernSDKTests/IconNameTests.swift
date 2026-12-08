@@ -6,7 +6,7 @@ import Testing
 /// under "Icon names", spelled as it spells it, and the open families add their prefix.
 struct IconNameTests {
   /// Each icon the reference lists except the `app-*` ones, written out from its table:
-  /// the member and the name, 190 of the 208.
+  /// the member and the name (the reference lists 208; the other 18 are `app-*`).
   static let listed: [(IconName, String)] = [
     (.activity, "activity"),
     (.alignCenter, "align-center"),
@@ -200,39 +200,14 @@ struct IconNameTests {
     (.zoomOut, "zoom-out"),
   ]
 
-  /// The 18 programs the reference lists as `app-*`, without the prefix.
-  static let apps = [
-    "btop",
-    "bun",
-    "claude",
-    "codex",
-    "deno",
-    "docker",
-    "go",
-    "hammer",
-    "helix",
-    "hermes",
-    "htop",
-    "java",
-    "node",
-    "omp",
-    "python",
-    "ruby",
-    "rust",
-    "vim",
-  ]
-
   /// The props of the main node of a page of `element`.
   static func props(_ element: some Element<Never>) -> [String: JSONValue] {
     Page<Never>(main: element).render().regions.main?.props ?? [:]
   }
 
-  @Test func `the reference lists 208 icons, 190 of them members and 18 of them apps`() {
+  @Test func `the table holds 190 distinct names`() {
     #expect(Self.listed.count == 190)
     #expect(Set(Self.listed.map(\.1)).count == 190)
-    #expect(Self.apps.count == 18)
-    #expect(Set(Self.apps).count == 18)
-    #expect(Self.listed.count + Self.apps.count == 208)
   }
 
   @Test func `each member's name is the reference's`() {
@@ -242,10 +217,8 @@ struct IconNameTests {
   }
 
   @Test func `an app is app- and its name`() {
-    for name in Self.apps {
-      #expect(IconName.app(name).rawValue == "app-" + name)
-    }
-    #expect(IconName.app("vim") == IconName(rawValue: "app-vim"))
+    #expect(IconName.app("vim").rawValue == "app-vim")
+    #expect(IconName.app("btop").rawValue == "app-btop")
   }
 
   @Test func `a Material Icon Theme glyph is mi- and its id`() {

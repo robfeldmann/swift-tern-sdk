@@ -30,7 +30,8 @@ extension Array: PropValue where Self.Element: PropValue {
   var json: JSONValue { .array(map { $0.json }) }
 }
 
-/// A prop whose values are names. A name the reference lists is a static member; any
+/// A prop whose values are names. A name the reference lists is a static member, except
+/// where a type says otherwise (`IconName` takes its open families as functions); any
 /// other name is `init(rawValue:)`, which the terminal reads as its default when it does
 /// not know the name.
 public protocol NamedValue: Hashable, RawRepresentable, Sendable
@@ -218,9 +219,12 @@ public struct WorkStatus: NamedValue, PropValue {
 /// this type has a static member for each of the 190 the SDKs name, and the other 18, the
 /// `app-*` ones, come from `app(_:)`. Two more open families, which the reference
 /// describes without listing, are `material(_:)` for Material Icon Theme's file and
-/// folder glyphs and `provider(_:)` for a model provider's logo. A name the reference
-/// does not list is `init(rawValue:)`, and a name Tern does not know draws an empty box
-/// (an `avatar` or a picker `mark` falls back to its initials).
+/// folder glyphs and `provider(_:)` for a model provider's logo. The reference's aliases
+/// (omp's symbol names and common words, such as `success` for `check` and `git` for
+/// `branch`) resolve in Tern when no icon has that name, but they are not members: an
+/// alias, like any other name the reference does not list, is `init(rawValue:)`. A name
+/// Tern does not know draws an empty box (an `avatar` or a picker `mark` falls back to
+/// its initials).
 public struct IconName: NamedValue, PropValue {
   /// The `activity` icon, in the development and system group.
   public static let activity = Self(rawValue: "activity")
@@ -632,8 +636,7 @@ public struct IconName: NamedValue, PropValue {
   /// a letter or digit into `-` (`provider:llama.cpp` is `provider-llama-cpp`), and a
   /// provider without a logo of its own shows its brand's (`apple` shows
   /// `provider-apple-intelligence`). A provider Tern has no logo for names no icon.
-  /// `provider:<id>` is the form an `avatar`'s `icon`, a `select` option's `icon` and a
-  /// picker `mark`'s `icon` take.
+  /// `provider:<id>` names a provider's logo wherever an icon name goes.
   public static func provider(_ id: String) -> Self {
     Self(rawValue: "provider:" + id)
   }
