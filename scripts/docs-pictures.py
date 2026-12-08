@@ -9,7 +9,7 @@ dark through swift-tsp's `mise run tern:shot`, with the clock and the seed the e
 checks pin, and crops the picture to the surface the program drew: sideways the box the
 layout file gives for it, widened to every visible element inside it (Tern draws some,
 such as a table's rules, past the box); vertically, for a block in the scrollback, that
-block's own box alone (or the program's named card), since the shell's typed command, with
+block's own top and bottom, or its dock's bottom if it has one (or the program's named card), since the shell's typed command, with
 its path, is right above and below it, and for a surface that covers the pane everything
 it drew; all clamped to the pane. A crop holds that surface and
 nothing of Tern's own window: no tab bar, toolbar, shell prompt or path. The crops are
@@ -76,6 +76,9 @@ PANE = re.compile(r">section\.tn-pane[^>]*>div\.tn-body$")
 INSET = 2.0
 BODY = r">div\.tn-body>div\.tv(?:\.covered)?>"
 COVER = re.compile(BODY + r"div\.tv-cover$")
+# The grid the shell's own lines and a scrollback surface share, and the shell's cursor in it.
+GRID = re.compile(BODY + r"div\.tv-grid$")
+CURSOR = re.compile(BODY + r"div\.tv-grid>div\.tv-cursor$")
 BLOCK = re.compile(BODY + r"(?:div\.tv-grid>div\.tv-blocks>div\.tv-block|div\.tv-cover)$")
 DOCK = re.compile(BODY + r"div\.tv-dock$")
 
@@ -330,13 +333,20 @@ def surface_box(layout: dict, card: str | None) -> Rect:
 
     Vertically it depends on what lies above and below the surface in the pane:
 
-    - A block in the scrollback (a flow or inline surface) has the shell's lines right above
-      and below it: the typed command, with its path. So its top and bottom come from the
-      block's own box alone (or from the named `card`'s own box alone, which must lie
-      inside the block), plus MARGIN limited to the block's box. Whatever a descendant
-      draws above or below the block is never taken in.
-    - A cover or a dock fills the pane, and nothing of the shell is in it, so it takes in
-      everything the surface drew, with MARGIN, clamped to the pane body."""
+    - A surface that is a block in the scrollback (a flow or inline surface, with or
+      without a dock at its foot, as `chat` has) shares the grid with the shell's own
+      lines, which the layout holds no elements for, but for the cursor: the typed command,
+      with its path, is in the rows above the block, and the prompt in those below it. So
+      its top comes from the block's own box alone (or the named `card`'s own box, which
+      must lie inside the block), and its bottom from the dock's own box when it has one,
+      else the block's; a descendant that draws above or below those is never taken in.
+      MARGIN is added to the top only where the block is at the grid's top (so no row of
+      the shell is above it), and to the card's top and bottom inside the block, and to
+      the dock's bottom.
+    - A cover fills the pane, and the shell is not in it, so it takes in everything the
+      surface drew, with MARGIN, clamped to the pane body.
+
+    Fails when the box holds the shell's cursor."""
     elements = [e for e in layout["elements"] if e.get("visible") and e["rect"][2] > 0 and e["rect"][3] > 0]
     panes = [e for e in elements if PANE.search(e["path"])]
     blocks = [e for e in elements if BLOCK.search(e["path"])]
@@ -346,14 +356,21 @@ def surface_box(layout: dict, card: str | None) -> Rect:
     if len(blocks) != 1:
         raise Failure(f"the layout holds {len(blocks)} surface boxes, not one")
     roots = [e["path"] for e in blocks + docks]
-    covered = bool(docks) or any(COVER.search(e["path"]) for e in elements)
+    covered = any(COVER.search(e["path"]) for e in elements)
     x, y, width, height = drawn_extent(elements, roots)
     px, py, pw, ph = panes[0]["rect"]
     px, py, pw, ph = px + INSET, py + INSET, pw - 2 * INSET, ph - 2 * INSET
-    top, bottom = y - MARGIN, y + height + MARGIN
-    if not covered:
-        bx, by, bw, bh = blocks[0]["rect"]
-        top, bottom = by, by + bh
+    if covered:
+        if card is not None or docks:
+            raise Failure("a surface that covers the pane has neither a card nor a dock to name")
+        top, bottom = y - MARGIN, y + height + MARGIN
+    else:
+        grids = [e for e in elements if GRID.search(e["path"])]
+        if len(grids) != 1:
+            raise Failure(f"the layout holds {len(grids)} grids, not one")
+        by, bh = blocks[0]["rect"][1], blocks[0]["rect"][3]
+        top = by - MARGIN if by <= grids[0]["rect"][1] else by
+        bottom = max(d["rect"][1] + d["rect"][3] for d in docks) + MARGIN if docks else by + bh
         if card is not None:
             cards = [e for e in elements if card_element(e["path"], card)]
             if len(cards) != 1:
@@ -362,12 +379,14 @@ def surface_box(layout: dict, card: str | None) -> Rect:
                 raise Failure(f"the element of class {card} is not inside the surface")
             _, cy, _, ch = cards[0]["rect"]
             top, bottom = max(cy - MARGIN, by), min(cy + ch + MARGIN, by + bh)
-    elif card is not None:
-        raise Failure("a card is named for a surface that covers the pane: only a block in the scrollback has one")
     left, right = max(x - MARGIN, px), min(x + width + MARGIN, px + pw)
     top, bottom = max(top, py), min(bottom, py + ph)
     if right <= left or bottom <= top:
         raise Failure("the surface's box is empty")
+    for cursor in (e for e in elements if CURSOR.search(e["path"])):
+        cx, cy, cw, ch = cursor["rect"]
+        if cx < right and cx + cw > left and cy < bottom and cy + ch > top:
+            raise Failure("the box holds the shell's cursor, so the shell's own line")
     return (left, top, right - left, bottom - top)
 
 
@@ -421,61 +440,130 @@ def pixel_box(box: Rect, layout: dict, image: Image) -> tuple[int, int, int, int
     )
 
 
-def crop(picture: Path, layout_path: Path, card: str | None) -> bytes:
-    layout = json.loads(layout_path.read_text(encoding="utf-8"))
-    box = surface_box(layout, card)
-    data = picture.read_bytes()
-    # The rows below the box are never read.
-    top_rows = math.ceil((box[1] + box[3]) * layout["viewport"]["deviceScaleFactor"])
-    image = read_png(data, top_rows)
-    left, top, right, bottom = pixel_box(box, layout, image)
-    check_edges(image, (left, top, right, bottom), background(layout))
-    return write_png(image, left, top, right, bottom)
+def crop(label: str, picture: Path, layout_path: Path, card: str | None) -> bytes:
+    """The crop of the shot `picture` to its surface, as PNG bytes. A failure names `label`,
+    the picture and its appearance."""
+    try:
+        layout = json.loads(layout_path.read_text(encoding="utf-8"))
+        box = surface_box(layout, card)
+        data = picture.read_bytes()
+        # The rows below the box are never read.
+        top_rows = math.ceil((box[1] + box[3]) * layout["viewport"]["deviceScaleFactor"])
+        image = read_png(data, top_rows)
+        left, top, right, bottom = pixel_box(box, layout, image)
+        check_edges(image, (left, top, right, bottom), background(layout))
+        return write_png(image, left, top, right, bottom)
+    except Failure as failure:
+        raise Failure(f"{label}: {failure}") from failure
 
 
 def self_check() -> None:
-    """Checks of the cropping on made-up layouts and images, which need no Tern: a
-    descendant of a block in the scrollback that sticks out above or below it (a popover, a
-    focus ring) must not stretch the crop onto the shell's command line, and an edge that is
-    not the pane's background must fail the crop, naming what is wrong. Run by `--self-check`."""
+    """Checks of the whole cropping, `crop` itself, on small made-up shots and layouts, which
+    need no Tern: a shell row above a block in the scrollback stays out of the crop even when
+    a descendant of the block or of its dock sticks out over it; a cover takes in what its
+    descendants drew; the shell's cursor, ink on an edge, and a pane background that is
+    missing, translucent or not the shot's colour each fail the crop, naming the picture.
+    They raise `Failure`, not `assert`, so that they run under `python3 -O` too. Run by
+    `--self-check`."""
     body = "main#panel>div.tn-stage>section.tn-pane.lone>div.tn-body"
-    block = body + ">div.tv>div.tv-grid>div.tv-blocks>div.tv-block"
+    grid = body + ">div.tv>div.tv-grid"
+    block = grid + ">div.tv-blocks>div.tv-block"
+    dock = body + ">div.tv>div.tv-dock"
+    cover = body + ">div.tv.covered>div.tv-cover"
+    light, dark = (248, 248, 248), (21, 24, 32)
+    width, height = 100, 60  # CSS pixels; the shots are 200x120 at scale 2
+
+    def expect(ok: bool, what: str) -> None:
+        if not ok:
+            raise Failure(f"self-check: {what}")
 
     def element(path: str, rect: Rect, **extra: str) -> dict:
         return {"path": path, "rect": list(rect), "visible": True, **extra}
 
-    def layout(*more: dict) -> dict:
+    def layout(*more: dict, colour: str | None = "rgb(248, 248, 248)") -> dict:
+        pane = element(body, (2, 2, 96, 56))
+        if colour is not None:
+            pane["backgroundColor"] = colour
         return {
-            "elements": [
-                element(body, (6, 40, 848, 374), backgroundColor="rgb(248, 248, 248)"),
-                element(block, (16, 100, 828, 60)),
-                *more,
-            ]
+            "viewport": {"width": width, "height": height, "deviceScaleFactor": 2.0},
+            "elements": [pane, *more],
         }
 
-    sticking = [
-        element(block + ">div.above", (16, 50, 60, 10)),
-        element(block + ">div.below", (16, 200, 60, 10)),
-        element(block + ">div.wide", (10, 110, 840, 2)),
-    ]
-    assert surface_box(layout(*sticking), None) == (8, 100, 844, 60), surface_box(layout(*sticking), None)
-    card = element(block + ">div.panel", (20, 108, 300, 40))
-    assert surface_box(layout(card, *sticking), "panel") == (8, 104, 844, 48), surface_box(layout(card, *sticking), "panel")
-    near = element(block + ">div.panel", (20, 101, 300, 58))
-    assert surface_box(layout(near), "panel") == (12, 100, 836, 60), "a card's margin stays inside the block"
+    def scrollback(*more: dict, **keywords: str | None) -> dict:
+        """A block at 20..40 below a shell row (the grid's top is 10), as `ask` has one."""
+        return layout(element(grid, (10, 10, 80, 46)), element(block, (10, 20, 80, 20)), *more, **keywords)
 
-    plain = bytes((248, 248, 248))
-    rows = [plain * 6 for _ in range(4)]
-    check_edges(Image(6, 4, 3, rows, False), (0, 0, 6, 4), plain)
-    for y, x, side in ((0, 3, "top"), (3, 3, "bottom"), (2, 0, "left"), (2, 5, "right")):
-        marked = [bytearray(row) for row in rows]
-        marked[y][x * 3 : x * 3 + 3] = b"\x00\x00\x00"
+    # What a shot holds: a shell row at CSS 12..18, which the layout has no element for.
+    shell_row = (20, 24, 120, 36)
+
+    def shot(*inks: tuple[int, int, int, int], colour: tuple[int, int, int] = light) -> bytes:
+        rows = [bytearray(bytes(colour) * (width * 2)) for _ in range(height * 2)]
+        for left, top, right, bottom in inks:
+            for row in rows[top:bottom]:
+                row[left * 3 : right * 3] = b"\x00\x00\x00" * (right - left)
+        return write_png(Image(width * 2, height * 2, 3, [bytes(r) for r in rows], False), 0, 0, width * 2, height * 2)
+
+    scratch = Path(tempfile.mkdtemp(prefix="docs-pictures-self-check."))
+
+    def cropped(label: str, made: dict, picture: bytes, card: str | None = None) -> bytes:
+        (scratch / "shot.png").write_bytes(picture)
+        (scratch / "shot.layout.json").write_text(json.dumps(made), encoding="utf-8")
+        return crop(label, scratch / "shot.png", scratch / "shot.layout.json", card)
+
+    def holds(label: str, data: bytes, size: tuple[int, int], colour: tuple[int, int, int] = light) -> None:
+        """The crop is `size` device pixels, all plain background (no shell row, no ink)."""
+        expect(struct.unpack(">II", data[16:24]) == size, f"{label}: the crop is {struct.unpack('>II', data[16:24])}, not {size}")
+        image = read_png(data, size[1])
+        expect(all(row == bytes(colour) * size[0] for row in image.rows), f"{label}: the crop holds something but plain background")
+
+    def fails(label: str, made: dict, picture: bytes, *words: str, card: str | None = None) -> None:
         try:
-            check_edges(Image(6, 4, 3, [bytes(r) for r in marked], False), (0, 0, 6, 4), plain)
+            cropped(label, made, picture, card)
         except Failure as failure:
-            assert side in str(failure), failure
+            expect(str(failure).startswith(f"{label}: ") and all(w in str(failure) for w in words), f"{label}: failed as {failure!r}, not with {words}")
         else:
-            raise AssertionError(f"the {side} edge was not checked")
+            raise Failure(f"self-check: {label}: the crop did not fail")
+
+    try:
+        # A block in the scrollback: its own box, whatever sticks out above or below.
+        holds("block", cropped("block", scrollback(), shot(shell_row)), (176, 40))
+        sticking = [
+            element(block + ">div.above", (10, 12, 30, 6)),
+            element(block + ">div.below", (10, 50, 30, 4)),
+            element(block + ">div.wide", (8, 30, 86, 2)),
+        ]
+        holds("block, children out of it", cropped("block, children out of it", scrollback(*sticking), shot(shell_row)), (184, 40))
+        # A block with a dock: the top from the block, the bottom from the dock.
+        with_dock = [element(dock, (10, 44, 80, 8)), element(block + ">div.above", (10, 12, 30, 6))]
+        holds("dock", cropped("dock", scrollback(*with_dock), shot(shell_row)), (176, 72))
+        # A card in the block: its own box and MARGIN, kept inside the block.
+        panel = element(block + ">div.panel", (14, 24, 40, 10))
+        holds("card", cropped("card", scrollback(panel, *sticking), shot(shell_row), "panel"), (184, 36))
+        # A cover: everything it drew, with MARGIN, clamped to the pane body.
+        covering = layout(element(cover, (10, 10, 80, 40)), element(cover + ">div.above", (10, 5, 10, 4)))
+        holds("cover", cropped("cover", covering, shot()), (176, 100))
+        # A block at the grid's top has no shell row above it: MARGIN above the block.
+        top = layout(element(grid, (10, 20, 80, 36)), element(block, (10, 20, 80, 20)))
+        holds("block at the grid's top", cropped("block at the grid's top", top, shot()), (176, 48))
+
+        # What must fail, naming the picture.
+        fails("ink on the top edge", scrollback(), shot((40, 40, 60, 42)), "top edge")
+        fails("ink on the bottom edge", scrollback(), shot((40, 78, 60, 80)), "bottom edge")
+        fails("ink on the left edge", scrollback(), shot((12, 50, 14, 60)), "left edge")
+        fails("ink on the right edge", scrollback(), shot((186, 50, 188, 60)), "right edge")
+        fails("the shell's cursor", scrollback(element(grid + ">div.tv-cursor", (10, 30, 5, 6))), shot(), "cursor")
+        fails("no background", scrollback(colour=None), shot(), "opaque")
+        fails("a translucent background", scrollback(colour="rgba(248, 248, 248, 0.5)"), shot(), "opaque")
+        fails("a wrong background", scrollback(colour="rgb(0, 0, 0)"), shot(), "edge")
+        fails("a light shot, the dark layout", scrollback(colour="rgb(21, 24, 32)"), shot(), "edge")
+        fails("a dark shot, the light layout", scrollback(), shot(colour=dark), "edge")
+        fails("a card outside the surface", scrollback(element(grid + ">div.panel", (14, 24, 40, 10))), shot(), "not inside", card="panel")
+        fails("a cover with a dock", layout(element(cover, (10, 10, 80, 40)), element(dock, (10, 44, 80, 8))), shot(), "dock")
+        wrong_scale = layout(element(grid, (10, 10, 80, 46)), element(block, (10, 20, 80, 20)))
+        wrong_scale["viewport"]["deviceScaleFactor"] = 1.0
+        fails("a scale of 1", wrong_scale, shot(), "scale")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
     print("self-check: ok")
 
 
@@ -593,10 +681,7 @@ def make(tsp: Path, pictures: list[Picture], raw: Path | None, out: Path) -> Non
             shots = scratch / "shots" / picture.name
             play(tsp, picture, scenario, shots)
             for appearance, stem, file in (("light", picture.name, f"{picture.name}@2x.png"), ("dark", f"{picture.name}-dark", f"{picture.name}~dark@2x.png")):
-                try:
-                    results[file] = crop(shots / f"{stem}.png", shots / f"{stem}.layout.json", picture.card)
-                except Failure as failure:
-                    raise Failure(f"{picture.name} ({appearance}): {failure}") from failure
+                results[file] = crop(f"{picture.name} ({appearance})", shots / f"{stem}.png", shots / f"{stem}.layout.json", picture.card)
         out.mkdir(parents=True, exist_ok=True)
         for file, data in results.items():
             (out / file).write_bytes(data)
@@ -617,7 +702,11 @@ def main() -> int:
     parser.add_argument("--self-check", action="store_true", help="check the cropping on made-up layouts and images, which needs no Tern, and exit")
     args = parser.parse_args()
     if args.self_check:
-        self_check()
+        try:
+            self_check()
+        except Failure as failure:
+            print(f"docs-pictures: {failure}", file=sys.stderr)
+            return 1
         return 0
 
     given = args.swift_tsp or os.environ.get("SWIFT_TSP_PATH")
