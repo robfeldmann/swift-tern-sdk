@@ -10,7 +10,7 @@ Every call here is there on every system the package builds for. Where the termi
 
 ### Show a page once
 
-``show(_:stylesheet:fallback:)-(Element,_,_)`` draws a page in a surface that stays in the terminal's scrollback, as a command's output does, and returns. Where the terminal is not Tern, it writes the page's plain text to standard output instead, or the `fallback` text when one is given.
+``show(_:stylesheet:fallback:)-(Element<Never>,_,_)`` draws a page in a surface that stays in the terminal's scrollback, as a command's output does, and returns. Where the terminal is not Tern, it writes the page's plain text to standard output instead, or the `fallback` text when one is given.
 
 From [`Examples/table/main.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Examples/table/main.swift), which lists the working folder as a ``Table``:
 
@@ -24,7 +24,7 @@ do {
 }
 ```
 
-``plain(_:columns:)-(Page<Action>,_)`` gives the same plain text as a string, for a program that writes it somewhere else.
+``plain(_:columns:)-(Element<Never>,_)`` gives the same plain text as a string, for a program that writes it somewhere else.
 
 ### Ask a question
 
@@ -34,7 +34,7 @@ do {
 | --- | --- | --- |
 | ``Answer/cancelled`` | The user pressed Escape, Control-C or Control-D, the terminal closed the form, or the input ended | Goes on without an answer |
 | ``Answer/submitted(_:action:)`` | The user submitted the form | Reads the form's named controls from the event's `values` |
-| ``Answer/unsupported`` | The terminal is not Tern, and nothing was drawn | Asks another way, on standard input for one |
+| ``Answer/unsupported`` | The terminal is not Tern, and nothing was drawn, or the task was cancelled before it connected | Asks another way, on standard input for one; a program that must tell a cancelled task apart checks `Task.isCancelled` first |
 
 From [`Examples/ask/Form.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Examples/ask/Form.swift), which asks for a size with three radio buttons and reads it from standard input where Tern is not:
 

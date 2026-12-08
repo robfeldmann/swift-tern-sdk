@@ -33,7 +33,9 @@ Deploy (done)
 ### Essentials
 
 - <doc:GettingStarted>
+- ``show(_:stylesheet:fallback:)-(Element<Never>,_,_)``
 - ``show(_:stylesheet:fallback:)-(Element,_,_)``
+- ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)``
 - ``ask(_:submit:font:stylesheet:update:)``
 - ``Answer``
 - ``Session``
@@ -46,6 +48,8 @@ Deploy (done)
 - ``ElementBuilder``
 - ``Handlers``
 - ``Rendering``
+- ``plain(_:columns:)-(Element<Never>,_)``
+- ``plain(_:columns:)-(Element,_)``
 - ``plain(_:columns:)-(Page<Action>,_)``
 
 ### Sessions
@@ -84,11 +88,11 @@ Deploy (done)
 
 - ``Text``
 - ``Md``
-- ``Math``
+- ``Code``
+- ``Diff``
 - ``Ansi``
 - ``Rows``
-- ``Diff``
-- ``Code``
+- ``Math``
 - ``Doc``
 - ``DocMarginComment``
 - ``DocHeadingJump``
@@ -103,20 +107,20 @@ Deploy (done)
 
 ### Data
 
+- ``KV``
+- ``Stats``
+- ``Table``
+- ``Tree``
+- ``JSON``
 - ``Badge``
 - ``Kbd``
 - ``Icon``
 - ``Avatar``
 - ``Avatars``
-- ``KV``
-- ``Stats``
-- ``JSON``
 - ``Image``
+- ``Carousel``
 - ``Media``
 - ``Attachment``
-- ``Carousel``
-- ``Tree``
-- ``Table``
 - ``AttachmentState``
 - ``AttachmentVariant``
 - ``AvatarSize``
@@ -139,14 +143,14 @@ Deploy (done)
 
 ### Lists, Menus and Navigation
 
-- ``Tabs``
-- ``Breadcrumb``
-- ``Pager``
-- ``Nav``
 - ``List``
 - ``Item``
 - ``Menu``
 - ``Menubar``
+- ``Tabs``
+- ``Nav``
+- ``Breadcrumb``
+- ``Pager``
 - ``Picker``
 - ``BreadcrumbID``
 - ``BreadcrumbItem``
@@ -190,10 +194,10 @@ Deploy (done)
 - ``Skeleton``
 - ``Elapsed``
 - ``Rate``
-- ``Effort``
 - ``ProgressView``
 - ``Meter``
 - ``Chart``
+- ``Effort``
 - ``ChartBar``
 - ``ChartCol``
 - ``ChartMark``
@@ -213,17 +217,17 @@ Deploy (done)
 
 ### Inputs and Buttons
 
-- ``Button``
-- ``Buttons``
-- ``Switch``
-- ``Slider``
-- ``Select``
-- ``Otp``
-- ``Field``
 - ``Editor``
 - ``Input``
+- ``Otp``
+- ``Select``
 - ``CalendarView``
 - ``DateView``
+- ``Slider``
+- ``Switch``
+- ``Button``
+- ``Buttons``
+- ``Field``
 - ``ButtonsVariant``
 - ``CalendarMark``
 - ``CalendarPreset``
@@ -259,15 +263,15 @@ Deploy (done)
 
 ### Agent, Chat and Task Kinds
 
-- ``Checklist``
-- ``Suggestions``
-- ``Block``
-- ``Agent``
 - ``Tool``
-- ``Message``
-- ``Stacktrace``
+- ``Agent``
 - ``Trace``
+- ``Stacktrace``
+- ``Checklist``
+- ``Message``
+- ``Suggestions``
 - ``Questions``
+- ``Block``
 - ``Prefs``
 - ``AgentRetry``
 - ``AgentStats``
@@ -323,6 +327,48 @@ Deploy (done)
 - ``ElAttr``
 - ``ElType``
 - ``FormValues``
+- ``div(content:)``
+- ``span(content:)``
+- ``p(content:)``
+- ``section(content:)``
+- ``header(content:)``
+- ``footer(content:)``
+- ``nav(content:)``
+- ``aside(content:)``
+- ``main(content:)``
+- ``article(content:)``
+- ``figure(content:)``
+- ``blockquote(content:)``
+- ``ul(content:)``
+- ``ol(content:)``
+- ``li(content:)``
+- ``dl(content:)``
+- ``dt(content:)``
+- ``dd(content:)``
+- ``h1(content:)``
+- ``h2(content:)``
+- ``h3(content:)``
+- ``h4(content:)``
+- ``pre(content:)``
+- ``code(content:)``
+- ``kbd(content:)``
+- ``strong(content:)``
+- ``b(content:)``
+- ``em(content:)``
+- ``i(content:)``
+- ``del(content:)``
+- ``mark(content:)``
+- ``hr()``
+- ``table(content:)``
+- ``thead(content:)``
+- ``tbody(content:)``
+- ``tr(content:)``
+- ``th(content:)``
+- ``td(content:)``
+- ``label(content:)``
+- ``button(content:)``
+- ``form(content:)``
+- ``input(type:name:value:)``
 
 ### Spans
 
