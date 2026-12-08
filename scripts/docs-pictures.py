@@ -78,7 +78,7 @@ BODY = r">div\.tn-body>div\.tv(?:\.covered)?>"
 COVER = re.compile(BODY + r"div\.tv-cover$")
 # The grid the shell's own lines and a scrollback surface share, and the shell's cursor in it.
 GRID = re.compile(BODY + r"div\.tv-grid$")
-CURSOR = re.compile(BODY + r"div\.tv-grid>div\.tv-cursor$")
+CURSOR = re.compile(BODY + r"div\.tv-grid>div\.tv-cursor(?:\.[\w-]+)*$")
 BLOCK = re.compile(BODY + r"(?:div\.tv-grid>div\.tv-blocks>div\.tv-block|div\.tv-cover)$")
 DOCK = re.compile(BODY + r"div\.tv-dock$")
 
@@ -346,7 +346,8 @@ def surface_box(layout: dict, card: str | None) -> Rect:
     - A cover fills the pane, and the shell is not in it, so it takes in everything the
       surface drew, with MARGIN, clamped to the pane body.
 
-    Fails when the box holds the shell's cursor."""
+    Fails when the box holds the shell's cursor (whatever state class Tern gives it), or
+    when the block sticks out of the grid, where the shot would cut it."""
     elements = [e for e in layout["elements"] if e.get("visible") and e["rect"][2] > 0 and e["rect"][3] > 0]
     panes = [e for e in elements if PANE.search(e["path"])]
     blocks = [e for e in elements if BLOCK.search(e["path"])]
@@ -369,7 +370,10 @@ def surface_box(layout: dict, card: str | None) -> Rect:
         if len(grids) != 1:
             raise Failure(f"the layout holds {len(grids)} grids, not one")
         by, bh = blocks[0]["rect"][1], blocks[0]["rect"][3]
-        top = by - MARGIN if by <= grids[0]["rect"][1] else by
+        gy, gh = grids[0]["rect"][1], grids[0]["rect"][3]
+        if by < gy or by + bh > gy + gh:
+            raise Failure("the surface is scrolled partly out of the grid, so the shot cuts it")
+        top = by - MARGIN if by <= gy else by
         bottom = max(d["rect"][1] + d["rect"][3] for d in docks) + MARGIN if docks else by + bh
         if card is not None:
             cards = [e for e in elements if card_element(e["path"], card)]
@@ -517,10 +521,15 @@ def self_check() -> None:
         expect(all(row == bytes(colour) * size[0] for row in image.rows), f"{label}: the crop holds something but plain background")
 
     def fails(label: str, made: dict, picture: bytes, *words: str, card: str | None = None) -> None:
+        """The crop fails, with `label: ` first and then every one of `words` in the reason
+        proper: a word the label holds does not count."""
         try:
             cropped(label, made, picture, card)
         except Failure as failure:
-            expect(str(failure).startswith(f"{label}: ") and all(w in str(failure) for w in words), f"{label}: failed as {failure!r}, not with {words}")
+            prefix = f"{label}: "
+            reason = str(failure)[len(prefix) :]
+            expect(str(failure).startswith(prefix), f"{label}: the failure does not name the picture: {failure}")
+            expect(all(w in reason for w in words), f"{label}: failed as {reason!r}, not with {words}")
         else:
             raise Failure(f"self-check: {label}: the crop did not fail")
 
@@ -536,9 +545,18 @@ def self_check() -> None:
         # A block with a dock: the top from the block, the bottom from the dock.
         with_dock = [element(dock, (10, 44, 80, 8)), element(block + ">div.above", (10, 12, 30, 6))]
         holds("dock", cropped("dock", scrollback(*with_dock), shot(shell_row)), (176, 72))
+        # A descendant of the dock below it does not move the box's bottom, only the sides.
+        low = [element(dock, (10, 40, 80, 6)), element(dock + ">div.low", (10, 46, 90, 6))]
+        holds("dock with a child below it", cropped("dock with a child below it", scrollback(*low), shot(shell_row)), (180, 60))
+        # A cursor that is not visible (Tern's `.gone`) is not the shell's cursor in the box.
+        gone = element(grid + ">div.tv-cursor.gone", (10, 30, 5, 6))
+        gone["visible"] = False
+        holds("a cursor that is gone", cropped("a cursor that is gone", scrollback(gone), shot(shell_row)), (176, 40))
         # A card in the block: its own box and MARGIN, kept inside the block.
         panel = element(block + ">div.panel", (14, 24, 40, 10))
         holds("card", cropped("card", scrollback(panel, *sticking), shot(shell_row), "panel"), (184, 36))
+        near = element(block + ">div.panel", (14, 21, 40, 18))
+        holds("card near the block's edge", cropped("card near the block's edge", scrollback(near), shot(shell_row), "panel"), (176, 40))
         # A cover: everything it drew, with MARGIN, clamped to the pane body.
         covering = layout(element(cover, (10, 10, 80, 40)), element(cover + ">div.above", (10, 5, 10, 4)))
         holds("cover", cropped("cover", covering, shot()), (176, 100))
@@ -551,17 +569,20 @@ def self_check() -> None:
         fails("ink on the bottom edge", scrollback(), shot((40, 78, 60, 80)), "bottom edge")
         fails("ink on the left edge", scrollback(), shot((12, 50, 14, 60)), "left edge")
         fails("ink on the right edge", scrollback(), shot((186, 50, 188, 60)), "right edge")
-        fails("the shell's cursor", scrollback(element(grid + ">div.tv-cursor", (10, 30, 5, 6))), shot(), "cursor")
-        fails("no background", scrollback(colour=None), shot(), "opaque")
-        fails("a translucent background", scrollback(colour="rgba(248, 248, 248, 0.5)"), shot(), "opaque")
-        fails("a wrong background", scrollback(colour="rgb(0, 0, 0)"), shot(), "edge")
-        fails("a light shot, the dark layout", scrollback(colour="rgb(21, 24, 32)"), shot(), "edge")
-        fails("a dark shot, the light layout", scrollback(), shot(colour=dark), "edge")
-        fails("a card outside the surface", scrollback(element(grid + ">div.panel", (14, 24, 40, 10))), shot(), "not inside", card="panel")
-        fails("a cover with a dock", layout(element(cover, (10, 10, 80, 40)), element(dock, (10, 44, 80, 8))), shot(), "dock")
-        wrong_scale = layout(element(grid, (10, 10, 80, 46)), element(block, (10, 20, 80, 20)))
+        fails("the shell's cursor", scrollback(element(grid + ">div.tv-cursor", (10, 30, 5, 6))), shot(), "shell's cursor")
+        fails("the shell's prompt cursor", scrollback(element(grid + ">div.tv-cursor.thin", (10, 30, 2, 6))), shot(), "shell's cursor")
+        fails("no background", scrollback(colour=None), shot(), "not an opaque colour", "None")
+        fails("a translucent background", scrollback(colour="rgba(248, 248, 248, 0.5)"), shot(), "not an opaque colour", "rgba(")
+        fails("a wrong background", scrollback(colour="rgb(0, 0, 0)"), shot(), "top edge", "plain background")
+        fails("a light shot, the dark layout", scrollback(colour="rgb(21, 24, 32)"), shot(), "top edge", "plain background")
+        fails("a dark shot, the light layout", scrollback(), shot(colour=dark), "top edge", "plain background")
+        fails("a card outside the surface", scrollback(element(grid + ">div.panel", (14, 24, 40, 10))), shot(), "is not inside the surface", card="panel")
+        fails("a cover with a dock", layout(element(cover, (10, 10, 80, 40)), element(dock, (10, 44, 80, 8))), shot(), "neither a card nor a dock")
+        wrong_scale = scrollback()
         wrong_scale["viewport"]["deviceScaleFactor"] = 1.0
-        fails("a scale of 1", wrong_scale, shot(), "scale")
+        fails("a different scale", wrong_scale, shot(), "layout's scale is 1.0")
+        fails("a block scrolled past the grid's top", layout(element(grid, (10, 30, 80, 26)), element(block, (10, 20, 80, 20))), shot(), "scrolled partly out of the grid")
+        fails("a block scrolled past the grid's bottom", layout(element(grid, (10, 10, 80, 20)), element(block, (10, 20, 80, 20))), shot(), "scrolled partly out of the grid")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     print("self-check: ok")
