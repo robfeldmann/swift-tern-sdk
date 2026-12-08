@@ -39,7 +39,11 @@ Three modules exist, and `TernSDK` is what a program's author imports: it re-exp
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TernWire` | The wire both halves of the protocol share: messages, nodes, frame operations and events, and the framing that carries them on a pty, written and read both ways |
 | `TernCore` | The reconciler, and a program's session as a value: a view becomes frame operations, and the session plays the program's side of the protocol toward a terminal |
-| `TernSDK`  | What a program's author writes to describe an interface: `Element` and the kinds of the protocol's reference, one group of types for each page, with their modifiers, spans and handlers, and `Page` and `PageSession` to render a page on a surface and read what a terminal sends back |
+| `TernSDK`  | What a program's author writes: `show` for a page shown once, `ask` for a question, and a `Session` that renders a `Page` of elements on a surface and hands back the user's actions and keys; the elements are the kinds of the protocol's reference, one group of types for each page, with their modifiers, spans and handlers |
+
+## A framework on `TernWire` and `TernCore`
+
+A terminal UI framework that adds Tern as a backend starts from `Reconciler` and `ProgramSession` in `TernCore`, which turn each view into a frame's operations and play the program's side of a session with no input or output of their own, and from `ProgramMessageEncoder`, `TerminalStreamDecoder` and `Blob.id` in `TernWire`, which write and read the bytes on the pty. [`Examples/core-example`](Examples/core-example) is a runnable counter on those two modules alone, with its own view tree, raw mode and key reader. `TernCore` names no type `View`, `Node` or `Surface`, so its names do not collide with a framework's own. `TernWire` imports nothing but CryptoKit on Apple's platforms, which hashes a blob for its id; elsewhere a Swift implementation of SHA-256 does.
 
 ## Installation
 
