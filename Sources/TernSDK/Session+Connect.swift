@@ -17,7 +17,7 @@ extension Session {
   /// Linux and Windows (iOS and WebAssembly, for one), it gives nil and writes nothing.
   ///
   /// - Returns: The session, once Tern answered `hello` (or at once, for a
-  ///   configuration whose ``ProgramSession/Configuration/start`` assumes
+  ///   configuration whose `ProgramSession.Configuration.start` assumes
   ///   capabilities), with bracketed paste and the kitty keyboard protocol's first flag
   ///   on. Keys, clipboard packets and events the terminal sent before the reply, with
   ///   it or after it reach the read loop, in the order they came and before anything
@@ -61,7 +61,7 @@ extension Session {
   }
 
   /// Connects as ``connect(_:)`` does, for a program named `app` that speaks the
-  /// protocol versions this package does (``TSPProtocol/version``), with no features
+  /// protocol versions this package does (`TSPProtocol.version`), with no features
   /// beyond version 1 and the handshake's usual probe and wait.
   ///
   /// `app` is the name the terminal shows for the pane.

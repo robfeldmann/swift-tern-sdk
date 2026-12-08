@@ -7,7 +7,7 @@ public enum SessionInput<Action> {
   case action(Action, from: RoutedEvent)
   /// An `OSC 5522` clipboard packet the terminal sent.
   case clipboard(ClipboardPacket)
-  /// Everything else, as ``TernCore/ProgramSession`` gives it: the events no handler
+  /// Everything else, as `ProgramSession` gives it: the events no handler
   /// takes (on a node with none for it, an unknown node, a closed surface or none),
   /// blobs answers, capabilities, DA1 answers, failures, the handshake's end and
   /// surfaces gone.

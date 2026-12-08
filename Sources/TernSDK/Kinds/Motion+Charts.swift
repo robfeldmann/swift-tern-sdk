@@ -109,13 +109,14 @@ public struct Chart<Action>: Element {
     anyElement.set("series", points)
   }
 
-  /// A one-series ``init(line:)`` of the numbers `values`, in order.
+  /// A one-series ``init(line:)-([ChartValue])`` of the numbers `values`, in order.
   public init(line values: some Sequence<Double>) {
     self.init(kind: "line")
     anyElement.set("series", values.map { ChartValue($0) })
   }
 
-  /// A one-series ``init(line:)`` of the numbers `values`, a nil one a gap.
+  /// A one-series ``init(line:)-([ChartValue])`` of the numbers `values`, a nil one a
+  /// gap.
   public init(line values: some Sequence<Double?>) {
     self.init(kind: "line")
     anyElement.set("series", values.map { ChartValue($0) })
@@ -128,7 +129,8 @@ public struct Chart<Action>: Element {
     anyElement.set("series", series)
   }
 
-  /// Like a one-series ``init(line:)`` of points, with a fuller fill under the line.
+  /// Like a one-series ``init(line:)-([ChartValue])`` of points, with a fuller fill under
+  /// the line.
   public init(area points: [ChartValue]) {
     self.init(kind: "area")
     anyElement.set("series", points)

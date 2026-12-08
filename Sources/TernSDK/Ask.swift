@@ -24,7 +24,7 @@ extension Answer: Equatable where Action: Equatable {}
 ///
 /// The form goes in a `flow` surface that stays in the scrollback once answered, with
 /// `stylesheet` as its sheet `main` when given and `font` as its base face (the
-/// terminal's monospaced face when nil; ``TernWire/SurfaceFont/sans`` suits a form).
+/// terminal's monospaced face when nil; `SurfaceFont.sans` suits a form).
 /// While it waits, each action the page's handlers make of an event goes to `update`,
 /// and a page `update` returns is drawn in place of the last; the answer is returned
 /// once `update` has run for the event that submits and its page is drawn.

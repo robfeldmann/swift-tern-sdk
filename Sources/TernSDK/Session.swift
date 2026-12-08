@@ -105,7 +105,7 @@ public final class Session<Action>: AsyncSequence {
     }
   }
 
-  /// Closes `surface` with its own ``TernCore/ProgramSession/SurfaceOptions/keep``, as
+  /// Closes `surface` with its own `ProgramSession.SurfaceOptions.keep`, as
   /// ``PageSession/closeSurface(_:)`` does, and writes its `x`.
   ///
   /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/closeSurface(_:)``
@@ -262,11 +262,11 @@ public final class Session<Action>: AsyncSequence {
   /// Asks which of `ids` the terminal holds and writes the `blobs` query, as
   /// ``PageSession/askForBlobs(_:)`` does, returning once it is written. The answer
   /// reaches the read loop, as every reply does: ``SessionInput/input(_:)`` with
-  /// ``TernCore/ProgramSessionInput/blobs(_:)``, which holds the ids the terminal
+  /// `ProgramSessionInput.blobs(_:)`, which holds the ids the terminal
   /// holds, or none as unanswered once the wait for the reply runs out.
   ///
   /// - Throws: ``SessionError/session(_:)`` with what ``PageSession/askForBlobs(_:)``
-  ///   throws (``TernCore/ProgramSessionError/blobsQueryPending`` while an earlier
+  ///   throws (`ProgramSessionError.blobsQueryPending` while an earlier
   ///   query waits), and nothing is written; ``SessionError/terminal(_:)`` when a write
   ///   fails, and the answer reaching the loop is unanswered;
   ///   ``SessionError/closed`` once the session is closed.
@@ -435,11 +435,11 @@ public final class Session<Action>: AsyncSequence {
 public enum SessionError: Error, Equatable {
   /// The session was closed.
   case closed
-  /// The session refused the call, as ``TernCore/ProgramSession`` says; nothing was
+  /// The session refused the call, as `ProgramSession` says; nothing was
   /// written.
   case session(ProgramSessionError)
   /// The terminal failed. A write failed: the session takes it back, as
-  /// ``TernCore/ProgramSession/writeRefused(_:)`` says, and the call can be made again.
+  /// `ProgramSession.writeRefused(_:)` says, and the call can be made again.
   /// Or ``Session/close()`` could not write what ends the session or give the terminal
   /// back, and the session is closed all the same.
   case terminal(TerminalError)
