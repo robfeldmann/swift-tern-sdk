@@ -217,14 +217,16 @@ public struct WorkStatus: NamedValue, PropValue {
 
 /// The name of an icon in Tern's set (`icon`). The protocol's reference lists 208 icons;
 /// this type has a static member for each of the 190 the SDKs name, and the other 18, the
-/// `app-*` ones, come from `app(_:)`. Two more open families, which the reference
-/// describes without listing, are `material(_:)` for Material Icon Theme's file and
-/// folder glyphs and `provider(_:)` for a model provider's logo. The reference's aliases
-/// (omp's symbol names and common words, such as `success` for `check` and `git` for
-/// `branch`) resolve in Tern when no icon has that name, but they are not members: an
-/// alias, like any other name the reference does not list, is `init(rawValue:)`. A name
-/// Tern does not know draws an empty box (an `avatar` or a picker `mark` falls back to
-/// its initials).
+/// `app-*` ones, come from `app(_:)`, which takes an `AppIcon`. Two more open families,
+/// which the reference describes without listing, are `material(_:)` for Material Icon
+/// Theme's file and folder glyphs and `provider(_:)` for a model provider's logo. Of the
+/// three, only the apps are listed, as `AppIcon`'s members; `material(_:)` and
+/// `provider(_:)` take a string, since the reference gives the first about a thousand
+/// glyphs and the second any provider id. The reference's aliases (omp's symbol names
+/// and common words, such as `success` for `check` and `git` for `branch`) resolve in
+/// Tern when no icon has that name, but they are not members: an alias, like any other
+/// name the reference does not list, is `init(rawValue:)`. A name Tern does not know
+/// draws an empty box (an `avatar` or a picker `mark` falls back to its initials).
 public struct IconName: NamedValue, PropValue {
   /// The `activity` icon, in the development and system group.
   public static let activity = Self(rawValue: "activity")
@@ -615,11 +617,10 @@ public struct IconName: NamedValue, PropValue {
     self.rawValue = rawValue
   }
 
-  /// The icon of a program Tern knows: `app-` and its name, such as `app-vim` for
-  /// `app("vim")`. The reference lists 18 programs, among them `btop`, `claude`,
-  /// `python` and `rust`; a program it does not list draws an empty box.
-  public static func app(_ name: String) -> Self {
-    Self(rawValue: "app-" + name)
+  /// The icon of a program Tern knows: `app-` and the program's name, such as `app-vim`
+  /// for `app(.vim)`.
+  public static func app(_ program: AppIcon) -> Self {
+    Self(rawValue: "app-" + program.rawValue)
   }
 
   /// A file or folder glyph from Material Icon Theme, filled: `mi-` and the theme's icon
@@ -639,6 +640,57 @@ public struct IconName: NamedValue, PropValue {
   /// `provider:<id>` names a provider's logo wherever an icon name goes.
   public static func provider(_ id: String) -> Self {
     Self(rawValue: "provider:" + id)
+  }
+}
+
+/// A program Tern has an icon for (`app-*`, the `app-` icon names): its name in Tern's
+/// catalog without the prefix, so `vim` for `app-vim`. The members are the 18 programs the
+/// protocol's reference lists, which follow the programs Tern knows; a program Tern adds
+/// later is `init(rawValue:)`. `IconName.app(_:)` takes one and returns its icon.
+public struct AppIcon: Hashable, RawRepresentable, Sendable {
+  /// The `app-btop` icon.
+  public static let btop = Self(rawValue: "btop")
+  /// The `app-bun` icon.
+  public static let bun = Self(rawValue: "bun")
+  /// The `app-claude` icon.
+  public static let claude = Self(rawValue: "claude")
+  /// The `app-codex` icon.
+  public static let codex = Self(rawValue: "codex")
+  /// The `app-deno` icon.
+  public static let deno = Self(rawValue: "deno")
+  /// The `app-docker` icon.
+  public static let docker = Self(rawValue: "docker")
+  /// The `app-go` icon.
+  public static let go = Self(rawValue: "go")
+  /// The `app-hammer` icon.
+  public static let hammer = Self(rawValue: "hammer")
+  /// The `app-helix` icon.
+  public static let helix = Self(rawValue: "helix")
+  /// The `app-hermes` icon.
+  public static let hermes = Self(rawValue: "hermes")
+  /// The `app-htop` icon.
+  public static let htop = Self(rawValue: "htop")
+  /// The `app-java` icon.
+  public static let java = Self(rawValue: "java")
+  /// The `app-node` icon.
+  public static let node = Self(rawValue: "node")
+  /// The `app-omp` icon.
+  public static let omp = Self(rawValue: "omp")
+  /// The `app-python` icon.
+  public static let python = Self(rawValue: "python")
+  /// The `app-ruby` icon.
+  public static let ruby = Self(rawValue: "ruby")
+  /// The `app-rust` icon.
+  public static let rust = Self(rawValue: "rust")
+  /// The `app-vim` icon.
+  public static let vim = Self(rawValue: "vim")
+
+  /// The program's name, without `app-`.
+  public let rawValue: String
+
+  /// The program named `rawValue`.
+  public init(rawValue: String) {
+    self.rawValue = rawValue
   }
 }
 

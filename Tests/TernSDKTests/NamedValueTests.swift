@@ -48,6 +48,7 @@ struct NamedValueTests {
     #expect(!Self.takesStringLiteral(Tone.self))
     #expect(!Self.takesStringLiteral(Mark.self))
     #expect(!Self.takesStringLiteral(Alignment.self))
+    #expect(!Self.takesStringLiteral(AppIcon.self))
     #expect(!Self.takesStringLiteral(IconName.self))
     #expect(!Self.takesStringLiteral(Justification.self))
     #expect(!Self.takesStringLiteral(WorkStatus.self))

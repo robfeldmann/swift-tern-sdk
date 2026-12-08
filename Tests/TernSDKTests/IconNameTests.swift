@@ -200,6 +200,29 @@ struct IconNameTests {
     (.zoomOut, "zoom-out"),
   ]
 
+  /// The 18 programs the reference lists as `app-*`, written out from its table: the
+  /// member and the name without the prefix.
+  static let apps: [(AppIcon, String)] = [
+    (.btop, "btop"),
+    (.bun, "bun"),
+    (.claude, "claude"),
+    (.codex, "codex"),
+    (.deno, "deno"),
+    (.docker, "docker"),
+    (.go, "go"),
+    (.hammer, "hammer"),
+    (.helix, "helix"),
+    (.hermes, "hermes"),
+    (.htop, "htop"),
+    (.java, "java"),
+    (.node, "node"),
+    (.omp, "omp"),
+    (.python, "python"),
+    (.ruby, "ruby"),
+    (.rust, "rust"),
+    (.vim, "vim"),
+  ]
+
   /// The props of the main node of a page of `element`.
   static func props(_ element: some Element<Never>) -> [String: JSONValue] {
     Page<Never>(main: element).render().regions.main?.props ?? [:]
@@ -216,9 +239,17 @@ struct IconNameTests {
     }
   }
 
+  @Test func `each app's name is the reference's, without the prefix`() {
+    #expect(Self.apps.count == 18)
+    for (app, name) in Self.apps {
+      #expect(app.rawValue == name)
+    }
+  }
+
   @Test func `an app is app- and its name`() {
-    #expect(IconName.app("vim").rawValue == "app-vim")
-    #expect(IconName.app("btop").rawValue == "app-btop")
+    #expect(IconName.app(.vim).rawValue == "app-vim")
+    #expect(IconName.app(.btop).rawValue == "app-btop")
+    #expect(IconName.app(.init(rawValue: "zed")).rawValue == "app-zed")
   }
 
   @Test func `a Material Icon Theme glyph is mi- and its id`() {
@@ -237,7 +268,7 @@ struct IconNameTests {
   @Test func `a member and a family's icon reach the wire as their names`() {
     #expect(Self.props(Icon(.arrowLeft))["name"] == "arrow-left")
     #expect(Self.props(Icon(.`repeat`))["name"] == "repeat")
-    #expect(Self.props(Icon(.app("vim")))["name"] == "app-vim")
+    #expect(Self.props(Icon(.app(.vim)))["name"] == "app-vim")
     #expect(Self.props(Icon(.material("folder-src")))["name"] == "mi-folder-src")
     #expect(Self.props(Icon(.provider("llama.cpp")))["name"] == "provider:llama.cpp")
   }
