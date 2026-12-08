@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Build TernWire and TernCore for an iOS device and for the iOS Simulator, with no test run (on a Mac only; elsewhere it says so and does nothing)"
+#MISE description="Build TernWire, TernCore and TernSDK for an iOS device and for the iOS Simulator, with no test run (on a Mac only; elsewhere it says so and does nothing)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 if [[ "$(uname -s)" != "Darwin" ]]; then

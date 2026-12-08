@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the tests of TernWire and TernCore on an iOS Simulator that this task creates, boots with no window and deletes (on a Mac only; elsewhere it says so and does nothing); inside `mise run focus:watch --` on this Mac"
+#MISE description="Run the tests of TernWire, TernCore and TernSDK on an iOS Simulator that this task creates, boots with no window and deletes (on a Mac only; elsewhere it says so and does nothing); inside `mise run focus:watch --` on this Mac"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 if [[ "$(uname -s)" != "Darwin" ]]; then

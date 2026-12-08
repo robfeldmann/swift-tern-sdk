@@ -14,26 +14,21 @@ func askOnStandardInput() -> [String: JSONValue] {
   return ["size": .string(line.trimmingCharacters(in: .whitespacesAndNewlines))]
 }
 
-#if os(macOS) || os(Linux) || os(Windows)
-  /// The values the user submitted in Tern, none when the user cancelled, or the plain
-  /// path's values where Tern is not there.
-  func pickedValues() async throws(SessionError) -> [String: JSONValue] {
-    switch sizeSource(of: try await ask(askPage(), stylesheet: stylesheet)) {
-    case .formValues(let values):
-      return values
-    case .standardInput:
-      return askOnStandardInput()
-    }
+/// The values the user submitted in Tern, none when the user cancelled, or the plain
+/// path's values where Tern is not there.
+func pickedValues() async throws(SessionError) -> [String: JSONValue] {
+  switch sizeSource(of: try await ask(askPage(), stylesheet: stylesheet)) {
+  case .formValues(let values):
+    return values
+  case .standardInput:
+    return askOnStandardInput()
   }
+}
 
-  do {
-    // swiftlint:disable:next no_print
-    print(answerLine(try await pickedValues()))
-  } catch {
-    try? FileHandle.standardError.write(contentsOf: Data("ask: \(error)\n".utf8))
-    exit(1)
-  }
-#else
+do {
   // swiftlint:disable:next no_print
-  print(answerLine(askOnStandardInput()))
-#endif
+  print(answerLine(try await pickedValues()))
+} catch {
+  try? FileHandle.standardError.write(contentsOf: Data("ask: \(error)\n".utf8))
+  exit(1)
+}
