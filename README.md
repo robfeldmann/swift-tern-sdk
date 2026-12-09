@@ -51,10 +51,10 @@ A terminal UI framework that adds Tern as a backend starts from `Reconciler` and
 
 ## Installation
 
-The newest release is 0.5.0. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
+The newest release is 0.5.1. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
 
 ```swift
-.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.5.0")),
+.package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.5.1")),
 ```
 
 and, in a target's dependencies:
