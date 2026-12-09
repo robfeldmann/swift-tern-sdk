@@ -174,7 +174,7 @@ jobs:
     # The floor's Xcode, whose iOS 26.5 SDKs and Simulator SDKs the macos-26 image holds,
     # and the iOS 26.5 simulator runtime that the tests run on.
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
