@@ -271,6 +271,7 @@ Deploy (done)
 - ``Agent``
 - ``Trace``
 - ``Stacktrace``
+- ``Shell``
 - ``Checklist``
 - ``Message``
 - ``Suggestions``
