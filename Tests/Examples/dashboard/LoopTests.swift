@@ -8,7 +8,10 @@ import Testing
 @testable import dashboard
 
 /// The dashboard's loop and its run over a scripted terminal that answers `hello`, with
-/// what the recording's scenario presses, clicks and waits for.
+/// what the recording's scenario presses, clicks and waits for. No wait here runs on the
+/// wall clock: every order a test asserts is made by the script and the sleeper alone,
+/// and the suite's time limit only ends a run that hangs, by cancelling it.
+@Suite(.timeLimit(.minutes(1)))
 struct LoopTests {
   /// An input of the scenario: the bytes of a key, or of a click on a node.
   struct Input: Sendable {
@@ -36,68 +39,42 @@ struct LoopTests {
   /// What the tests share with the terminal and the sleeper while the loop runs.
   final class Watch {
     var frames = 0
-    var quitTyped = false
-    var waker: (any TerminalWaker)?
     var pending: ScriptedTerminal.Pending?
     var log: ScriptedTerminal.Log?
     var sleeps: [Duration] = []
     /// Whether a parked sleep saw its task cancelled, and whether the terminal had been
     /// restored by then.
     var cancelled = false
-    /// Whether `release` was called: parks after it end at once, so a task that was not
-    /// cancelled and parks again cannot hold the run.
-    var released = false
     var restoredWhenCancelled = false
-    /// The frames the sleeper in `waitForFrames` is waiting for, and its continuation.
-    private var gate: (count: Int, continuation: CheckedContinuation<Void, Never>)?
-    private var parked: [AsyncStream<Void>.Continuation] = []
+    /// Each frame written, which the sleeper in `waitForFrames` waits for.
+    private let written = AsyncStream<Void>.makeStream()
 
-    /// Resumes the sleeper waiting for frames once they are written.
+    /// Counts a frame written and lets the sleeper waiting for frames look again.
     func wroteFrame() {
       frames += 1
-      if let gate, frames >= gate.count {
-        self.gate = nil
-        gate.continuation.resume()
-      }
+      written.continuation.yield()
     }
 
-    /// Returns once `count` frames are written (or the watchdog released the run) and
-    /// gives how many were written then.
+    /// Returns once `count` frames are written, or its task is cancelled, and gives how
+    /// many were written then.
     func waitForFrames(_ count: Int) async -> Int {
       if frames < count {
-        await withCheckedContinuation { gate = (count, $0) }
+        for await _ in written.stream where frames >= count {
+          break
+        }
       }
       return frames
     }
 
-    /// Waits until the task is cancelled, or the watchdog releases the run.
+    /// Waits until the task is cancelled, which the loop does at a quit and the suite's
+    /// time limit does to a run that hangs.
     func park() async throws {
-      if released {
-        throw CancellationError()
-      }
       let (stream, continuation) = AsyncStream<Void>.makeStream()
-      parked.append(continuation)
+      defer { continuation.finish() }
       for await _ in stream {}
-      if Task.isCancelled {
-        cancelled = true
-        restoredWhenCancelled = log?.entries.contains(.restored) ?? false
-        throw CancellationError()
-      }
-    }
-
-    /// Types `q` unless it was typed, and lets every wait go.
-    func release() {
-      released = true
-      if !quitTyped {
-        quitTyped = true
-        pending?.steps.append(.bytes(LoopTests.quit.bytes))
-        waker?.wake()
-      }
-      gate?.continuation.resume()
-      gate = nil
-      for continuation in parked {
-        continuation.finish()
-      }
+      cancelled = true
+      restoredWhenCancelled = log?.entries.contains(.restored) ?? false
+      throw CancellationError()
     }
   }
 
@@ -163,9 +140,9 @@ struct LoopTests {
 
   /// A terminal that answers `hello`, then reads `inputs`. After the frame numbered by a
   /// key of `typing` it types that key's input, and it refuses the frame after the
-  /// `refusingAfter`th. With `typing` its reads wait for a wake once the inputs are spent,
-  /// which the watchdog's release gives by typing `q`, so a loop that never renders as the
-  /// test expects fails and does not hang.
+  /// `refusingAfter`th. With `typing` or `waiting` its reads wait for a wake once the
+  /// inputs are spent, so a loop that never renders as the test expects is ended by the
+  /// suite's time limit and does not hang the run.
   static func terminal(
     _ inputs: [Input], typing: [Int: Input], waiting: Bool, refusingAfter: Int?,
     watch: Watch
@@ -183,10 +160,8 @@ struct LoopTests {
       guard let next = typing[watch.frames] else {
         return []
       }
-      watch.quitTyped = watch.quitTyped || next.bytes == quit.bytes
       return [.bytes(next.bytes)]
     }
-    watch.waker = terminal.waker
     watch.pending = terminal.pending
     watch.log = terminal.log
     return terminal
@@ -216,11 +191,6 @@ struct LoopTests {
       terminal(
         inputs, typing: typing, waiting: waiting, refusingAfter: refusingAfter,
         watch: watch))
-    let watchdog = Task {
-      try? await Task.sleep(for: .seconds(5))
-      watch.release()
-    }
-    defer { watchdog.cancel() }
     let clock = ExampleClock(environment: environment) { duration in
       watch.sleeps.append(duration)
       try await sleep?(duration, watch)
