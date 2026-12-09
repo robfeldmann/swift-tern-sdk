@@ -10,7 +10,7 @@ description: How a kind of the reference becomes a type of TernSDK, where each p
 Two kinds are not in the reference, and `BuilderCoverageTests` and `KindNamesTests` hold neither, since Tern's `hello` lists neither and they are outside `Kind.reference`. Each is held by a test of its own, which compares its node with the one a real program sends and gives its handlers the payloads a terminal sends:
 
 - `Doc`, omp's and the wire's (`Kind.doc`, `DocProps`): a text kind, in `Sources/TernSDK/Kinds/Text+Doc.swift` with its values and in `Tests/TernSDKTests/DocTests.swift`, which compares its node with the one omp's plan review sends (`DocumentShapesTests`) and the one the TypeScript SDK's test expects.
-- `Shell`, omp's and the SDKs' (the TypeScript and Rust SDKs build it): a work kind, since it draws a shell command as a `tool` does, in `Sources/TernSDK/Kinds/Work+Shell.swift` and `Tests/TernSDKTests/ShellTests.swift`, which compares its node with the one omp's `bash` call sends (a copy of the node in swift-tsp's `omp-19.4.1-bash-running` recording). `TernWire` has no `Kind` constant for it, so the builder writes `AnyElement(kind: "shell")`; a package that wants the name declares its own `Kind.shell`. Its `presentation`, the producer's own analysis of the command, is a `JSONValue` the SDK neither makes nor reads, and it has no handler of its own: its controls send `action` events of the act `shell-viz`, which `onAction("shell-viz")` answers.
+- `Shell`, omp's and the SDKs' (each of Stencil's SDKs builds it): a work kind, since it draws a shell command as a `tool` does, in `Sources/TernSDK/Kinds/Work+Shell.swift` and `Tests/TernSDKTests/ShellTests.swift`, which compares its node with the one omp's `bash` call sends (a copy of the node in swift-tsp's `omp-19.4.1-bash-running` recording). `TernWire` has no `Kind` constant for it, so the builder writes `AnyElement(kind: "shell")`; a package that wants the name declares its own `Kind.shell`. Its `presentation`, the producer's own analysis of the command, is a `JSONValue` the SDK neither makes nor reads, and it has no handler of its own: its controls send `action` events of the act `shell-viz`, which `onAction("shell-viz")` answers.
 
 Every other kind is written with its page of the reference, the page's TypeScript source (`scripts/elements/<page>.ts` in `swift-tsp`, with `page.ts` and `program.ts`) and the test helper `RecordedPage`, and needs nothing else.
 
@@ -27,6 +27,8 @@ Each page of the reference has these files, and a kind's code goes in its page's
 `<Page>` is the page's file name in `spec/elements/` with a capital: `Chrome`, `Data`, `El`, `Input`, `Layout`, `Lists`, `Motion`, `Text`, `Work`. A page that needs more than one file of kinds adds `Kinds/<Page>+<Topic>.swift`, still its own.
 
 Adding or changing a kind does not edit what the pages share: `AGENTS.md`, another page's files, `Answering.swift`, `BuilderCoverageTests.swift`, `ClosureHandlers.swift`, `docs/index.md`, `docs/log.md`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Package.swift`, `Page.swift`, `PropValues.swift`, `RecordedPage.swift` or `Spans.swift`. What a kind needs there (a shared value, a common modifier, a fix to the helper) is a change to that file for every page that needs it, made on its own; until then the prop is set with `.prop("<name>", <json>)`.
+
+A kind outside the reference's pages is the exception to `AGENTS.md` and `docs/log.md`: `AGENTS.md` and this guide name each such kind, and it gets its line in `docs/log.md`.
 
 ## The type
 

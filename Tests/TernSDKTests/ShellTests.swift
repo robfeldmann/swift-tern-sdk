@@ -30,6 +30,7 @@ struct ShellTests {
     "timeline": ["length": 1, "cursor": 1, "elapsedNs": 5, "durationNs": 5],
   ]
 
+  // swiftlint:disable no_print
   /// The `shell` node omp 19.4.1 sends for a `bash` call whose command is still being
   /// written out (`omp-19.4.1-bash-running`, its first `shell` node): the command is
   /// sample text of the recording's script, and ids and timings are the script's.
@@ -53,7 +54,7 @@ struct ShellTests {
     "detail":"for f in a b; do echo \"step $f\"; sleep 0.3; echo \"$f ok\"; sleep 0.3; done"}
     ,{"id":"row-4294967295:1:7-1","depth":1,"node":"4294967295:1:7",
     "range":[17,31],"active":false,"role":"stmt","segments":
-    [{"text":"puts(","style":"fn","node":"4294967295:1:7","range":
+    [{"text":"print(","style":"fn","node":"4294967295:1:7","range":
     [17,31]},{"text":"f\"step {f}\"","style":"str","node":"4294967295:1:9",
     "range":[22,31]},{"text":")","style":"op","node":"4294967295:1:7",
     "range":[17,31]}],"effects":[],"detail":"echo \"step $f\""}
@@ -65,7 +66,7 @@ struct ShellTests {
     "range":[39,42]}],"effects":[],"detail":"sleep 0.3"},{"id":
     "row-4294967295:1:17-3","depth":1,"node":"4294967295:1:17",
     "range":[44,56],"active":false,"role":"stmt","segments":
-    [{"text":"puts(","style":"fn","node":"4294967295:1:17",
+    [{"text":"print(","style":"fn","node":"4294967295:1:17",
     "range":[44,56]},{"text":"f\"{f} ok\"","style":"str","node":
     "4294967295:1:19","range":[49,56]},{"text":")","style":"op",
     "node":"4294967295:1:17","range":[44,56]}],"effects":[],
@@ -85,7 +86,7 @@ struct ShellTests {
     86]}],"effects":[],"detail":"sleep 0.3"},{"id":"row-4294967295:1:30-6",
     "depth":1,"node":"4294967295:1:30","range":[90,99],"active":
     false,"role":"stmt","segments":[{"text":"&& ","style":"op",
-    "node":"4294967295:1:29","range":[90,99]},{"text":"puts(",
+    "node":"4294967295:1:29","range":[90,99]},{"text":"print(",
     "style":"fn","node":"4294967295:1:30","range":[90,99]},{
     "text":"\"done\"","style":"str","node":"4294967295:1:32",
     "range":[95,99]},{"text":")","style":"op","node":"4294967295:1:30",
@@ -95,6 +96,7 @@ struct ShellTests {
     0}},"lang":"bash","replayEpoch":0,"liveOrigin":false,"stream":
     true,"preview":{"lines":6},"steps":true,"focus":[]}}
     """#
+  // swiftlint:enable no_print
 
   /// The page: a shell that answers the controls and a sibling that has no handlers.
   static func rendering() -> Rendering<ShellAction> {
@@ -173,7 +175,7 @@ struct ShellTests {
     )
     let built = try #require(page.render().regions.main)
 
-    #expect(sent.kind == "shell")
+    #expect(built.kind == sent.kind)
     expectNoDifference(built.props, sent.props)
   }
 
