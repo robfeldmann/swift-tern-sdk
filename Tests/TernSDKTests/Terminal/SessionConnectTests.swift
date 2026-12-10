@@ -1,5 +1,4 @@
 #if os(macOS) || os(Linux) || os(Windows)
-  import Clocks
   import CustomDump
   import TernCore
   import TernSDKTesting
@@ -8,7 +7,7 @@
 
   @testable import TernSDK
 
-  /// `Session.connect`'s shared code over a scripted terminal and a test clock: the
+  /// `Session.connect`'s shared code over a scripted terminal and a manual clock: the
   /// session it gives once Tern answers, the nil it gives when none does, the error a
   /// refused write throws, the recording `TERN_TSP_RECORD` names, and the caller's own
   /// actor, which the terminal is read on.
@@ -39,8 +38,7 @@
 
     /// `Session.connect` over `terminal`, which it opens once, in `environment`.
     static func connecting<T: Terminal & ~Copyable>(
-      _ terminal: consuming T, clock: TestClock<Duration>,
-      environment: [String: String] = [:],
+      _ terminal: consuming T, clock: ManualClock, environment: [String: String] = [:],
       recording: Recording = Recording(), failing: TerminalError? = nil,
       isolation: isolated (any Actor)? = #isolation
     ) async throws(TerminalError) -> Session<Action>? {

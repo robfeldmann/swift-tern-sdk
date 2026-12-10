@@ -1,5 +1,4 @@
 #if os(macOS) || os(Linux) || os(Windows)
-  import Clocks
   import CustomDump
   import TernSDKTesting
   import TernWire
@@ -45,7 +44,7 @@ private func landingPageProgram() async throws {
           hello: HelloQuery(versions: [1], app: "landing")),
         environment: ["TERN_TSP": "0"], isTerminal: { true }, tmux: { _ in nil },
         terminal: { () throws(TerminalError) -> ScriptedTerminal in ScriptedTerminal() },
-        clock: TestClock(), columns: { nil }, output: { written += $0 })
+        clock: ManualClock(), columns: { nil }, output: { written += $0 })
 
       expectNoDifference(written, "Deploy (done)\n  service  api\n  region   eu-west-1\n")
     }

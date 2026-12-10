@@ -1,4 +1,3 @@
-import Clocks
 import CustomDump
 import TernSDK
 import TernSDKTesting
@@ -42,7 +41,7 @@ struct ScriptedTerminalTests {
         .success(.bytes([0x61])), .success(.timedOut), .success(.bytes([0x62])),
         .success(.timedOut),
       ])
-    #expect(clock.now == .init(offset: .milliseconds(60)))
+    #expect(clock.now.offset == .milliseconds(60))
   }
 
   @Test func `bytes that take longer than a read's timeout come to a later read`() async {
@@ -52,7 +51,7 @@ struct ScriptedTerminalTests {
     let second = await Self.readAll(&terminal, timeout: .milliseconds(30))
     expectNoDifference(first, [.success(.timedOut)])
     expectNoDifference(second, [.success(.bytes([0x61])), .success(.timedOut)])
-    #expect(clock.now == .init(offset: .milliseconds(80)))
+    #expect(clock.now.offset == .milliseconds(80))
   }
 
   @Test func `an interrupted read times out before its timeout`() async throws {
@@ -60,7 +59,7 @@ struct ScriptedTerminalTests {
     let clock = terminal.clock
     let read = try await terminal.read(timeout: .milliseconds(30))
     #expect(read == .timedOut)
-    #expect(clock.now == .init(offset: .milliseconds(5)))
+    #expect(clock.now.offset == .milliseconds(5))
   }
 
   @Test func `a read woken after a while gives the wake once its time has passed`()
@@ -69,14 +68,13 @@ struct ScriptedTerminalTests {
     var terminal = ScriptedTerminal(steps: [.woken(after: .milliseconds(20))])
     let clock = terminal.clock
     var reads: [TerminalRead] = []
-    var instants: [TestClock<Duration>.Instant] = []
+    var offsets: [Duration] = []
     for _ in 0..<2 {
       reads.append(try await terminal.read(timeout: .milliseconds(15)))
-      instants.append(clock.now)
+      offsets.append(clock.now.offset)
     }
     expectNoDifference(reads, [.timedOut, .woken])
-    expectNoDifference(
-      instants, [.init(offset: .milliseconds(15)), .init(offset: .milliseconds(20))])
+    expectNoDifference(offsets, [.milliseconds(15), .milliseconds(20)])
   }
 
   @Test func `an unbounded read waits through silence, and a failed read ends the input`()
@@ -89,7 +87,7 @@ struct ScriptedTerminalTests {
     expectNoDifference(
       reads,
       [.success(.bytes([0x61])), .failure(.system(.read, code: 5)), .success(.closed)])
-    #expect(clock.now == .init(offset: .zero))
+    #expect(clock.now.offset == .zero)
   }
 
   @Test func `every read after the input ended finds it ended`() async {

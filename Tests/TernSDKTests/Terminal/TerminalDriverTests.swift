@@ -1,4 +1,3 @@
-import Clocks
 import CustomDump
 import TernCore
 import TernSDKTesting
@@ -7,12 +6,12 @@ import Testing
 
 @testable import TernSDK
 
-/// ``TerminalDriver`` over a scripted terminal on a test clock: the Rust SDK's session
+/// ``TerminalDriver`` over a scripted terminal on a manual clock: the Rust SDK's session
 /// tests that play the terminal's part, and the driver's rules of time, each shown by
 /// where the clock stands when a call returns.
 @Suite(.timeLimit(.minutes(1)))
 struct TerminalDriverTests {
-  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, TestClock<Duration>>
+  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, ManualClock>
 
   private static let both: TerminalModes = [.bracketedPaste, .kittyKeyboard]
   private static let deviceAttributesAnswer = Array("\u{1B}[?62;22c".utf8)
@@ -801,7 +800,7 @@ struct TerminalDriverTests {
     try await Self.expectNext(&driver, timeout: .milliseconds(1), [])
     #expect(clock.now == start.advanced(by: .milliseconds(1)))
     // The rest of a sequence the Escape began comes 9 ms on, within its hold.
-    await clock.advance(by: .milliseconds(9))
+    clock.advance(by: .milliseconds(9))
     pending.steps.append(.bytes(Array("[A".utf8)))
     try await Self.expectNext(&driver, timeout: .milliseconds(1), [.key(Key(name: "up"))])
     let held = clock.now

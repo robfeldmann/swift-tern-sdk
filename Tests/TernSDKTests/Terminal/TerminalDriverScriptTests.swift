@@ -1,4 +1,3 @@
-import Clocks
 import CustomDump
 import TernCore
 import TernSDKTesting
@@ -9,7 +8,7 @@ import Testing
 @testable import TernSDK
 
 /// The oracle's session scripts played through ``TerminalDriver`` over a scripted
-/// terminal on a test clock: each call made on the driver's session and its response
+/// terminal on a manual clock: each call made on the driver's session and its response
 /// written by the driver, each input read by the driver, each wait run out on the clock.
 /// Every step is compared with the transcript of the port the script follows: the
 /// result, what was written, the terminal's record (for the Rust transcripts), the
@@ -17,7 +16,7 @@ import Testing
 /// hands on. The handlers' half of an event is held back and printed.
 @Suite(.timeLimit(.minutes(1)))
 struct TerminalDriverScriptTests {
-  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, TestClock<Duration>>
+  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, ManualClock>
 
   /// A field of a script that is not compared, and why.
   struct HeldBack: Equatable {

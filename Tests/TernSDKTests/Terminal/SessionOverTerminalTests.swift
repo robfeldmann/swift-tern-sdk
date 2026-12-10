@@ -1,4 +1,3 @@
-import Clocks
 import CustomDump
 import TernCore
 import TernSDK
@@ -6,7 +5,7 @@ import TernSDKTesting
 import TernWire
 import Testing
 
-/// `Session.connect(_:terminal:clock:)` over a scripted terminal and a test clock, as a
+/// `Session.connect(_:terminal:clock:)` over a scripted terminal and a manual clock, as a
 /// program that supplies its own terminal calls it, on every system: the session it gives
 /// once Tern answers, the nil it gives when none does, the error a refused write throws,
 /// and the caller's own actor, which the terminal is read on. It uses the package's

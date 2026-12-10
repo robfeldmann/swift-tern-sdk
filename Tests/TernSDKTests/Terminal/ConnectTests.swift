@@ -1,5 +1,4 @@
 #if os(macOS) || os(Linux) || os(Windows)
-  import Clocks
   import CustomDump
   import Foundation
   import TernCore
@@ -17,7 +16,7 @@
   struct ConnectTests {
     typealias Titled = TmuxTitledTerminal<ScriptedTerminal>
     typealias Connected<Value: TerminalSessionValue & ~Copyable> =
-      Connection<Value, Titled, TestClock<Duration>>
+      Connection<Value, Titled, ManualClock>
 
     /// A `tmux` that agrees to every command, unless told otherwise, and notes what it
     /// was asked and what the terminal had been through by then.
@@ -130,7 +129,7 @@
     /// The driver of a connection that connected; records an issue otherwise.
     static func driver<Value: TerminalSessionValue & ~Copyable>(
       of result: consuming Connected<Value>?
-    ) -> TerminalDriver<Value, Titled, TestClock<Duration>>? {
+    ) -> TerminalDriver<Value, Titled, ManualClock>? {
       switch consume result {
       case .some(.connected(let driver)):
         return driver

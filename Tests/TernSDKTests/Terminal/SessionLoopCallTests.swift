@@ -1,4 +1,3 @@
-import Clocks
 import CustomDump
 import TernCore
 import TernSDKTesting
@@ -349,9 +348,7 @@ struct SessionLoopCallTests {
     // A `next` that waits across the close ends with nil, and is handed nothing.
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
-    // The loop's first read is a timed one that moves the clock, which takes a few
-    // turns of the clock's own; the second is the one that waits across the close.
-    try await watch.waitForReads(reads + 2)
+    try await watch.waitForReads(reads + 1)
     pending.steps += [.bytes(late, after: .milliseconds(10))]
     let before = log.entries.count
     let start = clock.now

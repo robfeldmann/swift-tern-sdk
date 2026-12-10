@@ -1,4 +1,3 @@
-import Clocks
 import CustomDump
 import TernCore
 import TernSDKTesting
@@ -91,7 +90,7 @@ enum SessionLoop {
 
   /// A session over `terminal` on `clock` whose handshake answered, with `modes` on.
   static func connected<T: Terminal & ~Copyable>(
-    _ terminal: consuming T, clock: TestClock<Duration>, modes: TerminalModes = []
+    _ terminal: consuming T, clock: ManualClock, modes: TerminalModes = []
   ) async throws -> Session<Action> {
     var driver = TerminalDriver(
       value: PageSession<Action>(configuration), terminal: terminal, clock: clock,

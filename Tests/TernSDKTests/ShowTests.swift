@@ -7,7 +7,7 @@
 
   @testable import TernSDK
 
-  /// `show`'s shared code over a scripted terminal and a test clock: the one static
+  /// `show`'s shared code over a scripted terminal and a manual clock: the one static
   /// surface it writes in Tern, and the plain text or fallback it writes where there is
   /// no Tern.
   @Suite(.timeLimit(.minutes(1)))

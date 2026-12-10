@@ -7,7 +7,7 @@
 
   @testable import TernSDK
 
-  /// `ask` over a scripted terminal and a test clock: the form it opens, the submit it
+  /// `ask` over a scripted terminal and a manual clock: the form it opens, the submit it
   /// returns with the action its handler made, the keys that cancel it, the `unsupported`
   /// it returns where there is no Tern, and the session it closes on every path.
   @Suite(.timeLimit(.minutes(1)))
