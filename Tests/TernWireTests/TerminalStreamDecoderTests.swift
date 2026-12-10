@@ -1,4 +1,5 @@
 import CustomDump
+import TernComputeBound
 import TernWire
 import Testing
 
@@ -328,7 +329,7 @@ struct TerminalStreamDecoderTests {
 
   // MARK: - The size cap
 
-  @Test
+  @Test(.computeBound)
   func `a message over the cap is dropped whole however it is cut`() {
     let input =
       Array("\u{1B}_tsp;e;{\"ev\":\"future\",\"text\":\"".utf8)
@@ -354,7 +355,7 @@ struct TerminalStreamDecoderTests {
 
   /// An `ESC` that ends nothing, before the terminator of a message dropped for its size,
   /// leaves the next byte to be read: here a second `ESC` that begins ST, or a BEL.
-  @Test(arguments: ["\u{1B}\u{1B}\\", "\u{1B}\u{07}"])
+  @Test(.computeBound, arguments: ["\u{1B}\u{1B}\\", "\u{1B}\u{07}"])
   func `a dropped message ended after a stray ESC lets the next message be read`(
     end: String
   ) throws {
@@ -370,7 +371,7 @@ struct TerminalStreamDecoderTests {
     }
   }
 
-  @Test
+  @Test(.computeBound)
   func `a message whose bytes reach the cap exactly is read`() throws {
     let head = Array("\u{1B}_tsp;e;{\"ev\":\"big\"".utf8)
     let spaces = TerminalStreamDecoder.messageLimit - head.count - 1
@@ -472,7 +473,7 @@ struct TerminalStreamDecoderTests {
     }
   }
 
-  @Test(arguments: ["\u{1B}_tsp;", "\u{1B}]877;tsp;"])
+  @Test(.computeBound, arguments: ["\u{1B}_tsp;", "\u{1B}]877;tsp;"])
   func `finish gives a message dropped for its size as an introducer with no verb`(
     introducer: String
   ) {

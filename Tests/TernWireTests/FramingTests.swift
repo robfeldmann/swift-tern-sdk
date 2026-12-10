@@ -1,4 +1,5 @@
 import CustomDump
+import TernComputeBound
 import TernWire
 import Testing
 
@@ -344,7 +345,7 @@ struct FramingTests {
     #expect(afterAnother == 3)
   }
 
-  @Test(arguments: OversizedEnd.allCases)
+  @Test(.computeBound, arguments: OversizedEnd.allCases)
   func `a chunked message past its limit is dropped once and its other chunks skipped`(
     end: OversizedEnd
   ) throws {

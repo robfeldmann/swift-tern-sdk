@@ -1,4 +1,5 @@
 import CustomDump
+import TernComputeBound
 import Testing
 
 @testable import TernSDK
@@ -78,7 +79,7 @@ struct KeyDecoderPacketTests {
     #expect(!decoder.hasPending)
   }
 
-  @Test
+  @Test(.computeBound)
   func `a packet that is over the size limit when a feed ends in it is dropped`() {
     var decoder = KeyDecoder()
     let start = Array("\u{1B}]5522;".utf8)
@@ -91,7 +92,7 @@ struct KeyDecoderPacketTests {
     #expect(!decoder.hasPending)
   }
 
-  @Test
+  @Test(.computeBound)
   func `a packet just inside the size limit is read`() {
     var decoder = KeyDecoder()
     let start = Array("\u{1B}]5522;".utf8)

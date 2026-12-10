@@ -1,3 +1,4 @@
+import TernComputeBound
 import Testing
 
 @testable import TernWire
@@ -116,7 +117,7 @@ struct SHA256BackendTests {
     }
   }
 
-  @Test(arguments: Implementation.allCases)
+  @Test(.computeBound, arguments: Implementation.allCases)
   func `a message of up to four blocks cut in two anywhere hashes as it does whole`(
     implementation: Implementation
   ) {

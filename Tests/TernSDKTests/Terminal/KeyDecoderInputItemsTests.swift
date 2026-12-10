@@ -1,5 +1,6 @@
 import CustomDump
 import Foundation
+import TernComputeBound
 import TernWire
 import Testing
 
@@ -157,7 +158,7 @@ struct KeyDecoderInputItemsTests {
     return inputs
   }
 
-  @Test
+  @Test(.computeBound)
   func `a clipboard packet comes out between the keys on either side, however it is cut`()
     throws
   {

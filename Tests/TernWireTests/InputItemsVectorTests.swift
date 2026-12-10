@@ -1,4 +1,5 @@
 import Foundation
+import TernComputeBound
 import Testing
 
 @testable import TernWire
@@ -320,10 +321,12 @@ struct InputItemsVectorTests {
   }
 
   /// The four size-cap streams of 32 MiB, each fed five ways, run apart to run at once.
-  @Test(arguments: [
-    ("message-at-size-cap", 4), ("message-over-size-cap", 3),
-    ("osc877-over-size-cap-bel", 2), ("clipboard-over-size-cap", 2),
-  ])
+  @Test(
+    .computeBound,
+    arguments: [
+      ("message-at-size-cap", 4), ("message-over-size-cap", 3),
+      ("osc877-over-size-cap-bel", 2), ("clipboard-over-size-cap", 2),
+    ])
   func `a size-cap line gives Rust's items where the two caps agree`(
     name: String, heldLines: Int
   ) throws {
