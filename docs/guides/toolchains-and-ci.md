@@ -59,14 +59,14 @@ The catalog's `Resources/` holds the pictures of what Tern draws of the landing 
 
 ## Sample code
 
-Every `swift` block shown to a reader, in a page (the README, `MIGRATING.md`, the catalogs' articles, the guides) or in a documentation comment, is either code that a build of the gate compiles or says why it is not. The last line before its opening fence that is not blank is one of two HTML comments, which GitHub, DocC and Xcode render as nothing:
+Every `swift` block shown to a reader, in a page (the README, `MIGRATING.md`, the catalogs' articles, the guides) or in a `///` documentation comment, is either code that a build of the gate compiles or says why it is not. The info string's `swift` may be in any case, and the fence at any indentation, as in a nested list item. The last line before its opening fence that is not blank is one of two HTML comments, which GitHub, DocC and Xcode render as nothing:
 
-- `<!-- snippet: <file>#<slice> -->` names a slice of a Swift file under `Examples/`, `Snippets/`, `Sources/` or `Tests/`, and the block shows that slice line for line.
+- `<!-- snippet: <file>#<slice> -->` names a slice of a Swift file under `Examples/`, `Snippets/`, `Sources/` or `Tests/`, and the block shows that slice line for line. Of `Tests/BuildFailures/`, whose pages must not build, only a control, `control-*.swift`, may hold one.
 - `<!-- not compiled: <why> -->` says why the block is compiled nowhere: the code before a change, which no longer builds; a line of a client's `Package.swift`; a sketch with `…` in it. The reason may not be empty.
 
 A slice is marked in its file as SwiftPM's snippets mark one ([SE-0356](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0356-swift-snippets.md)): `// snippet.<id>` starts it, and the next `// snippet.<id>`, `// snippet.end` or the end of the file ends it; `// snippet.hide` and `// snippet.show` leave out the lines between them, such as the setup a fragment needs to build. The marker lines are not shown, the blank lines at either end are dropped, and the indentation every line of the slice has is removed, so a method of a type is shown from the column of its declaration. A marker never stands between a documentation comment and its declaration, where SwiftLint reports the comment as orphaned: a slice starts above the comment and shows it.
 
-`scripts/check-snippets.py` holds each block to its comment, and fails on a block with neither, on a block that differs from its slice, with a unified diff of the two, and on a slice that no block shows:
+`scripts/check-snippets.py` holds each block to its comment, and fails on a block with neither, on a block that differs from its slice, with a unified diff of the two, and on a slice that no block shows. It fails too on a block that is not closed, where a closing fence carries an info string or the file ends first, which it never fixes, and on a `swift` fence it cannot hold, in a blockquote or in a `/** */` comment, to be written outside the quote or with `///`:
 
 ``` text
 check-snippets: README.md:15: differs from Snippets/landing-page.swift#program; `scripts/check-snippets.py --fix` writes the compiled slice over the block
@@ -74,11 +74,13 @@ check-snippets: README.md:15: differs from Snippets/landing-page.swift#program; 
 +++ README.md:15 (shown)
 ```
 
-`scripts/check-snippets.py --fix` writes each slice over the block that shows it, so a change is made in the compiled file and carried to the pages. The check compares text: the builds compile the slices. `swift build` builds `Examples/` and `Snippets/`, the package's SwiftPM snippets, which no client of the package builds; `swift test` builds `Sources/` and `Tests/`; and `mise run build-failures` builds `Tests/BuildFailures/`, whose `control-*` cases must build. The check is the step `snippets` of `hk check`, which `mise run quality:lint` runs in `mise run check` and in CI's lint job; since it reads text alone, its result is the same on every system, and the test jobs build the files it names on each.
+`scripts/check-snippets.py --fix` writes each slice over the block that shows it, so a change is made in the compiled file and carried to the pages. The check compares text: the builds compile the slices. `swift build` builds `Examples/` and `Snippets/`, the package's SwiftPM snippets, which no client of the package builds; `swift test` builds `Sources/` and `Tests/`; and `mise run build-failures` builds `Tests/BuildFailures/`, whose `control-*` cases must build. SwiftPM builds a snippet with none of the package's settings, so `scripts/build-snippets.sh` builds each again with `-warnings-as-errors`, in `.build/snippets` since the flag reaches every module of the build; `mise run build-snippets` runs it in `mise run check`, and CI's test jobs after `swift test`. The check is the step `snippets` of `hk check`, which `mise run quality:lint` runs in `mise run check` and in CI's lint job; since it reads text alone, its result is the same on every system, and the test jobs build the files it names on each.
+
+A build that compiles no snippet, Xcode's for iOS, builds one through a mirror: a copy of the slice in a compiled file, between `// mirror: <file>#<slice>` and `// mirror.end`, which the check holds to the slice without its `import`s and `--fix` writes like a block. `LandingPageTests.swift` mirrors the landing program in a function that is never called, and the build-failure control `control-handler-that-waits-on-the-main-actor.swift` mirrors `Snippets/handler-that-waits.swift`, since no CI job runs the build-failure checks.
 
 A sample that is in no example or test is a snippet: a whole program in `Snippets/<name>.swift`, built with the package's libraries, as `landing-page.swift` is for the README and the landing page. To add a sample:
 
-1. Put the code in a compiled file: an example, a test, a build-failure case or a new snippet, so that it builds, and runs where a test runs it.
+1. Put the code in a compiled file: an example, a test, a build-failure control or a new snippet, so that it builds, and runs where a test runs it.
 2. Mark the slice to show with `// snippet.<id>` and `// snippet.end`, hiding with `// snippet.hide` and `// snippet.show` what the reader does not need.
 3. Write `<!-- snippet: <file>#<id> -->` above an empty `swift` block in the page or comment, and run `scripts/check-snippets.py --fix`.
 
@@ -88,13 +90,13 @@ DocC's own `@Snippet` directive is not used: it renders only in DocC, from a bui
 
 `.github/workflows/ci.yml` runs on GitHub's runners, on every push to `main` and every pull request.
 
-| Job                | What it runs                                                                                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6                                                                                        |
-| `test`             | `scripts/check-warnings-gate.py`, then `swift test`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3; on macOS, then `scripts/consumer-check.sh` |
-| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire`, `TernCore` and `TernSDK` for x86_64 and aarch64 musl, no test                                                                                                                   |
-| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` and `TernCore` for WASI and for Embedded Swift, then `scripts/embedded-client` linked, no test                                                                                           |
-| `iOS`              | `scripts/build-ios.sh`: `TernWire`, `TernCore` and `TernSDK` for an iOS device and the iOS Simulator, on macOS with Xcode 26.6, then `scripts/test-ios.sh`: their tests on an iOS Simulator                                  |
+| Job                | What it runs                                                                                                                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lint`             | `mise run quality:lint`, then `mise run oracles` (the pinned Stencil SDKs fetched from GitHub on every run), on macOS with Xcode 26.6                                                                                                                        |
+| `test`             | `scripts/check-warnings-gate.py`, then `swift test` and `scripts/build-snippets.sh`: macOS with Xcode 26.6 and 27.2, Ubuntu 24.04 with Swift 6.3.3, the newest Ubuntu with Swift 6.4.3, Windows with Swift 6.3.3; on macOS, then `scripts/consumer-check.sh` |
+| `static Linux SDK` | `scripts/build-static-linux.sh`: `TernWire`, `TernCore` and `TernSDK` for x86_64 and aarch64 musl, no test                                                                                                                                                   |
+| `WebAssembly`      | `scripts/build-wasm.sh`: `TernWire` and `TernCore` for WASI and for Embedded Swift, then `scripts/embedded-client` linked, no test                                                                                                                           |
+| `iOS`              | `scripts/build-ios.sh`: `TernWire`, `TernCore` and `TernSDK` for an iOS device and the iOS Simulator, on macOS with Xcode 26.6, then `scripts/test-ios.sh`: their tests on an iOS Simulator                                                                  |
 
 `.github/workflows/pages.yml` is the other workflow: it publishes the documentation, as "The documentation" above says, and runs on no pull request.
 

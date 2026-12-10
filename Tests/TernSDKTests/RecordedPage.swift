@@ -26,7 +26,7 @@ struct SampleAction: ExpressibleByStringLiteral, Hashable {
 /// regions held. A screen's states are the regions after each of its frames, the first
 /// state its own frame's, the last what the recording's last frame leaves of it.
 ///
-/// <!-- not compiled: a sketch of the calls; each page's tests are the compiled ones -->
+/// <!-- snippet: Tests/TernSDKTests/RecordedPage.swift#recorded-page-calls -->
 /// ```swift
 /// let page = try RecordedPage("layout")
 /// page.expect(screen: "card") {
@@ -639,4 +639,15 @@ extension RecordedPage {
     }
     return false
   }
+}
+
+/// The calls the documentation of ``RecordedPage`` shows, which builds them; never called.
+private func recordedPageCalls() throws {
+  // snippet.recorded-page-calls
+  let page = try RecordedPage("layout")
+  page.expect(screen: "card") {
+    Card("Deploy", meta: "2 min") { Text("Ready") }
+  }
+  page.expect(node: "main.card.0") { Card("Deploy") { Text("Ready") } }
+  // snippet.end
 }

@@ -153,9 +153,9 @@ A closure that returns an action does not send it. `Button("Refresh") { Action.r
 
 #### A handler that waits
 
-A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The loop's render after the closure draws the button disabled at once, and the task draws the rest when the work ends, while the loop waits for input. This program, from [`control-handler-that-waits-on-the-main-actor.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Tests/BuildFailures/control-handler-that-waits-on-the-main-actor.swift), which the build-failure checks compile with Swift 6.3 and 6.4, loads a list; `HandlerThatWaitsTests` plays the same page through the session loop over a scripted terminal:
+A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The loop's render after the closure draws the button disabled at once, and the task draws the rest when the work ends, while the loop waits for input. This program, the snippet [`handler-that-waits.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Snippets/handler-that-waits.swift), which CI builds on every system it tests, loads a list; `HandlerThatWaitsTests` plays the same page through the session loop over a scripted terminal:
 
-<!-- snippet: Tests/BuildFailures/control-handler-that-waits-on-the-main-actor.swift#handler-that-waits -->
+<!-- snippet: Snippets/handler-that-waits.swift#handler-that-waits -->
 ```swift
 @MainActor final class Model {
   var items: [String] = []

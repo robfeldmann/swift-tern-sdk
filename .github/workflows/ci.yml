@@ -120,6 +120,12 @@ jobs:
       - name: Test
         run: swift test
 
+      # SwiftPM builds a snippet without the package's settings, so warnings are errors in
+      # a snippet only with the flag (docs/guides/toolchains-and-ci.md, "Sample code").
+      - name: Build the snippets with warnings as errors
+        shell: bash
+        run: scripts/build-snippets.sh
+
       # A package that depends on this one, built by xcodebuild with the SDK's warnings
       # setting off, as an app's would be (Xcode 26 refuses the setting in a dependency).
       - name: Build a package that depends on this one

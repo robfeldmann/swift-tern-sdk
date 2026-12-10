@@ -152,6 +152,64 @@ class CheckSnippetsTests(unittest.TestCase):
             (self.root / "Sources/Lib/Documented.swift").read_text(encoding="utf-8"), DOC_COMMENT
         )
 
+    def test_an_unclosed_block_fails_and_fix_leaves_the_page(self) -> None:
+        # A closing fence with an info string closes nothing: the block would run to the
+        # end of the page, and a fix would write the slice over all of it.
+        page = PAGE.replace('}\n```\n\n```text', '}\n```swift\n\n```text').replace('"hello"', '"hullo"')
+        self.write("README.md", page + "\n## More prose\n")
+        report = snippets.check(self.root, ["README.md", "Sources/Lib/Greet.swift"])
+        self.assertTrue(any("README.md:4: the `swift` block is not closed" in p for p in report.problems))
+        snippets.fix(self.root, report.drifted)
+        self.assertEqual((self.root / "README.md").read_text(encoding="utf-8"), page + "\n## More prose\n")
+
+    def test_fence_forms_are_seen_or_rejected(self) -> None:
+        # `Swift` in any case and a fence indented in a nested list item are checked.
+        nested = "- Item\n  - Nested\n\n      <!-- snippet: Sources/Lib/Greet.swift#greet -->\n" \
+            '      ```Swift\n      func greet() {\n        print("hullo")\n      }\n      ```\n'
+        self.write("README.md", nested)
+        [problem] = self.problems()
+        self.assertIn("README.md:5: differs", problem)
+        self.write("README.md", nested.replace("hullo", "hello"))
+        self.assertEqual(self.problems(), [])
+        # A blockquote's fence and a `/** */` comment's fence are rejected.
+        self.write("Quote.md", "> ```swift\n> let x = 1\n> ```\n")
+        self.write("Sources/Lib/Starred.swift", "/**\n ```swift\n let x = 1\n ```\n */\nlet y = 2\n")
+        problems = self.problems("Quote.md", "Sources/Lib/Starred.swift")
+        self.assertTrue(any("Quote.md:1: a `swift` fence in a blockquote" in p for p in problems))
+        self.assertTrue(any("Starred.swift:2: a `swift` fence outside a `///`" in p for p in problems))
+
+    def test_fix_keeps_the_fence_indent_in_a_documentation_comment(self) -> None:
+        indented = DOC_COMMENT.replace("/// ", "///   ").replace("///   Greets.", "/// Greets.")
+        self.write("Sources/Lib/Documented.swift", indented.replace('"hello"', '"hi"'))
+        files = ["README.md", "Sources/Lib/Documented.swift", "Sources/Lib/Greet.swift"]
+        snippets.fix(self.root, snippets.check(self.root, files).drifted)
+        self.assertEqual((self.root / "Sources/Lib/Documented.swift").read_text(encoding="utf-8"), indented)
+
+    def test_only_a_build_failure_control_may_hold_a_slice(self) -> None:
+        self.write("Tests/BuildFailures/page.swift", SOURCE)
+        self.write("README.md", PAGE.replace("Sources/Lib/Greet.swift", "Tests/BuildFailures/page.swift"))
+        self.assertIn("only a control", self.problems("Tests/BuildFailures/page.swift")[0])
+        self.write("Tests/BuildFailures/control-page.swift", SOURCE)
+        self.write("Sources/Lib/Greet.swift", "func greet() {}\n")
+        self.write("README.md", PAGE.replace("Sources/Lib/Greet.swift", "Tests/BuildFailures/control-page.swift"))
+        self.assertEqual(self.problems("Tests/BuildFailures/control-page.swift"), [])
+
+    def test_a_mirror_holds_its_slice_but_the_imports(self) -> None:
+        source = "import Lib\n\n// snippet.prog\nimport Other\n\nlet x = 1\n// snippet.end\n"
+        self.write("Snippets/prog.swift", source)
+        self.write("README.md", PAGE + "\n<!-- snippet: Snippets/prog.swift#prog -->\n```swift\nimport Other\n\nlet x = 1\n```\n")
+        mirror = "func f() {\n    // mirror: Snippets/prog.swift#prog\n    let x = 2\n    // mirror.end\n}\n"
+        self.write("Tests/LibTests/Mirror.swift", mirror)
+        files = ["Snippets/prog.swift", "Tests/LibTests/Mirror.swift"]
+        report = snippets.check(self.root, sorted({"README.md", "Sources/Lib/Greet.swift", *files}))
+        [problem] = report.problems
+        self.assertIn("Tests/LibTests/Mirror.swift:2: differs from Snippets/prog.swift#prog", problem)
+        snippets.fix(self.root, report.drifted)
+        self.assertEqual(self.problems(*files), [])
+        self.assertIn("    let x = 1\n", (self.root / "Tests/LibTests/Mirror.swift").read_text(encoding="utf-8"))
+        self.write("Tests/LibTests/Mirror.swift", mirror.replace("    // mirror.end\n", ""))
+        self.assertIn("has no `// mirror.end`", self.problems(*files)[0])
+
 
 if __name__ == "__main__":
     unittest.main()

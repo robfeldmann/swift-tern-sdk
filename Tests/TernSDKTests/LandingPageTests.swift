@@ -9,6 +9,19 @@
   import TernSDK
 #endif
 
+/// The program of the documentation's landing page and the README, which every system the
+/// tests build for builds here, iOS among them, where no snippet is built; never called.
+/// `scripts/check-snippets.py` holds it to `Snippets/landing-page.swift`.
+func landingPageProgram() async throws {
+  // mirror: Snippets/landing-page.swift#program
+  try await show(
+    Card("Deploy") {
+      KV([KVItem("service", "api"), KVItem("region", "eu-west-1")])
+    }
+    .status(.done))
+  // mirror.end
+}
+
 #if os(macOS) || os(Linux) || os(Windows)
   /// The program of the documentation's landing page and the README
   /// (`Snippets/landing-page.swift`, which `swift build` builds) on the path `show` takes

@@ -14,9 +14,10 @@ func load() async -> [String] {
 // it is done. The task is made inside a closure that runs on the main actor, so it runs
 // there too, and may hold the model and the session, which are not `Sendable`. The page's
 // closures hold the session until it is closed, so `run` closes it on every path. This must
-// build. "A handler that waits" in the documentation's Getting started shows the slice.
+// build. It mirrors the program "A handler that waits" in the documentation's Getting
+// started shows, `Snippets/handler-that-waits.swift`, which CI's test jobs build.
 
-// snippet.handler-that-waits
+// mirror: Snippets/handler-that-waits.swift#handler-that-waits
 @MainActor final class Model {
   var items: [String] = []
   var loading = false
@@ -72,3 +73,4 @@ func run() async throws {
   }
   try await session.close()
 }
+// mirror.end

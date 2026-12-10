@@ -30,9 +30,12 @@ struct MyTerminal: Terminal {
 
 A terminal that wraps another gives the time of the one it wraps:
 
-<!-- not compiled: a requirement of a type that conforms to `Terminal`, out of its type -->
+<!-- snippet: Sources/TernSDK/Terminal/Connect.swift#wrapped-now -->
 ```swift
-var now: Inner.Instant { inner.now }
+/// The time of the terminal inside, by which its reads run out.
+var now: Inner.Instant {
+  inner.now
+}
 ```
 
 A terminal a test scripts keeps a clock of its own, which its reads move, and gives that clock's time, as `ScriptedTerminal` does with its `ManualClock`.
