@@ -1,3 +1,4 @@
+public import Clocks
 import Synchronization
 public import TernSDK
 
@@ -10,7 +11,7 @@ public import TernSDK
 /// ``Pending``, which the test adds to while the session holds the terminal. A terminal
 /// dropped unrestored restores itself, as a tty's own end does.
 ///
-/// Time is a ``ManualClock`` the terminal shares with the code under test, and only a
+/// Time is a `TestClock` the terminal shares with the code under test, and only a
 /// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
 /// it on by the read's timeout and times out, a step's delay moves it on by that delay
 /// (or by the timeout, when that is shorter, and the rest of the delay waits for the
@@ -94,7 +95,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   public let pending: Pending
 
   /// The clock the terminal's reads move.
-  public let clock: ManualClock
+  public let clock: TestClock<Duration>
 
   /// The terminal's size.
   public let size: TerminalSize?
@@ -127,7 +128,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     refusing: [[UInt8]] = [],
     size: TerminalSize? = nil,
     wakes: Bool = false,
-    clock: ManualClock = ManualClock(),
+    clock: TestClock<Duration> = TestClock(),
     answer: @escaping ([UInt8]) -> [Step] = { _ in [] }
   ) {
     self.pending = Pending(steps: steps, refusals: refusing)
@@ -145,7 +146,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     refusing: [[UInt8]] = [],
     size: TerminalSize? = nil,
     wakes: Bool = false,
-    clock: ManualClock = ManualClock()
+    clock: TestClock<Duration> = TestClock()
   ) -> Self {
     let query = Array("\u{1B}_tsp;q;".utf8)
     var answered = false
@@ -189,7 +190,7 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
     while let step = steps.first {
       switch step {
       case .bytes(let bytes, let delay):
-        guard waits(delay, within: timeout) else {
+        guard await waits(delay, within: timeout) else {
           steps[0] = .bytes(bytes, after: delay - (timeout ?? .zero))
           return .timedOut
         }
@@ -201,14 +202,14 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
         steps = [.closed]
         throw error
       case .interrupted(let delay):
-        guard waits(delay, within: timeout) else {
+        guard await waits(delay, within: timeout) else {
           steps[0] = .interrupted(after: delay - (timeout ?? .zero))
           return .timedOut
         }
         steps.removeFirst()
         return .timedOut
       case .woken(let delay):
-        guard waits(delay, within: timeout) else {
+        guard await waits(delay, within: timeout) else {
           steps[0] = .woken(after: delay - (timeout ?? .zero))
           return .timedOut
         }
@@ -217,13 +218,13 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
       case .quiet:
         steps.removeFirst()
         if let timeout {
-          clock.advance(by: timeout)
+          await clock.advance(by: timeout)
           return .timedOut
         }
       }
     }
     if let timeout {
-      clock.advance(by: timeout)
+      await clock.advance(by: timeout)
       return .timedOut
     }
     guard let wake else {
@@ -251,12 +252,12 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
 
   /// Moves the clock on by `delay` and says so when a read with `timeout` lasts that
   /// long; otherwise moves it on by the whole timeout and says not.
-  private func waits(_ delay: Duration, within timeout: Duration?) -> Bool {
+  private func waits(_ delay: Duration, within timeout: Duration?) async -> Bool {
     guard let timeout, timeout < delay else {
-      clock.advance(by: delay)
+      await clock.advance(by: delay)
       return true
     }
-    clock.advance(by: timeout)
+    await clock.advance(by: timeout)
     return false
   }
 

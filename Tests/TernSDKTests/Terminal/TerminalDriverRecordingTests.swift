@@ -1,3 +1,4 @@
+import Clocks
 import CustomDump
 import TernCore
 import TernSDKTesting
@@ -6,12 +7,12 @@ import Testing
 
 @testable import TernSDK
 
-/// A recording of sessions the driver plays over a scripted terminal on a manual clock:
+/// A recording of sessions the driver plays over a scripted terminal on a test clock:
 /// the lines `TERN_TSP_RECORD` has the Rust SDK write for the same session, each stamped
 /// with where the clock stands, in the order the driver wrote and read.
 @Suite(.timeLimit(.minutes(1)))
 struct TerminalDriverRecordingTests {
-  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, ManualClock>
+  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, TestClock<Duration>>
 
   /// The lines a recorder gave, shared with the test.
   final class Sink {
@@ -56,8 +57,9 @@ struct TerminalDriverRecordingTests {
   }
 
   /// The clock's reading in milliseconds, as the recorder stamps lines.
-  private static func milliseconds(_ instant: ManualClock.Instant) -> Int {
-    let (seconds, attoseconds) = instant.offset.components
+  private static func milliseconds(_ instant: TestClock<Duration>.Instant) -> Int {
+    let (seconds, attoseconds) = TestClock<Duration>.Instant().duration(to: instant)
+      .components
     return Int(seconds) * 1_000 + Int(attoseconds / 1_000_000_000_000_000)
   }
 
