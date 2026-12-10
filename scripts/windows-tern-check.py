@@ -7,7 +7,7 @@ what Tern and the program did in marked sections (the PowerShell script says whi
 script reads them and passes when:
 
 - `tern serve` answered on its control endpoint, with no sign-in and no desktop;
-- the hello probe in Tern's pane got the `hello` reply as OSC 877 (`ESC ] 877 ; tsp ; r ;`),
+- the hello probe in Tern's pane got the reply to `hello` (`"r":"hello"`) as OSC 877 (`ESC ] 877 ; tsp ; r ;`),
   the form the reference's transport page gives for a ConPTY, and no APC string;
 - the program's recording (`TERN_TSP_RECORD`) holds the `hello` it sent, the reply that
   arrived, the surface it opened and the close it sent;
@@ -15,6 +15,8 @@ script reads them and passes when:
   the program as the input the SDK reads: its recording holds the frame that drew 1;
 - after `tern ctl key q` the program exited 0, with the console's modes and code pages the
   same after as before, and the standard handles consoles' both times;
+- every process the run started was ended with `tern serve` (none was left for the script to
+  end) and the run's folder was removed;
 - the command ended 0.
 
 The summary is always printed, with the evidence for each condition. Nothing here is part
@@ -86,6 +88,25 @@ def excerpt(value: object) -> str:
     return text if len(text) <= EXCERPT else text[:EXCERPT] + "…"
 
 
+def holds_text(value: object, text: str) -> bool:
+    """Whether `value`, a message's body, holds the string `text` itself anywhere."""
+    if isinstance(value, str):
+        return value == text
+    if isinstance(value, dict):
+        return any(holds_text(item, text) for item in value.values())
+    if isinstance(value, list):
+        return any(holds_text(item, text) for item in value)
+    return False
+
+
+def hello_reply(body: str) -> bool:
+    try:
+        reply = json.loads(body)
+    except ValueError:
+        return False
+    return isinstance(reply, dict) and reply.get("r") == "hello"
+
+
 def elements(text: str, shown: str) -> list[str]:
     """The innermost JSON objects of `tern ctl tree` or `dump` whose text is `shown`."""
     return re.findall(r'\{[^{}]*"text":"' + re.escape(shown) + r'"[^{}]*\}', text)
@@ -109,7 +130,8 @@ def judge(output: Output, status: int | None) -> tuple[list[str], list[str]]:
             failed.append(f"the step {name} did not run")
 
     probe = sections.get("hello-probe", "")
-    reply = OSC_REPLY.search(probe)
+    replies = list(OSC_REPLY.finditer(probe))
+    reply = next((match for match in replies if hello_reply(match["body"])), None)
     if reply:
         summary.append(f"hello probe: the reply arrived as OSC 877: {excerpt(reply.group(0))}")
         da1 = DA1.search(probe, reply.end())
@@ -118,7 +140,7 @@ def judge(output: Output, status: int | None) -> tuple[list[str], list[str]]:
         )
     else:
         summary.append(f"hello probe: {excerpt(probe.strip()) or 'nothing read'}")
-        failed.append("the hello probe read no hello reply as OSC 877")
+        failed.append("the hello probe read no reply to hello as OSC 877")
     if APC in probe:
         failed.append("the hello probe read an APC string, which a ConPTY's input parser drops")
 
@@ -148,7 +170,7 @@ def judge(output: Output, status: int | None) -> tuple[list[str], list[str]]:
         if entry.get("dir") == "in" and entry.get("verb") == "e":
             summary.append(f"recording, an event that arrived: {excerpt(entry)}")
     # A key is not a protocol message, so the recording shows it by the frame it caused.
-    moved = first("out", "f", lambda body: "count: 1" in json.dumps(body))
+    moved = first("out", "f", lambda body: holds_text(body, "count: 1"))
     if moved:
         summary.append(f"recording, the frame the key caused: {excerpt(moved)}")
     else:
@@ -188,8 +210,17 @@ def judge(output: Output, status: int | None) -> tuple[list[str], list[str]]:
                 f"were {start.input_page} in, {start.output_page} out before"
             )
 
-    left = [line for line in sections.get("left-running", "").splitlines() if line.strip()]
-    summary.append("ended after Tern quit: " + (", ".join(left) if left else "nothing was left running"))
+    if "left-running" in sections:
+        left = [line.strip() for line in sections["left-running"].splitlines() if line.strip()]
+        summary.append("ended after Tern quit: " + (", ".join(left) if left else "nothing was left running"))
+        if left:
+            failed.append("processes the run started were still running after Tern quit: " + ", ".join(left))
+    else:
+        failed.append("the script did not say what was left running")
+    cleanup = sections.get("cleanup", "")
+    summary.append("cleanup: " + (cleanup.strip() or "not reported"))
+    if not re.search(r"^removed=true;", cleanup, re.MULTILINE):
+        failed.append("the run's folder was not removed" if "removed=false" in cleanup else "the script did not say whether the run's folder was removed")
     if status is None:
         failed.append("the command did not end within its deadline, and was ended")
     elif status != 0:

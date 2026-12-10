@@ -11,8 +11,11 @@ gives, as Tern wrote them into its ConPTY. Then it runs `scripts/windows-console
 around the program, which writes the console's modes before and after, the program's exit
 code and its recording to files. While the program runs it reads the surface with
 `tern ctl tree` until the counter shows, sends `+` with `tern ctl key`, reads the tree until
-the counter moved, takes `tern ctl dump`, and sends `q`. Every Tern process it started is
-ended, and the folder removed, however it ends.
+the counter moved, takes `tern ctl dump`, and sends `q`. Each `tern ctl` call has a time
+limit. However the steps end, it stops `serve`, ends every process this run started that
+still runs (`serve`'s descendants, each known by its process ID and creation time, and any
+whose command line names the run's folder), and removes the folder; then it reports, in the
+sections `left-running` (what it had to end) and `cleanup` (`removed=BOOL`).
 
 It prints sections, each between `TERN-CHECK-BEGIN;NAME;` and `TERN-CHECK-END;NAME;`
 lines, and steps as `TERN-CHECK-STEP;NAME;ok=BOOL;ms=N;` lines; a step that failed ends
@@ -26,6 +29,7 @@ param(
     [string]$Exe = "",
     [int]$StartSeconds = 420,
     [int]$StepSeconds = 60,
+    [int]$CtlSeconds = 30,
     [string]$HelloProbe = ""
 )
 
@@ -163,12 +167,13 @@ $ternCom = Join-Path (Split-Path -Parent $tern) "tern.com"
 $consoleCheck = Join-Path $PSScriptRoot "windows-console-check.ps1"
 
 # Tern's state, its daemon and its control endpoint, all in a folder of this run's own. The
-# pane's command lines are batch files Tern's shell runs, so no path in them may hold a space.
-$root = Join-Path ([System.IO.Path]::GetTempPath()) ("tern-check-" + [guid]::NewGuid().ToString("N").Substring(0, 12))
-New-Item -ItemType Directory -Path $root, "$root\config", "$root\out", "$root\logs" | Out-Null
-foreach ($path in @($root, $Exe, $consoleCheck, $PSCommandPath)) {
+# pane's command lines are batch files Tern's shell runs, so no path in them may hold a space;
+# that is checked before the folder exists, so a refusal leaves nothing behind.
+$temp = [System.IO.Path]::GetTempPath()
+foreach ($path in @($temp, $Exe, $consoleCheck, $PSCommandPath)) {
     if ($path -match "\s") { throw "$path holds a space; the pane's command line cannot" }
 }
+$root = Join-Path $temp ("tern-check-" + [guid]::NewGuid().ToString("N").Substring(0, 12))
 $env:TERN_CONFIG_DIR = "$root\config"
 $env:TERN_DAEMON_SOCKET = "$root\daemon.sock"
 $env:STENCIL_LOG_DIR = "$root\logs"
@@ -193,25 +198,56 @@ function Write-Step([string]$name, [bool]$ok, [System.Diagnostics.Stopwatch]$clo
     Write-Host ("TERN-CHECK-STEP;$name;ok=$($ok.ToString().ToLower());ms=$($clock.ElapsedMilliseconds);")
 }
 
-# The processes `id` started, and theirs, as they run now.
+# The process `id`, those it started, and theirs, as they run now, each as its ID and
+# creation time.
+# Windows never clears a dead parent's ID from its children, and reuses IDs, so a process
+# counts as a child only if it was created at or after its parent.
 function Get-Descendants([int]$id) {
     $all = @(Get-CimInstance Win32_Process)
+    $top = $all | Where-Object { $_.ProcessId -eq $id } | Select-Object -First 1
+    if (-not $top) { return @() }
     $found = @()
-    $parents = @($id)
+    $parents = @($top)
     while ($parents.Count) {
-        $children = @($all | Where-Object { $parents -contains [int]$_.ParentProcessId -and $found.ProcessId -notcontains $_.ProcessId })
+        $children = @($all | Where-Object {
+                $child = $_
+                ($found.ProcessId -notcontains $child.ProcessId) -and
+                @($parents | Where-Object { $_.ProcessId -eq $child.ParentProcessId -and $child.CreationDate -ge $_.CreationDate }).Count
+            })
         $found += $children
-        $parents = @($children | ForEach-Object { [int]$_.ProcessId })
+        $parents = $children
     }
-    $found
+    @(@($top) + $found | ForEach-Object { [pscustomobject]@{ ProcessId = $_.ProcessId; CreationDate = $_.CreationDate; Name = $_.Name } })
 }
 
-# One `tern ctl` command; its output, standard error included, as lines.
+# Whether the process `id` created at `created` still runs: the same ID and creation time.
+function Test-Same($known) {
+    $now = Get-CimInstance Win32_Process -Filter "ProcessId = $($known.ProcessId)" -ErrorAction SilentlyContinue
+    [bool]($now -and $now.CreationDate -eq $known.CreationDate)
+}
+
+# One `tern ctl` command, ended after $CtlSeconds; its output, standard error included, as
+# lines. No argument holds a space or a quote, so joining them with spaces is the command line.
 function Invoke-Ctl {
-    # Its standard error is text to keep, not an error to stop at.
-    $ErrorActionPreference = "Continue"
-    $output = & $ternCom ctl --control $control @args 2>&1 | ForEach-Object { [string]$_ }
-    [pscustomobject]@{ Ok = ($LASTEXITCODE -eq 0); Lines = @($output | Where-Object { $_ -notmatch "INFO stencil_trace" }) }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $ternCom
+    $info.Arguments = (@("ctl", "--control", $control) + $args) -join " "
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($info)
+    $out = $process.StandardOutput.ReadToEndAsync()
+    $err = $process.StandardError.ReadToEndAsync()
+    $exited = $process.WaitForExit($CtlSeconds * 1000)
+    if (-not $exited) {
+        & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null
+        [void]$process.WaitForExit(5000)
+    }
+    $lines = @(($out.Result + "`n" + $err.Result) -split "\r?\n" | Where-Object { $_ -and $_ -notmatch "INFO stencil_trace" })
+    if (-not $exited) { $lines += "tern ctl $($args -join ' '): no answer within $CtlSeconds s, ended" }
+    $ok = $exited -and $process.ExitCode -eq 0
+    $process.Dispose()
+    [pscustomobject]@{ Ok = $ok; Lines = $lines }
 }
 
 # Types a command line into Tern's pane, as a batch file of this run's own: `run` takes one
@@ -230,6 +266,11 @@ function Wait-Until([int]$seconds, [scriptblock]$test) {
         Start-Sleep -Milliseconds 500
     }
     return [bool](& $test)
+}
+
+# Reads a file of the run's folder, or nothing; never stops the cleanup.
+function Read-Kept([string]$path) {
+    try { @(Get-Content -LiteralPath $path -ErrorAction Stop) } catch { @() }
 }
 
 # The steps, in order; whether every one passed. Each prints its own lines.
@@ -304,36 +345,59 @@ function Invoke-Steps {
 }
 
 $serve = $null
-$spawned = @()
 $tree = $null
 $passed = $false
 try {
+    New-Item -ItemType Directory -Path $root, "$root\config", "$root\out", "$root\logs" | Out-Null
     $passed = Invoke-Steps
 }
 finally {
-    if (Test-Path -LiteralPath $report) { Write-Section "report" (Get-Content -LiteralPath $report) }
-    if (Test-Path -LiteralPath $record) { Write-Section "record" (Get-Content -LiteralPath $record) }
-    if ($serve) {
-        $spawned = @(Get-Descendants $serve.Id)
-        if (-not $serve.HasExited) {
+    # First the cleanup, each part on its own so one that fails skips no other; the report
+    # comes after, from what was read before the folder went.
+    $ErrorActionPreference = "Continue"
+    $known = @()
+    $left = @()
+    $kept = @{}
+    try {
+        # Only while `serve` runs is its ID its own; the handle this script holds keeps it so.
+        if ($serve -and -not $serve.HasExited) {
+            $known = @(Get-Descendants $serve.Id)
             if ($control) { [void](Invoke-Ctl quit) }
             if (-not $serve.WaitForExit(15000)) {
-                & taskkill.exe /T /F /PID $serve.Id 2>&1 | Out-Null
+                Stop-Process -Id $serve.Id -Force -ErrorAction SilentlyContinue
+                [void]$serve.WaitForExit(5000)
             }
         }
-        $serve.WaitForExit()
-        Write-Section "serve-log" (Get-Content -LiteralPath "$root\serve.err" -ErrorAction SilentlyContinue |
-                Where-Object { $_ -notmatch "^[<>] " })
     }
-    # What this run's Tern started and left running (its pane's programs, a daemon) is ended.
-    $running = @(Get-CimInstance Win32_Process)
-    $left = @($running | Where-Object {
-            ($_.CommandLine -and $_.CommandLine.Contains($root)) -or
-            ($spawned.ProcessId -contains $_.ProcessId)
-        })
-    foreach ($process in $left) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }
-    Write-Section "left-running" @($left | ForEach-Object { "$($_.ProcessId) $($_.Name)" })
-    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    catch { $kept["cleanup-error"] = @("stopping serve: $_") }
+    try {
+        # What this run's Tern started and left running (its pane's programs, a daemon).
+        $named = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($root) } |
+                ForEach-Object { [pscustomobject]@{ ProcessId = $_.ProcessId; CreationDate = $_.CreationDate; Name = $_.Name } })
+        $left = @(@($known) + $named | Where-Object { $_ } | Sort-Object ProcessId -Unique | Where-Object { Test-Same $_ })
+        foreach ($process in $left) {
+            if (Test-Same $process) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    catch { $kept["cleanup-error"] += @("ending what was left: $_") }
+    $kept["report"] = Read-Kept $report
+    $kept["record"] = Read-Kept $record
+    $kept["serve-log"] = @(Read-Kept "$root\serve.err" | Where-Object { $_ -notmatch "^[<>] " })
+    # A process just ended may hold a file for a moment.
+    foreach ($attempt in 1..5) {
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $root)) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    $removed = -not (Test-Path -LiteralPath $root)
+    try {
+        foreach ($name in @("report", "record", "serve-log", "cleanup-error")) {
+            if ($kept[$name]) { Write-Section $name $kept[$name] }
+        }
+        Write-Section "left-running" @($left | ForEach-Object { "$($_.ProcessId) $($_.Name)" })
+        Write-Section "cleanup" @("removed=$($removed.ToString().ToLower());folder=$root")
+    }
+    catch { }
 }
-if (-not $passed) { exit 1 }
+if (-not $passed -or $left.Count -or -not $removed) { exit 1 }
 exit 0

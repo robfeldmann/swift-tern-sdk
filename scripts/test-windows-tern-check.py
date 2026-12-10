@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Test scripts/windows-tern-check.py against output made up in the form
 scripts/windows-tern-check.ps1 prints: a run that passed, as the guest printed it with Tern
-0.9.50, and one with each condition broken: a step that failed, the `hello` reply as an APC
-string where a ConPTY drops it, a recording with no frame that drew the counter at 1, a
-console whose input mode changed, a program that exited 1, and a command that ended 1.
+0.9.50, and, a row of the table in `JudgeTests` each, one with each condition broken.
 `mise run test-scripts` runs it.
 """
 
@@ -22,6 +20,7 @@ check = importlib.util.module_from_spec(_spec)
 sys.path.insert(0, str(HERE))
 _spec.loader.exec_module(check)
 
+OSC_ERROR = '\\x1b]877;tsp;r;{"r":"err","code":"bad"}\\x1b\\\\\\x1b[?62;52;c'
 OSC_REPLY = '\\x1b]877;tsp;r;{"r":"hello","v":1,"term":"tern","ver":"0.9.50"}\\x1b\\\\\\x1b[?62;52;c'
 APC_REPLY = '\\x1b_tsp;r;{"r":"hello","v":1}\\x1b\\\\\\x1b[?62;52;c'
 MODES = "in=0x000001e7;out=0x00000007;cpin=437;cpout=437;sin=0x000001e7;sout=0x00000007;"
@@ -46,14 +45,24 @@ def tree(shown: str) -> str:
     return json.dumps({"ok": True, "tree": [{"tag": "main", "children": [node]}]}, separators=(",", ":"))
 
 
+def without(lines: list[str], text: str) -> list[str]:
+    return [line for line in lines if text not in line]
+
+
 def output(
-    steps: dict[str, bool] | None = None,
+    steps: dict[str, bool | None] | None = None,
     probe: str = OSC_REPLY,
-    record: list[str] = RECORD,
+    record: list[str] | None = RECORD,
+    before_modes: str = MODES,
     after_modes: str = MODES,
     exit: str = "0",
+    after_shown: str = "count: 1",
+    before_shown: str = "count: 0",
+    report: bool = True,
+    left: list[str] | None = [],
+    cleanup: str | None = "removed=true;folder=C:\\Temp\\tern-check-0123456789ab",
 ) -> str:
-    """What the guest's script prints, with each part replaceable."""
+    """What the guest's script prints, with each part replaceable; `None` leaves a part out."""
 
     def section(name: str, *lines: str) -> str:
         return "\r\n".join([f"TERN-CHECK-BEGIN;{name};", *lines, f"TERN-CHECK-END;{name};"])
@@ -61,6 +70,8 @@ def output(
     oks = {name: True for name in check.STEPS} | (steps or {})
 
     def step(name: str) -> str:
+        if oks[name] is None:
+            return ""
         return f"TERN-CHECK-STEP;{name};ok={str(oks[name]).lower()};ms=10;"
 
     return "\r\n".join(
@@ -72,53 +83,88 @@ def output(
             step("hello-probe"),
             section("hello-probe", probe),
             step("surface"),
-            section("tree-before", tree("count: 0")),
+            section("tree-before", tree(before_shown)),
             step("key"),
-            section("tree-after", tree("count: 1")),
+            section("tree-after", tree(after_shown)),
             step("quit"),
             section(
                 "report",
-                f"TERN-CONSOLE-BEFORE;{MODES}",
+                f"TERN-CONSOLE-BEFORE;{before_modes}",
                 f"TERN-CONSOLE-AFTER;{after_modes}exit={exit};ms=1596;",
-            ),
-            section("record", *record),
-            section("left-running"),
+            )
+            if report
+            else "",
+            section("record", *record) if record is not None else "",
+            section("left-running", *left) if left is not None else "",
+            section("cleanup", cleanup) if cleanup is not None else "",
             "",
         ]
     )
 
 
-class JudgeTests(unittest.TestCase):
-    def judged(self, text: str, status: int | None = 0) -> list[str]:
-        return check.judge(check.parse(text), status)[1]
+# Each condition broken alone: the output's changed part, the status, and a line the judge
+# must fail with (a line that starts with it, for the console's own wording).
+BROKEN = [
+    ("a step that failed", dict(steps={"key": False}), 0, "the step key failed"),
+    ("a step that did not run", dict(steps={"quit": None}), 0, "the step quit did not run"),
+    ("the hello reply as an APC string", dict(probe=APC_REPLY), 0,
+     "the hello probe read an APC string, which a ConPTY's input parser drops"),
+    ("the hello reply as an APC string, no OSC", dict(probe=APC_REPLY), 0,
+     "the hello probe read no reply to hello as OSC 877"),
+    ("an error reply as OSC 877", dict(probe=OSC_ERROR), 0, "the hello probe read no reply to hello as OSC 877"),
+    ("no recording", dict(record=None), 0, "the program's recording holds no the hello the program sent (out q)"),
+    ("no hello sent", dict(record=without(RECORD, '"verb":"q"')), 0,
+     "the program's recording holds no the hello the program sent (out q)"),
+    ("no hello reply arrived", dict(record=without(RECORD, '"verb":"r"')), 0,
+     "the program's recording holds no the hello reply that arrived (in r)"),
+    ("an error reply arrived", dict(record=[line.replace('"r":"hello"', '"r":"err"') for line in RECORD]), 0,
+     "the program's recording holds no the hello reply that arrived (in r)"),
+    ("no surface opened", dict(record=without(RECORD, '"verb":"o"')), 0,
+     "the program's recording holds no the surface the program opened (out o)"),
+    ("no close sent", dict(record=without(RECORD, '"verb":"x"')), 0,
+     "the program's recording holds no the close the program sent (out x)"),
+    ("no frame of the key", dict(record=without(RECORD, '"verb":"f"')), 0,
+     "the program's recording holds no frame that drew count: 1"),
+    ("a frame that drew count: 12", dict(record=[line.replace("count: 1", "count: 12") for line in RECORD]), 0,
+     "the program's recording holds no frame that drew count: 1"),
+    ("the counter not shown before the key", dict(before_shown="count: 5"), 0,
+     "tern ctl tree never showed the counter at 0"),
+    ("the counter unchanged by the key", dict(after_shown="count: 0"), 0,
+     "tern ctl tree never showed the counter at 1 after tern ctl key +"),
+    ("no report", dict(report=False), 0, "the console check's report does not hold both marked lines"),
+    ("a program that exited 1", dict(exit="1"), 0, "the program exited 1, not 0"),
+    ("a program that timed out", dict(exit="timeout"), 0, "the program exited timeout, not 0"),
+    ("a standard handle not a console's", dict(after_modes=MODES.replace("sin=0x000001e7", "sin=none")), 0,
+     "a standard handle the program inherits is not a console's after it ran"),
+    ("a changed input mode", dict(after_modes=MODES.replace("in=0x000001e7", "in=0x000002e7", 1)), 0,
+     "the console's input mode"),
+    ("a changed output mode", dict(after_modes=MODES.replace("out=0x00000007", "out=0x00000003", 1)), 0,
+     "the console's output mode"),
+    ("a changed output code page", dict(after_modes=MODES.replace("cpout=437", "cpout=65001")), 0,
+     "the console's code pages are 437 in, 65001 out after, were 437 in, 437 out before"),
+    ("a process left running", dict(left=["4242 tern.exe"]), 0,
+     "processes the run started were still running after Tern quit: 4242 tern.exe"),
+    ("no word on what was left running", dict(left=None), 0, "the script did not say what was left running"),
+    ("the folder not removed", dict(cleanup="removed=false;folder=C:\\Temp\\tern-check-0123456789ab"), 0,
+     "the run's folder was not removed"),
+    ("no word on the folder", dict(cleanup=None), 0,
+     "the script did not say whether the run's folder was removed"),
+    ("a command that ended 1", dict(), 1, "the command ended with status 1, not 0"),
+    ("a command ended at its deadline", dict(), None, "the command did not end within its deadline, and was ended"),
+]
 
+
+class JudgeTests(unittest.TestCase):
     def test_a_run_like_the_guests_passes(self) -> None:
         summary, failed = check.judge(check.parse(output()), 0)
         self.assertEqual(failed, [])
         self.assertIn("hello probe: DA1 answered after it: \\x1b[?62;52;c", summary)
 
-    def test_a_failed_step_fails(self) -> None:
-        self.assertIn("the step key failed", self.judged(output(steps={"key": False})))
-
-    def test_an_apc_reply_fails(self) -> None:
-        failed = self.judged(output(probe=APC_REPLY))
-        self.assertIn("the hello probe read no hello reply as OSC 877", failed)
-        self.assertIn("the hello probe read an APC string, which a ConPTY's input parser drops", failed)
-
-    def test_a_recording_without_the_keys_frame_fails(self) -> None:
-        record = [line for line in RECORD if '"verb":"f"' not in line]
-        self.assertIn("the program's recording holds no frame that drew count: 1", self.judged(output(record=record)))
-
-    def test_a_changed_input_mode_fails(self) -> None:
-        changed = MODES.replace("in=0x000001e7", "in=0x000002e7", 1)
-        failed = self.judged(output(after_modes=changed))
-        self.assertEqual(len([line for line in failed if line.startswith("the console's input mode")]), 1, failed)
-
-    def test_a_program_that_exits_1_fails(self) -> None:
-        self.assertIn("the program exited 1, not 0", self.judged(output(exit="1")))
-
-    def test_a_command_that_ends_1_fails(self) -> None:
-        self.assertIn("the command ended with status 1, not 0", self.judged(output(), status=1))
+    def test_each_broken_condition_fails(self) -> None:
+        for name, changes, status, line in BROKEN:
+            with self.subTest(name):
+                failed = check.judge(check.parse(output(**changes)), status)[1]
+                self.assertTrue(any(failure.startswith(line) for failure in failed), failed)
 
 
 if __name__ == "__main__":
