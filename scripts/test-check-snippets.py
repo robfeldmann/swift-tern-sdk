@@ -185,14 +185,30 @@ class CheckSnippetsTests(unittest.TestCase):
         snippets.fix(self.root, snippets.check(self.root, files).drifted)
         self.assertEqual((self.root / "Sources/Lib/Documented.swift").read_text(encoding="utf-8"), indented)
 
-    def test_only_a_build_failure_control_may_hold_a_slice(self) -> None:
-        self.write("Tests/BuildFailures/page.swift", SOURCE)
-        self.write("README.md", PAGE.replace("Sources/Lib/Greet.swift", "Tests/BuildFailures/page.swift"))
+    def test_no_build_failure_page_holds_a_slice_and_only_a_control_mirrors_one(self) -> None:
+        for name in ["page.swift", "control-page.swift"]:
+            self.write(f"Tests/BuildFailures/{name}", SOURCE)
+            self.write("README.md", PAGE.replace("Sources/Lib/Greet.swift", f"Tests/BuildFailures/{name}"))
+            self.write("Sources/Lib/Greet.swift", "func greet() {}\n")
+            self.assertIn("no CI job builds", self.problems(f"Tests/BuildFailures/{name}")[0])
+        self.write("Sources/Lib/Greet.swift", SOURCE)
+        self.write("README.md", PAGE)
+        mirror = '// mirror: Sources/Lib/Greet.swift#greet\nfunc greet() {\n  print("hello")\n}\n// mirror.end\n'
+        self.write("Tests/BuildFailures/page.swift", mirror)
         self.assertIn("only a control", self.problems("Tests/BuildFailures/page.swift")[0])
-        self.write("Tests/BuildFailures/control-page.swift", SOURCE)
-        self.write("Sources/Lib/Greet.swift", "func greet() {}\n")
-        self.write("README.md", PAGE.replace("Sources/Lib/Greet.swift", "Tests/BuildFailures/control-page.swift"))
+        self.write("Tests/BuildFailures/control-page.swift", mirror)
         self.assertEqual(self.problems("Tests/BuildFailures/control-page.swift"), [])
+
+    def test_a_mirror_outside_the_compiled_folders_fails(self) -> None:
+        mirror = '// mirror: Sources/Lib/Greet.swift#greet\nfunc greet() {\n  print("hello")\n}\n// mirror.end\n'
+        self.write("scripts/tool/main.swift", mirror)
+        [problem] = self.problems("scripts/tool/main.swift")
+        self.assertIn("scripts/tool/main.swift:1: holds a mirror, but", problem)
+
+    def test_a_mirror_marker_inside_a_slice_fails(self) -> None:
+        self.write("Sources/Lib/Greet.swift", SOURCE.replace("  func greet", "// mirror: Snippets/x.swift#y\n// mirror.end\n  func greet"))
+        problems = self.problems()
+        self.assertTrue(any("a mirror marker inside the slice `greet`" in p for p in problems), problems)
 
     def test_a_mirror_holds_its_slice_but_the_imports(self) -> None:
         source = "import Lib\n\n// snippet.prog\nimport Other\n\nlet x = 1\n// snippet.end\n"

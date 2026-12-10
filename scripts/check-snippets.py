@@ -16,13 +16,15 @@ not be empty. A slice is marked in its file as Swift's snippets mark one (SE-035
 the file ends it, and `// snippet.hide` and `// snippet.show` leave the lines between them
 out. The marker lines are never shown, the blank lines at either end are dropped, and the
 indentation every remaining line has is removed. A slice that no block shows fails too, so
-a marker cannot outlive its page. Of `Tests/BuildFailures/`, whose pages must not build,
-only a control (`control-*.swift`), which must, may hold a slice.
+a marker cannot outlive its page. No file of `Tests/BuildFailures/` may hold a slice: no CI
+job builds those pages.
 
 A mirror is a copy of a slice in another compiled file, for a build that does not compile
-the slice's own file (Xcode builds no snippet): `// mirror: <file>#<slice>` starts it and
-`// mirror.end` ends it, and it must hold the slice's lines but its `import`s, which a
-function's body cannot hold.
+the slice's own file (Xcode builds no snippet) or a file that needs the code beside its own:
+`// mirror: <file>#<slice>` starts it and `// mirror.end` ends it, and it must hold the
+slice's lines but its `import`s, which a function's body cannot hold. Mirrors are looked for
+in every Swift file, and only a file of COMPILED, a build-failure control among them, may
+hold one; a mirror marker may not stand inside a slice.
 
 A block that is not closed (a closing fence carries an info string, or the file ends first)
 fails and is never fixed. A `swift` fence the check cannot hold, in a blockquote or in a
@@ -48,7 +50,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The folders whose Swift files a build of the gate compiles: the targets, the examples
 # and the snippets.
 COMPILED = ("Examples/", "Snippets/", "Sources/", "Tests/")
-# The pages that must not build, of which only the controls may hold or mirror a slice.
+# The pages that must not build: none may hold a slice, and only a control may mirror one.
 BUILD_FAILURES = "Tests/BuildFailures/"
 
 FENCE = re.compile(r"^(?P<indent>\s*)(?P<fence>`{3,}|~{3,})(?P<info>[^`]*)$")
@@ -200,6 +202,8 @@ def slices(text: str) -> dict[str, list[str]]:
     current: str | None = None
     hidden = False
     for number, line in enumerate(text.split("\n"), start=1):
+        if current is not None and (MIRROR.match(line) or MIRROR_END.match(line)):
+            raise SliceError(f"line {number}: a mirror marker inside the slice `{current}`")
         match = MARKER.match(line)
         if match is None:
             if current is not None and not hidden:
@@ -279,11 +283,15 @@ def shown_files(root: Path) -> list[str]:
     return sorted(path for path in set(listed) if (root / path).is_file())
 
 
-def compiled_problem(path: str) -> str | None:
-    """Why `path` may not hold a slice or a mirror, if it may not."""
+def compiled_problem(path: str, mirror: bool = False) -> str | None:
+    """Why `path` may not hold a slice (or, with `mirror`, a mirror), if it may not."""
     if not path.endswith(".swift") or not path.startswith(COMPILED) or ".." in path:
         return f"{path} is no Swift file of {', '.join(COMPILED)}, which the gate compiles"
-    if path.startswith(BUILD_FAILURES) and not Path(path).name.startswith("control-"):
+    if not path.startswith(BUILD_FAILURES):
+        return None
+    if not mirror:
+        return f"{path} is a build-failure page, which no CI job builds; a control may mirror a slice"
+    if not Path(path).name.startswith("control-"):
         return f"{path} is a page that must not build; only a control (`control-*.swift`) may"
     return None
 
@@ -323,7 +331,7 @@ class Checker:
             self.report.problems.extend(hidden_fences(path, text))
             for block in blocks(path, text):
                 self.block(block)
-            if path.endswith(".swift") and path.startswith(COMPILED):
+            if path.endswith(".swift"):
                 found, problems = mirrors(path, text)
                 self.report.problems.extend(problems)
                 for mirror in found:
@@ -382,8 +390,8 @@ class Checker:
         where = f"{block.path}:{block.line}"
         if not block.closed:
             self.report.problems.append(
-                f"{where}: the `swift` block is not closed (a closing fence has no info "
-                "string); it is not checked or fixed"
+                f"{where}: the `swift` block is not closed (a closing fence carries an info "
+                "string, or the file ends first); it is not checked or fixed"
             )
             return
         marker = block.marker or ""
@@ -414,7 +422,7 @@ class Checker:
         if not mirror.closed:
             self.report.problems.append(f"{where}: the mirror has no `// mirror.end`")
             return
-        if reason := compiled_problem(mirror.path):
+        if reason := compiled_problem(mirror.path, mirror=True):
             self.report.problems.append(f"{where}: holds a mirror, but {reason}")
             return
         expected = self.slice_for(mirror, where)
