@@ -7,7 +7,7 @@ amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.
 // fixes on demand. Commit subjects are checked by a machine-wide Conventional Commits
 // hook, where one is installed (`git config --local hook.conventional-commit.enabled true`).
 
-local swiftFiles = List("Examples/**/*.swift", "Sources/**/*.swift", "Tests/**/*.swift", "Package.swift", "scripts/embedded-client/**/*.swift")
+local swiftFiles = List("Examples/**/*.swift", "Snippets/**/*.swift", "Sources/**/*.swift", "Tests/**/*.swift", "Package.swift", "scripts/embedded-client/**/*.swift")
 
 // SwiftLint's corrections come first: swift-format then settles the layout they leave.
 local swiftlint = new Step {
@@ -65,6 +65,16 @@ local vectors = new Step {
   check = "scripts/check-vectors.py"
 }
 
+// The Swift blocks the pages and documentation comments show, checked whole whichever file
+// changed, since a block and the slice it shows are in two files: each shows a slice of a
+// compiled file or says why it is compiled nowhere (docs/guides/toolchains-and-ci.md,
+// "Sample code"). `scripts/check-snippets.py --fix` writes each slice over its block.
+local snippets = new Step {
+  glob = List("**/*.md", "**/*.swift", "scripts/check-snippets.py")
+  check_first = false
+  check = "scripts/check-snippets.py"
+}
+
 // The docs workspace is checked whole, whichever page changed: its schemas, that
 // `iwe normalize` would change nothing, and its local links. It normalizes after rumdl has
 // fixed the pages, so no two fixes write one file.
@@ -89,6 +99,7 @@ local checkSteps = new Mapping<String, Step | Group> {
   ["shellcheck"] = shellcheck
   ["codespell"] = codespell
   ["vectors"] = vectors
+  ["snippets"] = snippets
 }
 
 hooks {

@@ -11,6 +11,7 @@ Stencil's own SDKs are the reference for what a program's half does; the protoco
 
 A program describes a page of elements, the protocol's kinds such as cards, tables and forms, and Tern draws it; where the terminal is not Tern, the same page is written as plain text. This program shows a finished deploy as a card that stays in the scrollback:
 
+<!-- snippet: Snippets/landing-page.swift#program -->
 ```swift
 import TernSDK
 
@@ -53,22 +54,26 @@ A terminal UI framework that adds Tern as a backend starts from `Reconciler` and
 
 The newest release is 0.5.1. Until 1.0, every minor release may break the API, so depend on one minor version at a time:
 
+<!-- not compiled: a line of a client's `Package.swift` -->
 ```swift
 .package(url: "https://github.com/robfeldmann/swift-tern-sdk", .upToNextMinor(from: "0.5.1")),
 ```
 
 and, in a target's dependencies:
 
+<!-- not compiled: a line of a client's `Package.swift` -->
 ```swift
 .product(name: "TernWire", package: "swift-tern-sdk"),
 ```
 
 `TernCore` is a product of the same release. `TernSDK` is in no release yet: until one holds it, a package that wants it depends on the `main` branch, whose API may change from one commit to the next:
 
+<!-- not compiled: a line of a client's `Package.swift` -->
 ```swift
 .package(url: "https://github.com/robfeldmann/swift-tern-sdk", branch: "main"),
 ```
 
+<!-- not compiled: a line of a client's `Package.swift` -->
 ```swift
 .product(name: "TernSDK", package: "swift-tern-sdk"),
 ```

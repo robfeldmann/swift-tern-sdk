@@ -19,6 +19,7 @@ public struct Tabs<Action>: Element {
     setting("variant", variant)
   }
 
+  // snippet.tabs-on-select
   /// These tabs sending what `action` makes of the id of the tab the user picks (the
   /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
@@ -42,6 +43,7 @@ public struct Tabs<Action>: Element {
       return id
     }
   }
+  // snippet.end
 }
 
 /// The trail from a root to where the user is (`breadcrumb`). A click on a crumb but the

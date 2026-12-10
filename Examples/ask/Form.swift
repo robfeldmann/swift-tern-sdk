@@ -80,6 +80,7 @@ enum SizeSource: Equatable {
   case standardInput
 }
 
+// snippet.ask-a-question
 /// The source of the size an answer gives: a submit's values, none when the user
 /// cancelled, and standard input when there is no Tern.
 func sizeSource(of answer: Answer<Never>) -> SizeSource {
@@ -92,3 +93,4 @@ func sizeSource(of answer: Answer<Never>) -> SizeSource {
     return .standardInput
   }
 }
+// snippet.end

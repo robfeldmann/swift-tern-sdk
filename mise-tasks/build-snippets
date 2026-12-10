@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Build each snippet of Snippets/ with Swift 6.3, the floor, with warnings as errors, which SwiftPM does not give a snippet (scripts/build-snippets.sh)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+# shellcheck source=scripts/swift-toolchain.sh
+source scripts/swift-toolchain.sh
+require_swift_floor
+scripts/build-snippets.sh

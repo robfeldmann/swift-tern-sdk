@@ -35,6 +35,7 @@ func counter(_ count: Int) -> Page<Action> {
 }
 
 // swiftlint:disable no_print
+// snippet.session
 /// Runs the counter in Tern, or prints it where Tern is not; the session is closed when
 /// it returns or throws, so the terminal is as it was before the caller writes anything.
 func run() async throws {
@@ -68,6 +69,7 @@ func run() async throws {
   }
   try await session.close()
 }
+// snippet.end
 // swiftlint:enable no_print
 
 do {

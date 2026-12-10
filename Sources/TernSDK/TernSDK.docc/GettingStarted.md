@@ -14,6 +14,7 @@ Every call here is there on every system the package builds for. Where the termi
 
 From [`Examples/table/main.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Examples/table/main.swift), which lists the working folder as a ``Table``:
 
+<!-- snippet: Examples/table/main.swift#show-once -->
 ```swift
 do {
   let rows = try entries(in: workingFolder())
@@ -42,7 +43,10 @@ In Tern, the page is a table of the folder's entries:
 
 From [`Examples/ask/Form.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Examples/ask/Form.swift), which asks for a size with three radio buttons and reads it from standard input where Tern is not:
 
+<!-- snippet: Examples/ask/Form.swift#ask-a-question -->
 ```swift
+/// The source of the size an answer gives: a submit's values, none when the user
+/// cancelled, and standard input when there is no Tern.
 func sizeSource(of answer: Answer<Never>) -> SizeSource {
   switch answer {
   case .cancelled:
@@ -71,7 +75,10 @@ A program that stays on screen and answers the user opens a ``Session``. `Action
 
 From [`Examples/tty-example/main.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Examples/tty-example/main.swift), a counter with a `+1` button and a Quit button:
 
+<!-- snippet: Examples/tty-example/main.swift#session -->
 ```swift
+/// Runs the counter in Tern, or prints it where Tern is not; the session is closed when
+/// it returns or throws, so the terminal is as it was before the caller writes anything.
 func run() async throws {
   guard let session = try await Session<Action>.connect(app: "tty-example") else {
     print(plain(counter(0), columns: 80), terminator: "")
@@ -115,6 +122,7 @@ Two larger examples run the same loop: [`Examples/chat`](https://github.com/robf
 
 Every handler that takes an action also takes a closure, which runs when the event comes: `Button("+1") { counter.count += 1 }` beside `Button("Quit", action: .quit)`. A handler of an event that carries a value hands it to the closure, as `Select(options).onChange { model.size = $0 }`. The read loop calls the closure in the isolation of the code that reads the session, the main actor, an actor of the program's own or none, just before it gives ``SessionInput/closureRan(from:)``; render again then, as after an action. The model a closure changes need not be `Sendable`, and a session whose page holds a closure of an actor's state stays on that actor: the compiler refuses to hand it to code that reads it elsewhere. A closure is synchronous: work that waits starts a task of its own.
 
+<!-- snippet: Snippets/closure-counter.swift#counter -->
 ```swift
 final class Counter {
   var count = 0
@@ -145,8 +153,9 @@ A closure that returns an action does not send it. `Button("Refresh") { Action.r
 
 #### A handler that waits
 
-A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The loop's render after the closure draws the button disabled at once, and the task draws the rest when the work ends, while the loop waits for input. This program, from [`control-handler-that-waits-on-the-main-actor.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Tests/BuildFailures/control-handler-that-waits-on-the-main-actor.swift), which the build-failure checks compile with Swift 6.3 and 6.4, loads a list; `HandlerThatWaitsTests` plays the same page through the session loop over a scripted terminal:
+A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The loop's render after the closure draws the button disabled at once, and the task draws the rest when the work ends, while the loop waits for input. This program, the snippet [`handler-that-waits.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Snippets/handler-that-waits.swift), which CI builds on macOS, Linux and Windows, loads a list; `HandlerThatWaitsTests` plays the same page through the session loop over a scripted terminal:
 
+<!-- snippet: Snippets/handler-that-waits.swift#handler-that-waits -->
 ```swift
 @MainActor final class Model {
   var items: [String] = []

@@ -300,6 +300,7 @@
   /// compiled by every build and never run, so a change of its signature fails the build.
   private func documentedCall() async throws {
     func askOnStandardInput(_ prompt: String) -> Bool { false }
+    // snippet.ask
     let page = Page<Never>(
       main: form {
         label {
@@ -314,6 +315,7 @@
     case .submitted(let event, _): notify = event.values["notify"] == "on"
     case .unsupported: notify = askOnStandardInput("Notify me?")
     }
+    // snippet.end
     _ = notify
   }
 #endif

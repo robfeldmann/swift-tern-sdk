@@ -26,10 +26,12 @@
     private let tmux: ([String]) -> String?
     private var titlesAreOff = false
 
+    // snippet.wrapped-now
     /// The time of the terminal inside, by which its reads run out.
     var now: Inner.Instant {
       inner.now
     }
+    // snippet.end
 
     /// What wakes a waiting read, as the terminal inside gives it.
     var waker: (any TerminalWaker)? {

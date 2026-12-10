@@ -9,17 +9,20 @@ func load() async -> [String] {
   ["one", "two"]
 }
 
-/// A model on the main actor, which the page's closures change.
+// A model on the main actor, which the page's closures change, and the handler that waits:
+// a handler is synchronous, so one that must wait starts a task of its own and renders when
+// it is done. The task is made inside a closure that runs on the main actor, so it runs
+// there too, and may hold the model and the session, which are not `Sendable`. The page's
+// closures hold the session until it is closed, so `run` closes it on every path. This must
+// build. It mirrors the program "A handler that waits" in the documentation's Getting
+// started shows, `Snippets/handler-that-waits.swift`, which CI's test jobs build.
+
+// mirror: Snippets/handler-that-waits.swift#handler-that-waits
 @MainActor final class Model {
   var items: [String] = []
   var loading = false
 }
 
-/// A handler is synchronous, so one that must wait starts a task of its own and renders
-/// when it is done. The task is made inside a closure that runs on the main actor, so it
-/// runs there too, and may hold the model and the session, which are not `Sendable`. The
-/// page's closures hold the session until it is closed, so `run` closes it on every path.
-/// This must build.
 @MainActor
 func run() async throws {
   guard let session = try await Session<AppAction>.connect(app: "load") else {
@@ -70,3 +73,4 @@ func run() async throws {
   }
   try await session.close()
 }
+// mirror.end
