@@ -1,5 +1,6 @@
 import CustomDump
 import Foundation
+import TernComputeBound
 import TernCore
 import TernScripts
 import TernWire
@@ -93,7 +94,7 @@ struct ProgramSessionBlobTests {
     }.map(\.name)
   }
 
-  @Test(arguments: try blobScripts())
+  @Test(.computeBound, arguments: try blobScripts())
   func `the script plays as the oracle recorded it`(name: String) throws {
     let script = try #require(try SessionScripts.all().first { $0.name == name })
     let outcome = try SessionScripts.play(script)

@@ -194,6 +194,7 @@ let package = Package(
     .testTarget(
       name: "TernCoreTests",
       dependencies: [
+        "TernComputeBound",
         "TernCore",
         "TernGrowth",
         "TernScripts",

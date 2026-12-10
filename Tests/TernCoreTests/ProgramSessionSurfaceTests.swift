@@ -1,4 +1,5 @@
 import CustomDump
+import TernComputeBound
 import TernCore
 import TernScripts
 import TernWire
@@ -112,7 +113,7 @@ struct ProgramSessionSurfaceTests {
 
   // MARK: Scripts played
 
-  @Test(arguments: try surfaceScripts())
+  @Test(.computeBound, arguments: try surfaceScripts())
   func `the script plays as the oracle recorded it`(name: String) throws {
     let script = try #require(try SessionScripts.all().first { $0.name == name })
     let outcome = try SessionScripts.play(script)
@@ -123,7 +124,7 @@ struct ProgramSessionSurfaceTests {
     #expect(outcome.differences.isEmpty, "\(outcome.differences.joined(separator: "\n"))")
   }
 
-  @Test
+  @Test(.computeBound)
   func `the scripts of this suite are not all left out`() throws {
     var played = 0
     for name in try Self.surfaceScripts() {

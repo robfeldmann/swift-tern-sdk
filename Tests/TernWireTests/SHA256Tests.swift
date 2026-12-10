@@ -1,4 +1,5 @@
 import Foundation
+import TernComputeBound
 import Testing
 
 @testable import TernWire
@@ -322,7 +323,7 @@ struct SHA256Tests {
 
   /// 16 MiB is a blob's largest size (`transport.md`). A generous limit, so only a gross
   /// regression fails it: a release build takes a small fraction of it.
-  @Test
+  @Test(.computeBound)
   func `a 16 MiB blob's id takes seconds at most`() {
     let bytes = Self.message(16 * 1_048_576)
     let clock = ContinuousClock()

@@ -1,4 +1,5 @@
 import CustomDump
+import TernComputeBound
 import TernCore
 import TernSDKTesting
 import TernScripts
@@ -374,7 +375,7 @@ struct TerminalDriverScriptTests {
 
   // MARK: The scripts
 
-  @Test(arguments: try SessionScripts.all().map(\.name))
+  @Test(.computeBound, arguments: try SessionScripts.all().map(\.name))
   func `the script plays through the driver as the oracle recorded it`(name: String)
     async throws
   {

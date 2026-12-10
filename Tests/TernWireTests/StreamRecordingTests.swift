@@ -1,4 +1,5 @@
 import Foundation
+import TernComputeBound
 import TernWire
 import Testing
 
@@ -59,7 +60,7 @@ struct StreamRecordingTests {
     }
   }
 
-  @Test(arguments: Recording.fixtureNames, Pieces.all)
+  @Test(.computeBound, arguments: Recording.fixtureNames, Pieces.all)
   func `a fixture's raw bytes give the messages its list holds`(
     name: String, pieces: Pieces
   ) throws {

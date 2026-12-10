@@ -1,3 +1,4 @@
+import TernComputeBound
 import TernGrowth
 import TernWire
 import Testing
@@ -6,7 +7,7 @@ import Testing
 /// square.
 @Suite(.timeLimit(.minutes(5)))
 struct SizeTests {
-  @Test
+  @Test(.computeBound)
   func `a long array reads, writes back and compares in linear time`() async {
     let linear = await GrowthCheck.isLinear(at: 25_000) { size in
       let text = "[" + (0..<size).map(String.init).joined(separator: ",") + "]"
@@ -22,7 +23,7 @@ struct SizeTests {
     #expect(linear)
   }
 
-  @Test
+  @Test(.computeBound)
   func `an object of many keys reads, writes back and compares in linear time`() async {
     let linear = await GrowthCheck.isLinear(at: 25_000) { size in
       let fields = (0..<size).map { #""k\#($0)":\#($0)"# }
@@ -38,7 +39,7 @@ struct SizeTests {
     #expect(linear)
   }
 
-  @Test
+  @Test(.computeBound)
   func `a node of many children reads and writes back in linear time`() async {
     let linear = await GrowthCheck.isLinear(at: 25_000) { size in
       let children = (0..<size).map {
@@ -59,7 +60,7 @@ struct SizeTests {
   /// Catches a join that copies its body on every chunk when chunks are many and small.
   /// Chunks this small fit in the slack of a large allocation, so they cannot show a
   /// join that reallocates for every large chunk; `GrowthOfBuffersTests` counts that.
-  @Test
+  @Test(.computeBound)
   func `a frame cut into many small chunks joins in linear time`() async {
     let linear = await GrowthCheck.isLinear(at: 25_000) { size in
       // Spaces keep each cut's look for a parameter-shaped segment short.
@@ -82,7 +83,7 @@ struct SizeTests {
     #expect(linear)
   }
 
-  @Test
+  @Test(.computeBound)
   func `a message and other bytes fed one byte at a time read in linear time`() async {
     let linear = await GrowthCheck.isLinear(at: 25_000) { size in
       let text = String(repeating: "y", count: size)

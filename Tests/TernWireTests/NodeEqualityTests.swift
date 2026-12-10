@@ -1,3 +1,4 @@
+import TernComputeBound
 import TernWire
 import Testing
 
@@ -97,7 +98,7 @@ struct NodeEqualityTests {
     }
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.computeBound, .timeLimit(.minutes(1)))
   func
     `children that share storage are equal without a walk, and the first difference ends one`()
   {

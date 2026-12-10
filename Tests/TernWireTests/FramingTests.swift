@@ -399,7 +399,7 @@ struct FramingTests {
       [.bytes(Array("\u{1B}c".utf8)), try Self.program("x", Self.close)])
   }
 
-  @Test
+  @Test(.computeBound)
   func `a message string at the string limit reads`() {
     let body = [UInt8](
       repeating: UInt8(ascii: "a"), count: TSPProtocol.stringLimit - "tsp;t;".utf8.count)
@@ -409,7 +409,7 @@ struct FramingTests {
       [.message(.other(UnknownMessage(verb: "t", body: body)))])
   }
 
-  @Test
+  @Test(.computeBound)
   func `a message string past the string limit is abandoned and the rest is other bytes`()
   {
     let body = [UInt8](

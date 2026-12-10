@@ -1,6 +1,7 @@
 #if os(macOS) || os(Linux) || os(Windows)
   import CustomDump
   import Foundation
+  import TernComputeBound
   import TernCore
   import TernSDKTesting
   import TernWire
@@ -854,14 +855,16 @@
         #expect(runCommand("sh", ["-c", #"printf '\377'"#], timeout: .seconds(5)) == nil)
       }
 
-      @Test func `a command that outlives its timeout is killed and gives nil`() {
+      @Test(.computeBound)
+      func `a command that outlives its timeout is killed and gives nil`() {
         let clock = ContinuousClock()
         let start = clock.now
         #expect(runCommand("sh", ["-c", "sleep 30"], timeout: .milliseconds(100)) == nil)
         #expect(start.duration(to: clock.now) < .seconds(10))
       }
 
-      @Test func `a command that ignores SIGTERM is killed soon after, none left`()
+      @Test(.computeBound)
+      func `a command that ignores SIGTERM is killed soon after, none left`()
         async throws
       {
         let clock = ContinuousClock()

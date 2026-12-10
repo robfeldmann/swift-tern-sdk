@@ -340,7 +340,7 @@ struct TerminalStreamDecoderTests {
     }
   }
 
-  @Test
+  @Test(.computeBound)
   func `what follows a message dropped for its size is read`() {
     var decoder = TerminalStreamDecoder()
     var items = decoder.feed(
