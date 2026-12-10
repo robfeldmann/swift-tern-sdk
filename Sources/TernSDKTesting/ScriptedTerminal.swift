@@ -10,12 +10,13 @@ public import TernSDK
 /// ``Pending``, which the test adds to while the session holds the terminal. A terminal
 /// dropped unrestored restores itself, as a tty's own end does.
 ///
-/// Time is a ``ManualClock`` the terminal shares with the code under test, and only a
-/// read moves it: a timed read that meets ``Step/quiet`` or the end of the script moves
-/// it on by the read's timeout and times out, a step's delay moves it on by that delay
-/// (or by the timeout, when that is shorter, and the rest of the delay waits for the
-/// next read), and a wake from another task moves it not at all. So every wait runs at
-/// once, and the clock still says how long each took.
+/// Time is the terminal's own, a ``ManualClock`` the test holds too, and only a read
+/// moves it: a timed read that meets ``Step/quiet`` or the end of the script moves it on
+/// by the read's timeout and times out, a step's delay moves it on by that delay (or by
+/// the timeout, when that is shorter, and the rest of the delay waits for the next
+/// read), and a wake from another task moves it not at all. A session over the terminal
+/// reads that time and no other, through ``now``, so every wait runs at once, and the
+/// clock still says how long each took.
 ///
 /// A read with no timeout waits through ``Step/quiet``. At the end of the script it waits
 /// for a wake when the terminal has a waker, and finds the input ended when it has none,
@@ -93,8 +94,13 @@ public struct ScriptedTerminal: Terminal, ~Copyable {
   /// What the terminal has yet to do.
   public let pending: Pending
 
-  /// The clock the terminal's reads move.
+  /// The clock the terminal's reads move, and whose time ``now`` tells.
   public let clock: ManualClock
+
+  /// The time of ``clock``, which a session over the terminal keeps its waits by.
+  public var now: ManualClock.Instant {
+    clock.now
+  }
 
   /// The terminal's size.
   public let size: TerminalSize?

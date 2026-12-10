@@ -1,6 +1,6 @@
 import TernCore
 
-/// The driver of a ``Session``, behind a type that hides its terminal's and its clock's.
+/// The driver of a ``Session``, behind a type that hides its terminal's.
 ///
 /// This class is the box of a session with no driver left, one that was closed: it reads
 /// the input's end, refuses every call with ``SessionError/closed`` and closes again
@@ -50,15 +50,15 @@ class SessionDriverBox<Action> {
   func close() async throws(TerminalError) {}
 }
 
-/// The box of a session driven over a terminal of type `T` on a clock of type `C`.
+/// The box of a session driven over a terminal of type `T`.
 final class TerminalDriverBox<
-  Action, T: Terminal & ~Copyable, C: Clock<Duration>
+  Action, T: Terminal & ~Copyable
 >: SessionDriverBox<Action> {
   /// The driver, nil while a call has it out and once the session is closed.
-  private var driver: TerminalDriver<PageSession<Action>, T, C>?
+  private var driver: TerminalDriver<PageSession<Action>, T>?
 
   /// The box of `driver`.
-  init(_ driver: consuming TerminalDriver<PageSession<Action>, T, C>) {
+  init(_ driver: consuming TerminalDriver<PageSession<Action>, T>) {
     let waker = driver.waker
     self.driver = .some(driver)
     super.init(waker: waker)

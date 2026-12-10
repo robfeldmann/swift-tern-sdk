@@ -419,3 +419,7 @@ Deploy (done)
 - ``TerminalSize``
 - ``TerminalWaker``
 - ``Tty``
+
+### Deprecated
+
+- ``Session/connect(_:terminal:clock:)``

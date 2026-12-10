@@ -171,11 +171,10 @@ struct LoopTests {
   @MainActor static func session(_ terminal: consuming ScriptedTerminal) async throws
     -> Session<Action>
   {
-    let clock = terminal.clock
-    return try #require(
+    try #require(
       try await Session<Action>.connect(
         SessionConfiguration(hello: HelloQuery(versions: [1], app: "dashboard")),
-        terminal: terminal, clock: clock))
+        terminal: terminal))
   }
 
   /// Runs the loop over a terminal for `inputs` (see ``terminal(_:typing:waiting:refusingAfter:watch:)``),

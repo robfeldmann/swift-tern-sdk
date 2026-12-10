@@ -6,6 +6,7 @@ struct OnActorTerminal: Terminal, ~Copyable {
   var scripted: ScriptedTerminal
   let actor: any Actor
 
+  var now: ManualClock.Instant { scripted.now }
   var waker: (any TerminalWaker)? { scripted.waker }
   var size: TerminalSize? { scripted.size }
 

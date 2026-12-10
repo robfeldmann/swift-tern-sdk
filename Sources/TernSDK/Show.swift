@@ -32,7 +32,6 @@ public func show<Action>(
       configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
-      clock: ContinuousClock(),
       columns: { Tty.columns(of: 1) },
       output: writeStandardOutput)
   #else
@@ -59,7 +58,7 @@ public func show(
       configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
-      clock: ContinuousClock(), columns: { Tty.columns(of: 1) },
+      columns: { Tty.columns(of: 1) },
       output: writeStandardOutput)
   #else
     try await show(
@@ -81,7 +80,7 @@ public func show(
       configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
-      clock: ContinuousClock(), columns: { Tty.columns(of: 1) },
+      columns: { Tty.columns(of: 1) },
       output: writeStandardOutput)
   #else
     try await show(
@@ -103,56 +102,54 @@ func plainOutput<Action>(
 }
 
 #if os(macOS) || os(Linux) || os(Windows)
-  /// The public ``show(_:stylesheet:fallback:)-(Element,_,_)`` over any terminal on any
-  /// clock, with the parameters of the page's, which the tests give a scripted terminal
-  /// and a manual one.
-  func show<E: Element, T: Terminal & ~Copyable, C: Clock<Duration>>(
+  /// The public ``show(_:stylesheet:fallback:)-(Element,_,_)`` over any terminal, with the
+  /// parameters of the page's, which the tests give a scripted terminal.
+  func show<E: Element, T: Terminal & ~Copyable>(
     _ element: E, stylesheet: String?, fallback: String?,
     configuration: SessionConfiguration, environment: [String: String],
     isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
-    clock: C, columns: () -> Int?, output: (String) -> Void
+    columns: () -> Int?, output: (String) -> Void
   ) async throws(SessionError) {
     try await show(
       Page(main: element.rootedInColumn), stylesheet: stylesheet, fallback: fallback,
       configuration: configuration, environment: environment, isTerminal: isTerminal,
-      tmux: tmux, terminal: open, clock: clock, columns: columns, output: output)
+      tmux: tmux, terminal: open, columns: columns, output: output)
   }
 
-  /// The public `show` of an element with no actions over any terminal on any clock, with
-  /// the parameters of the page's, which the tests give a scripted terminal and a manual
-  /// one.
-  func show<E: Element<Never>, T: Terminal & ~Copyable, C: Clock<Duration>>(
+  /// The public `show` of an element with no actions over any terminal, with the
+  /// parameters of the page's, which the tests give a scripted terminal.
+  func show<E: Element<Never>, T: Terminal & ~Copyable>(
     _ element: E, stylesheet: String?, fallback: String?,
     configuration: SessionConfiguration, environment: [String: String],
     isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
-    clock: C, columns: () -> Int?, output: (String) -> Void
+    columns: () -> Int?, output: (String) -> Void
   ) async throws(SessionError) {
     try await show(
       Page(main: element.rootedInColumn), stylesheet: stylesheet, fallback: fallback,
       configuration: configuration, environment: environment, isTerminal: isTerminal,
-      tmux: tmux, terminal: open, clock: clock, columns: columns, output: output)
+      tmux: tmux, terminal: open, columns: columns, output: output)
   }
 
-  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` over any terminal on any clock,
-  /// which the tests give a scripted terminal and a manual one, with `environment`, an
-  /// `isTerminal` and a `tmux` that run no process, the width of standard output in
-  /// `columns` and its writes in `output`.
+  /// ``show(_:stylesheet:fallback:)-(Page<Action>,_,_)`` over any terminal, which the
+  /// tests give a scripted terminal, with `environment`, an `isTerminal` and a `tmux`
+  /// that run no process, the width of standard output in `columns` and its writes in
+  /// `output`.
   ///
   /// The terminal is read on the caller's isolation, as the session's own reads are.
-  func show<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
+  func show<Action, T: Terminal & ~Copyable>(
     _ page: Page<Action>, stylesheet: String?, fallback: String?,
     configuration: SessionConfiguration, environment: [String: String],
     isTerminal: () -> Bool, tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
-    clock: C, columns: () -> Int?, output: (String) -> Void
+    columns: () -> Int?, output: (String) -> Void
   ) async throws(SessionError) {
     let connected: Session<Action>?
     do {
       connected = try await Session<Action>.connect(
         configuration, environment: environment, isTerminal: isTerminal, tmux: tmux,
-        terminal: open, clock: clock, modes: [])
+        terminal: open, modes: [])
     } catch {
       throw .terminal(error)
     }

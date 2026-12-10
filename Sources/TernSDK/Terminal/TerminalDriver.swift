@@ -1,8 +1,9 @@
 import TernCore
 
 /// Drives a session over a terminal: writes what the session returns, reads what the
-/// terminal sends, keeps the session's waits as instants on a clock, and reads the bytes
-/// the session passes through as keys and clipboard packets.
+/// terminal sends, keeps the session's waits as instants of the terminal's
+/// ``Terminal/now``, which is the only time it reads, and reads the bytes the session
+/// passes through as keys and clipboard packets.
 ///
 /// The session's own logic is the value's. The driver adds the terminal's part, as the
 /// Rust SDK's `Session` plays it: once the handshake answers (or the session starts on
@@ -14,9 +15,9 @@ import TernCore
 ///
 /// Time follows these rules:
 ///
-/// 1. A wait is an instant, `now` plus its duration, set when a response names it, one
-///    for each reason; ``next(timeout:)`` adds its caller's, `now + timeout`, for that
-///    call alone.
+/// 1. A wait is an instant, the terminal's `now` plus its duration, set when a response
+///    names it, one for each reason; ``next(timeout:)`` adds its caller's for that call
+///    alone.
 /// 2. The session's undecided input and the key decoder's pending bytes share one hold:
 ///    the last bytes read plus 30 ms. At it the driver times the session's undecided
 ///    input out, feeds what that gives to the key decoder and flushes it, at once, so a
@@ -24,10 +25,10 @@ import TernCore
 ///    decoder later, as when the handshake gives up the input it held, are held to the
 ///    same instant, so an Escape typed during a handshake that times out is a key of its
 ///    own, handed out with the handshake's end when its 30 ms have passed by then.
-/// 3. Before every read the driver reads the clock and fires every instant that has
-///    passed. If inputs are in hand, ``next(timeout:)`` returns them. If the caller's
-///    instant has passed and the call has read once, it returns. Otherwise it reads: a
-///    poll, with a timeout of zero, when the caller's instant has passed, else with the
+/// 3. Before every read the driver reads `now` and fires every instant that has passed.
+///    If inputs are in hand, ``next(timeout:)`` returns them. If the caller's instant
+///    has passed and the call has read once, it returns. Otherwise it reads: a poll,
+///    with a timeout of zero, when the caller's instant has passed, else with the
 ///    nearest instant less now, or no limit when there is none.
 /// 4. After every read it goes back to 3, so a read that ends early reads again, and
 ///    time spent on bytes, a wake or a slow write counts against every wait: a stream of
@@ -40,11 +41,11 @@ import TernCore
 ///
 /// It has one owner, which calls it on its own isolation: nothing writes while a read
 /// waits. A task cancelled while ``next(timeout:)`` reads wakes the terminal, which ends
-/// the read as a wake; a terminal with no waker reads on. ``close()`` reads for 50 ms on
-/// the clock from the start of its drain, through wakes and reads that time out early,
-/// and ends sooner only when the input ends or a read fails.
+/// the read as a wake; a terminal with no waker reads on. ``close()`` reads for 50 ms of
+/// the terminal's time from the start of its drain, through wakes and reads that time
+/// out early, and ends sooner only when the input ends or a read fails.
 struct TerminalDriver<
-  Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
+  Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable
 >: ~Copyable {
   /// What the driver hands its owner.
   typealias Input = DriverInput<Value.Response.Input>
@@ -53,16 +54,15 @@ struct TerminalDriver<
   var value: Value
 
   private var terminal: T
-  private let clock: C
   private let modes: TerminalModes
   private var recorder: SessionRecorder?
   private var keys = KeyDecoder()
   /// The instant each wait the session named runs out.
-  private var waits: [ProgramSessionWait.Reason: C.Instant] = [:]
+  private var waits: [ProgramSessionWait.Reason: T.Instant] = [:]
   /// The instant the undecided input and the key decoder's pending bytes are decided.
-  private var hold: C.Instant?
+  private var hold: T.Instant?
   /// The instant the last bytes were read, from which the hold runs.
-  private var lastRead: C.Instant?
+  private var lastRead: T.Instant?
   /// What the next call of ``next(timeout:)`` returns.
   private var inHand: [Input] = []
   private var modesAreOn = false
@@ -74,15 +74,15 @@ struct TerminalDriver<
     terminal.waker
   }
 
-  /// A driver of `value` over `terminal`, which keeps time on `clock`, turns `modes` on
-  /// once the handshake answers, and gives every write and read to `recorder`.
+  /// A driver of `value` over `terminal`, which keeps time by `terminal`'s ``Terminal/now``,
+  /// turns `modes` on once the handshake answers, and gives every write and read to
+  /// `recorder`.
   init(
-    value: consuming Value, terminal: consuming T, clock: C, modes: TerminalModes,
+    value: consuming Value, terminal: consuming T, modes: TerminalModes,
     recorder: consuming SessionRecorder?
   ) {
     self.value = value
     self.terminal = terminal
-    self.clock = clock
     self.modes = modes
     self.recorder = recorder
   }
@@ -93,11 +93,11 @@ struct TerminalDriver<
   /// so a wake left from another task would let a late reply through. Each wake a read
   /// returns is one the terminal took, so wakes cannot hold the drain past its end.
   private static func drain(
-    _ terminal: inout T, recorder: inout SessionRecorder?, clock: C
+    _ terminal: inout T, recorder: inout SessionRecorder?
   ) async {
-    let until = clock.now.advanced(by: .milliseconds(50))
-    while clock.now < until {
-      switch try? await terminal.read(timeout: clock.now.duration(to: until)) {
+    let until = terminal.now.advanced(by: .milliseconds(50))
+    while terminal.now < until {
+      switch try? await terminal.read(timeout: terminal.now.duration(to: until)) {
       case .bytes(let bytes):
         recorder?.received(bytes)
       case .timedOut, .woken:
@@ -132,14 +132,15 @@ struct TerminalDriver<
   /// It throws when a write it makes fails: a frame an acknowledgement released, or the
   /// modes the handshake turned on. What it read is kept for the next call.
   mutating func next(timeout: Duration?) async throws(TerminalError) -> [Input] {
-    let deadline = timeout.map { clock.now.advanced(by: $0) }
+    let start = terminal.now
+    let deadline = timeout.map { start.advanced(by: $0) }
     var hasRead = false
     while true {
       try await fireInstants()
       if !inHand.isEmpty || inputEnded {
         return takeInHand()
       }
-      let now = clock.now
+      let now = terminal.now
       let wait: Duration?
       if let deadline, deadline <= now {
         guard !hasRead else {
@@ -204,7 +205,7 @@ struct TerminalDriver<
   /// handshake asked for never reach the shell, then restores it and gives it back.
   consuming func abandon() async throws(TerminalError) -> T {
     if !inputEnded {
-      await Self.drain(&terminal, recorder: &recorder, clock: clock)
+      await Self.drain(&terminal, recorder: &recorder)
     }
     try terminal.restore()
     return terminal
@@ -240,7 +241,7 @@ struct TerminalDriver<
     }
     terminal.noteModes([])
     if !inputEnded {
-      await Self.drain(&terminal, recorder: &recorder, clock: clock)
+      await Self.drain(&terminal, recorder: &recorder)
     }
     do {
       try terminal.restore()
@@ -256,9 +257,9 @@ struct TerminalDriver<
 
   /// Fires every instant that has passed, earliest first.
   private mutating func fireInstants() async throws(TerminalError) {
-    let now = clock.now
+    let now = terminal.now
     while true {
-      var earliest: (instant: C.Instant, reason: ProgramSessionWait.Reason?)?
+      var earliest: (instant: T.Instant, reason: ProgramSessionWait.Reason?)?
       if let hold, hold <= now {
         earliest = (hold, nil)
       }
@@ -287,7 +288,7 @@ struct TerminalDriver<
   }
 
   /// The nearest of the waits, the hold and `deadline`.
-  private func nearestInstant(before deadline: C.Instant?) -> C.Instant? {
+  private func nearestInstant(before deadline: T.Instant?) -> T.Instant? {
     var nearest = deadline
     for instant in waits.values + [hold].compactMap(\.self) {
       nearest = nearest.map { min($0, instant) } ?? instant
@@ -330,7 +331,7 @@ struct TerminalDriver<
   /// Hands the session bytes the terminal sent, and sets the hold if they leave anything
   /// undecided.
   private mutating func received(_ bytes: [UInt8]) async throws(TerminalError) {
-    let arrived = clock.now
+    let arrived = terminal.now
     lastRead = arrived
     recorder?.received(bytes)
     let response = value.read(bytes.span)
@@ -368,7 +369,7 @@ struct TerminalDriver<
         inHand.append(.session(input))
       }
     }
-    let now = clock.now
+    let now = terminal.now
     if keys.hasPending, hold == nil {
       hold = (lastRead ?? now).advanced(by: ProgramSession.undecidedInputDelay)
     }

@@ -16,7 +16,7 @@ extension Session {
   /// conditional compilation around it; on a system with no tty, which is any but macOS,
   /// Linux and Windows (iOS and WebAssembly, for one), it gives nil and writes nothing. A
   /// program with no tty of its own that has a terminal to give a session starts it with
-  /// ``connect(_:terminal:clock:)``.
+  /// ``connect(_:terminal:)``.
   ///
   /// - Returns: The session, once Tern answered `hello` (or at once, for a
   ///   configuration whose ``/TernCore/ProgramSession/Configuration/start`` assumes
@@ -56,7 +56,7 @@ extension Session {
         configuration, environment: processEnvironment,
         isTerminal: { processHasTerminal }, tmux: runTmux,
         terminal: { () throws(TerminalError) -> Tty in try Tty() },
-        clock: ContinuousClock(), modes: defaultConnectionModes)
+        modes: defaultConnectionModes)
     #else
       nil
     #endif
@@ -77,10 +77,10 @@ extension Session {
 
   /// Starts a session over `terminal`, a terminal the program supplies (a pseudo-terminal
   /// it opened, a pair of byte queues in memory, a scripted one), with the session's
-  /// waits on `clock`: writes the `hello` query, with a DA1 request after it unless the
-  /// configuration's probe is ``/TernCore/ProgramSession/Probe/alone``, and reads until
-  /// the terminal answers, as ``connect(_:)`` does, on every system the package builds
-  /// for.
+  /// waits on the terminal's ``Terminal/now``: writes the `hello` query, with a DA1
+  /// request after it unless the configuration's probe is
+  /// ``/TernCore/ProgramSession/Probe/alone``, and reads until the terminal answers, as
+  /// ``connect(_:)`` does, on every system the package builds for.
   ///
   /// It reads nothing of the process: not `TERN_TSP`, `TERN_TSP_RECORD` or `tmux`, and it
   /// does not ask whether the process has a tty. Whether to speak TSP is the caller's to
@@ -91,7 +91,6 @@ extension Session {
   ///   - configuration: The `hello` query, the probe and when the session may open
   ///     surfaces.
   ///   - terminal: The program's terminal, which the session owns until it ends.
-  ///   - clock: The clock the session's waits are kept on.
   /// - Returns: The session, once Tern answered `hello` (or at once, for a configuration
   ///   whose ``/TernCore/ProgramSession/Configuration/start`` assumes capabilities), with
   ///   bracketed paste and the kitty keyboard protocol's first flag on. Keys, clipboard
@@ -110,16 +109,15 @@ extension Session {
   /// - Throws: ``TerminalError`` from a write the terminal refused (`hello` and the
   ///   modes included), with the terminal restored first, or from a restore that failed;
   ///   the first error is the one thrown.
-  public static func connect<T: Terminal & ~Copyable, C: Clock<Duration>>(
-    _ configuration: SessionConfiguration, terminal: consuming T,
-    clock: C = ContinuousClock()
+  public static func connect<T: Terminal & ~Copyable>(
+    _ configuration: SessionConfiguration, terminal: consuming T
   ) async throws(TerminalError) -> Session<Action>? {
     guard !Task.isCancelled else {
       try terminal.restore()
       return nil
     }
     let connection = try await handshake(
-      configuration, as: PageSession<Action>.self, terminal: terminal, clock: clock,
+      configuration, as: PageSession<Action>.self, terminal: terminal,
       modes: defaultConnectionModes, recorder: nil)
     switch consume connection {
     case .connected(let driver):
@@ -140,25 +138,23 @@ extension SessionConfiguration {
 
 #if os(macOS) || os(Linux) || os(Windows)
   extension Session {
-    /// ``connect(_:)`` over any terminal on any clock, which the tests give a scripted
-    /// terminal and a manual one, with `environment`, an `isTerminal` and a `tmux` that
-    /// run no process.
+    /// ``connect(_:)`` over any terminal, which the tests give a scripted terminal, with
+    /// `environment`, an `isTerminal` and a `tmux` that run no process.
     ///
     /// The terminal is read on the caller's isolation, as the session's own reads are.
-    static func connect<T: Terminal & ~Copyable, C: Clock<Duration>>(
+    static func connect<T: Terminal & ~Copyable>(
       _ configuration: SessionConfiguration,
       environment: [String: String],
       isTerminal: () -> Bool,
       tmux: @escaping ([String]) -> String?,
       terminal open: () throws(TerminalError) -> T,
-      clock: C,
       modes: TerminalModes,
       record: (String) throws(TerminalError) -> SessionRecorder = SessionRecorder.init(
         path:)
     ) async throws(TerminalError) -> Session<Action>? {
       let connection = try await TernSDK.connect(
         configuration, as: PageSession<Action>.self, environment: environment,
-        isTerminal: isTerminal, tmux: tmux, terminal: open, clock: clock, modes: modes,
+        isTerminal: isTerminal, tmux: tmux, terminal: open, modes: modes,
         record: record)
       switch consume connection {
       case .connected(let driver)?:

@@ -100,6 +100,7 @@ struct WatchedTerminal: Terminal, ~Copyable {
   /// Where its reads are noted.
   private let watch: ReadWatch
 
+  var now: ManualClock.Instant { base.now }
   var waker: (any TerminalWaker)? { base.waker }
 
   var size: TerminalSize? { base.size }
@@ -138,9 +139,8 @@ actor SessionLoopReader {
   ) {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal(steps)
-    let clock = terminal.clock
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let seen = try await SessionLoop.readAll(session)
     return (seen, watch.isolations.allSatisfy { $0 == ObjectIdentifier(self) })
   }
@@ -155,9 +155,8 @@ struct SessionLoopCallTests {
   func `the loop reads on the main actor when the main actor runs it`() async throws {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([.bytes(Array("ab".utf8))])
-    let clock = terminal.clock
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
 
     let seen = try await SessionLoop.readAll(session)
 
@@ -179,10 +178,9 @@ struct SessionLoopCallTests {
   func `a render while the loop waits wakes the read and takes its turn`() async throws {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([], wakes: true)
-    let clock = terminal.clock
     let log = terminal.log
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let surface = try await session.openSurface()
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
@@ -208,10 +206,9 @@ struct SessionLoopCallTests {
   {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([], wakes: true)
-    let clock = terminal.clock
     let log = terminal.log
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let surface = try await session.openSurface()
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
@@ -238,9 +235,8 @@ struct SessionLoopCallTests {
   func `cancelling the task while the loop waits ends it with nil`() async throws {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([], wakes: true)
-    let clock = terminal.clock
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let reads = watch.reads
     let reading = Task { @MainActor in
       var loop = session.makeAsyncIterator()
@@ -334,7 +330,7 @@ struct SessionLoopCallTests {
     let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
     let watch = ReadWatch()
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock, modes: [.bracketedPaste])
+      WatchedTerminal(terminal, watch: watch), modes: [.bracketedPaste])
     func page(_ text: String) -> Page<SessionLoop.Action> {
       Page(main: div { text }.id("n"))
     }
@@ -429,10 +425,10 @@ struct SessionLoopCallTests {
     let terminal = ScriptedTerminal(steps: [
       .bytes(SessionLoop.hello(credits: 2)), .bytes(Array("a".utf8)),
     ])
-    let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
+    let (log, pending) = (terminal.log, terminal.pending)
     let watch = ReadWatch()
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let surface = try await session.openSurface()
     func page(_ text: String) -> Page<SessionLoop.Action> {
       Page(main: div { text }.id("n"))

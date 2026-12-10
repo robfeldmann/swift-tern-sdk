@@ -11,7 +11,7 @@ import Testing
 /// where the clock stands when a call returns.
 @Suite(.timeLimit(.minutes(1)))
 struct TerminalDriverTests {
-  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, ManualClock>
+  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal>
 
   private static let both: TerminalModes = [.bracketedPaste, .kittyKeyboard]
   private static let deviceAttributesAnswer = Array("\u{1B}[?62;22c".utf8)
@@ -49,9 +49,8 @@ struct TerminalDriverTests {
     _ terminal: consuming ScriptedTerminal, configuration: SessionConfiguration,
     recorder: consuming SessionRecorder? = nil
   ) -> Driver {
-    let clock = terminal.clock
-    return Driver(
-      value: ProgramSession(configuration), terminal: terminal, clock: clock,
+    Driver(
+      value: ProgramSession(configuration), terminal: terminal,
       modes: both, recorder: recorder)
   }
 
@@ -156,9 +155,9 @@ struct TerminalDriverTests {
     on actor: any Actor, isolation: isolated (any Actor)? = #isolation
   ) async throws -> [DriverInput<ProgramSessionInput>] {
     let terminal = OnActorTerminal(scripted: Self.answering(credits: 2), actor: actor)
-    let (pending, clock) = (terminal.scripted.pending, terminal.scripted.clock)
+    let pending = terminal.scripted.pending
     var driver = TerminalDriver(
-      value: ProgramSession(Self.configuration()), terminal: terminal, clock: clock,
+      value: ProgramSession(Self.configuration()), terminal: terminal,
       modes: Self.both, recorder: nil)
     try await driver.start()
     _ = try await driver.next(timeout: .seconds(10))

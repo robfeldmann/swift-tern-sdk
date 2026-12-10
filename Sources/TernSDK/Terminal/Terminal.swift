@@ -15,8 +15,13 @@
 /// - ``read(timeout:)`` waits for the terminal's next bytes. ``TerminalRead/timedOut``
 ///   promises only that nothing came for the program this time: a terminal may give it
 ///   before the timeout passed (a tty interrupted by a signal, a console whose event was
-///   a key's release). Its caller keeps each wait as an instant on a clock, reads the
-///   clock after every read, and reads again until the instant has passed.
+///   a key's release). Its caller keeps each wait as an instant of ``now``, reads
+///   ``now`` after every read, and reads again until the instant has passed.
+/// - ``now`` is the time the terminal's timeouts run out by, and the only time a session
+///   reads: a session keeps no clock of its own, so a terminal and its timeouts cannot
+///   disagree about what time it is. A tty gives the system's monotonic time; a terminal
+///   a test scripts moves its own time with its reads, so a wait of any length runs at
+///   once. A terminal that wraps another gives the time of the one it wraps.
 /// - ``TerminalRead/closed`` is final: every later read gives it too. A read that throws
 ///   ends the input the same way, so a terminal whose reads fail is not read again.
 /// - A wake that comes while no read waits ends the next read, and wakes before one read
@@ -29,6 +34,13 @@
 ///   Tern. The first call does it and later calls do nothing, so a tty that also
 ///   restores when it ends restores once.
 public protocol Terminal: ~Copyable {
+  /// The instants ``now`` gives, and ``read(timeout:)``'s timeouts are counted in.
+  associatedtype Instant: InstantProtocol<Duration> = ContinuousClock.Instant
+
+  /// The time now, by which a ``read(timeout:)`` runs out: it moves on while a read
+  /// waits, and never moves back. A session reads no other time.
+  var now: Instant { get }
+
   /// What wakes a ``read(timeout:)`` from another thread or task, nil when nothing can.
   var waker: (any TerminalWaker)? { get }
 

@@ -16,7 +16,7 @@
   struct ConnectTests {
     typealias Titled = TmuxTitledTerminal<ScriptedTerminal>
     typealias Connected<Value: TerminalSessionValue & ~Copyable> =
-      Connection<Value, Titled, ManualClock>
+      Connection<Value, Titled>
 
     /// A `tmux` that agrees to every command, unless told otherwise, and notes what it
     /// was asked and what the terminal had been through by then.
@@ -104,7 +104,6 @@
       configuration: SessionConfiguration = SessionLoop.configuration,
       modes: TerminalModes = both, isTerminal: Bool = true
     ) async throws(TerminalError) -> Connected<Value>? {
-      let clock = terminal.clock
       tmux.log = terminal.log
       var held: ScriptedTerminal? = terminal
       return try await connect(
@@ -123,13 +122,13 @@
             throw .notATerminal
           }
           return taken
-        }, clock: clock, modes: modes)
+        }, modes: modes)
     }
 
     /// The driver of a connection that connected; records an issue otherwise.
     static func driver<Value: TerminalSessionValue & ~Copyable>(
       of result: consuming Connected<Value>?
-    ) -> TerminalDriver<Value, Titled, ManualClock>? {
+    ) -> TerminalDriver<Value, Titled>? {
       switch consume result {
       case .some(.connected(let driver)):
         return driver

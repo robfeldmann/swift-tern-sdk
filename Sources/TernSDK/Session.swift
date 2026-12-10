@@ -3,7 +3,7 @@ public import TernWire
 
 /// A program's session with a terminal whose surfaces draw pages: a ``PageSession`` driven
 /// over the terminal, which writes what each call gives back, reads what the terminal
-/// sends and keeps the session's waits on a clock.
+/// sends and keeps the session's waits on the terminal's time.
 ///
 /// Iterating it is the read loop: `for try await input in session` gives each event a
 /// page's handler took as the program's action (``SessionInput/action(_:from:)``), each
@@ -65,8 +65,8 @@ public final class Session<Action>: AsyncSequence {
   private var turns: [(turn: CheckedContinuation<Void, Never>, isRead: Bool)] = []
 
   /// The session `driver` drives, started.
-  init<T: Terminal & ~Copyable, C: Clock<Duration>>(
-    driver: consuming TerminalDriver<PageSession<Action>, T, C>
+  init<T: Terminal & ~Copyable>(
+    driver: consuming TerminalDriver<PageSession<Action>, T>
   ) {
     box = TerminalDriverBox(driver)
   }

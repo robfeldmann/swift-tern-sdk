@@ -5,7 +5,7 @@ import TernSDKTesting
 import TernWire
 import Testing
 
-/// `Session.connect(_:terminal:clock:)` over a scripted terminal and a manual clock, as a
+/// `Session.connect(_:terminal:)` over a scripted terminal, as a
 /// program that supplies its own terminal calls it, on every system: the session it gives
 /// once Tern answers, the nil it gives when none does, the error a refused write throws,
 /// and the caller's own actor, which the terminal is read on. It uses the package's
@@ -39,10 +39,9 @@ struct SessionOverTerminalTests {
       scripted: ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello()), .bytes(Array("x".utf8)), .closed]),
       actor: actor)
-    let clock = terminal.scripted.clock
     guard
       let session = try await Session<Action>.connect(
-        SessionLoop.configuration, terminal: terminal, clock: clock)
+        SessionLoop.configuration, terminal: terminal)
     else {
       Issue.record("no session")
       return []
@@ -58,12 +57,12 @@ struct SessionOverTerminalTests {
   static func expectRefusedModes(
     _ scripted: consuming ScriptedTerminal, _ configuration: SessionConfiguration
   ) async {
-    let (log, clock) = (scripted.log, scripted.clock)
+    let log = scripted.log
     let terminal = CountingTerminal(scripted)
     let restores = terminal.restores
     do {
       _ = try await Session<Action>.connect(
-        configuration, terminal: terminal, clock: clock)
+        configuration, terminal: terminal)
       Issue.record("connected")
     } catch {
       #expect(error == .system(.write, code: 5))
@@ -80,12 +79,12 @@ struct SessionOverTerminalTests {
   {
     let scripted = ScriptedTerminal.answeringFirstQuery(
       with: [.bytes(SessionLoop.hello())])
-    let (log, pending, clock) = (scripted.log, scripted.pending, scripted.clock)
+    let (log, pending) = (scripted.log, scripted.pending)
     let terminal = CountingTerminal(scripted)
     let restores = terminal.restores
     guard
       let session = try await Session<Action>.connect(
-        SessionLoop.configuration, terminal: terminal, clock: clock)
+        SessionLoop.configuration, terminal: terminal)
     else {
       Issue.record("no session")
       return
@@ -118,10 +117,10 @@ struct SessionOverTerminalTests {
           Array("a".utf8) + SessionLoop.hello() + Self.deviceAttributesAnswer + early
             + Array("b".utf8))
       ])
-    let (pending, clock) = (terminal.pending, terminal.clock)
+    let pending = terminal.pending
     guard
       let session = try await Session<Action>.connect(
-        SessionLoop.configuration, terminal: terminal, clock: clock)
+        SessionLoop.configuration, terminal: terminal)
     else {
       Issue.record("no session")
       return
@@ -159,7 +158,7 @@ struct SessionOverTerminalTests {
       SessionConfiguration(
         hello: HelloQuery(versions: [1], app: "test"),
         start: .assuming(assumed, timeout: .seconds(1))),
-      terminal: terminal, clock: clock)
+      terminal: terminal)
     #expect(session != nil)
     #expect(clock.now == .init(offset: .zero))
     #expect(log.written.starts(with: Self.query))
@@ -179,11 +178,11 @@ struct SessionOverTerminalTests {
       with: [
         .bytes(Array("k".utf8) + Self.deviceAttributesAnswer + SessionLoop.hello())
       ])
-    let (log, clock) = (scripted.log, scripted.clock)
+    let log = scripted.log
     let terminal = CountingTerminal(scripted)
     let restores = terminal.restores
     let session = try await Session<Action>.connect(
-      SessionLoop.configuration, terminal: terminal, clock: clock)
+      SessionLoop.configuration, terminal: terminal)
     #expect(session == nil)
     #expect(restores.calls == 1)
     #expect(!log.entries.contains(.modes(Self.both)))
@@ -199,7 +198,7 @@ struct SessionOverTerminalTests {
     let terminal = CountingTerminal(scripted)
     let restores = terminal.restores
     let session = try await Session<Action>.connect(
-      SessionLoop.configuration, terminal: terminal, clock: clock)
+      SessionLoop.configuration, terminal: terminal)
     #expect(session == nil)
     #expect(clock.now == .init(offset: ProgramSession.helloTimeout))
     #expect(restores.calls == 1)
@@ -215,7 +214,7 @@ struct SessionOverTerminalTests {
     let terminal = CountingTerminal(scripted)
     let restores = terminal.restores
     let session = try await Session<Action>.connect(
-      SessionLoop.configuration, terminal: terminal, clock: clock)
+      SessionLoop.configuration, terminal: terminal)
     #expect(session == nil)
     #expect(clock.now == .init(offset: .zero))
     #expect(restores.calls == 1)
@@ -224,12 +223,12 @@ struct SessionOverTerminalTests {
   @Test func `a refused hello throws its error with the terminal restored`() async throws
   {
     let scripted = ScriptedTerminal(refusing: [Self.query])
-    let (log, clock) = (scripted.log, scripted.clock)
+    let log = scripted.log
     let terminal = CountingTerminal(scripted)
     let restores = terminal.restores
     do {
       _ = try await Session<Action>.connect(
-        SessionLoop.configuration, terminal: terminal, clock: clock)
+        SessionLoop.configuration, terminal: terminal)
       Issue.record("connected")
     } catch {
       #expect(error == .system(.write, code: 5))
@@ -264,13 +263,13 @@ struct SessionOverTerminalTests {
     let (gate, _) = AsyncStream<Void>.makeStream()
     let task = Task {
       let scripted = ScriptedTerminal(wakes: true)
-      let (log, clock) = (scripted.log, scripted.clock)
+      let log = scripted.log
       let terminal = CountingTerminal(scripted)
       let restores = terminal.restores
       // Ends when the task is cancelled.
       for await _ in gate {}
       let session = try await Session<Action>.connect(
-        SessionLoop.configuration, terminal: terminal, clock: clock)
+        SessionLoop.configuration, terminal: terminal)
       return (session == nil, log.written, restores.calls)
     }
     task.cancel()
@@ -295,14 +294,14 @@ struct SessionOverTerminalTests {
       // The answers of a terminal that is not Tern, which the cancelled wait leaves unread.
       let scripted = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(Self.deviceAttributesAnswer)], wakes: true)
-      let (pending, clock) = (scripted.pending, scripted.clock)
+      let pending = scripted.pending
       var terminal = CountingTerminal(scripted)
       let restores = terminal.restores
       // The task is cancelled once `hello` is written, before the first read.
       terminal.onWrite = { own?.cancel() }
       terminal.readLimit = 100
       let session = try await Session<Action>.connect(
-        SessionLoop.configuration, terminal: terminal, clock: clock)
+        SessionLoop.configuration, terminal: terminal)
       return (session == nil, pending.steps, restores.calls)
     }
     hand.yield(task)
@@ -321,10 +320,10 @@ struct SessionOverTerminalTests {
   {
     let alone = ScriptedTerminal.answeringFirstQuery(
       with: [.bytes(SessionLoop.hello())])
-    let (aloneLog, aloneClock) = (alone.log, alone.clock)
+    let aloneLog = alone.log
     let session = try await Session<Action>.connect(
       SessionConfiguration(hello: SessionLoop.configuration.hello, probe: .alone),
-      terminal: alone, clock: aloneClock)
+      terminal: alone)
     #expect(session != nil)
     try await session?.close()
     guard case .wrote(let first)? = aloneLog.entries.first else {
@@ -336,9 +335,9 @@ struct SessionOverTerminalTests {
 
     let probing = ScriptedTerminal.answeringFirstQuery(
       with: [.bytes(SessionLoop.hello())])
-    let (probingLog, probingClock) = (probing.log, probing.clock)
+    let probingLog = probing.log
     let probed = try await Session<Action>.connect(
-      SessionLoop.configuration, terminal: probing, clock: probingClock)
+      SessionLoop.configuration, terminal: probing)
     #expect(probed != nil)
     try await probed?.close()
     guard case .wrote(let asked)? = probingLog.entries.first else {

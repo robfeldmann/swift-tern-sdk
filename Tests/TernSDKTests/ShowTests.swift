@@ -37,7 +37,6 @@
       isTerminal: Bool = true, tmux: @escaping ([String]) -> String? = { _ in nil },
       columns: Int? = nil
     ) async throws(SessionError) -> String {
-      let clock = terminal.clock
       var held: ScriptedTerminal? = terminal
       var output = ""
       try await TernSDK.show(
@@ -48,7 +47,7 @@
             throw .notATerminal
           }
           return taken
-        }, clock: clock, columns: { columns }, output: { output += $0 })
+        }, columns: { columns }, output: { output += $0 })
       return output
     }
 
@@ -76,7 +75,6 @@
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
       let log = terminal.log
-      let clock = terminal.clock
       var held: ScriptedTerminal? = terminal
       try await TernSDK.show(
         element, stylesheet: nil, fallback: nil, configuration: configuration,
@@ -86,7 +84,7 @@
             throw .notATerminal
           }
           return taken
-        }, clock: clock, columns: { nil }, output: { _ in })
+        }, columns: { nil }, output: { _ in })
       return Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") }
     }
 
@@ -96,7 +94,6 @@
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
       let log = terminal.log
-      let clock = terminal.clock
       var held: ScriptedTerminal? = terminal
       try await TernSDK.show(
         element, stylesheet: nil, fallback: nil, configuration: configuration,
@@ -106,7 +103,7 @@
             throw .notATerminal
           }
           return taken
-        }, clock: clock, columns: { nil }, output: { _ in })
+        }, columns: { nil }, output: { _ in })
       return Self.messages(log.entries).filter { $0.hasPrefix("ESC_tsp;f;") }
     }
 
