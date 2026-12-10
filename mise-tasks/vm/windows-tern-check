@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Run `tty-example` in a headless Tern installed in the UTM Windows guest (`tern serve`, driven by `tern ctl`) and judge it with scripts/windows-tern-check.py: the hello reply as OSC 877, a surface drawn, a key reaching the program, the quit key ending it with status 0, the console's modes kept. Outside the gate and CI, which have no Tern. Pushes the working tree first, stops the guest it started after; run through focus:watch, at night, when nobody is using the Mac"
+#USAGE flag "--name <name>" help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME, or the one swift-tern-sdk-* guest)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+exec python3 scripts/vm.py windows-tern-check "$@"

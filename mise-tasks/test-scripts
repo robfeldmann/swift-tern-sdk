@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then check that the package's own builds keep warnings as errors (scripts/check-warnings-gate.py), run `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py, scripts/tty-example-check.py), run `ask`, `chat`, `dashboard`, `progress` and `table` with `TERN_TSP=0` and their pinned environment and compare their exit status, standard output and standard error with the expected text in scripts/config/examples/ (scripts/examples-check.py), judge the Windows console check against a fake guest (scripts/test-windows-console-check.py), and check the cropping of scripts/docs-pictures.py on made-up layouts and images (--self-check; no Tern, no swift-tsp)"
+#MISE description="Test scripts/build-failures.py (made-up cases and a made-up compiler) and scripts/vm.py: names, `utmctl list`, leases, grant and timeout messages, the pinned downloads, and the launch and quit of UTM.app against a fake macOS; nothing starts UTM. Then check that the package's own builds keep warnings as errors (scripts/check-warnings-gate.py), run `core-example` and `tty-example` against a scripted terminal on a pseudo-terminal (scripts/core-example-check.py, scripts/tty-example-check.py), run `ask`, `chat`, `dashboard`, `progress` and `table` with `TERN_TSP=0` and their pinned environment and compare their exit status, standard output and standard error with the expected text in scripts/config/examples/ (scripts/examples-check.py), judge the Windows console check against a fake guest (scripts/test-windows-console-check.py) and the Windows Tern check against made-up output (scripts/test-windows-tern-check.py), and check the cropping of scripts/docs-pictures.py on made-up layouts and images (--self-check; no Tern, no swift-tsp)"
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
 scripts/test-build-failures.py
 scripts/test-vm.py
 scripts/test-windows-console-check.py
+scripts/test-windows-tern-check.py
 scripts/docs-pictures.py --self-check
 scripts/check-warnings-gate.py
 swift build --product core-example
