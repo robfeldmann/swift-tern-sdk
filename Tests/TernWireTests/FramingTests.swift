@@ -20,6 +20,18 @@ struct FramingTests {
   private static let frame =
     #"{"sf":"s1","s":1,"ops":[["text","a","append","k=v; x=1;y"]]}"#
 
+  private static let oversizedPiece = [UInt8](
+    repeating: UInt8(ascii: "A"), count: 200_000)
+
+  /// The chunks of one message that pass its limit, built once for the three ends.
+  private static let oversizedChunks: [UInt8] = {
+    var chunks: [UInt8] = []
+    for _ in 0..<(TSPProtocol.joinedMessageLimit / oversizedPiece.count + 4) {
+      chunks += Stream.message(Array("b;c=big;m=1;".utf8) + oversizedPiece)
+    }
+    return chunks
+  }()
+
   /// The items `bytes` gives, the same however it is cut into pieces.
   private static func decode(_ bytes: [UInt8]) -> [ProgramStreamDecoder.Item] {
     let whole = Stream.decode(bytes, in: .whole)
@@ -345,15 +357,12 @@ struct FramingTests {
     #expect(afterAnother == 3)
   }
 
-  @Test(.computeBound, arguments: OversizedEnd.allCases)
+  @Test(.serialized, .computeBound, arguments: OversizedEnd.allCases)
   func `a chunked message past its limit is dropped once and its other chunks skipped`(
     end: OversizedEnd
   ) throws {
-    let piece = [UInt8](repeating: UInt8(ascii: "A"), count: 200_000)
-    var oversized: [UInt8] = []
-    for _ in 0..<(TSPProtocol.joinedMessageLimit / piece.count + 4) {
-      oversized += Stream.message(Array("b;c=big;m=1;".utf8) + piece)
-    }
+    let piece = Self.oversizedPiece
+    let oversized = Self.oversizedChunks
     let close = Stream.message("x;\(Self.close)")
     let dropped = ProgramStreamDecoder.Item.failure(
       .chunksDropped(

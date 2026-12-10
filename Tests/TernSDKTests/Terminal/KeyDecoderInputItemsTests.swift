@@ -97,8 +97,14 @@ struct KeyDecoderInputItemsTests {
         }
         let unit = try bytes(pair[0])
         let times = try integer(pair[1])
-        for _ in 0..<times {
-          joined.append(contentsOf: unit)
+        if unit.count == 1 {
+          // A run of one byte up to 32 MiB: `append(contentsOf:)` once per byte costs a
+          // call each in a debug build.
+          joined += [UInt8](repeating: unit[0], count: times)
+        } else {
+          for _ in 0..<times {
+            joined.append(contentsOf: unit)
+          }
         }
       }
       return joined
