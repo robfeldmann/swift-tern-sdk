@@ -20,7 +20,7 @@ struct SizeTests {
       }
     }
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 
   @Test(.computeBound)
@@ -36,7 +36,7 @@ struct SizeTests {
       }
     }
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 
   @Test(.computeBound)
@@ -54,7 +54,7 @@ struct SizeTests {
       }
     }
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 
   /// Catches a join that copies its body on every chunk when chunks are many and small.
@@ -80,7 +80,7 @@ struct SizeTests {
       }
     }
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 
   @Test(.computeBound)
@@ -112,6 +112,6 @@ struct SizeTests {
       }
     }
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 }

@@ -16,7 +16,7 @@ struct PlainSizeTests {
   private static func stripsLinearly(
     text: @escaping @Sendable (_ size: Int) -> String,
     expected: @escaping @Sendable (_ size: Int) -> String
-  ) async -> Bool {
+  ) async -> GrowthCheck.Outcome {
     await GrowthCheck.isLinear(at: count, hangLimit: .seconds(30)) { size in
       let input = text(size)
       let output = Array(expected(size).unicodeScalars)
@@ -31,7 +31,7 @@ struct PlainSizeTests {
     let linear = await Self.stripsLinearly(
       text: { String(repeating: "\u{9D}", count: $0) }, expected: { _ in "" })
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 
   @Test(.computeBound)
@@ -43,7 +43,7 @@ struct PlainSizeTests {
       text: { String(repeating: "\u{90}x", count: $0) },
       expected: { String(repeating: "x", count: $0) })
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 
   @Test(.computeBound)
@@ -55,6 +55,6 @@ struct PlainSizeTests {
       text: { String(repeating: "\u{9F}", count: $0) + "\u{1B}!" },
       expected: { _ in "!" })
 
-    #expect(linear)
+    #expect(linear.isLinear, "\(linear)")
   }
 }
