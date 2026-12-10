@@ -25,6 +25,9 @@
     private let output: Int32
     private var restored = false
 
+    /// The system's monotonic time, which the timeouts of ``read(timeout:)`` run by.
+    public var now: ContinuousClock.Instant { .now }
+
     public var waker: (any TerminalWaker)? { TtyWaker() }
 
     public var size: TerminalSize? {

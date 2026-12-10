@@ -88,25 +88,17 @@ enum SessionLoop {
       steps: [.bytes(hello())] + steps, refusing: refusing, wakes: wakes)
   }
 
-  /// A session over `terminal` on `clock` whose handshake answered, with `modes` on.
+  /// A session over `terminal` whose handshake answered, with `modes` on.
   static func connected<T: Terminal & ~Copyable>(
-    _ terminal: consuming T, clock: ManualClock, modes: TerminalModes = []
+    _ terminal: consuming T, modes: TerminalModes = []
   ) async throws -> Session<Action> {
     var driver = TerminalDriver(
-      value: PageSession<Action>(configuration), terminal: terminal, clock: clock,
+      value: PageSession<Action>(configuration), terminal: terminal,
       modes: modes, recorder: nil)
     try await driver.start()
     _ = try await driver.next(timeout: .zero)
     #expect(driver.value.phase == .answered)
     return Session(driver: driver)
-  }
-
-  /// A session over `terminal` whose handshake answered, with `modes` on.
-  static func connected(
-    _ terminal: consuming ScriptedTerminal, modes: TerminalModes = []
-  ) async throws -> Session<Action> {
-    let clock = terminal.clock
-    return try await connected(terminal, clock: clock, modes: modes)
   }
 
   /// What `entries` wrote, as text.

@@ -90,11 +90,10 @@ struct ProgressLoopTests {
     }
     let log = terminal.log
     let pending = terminal.pending
-    let terminalClock = terminal.clock
     let session = try #require(
       try await Session<Never>.connect(
         SessionConfiguration(hello: HelloQuery(versions: [1], app: "progress")),
-        terminal: terminal, clock: terminalClock))
+        terminal: terminal))
     let sleeps = Sleeps()
     let clock = ExampleClock(
       environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { duration in
@@ -219,11 +218,10 @@ struct ProgressLoopTests {
     let terminal = ScriptedTerminal(
       steps: [.bytes(Self.hello)], refusing: [Array("\u{1B}_tsp;f;".utf8)], wakes: true)
     let log = terminal.log
-    let terminalClock = terminal.clock
     let session = try #require(
       try await Session<Never>.connect(
         SessionConfiguration(hello: HelloQuery(versions: [1], app: "progress")),
-        terminal: terminal, clock: terminalClock))
+        terminal: terminal))
     let clock = ExampleClock(
       environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { _ in }
 
@@ -262,11 +260,10 @@ struct ProgressLoopTests {
     let terminal = ScriptedTerminal(steps: [.bytes(hello)], wakes: true)
     let log = terminal.log
     let pending = terminal.pending
-    let terminalClock = terminal.clock
     let session = try #require(
       try await Session<Never>.connect(
         SessionConfiguration(hello: HelloQuery(versions: [1], app: "progress")),
-        terminal: terminal, clock: terminalClock))
+        terminal: terminal))
     let sleeps = Sleeps()
     let clock = ExampleClock(
       environment: ["TERN_EXAMPLE_NOW": "2026-08-29T12:00:00Z"]) { duration in

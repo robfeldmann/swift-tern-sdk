@@ -38,7 +38,7 @@
 
     /// `Session.connect` over `terminal`, which it opens once, in `environment`.
     static func connecting<T: Terminal & ~Copyable>(
-      _ terminal: consuming T, clock: ManualClock, environment: [String: String] = [:],
+      _ terminal: consuming T, environment: [String: String] = [:],
       recording: Recording = Recording(), failing: TerminalError? = nil,
       isolation: isolated (any Actor)? = #isolation
     ) async throws(TerminalError) -> Session<Action>? {
@@ -58,7 +58,7 @@
             throw .notATerminal
           }
           return taken
-        }, clock: clock, modes: both, record: record)
+        }, modes: both, record: record)
     }
 
     static func text(_ bytes: [UInt8]) -> String {
@@ -74,8 +74,7 @@
         scripted: ScriptedTerminal.answeringFirstQuery(
           with: [.bytes(SessionLoop.hello()), .bytes(Array("x".utf8)), .closed]),
         actor: actor)
-      let clock = terminal.scripted.clock
-      guard let session = try await connecting(terminal, clock: clock) else {
+      guard let session = try await connecting(terminal) else {
         Issue.record("no session")
         return []
       }
@@ -94,8 +93,8 @@
     {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
-      let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
-      guard let session = try await Self.connecting(terminal, clock: clock) else {
+      let (log, pending) = (terminal.log, terminal.pending)
+      guard let session = try await Self.connecting(terminal) else {
         Issue.record("no session")
         return
       }
@@ -129,8 +128,8 @@
             Array("a".utf8) + SessionLoop.hello() + Self.deviceAttributesAnswer + early
               + Array("b".utf8))
         ])
-      let (pending, clock) = (terminal.pending, terminal.clock)
-      guard let session = try await Self.connecting(terminal, clock: clock) else {
+      let pending = terminal.pending
+      guard let session = try await Self.connecting(terminal) else {
         Issue.record("no session")
         return
       }
@@ -166,8 +165,8 @@
         with: [
           .bytes(Array("k".utf8) + Self.deviceAttributesAnswer + SessionLoop.hello())
         ])
-      let (log, clock) = (terminal.log, terminal.clock)
-      let session = try await Self.connecting(terminal, clock: clock)
+      let log = terminal.log
+      let session = try await Self.connecting(terminal)
       #expect(session == nil)
       #expect(log.entries.last == .restored)
       #expect(!log.entries.contains(.modes(Self.both)))
@@ -177,7 +176,7 @@
     @Test func `no answer in time gives nil, with the terminal restored`() async throws {
       let terminal = ScriptedTerminal()
       let (log, clock) = (terminal.log, terminal.clock)
-      let session = try await Self.connecting(terminal, clock: clock)
+      let session = try await Self.connecting(terminal)
       #expect(session == nil)
       #expect(clock.now == .init(offset: ProgramSession.helloTimeout))
       #expect(log.entries.last == .restored)
@@ -188,10 +187,10 @@
       let (gate, _) = AsyncStream<Void>.makeStream()
       let task = Task {
         let terminal = ScriptedTerminal(wakes: true)
-        let (log, clock) = (terminal.log, terminal.clock)
+        let log = terminal.log
         // Ends when the task is cancelled.
         for await _ in gate {}
-        let session = try await Self.connecting(terminal, clock: clock)
+        let session = try await Self.connecting(terminal)
         return (session == nil, log.written)
       }
       task.cancel()
@@ -206,9 +205,9 @@
       async throws
     {
       let terminal = ScriptedTerminal(refusing: [Self.query])
-      let (log, clock) = (terminal.log, terminal.clock)
+      let log = terminal.log
       do {
-        _ = try await Self.connecting(terminal, clock: clock)
+        _ = try await Self.connecting(terminal)
         Issue.record("connected")
       } catch {
         #expect(error == .system(.write, code: 5))
@@ -224,9 +223,9 @@
     {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
-      let (clock, recording) = (terminal.clock, Recording())
+      let recording = Recording()
       let session = try await Self.connecting(
-        terminal, clock: clock, environment: ["TERN_TSP_RECORD": "/tmp/tern.jsonl"],
+        terminal, environment: ["TERN_TSP_RECORD": "/tmp/tern.jsonl"],
         recording: recording)
       try await session?.close()
       #expect(recording.paths == ["/tmp/tern.jsonl"])
@@ -243,9 +242,9 @@
       ] {
         let terminal = ScriptedTerminal.answeringFirstQuery(
           with: [.bytes(SessionLoop.hello())])
-        let (clock, recording) = (terminal.clock, Recording())
+        let recording = Recording()
         let session = try await Self.connecting(
-          terminal, clock: clock, environment: environment, recording: recording)
+          terminal, environment: environment, recording: recording)
         try await session?.close()
         #expect(recording.paths.isEmpty)
         #expect(recording.lines.isEmpty)
@@ -258,10 +257,10 @@
     {
       let terminal = ScriptedTerminal.answeringFirstQuery(
         with: [.bytes(SessionLoop.hello())])
-      let (log, clock) = (terminal.log, terminal.clock)
+      let log = terminal.log
       do {
         _ = try await Self.connecting(
-          terminal, clock: clock, environment: ["TERN_TSP_RECORD": "/nowhere/x"],
+          terminal, environment: ["TERN_TSP_RECORD": "/nowhere/x"],
           failing: .system(.record, code: 2))
         Issue.record("connected")
       } catch {

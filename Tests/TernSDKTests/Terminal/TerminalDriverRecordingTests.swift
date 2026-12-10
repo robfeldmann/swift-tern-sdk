@@ -11,7 +11,7 @@ import Testing
 /// with where the clock stands, in the order the driver wrote and read.
 @Suite(.timeLimit(.minutes(1)))
 struct TerminalDriverRecordingTests {
-  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, ManualClock>
+  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal>
 
   /// The lines a recorder gave, shared with the test.
   final class Sink {
@@ -71,7 +71,7 @@ struct TerminalDriverRecordingTests {
     return Driver(
       value: ProgramSession(
         SessionConfiguration(hello: HelloQuery(versions: [1], app: "demo"))),
-      terminal: terminal, clock: clock, modes: [.bracketedPaste, .kittyKeyboard],
+      terminal: terminal, modes: [.bracketedPaste, .kittyKeyboard],
       recorder: recorder)
   }
 

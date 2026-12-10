@@ -15,11 +15,12 @@ struct CountingTerminal: Terminal, ~Copyable {
   /// Runs after each write the terminal takes.
   var onWrite: (() -> Void)?
   /// How many reads the terminal answers; every later one finds the input ended, so code
-  /// that reads again and again after a wake, and never moves the clock, ends the test
+  /// that reads again and again after a wake, and never moves the terminal's time, ends the test
   /// in a failure and does not spin.
   var readLimit: Int?
   private var reads = 0
 
+  var now: ManualClock.Instant { scripted.now }
   var waker: (any TerminalWaker)? { scripted.waker }
   var size: TerminalSize? { scripted.size }
 

@@ -26,6 +26,11 @@
     private let tmux: ([String]) -> String?
     private var titlesAreOff = false
 
+    /// The time of the terminal inside, by which its reads run out.
+    var now: Inner.Instant {
+      inner.now
+    }
+
     /// What wakes a waiting read, as the terminal inside gives it.
     var waker: (any TerminalWaker)? {
       inner.waker
@@ -276,7 +281,7 @@
   ///     does, once the terminal is open. A failure to open it is thrown, with the
   ///     terminal restored.
   func connect<
-    Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
+    Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable
   >(
     _ configuration: SessionConfiguration,
     as value: Value.Type,
@@ -284,11 +289,10 @@
     isTerminal: () -> Bool,
     tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
-    clock: C,
     modes: TerminalModes = defaultConnectionModes,
     record: (String) throws(TerminalError) -> SessionRecorder = SessionRecorder.init(
       path:)
-  ) async throws(TerminalError) -> Connection<Value, TmuxTitledTerminal<T>, C>? {
+  ) async throws(TerminalError) -> Connection<Value, TmuxTitledTerminal<T>>? {
     guard !Task.isCancelled, isTerminal() else {
       return nil
     }
@@ -320,7 +324,7 @@
     var configuration = configuration
     configuration.probe = decided
     return try await handshake(
-      configuration, as: value, terminal: titled, clock: clock, modes: modes,
+      configuration, as: value, terminal: titled, modes: modes,
       recorder: recorder)
   }
 #endif

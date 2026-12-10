@@ -75,17 +75,17 @@ public func ask<Action>(
       configuration: .init(app: executableName),
       environment: processEnvironment, isTerminal: { processHasTerminal }, tmux: runTmux,
       terminal: { () throws(TerminalError) -> Tty in try Tty() },
-      clock: ContinuousClock(), modes: defaultConnectionModes)
+      modes: defaultConnectionModes)
   #else
     .unsupported
   #endif
 }
 
 #if os(macOS) || os(Linux) || os(Windows)
-  /// ``ask(_:submit:font:stylesheet:update:)`` over any terminal on any clock, connected
-  /// with `configuration`, which the tests give a scripted terminal and a manual clock,
-  /// with `environment`, an `isTerminal` and a `tmux` that run no process.
-  func ask<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
+  /// ``ask(_:submit:font:stylesheet:update:)`` over any terminal, connected with
+  /// `configuration`, which the tests give a scripted terminal, with `environment`, an
+  /// `isTerminal` and a `tmux` that run no process.
+  func ask<Action, T: Terminal & ~Copyable>(
     _ page: Page<Action>, submit: Act, font: SurfaceFont?, stylesheet: String?,
     update: (Action) -> Page<Action>?,
     configuration: SessionConfiguration,
@@ -93,7 +93,6 @@ public func ask<Action>(
     isTerminal: () -> Bool,
     tmux: @escaping ([String]) -> String?,
     terminal open: () throws(TerminalError) -> T,
-    clock: C,
     modes: TerminalModes,
     record: (String) throws(TerminalError) -> SessionRecorder = SessionRecorder.init(
       path:)
@@ -102,8 +101,7 @@ public func ask<Action>(
     do {
       connected = try await Session<Action>.connect(
         configuration, environment: environment, isTerminal: isTerminal, tmux: tmux,
-        terminal: open,
-        clock: clock, modes: modes, record: record)
+        terminal: open, modes: modes, record: record)
     } catch {
       throw .terminal(error)
     }

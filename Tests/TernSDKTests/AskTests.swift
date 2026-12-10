@@ -61,7 +61,6 @@
       environment: [String: String] = [:],
       update: (Action) -> Page<Action>? = { _ in nil }
     ) async throws(SessionError) -> Answer<Action> {
-      let clock = terminal.clock
       var held: ScriptedTerminal? = terminal
       return try await ask(
         page, submit: "submit", font: font, stylesheet: stylesheet, update: update,
@@ -72,7 +71,7 @@
             throw .notATerminal
           }
           return taken
-        }, clock: clock, modes: [.bracketedPaste, .kittyKeyboard])
+        }, modes: [.bracketedPaste, .kittyKeyboard])
     }
 
     /// The protocol's messages `log` wrote after the `hello` query, each as its verb and

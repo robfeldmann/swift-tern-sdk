@@ -2,13 +2,13 @@ import TernCore
 
 /// How a handshake over a terminal ended.
 enum Connection<
-  Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
+  Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable
 >: ~Copyable {
   /// The terminal answered the `hello` query, or the session starts on assumed
   /// capabilities: the driver is started, has turned the input modes on, and holds the
   /// keys, clipboard packets and other inputs that came with the reply or before it,
   /// in order, for the owner's first ``TerminalDriver/next(timeout:)``.
-  case connected(TerminalDriver<Value, T, C>)
+  case connected(TerminalDriver<Value, T>)
   /// No Tern is there: a DA1 answer came before the reply, no reply came in time, the
   /// input ended or the task was cancelled first. The terminal comes back restored, as
   /// it was before the connection, to draw on without Tern; the keys typed during the
@@ -46,17 +46,16 @@ let defaultConnectionModes: TerminalModes = [.bracketedPaste, .kittyKeyboard]
 ///   terminal restored first, or a restore that failed. The first error is the one
 ///   thrown.
 func handshake<
-  Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable, C: Clock<Duration>
+  Value: TerminalSessionValue & ~Copyable, T: Terminal & ~Copyable
 >(
   _ configuration: SessionConfiguration,
   as value: Value.Type,
   terminal: consuming T,
-  clock: C,
   modes: TerminalModes,
   recorder: consuming SessionRecorder?
-) async throws(TerminalError) -> Connection<Value, T, C> {
+) async throws(TerminalError) -> Connection<Value, T> {
   var driver = TerminalDriver(
-    value: Value(configuration), terminal: terminal, clock: clock, modes: modes,
+    value: Value(configuration), terminal: terminal, modes: modes,
     recorder: recorder)
   do throws(TerminalError) {
     try await driver.start()

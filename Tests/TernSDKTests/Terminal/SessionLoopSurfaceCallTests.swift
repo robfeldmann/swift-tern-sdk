@@ -156,10 +156,9 @@ struct SessionLoopSurfaceCallTests {
   func `a mark made while the loop waits is taken in the next turn`() async throws {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([], wakes: true)
-    let clock = terminal.clock
     let log = terminal.log
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let surface = try await session.openSurface()
     let reads = watch.reads
     let reading = Task { @MainActor in try await SessionLoop.readAll(session) }
@@ -185,10 +184,9 @@ struct SessionLoopSurfaceCallTests {
   {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([])
-    let clock = terminal.clock
     let log = terminal.log
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let surface = try await session.openSurface()
     let other = try await session.openSurface()
     // A call that holds the turn in its write, so the render waits behind it.
@@ -236,9 +234,8 @@ struct SessionLoopSurfaceCallTests {
   func `a mark made while a render writes outlives that render`() async throws {
     let watch = ReadWatch()
     let terminal = SessionLoop.terminal([])
-    let clock = terminal.clock
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let surface = try await session.openSurface()
     let writes = watch.writes
     watch.holdsWrites = true
@@ -322,9 +319,8 @@ struct SessionLoopSurfaceCallTests {
   {
     let watch = ReadWatch()
     let terminal = Self.blobsTerminal([], have: [], wakes: true)
-    let clock = terminal.clock
     let session = try await SessionLoop.connected(
-      WatchedTerminal(terminal, watch: watch), clock: clock)
+      WatchedTerminal(terminal, watch: watch))
     let reads = watch.reads
     let reading = Task { @MainActor in
       var loop = session.makeAsyncIterator()

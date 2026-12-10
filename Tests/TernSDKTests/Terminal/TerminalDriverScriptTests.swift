@@ -16,7 +16,7 @@ import Testing
 /// hands on. The handlers' half of an event is held back and printed.
 @Suite(.timeLimit(.minutes(1)))
 struct TerminalDriverScriptTests {
-  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal, ManualClock>
+  typealias Driver = TerminalDriver<ProgramSession, ScriptedTerminal>
 
   /// A field of a script that is not compared, and why.
   struct HeldBack: Equatable {
@@ -58,7 +58,7 @@ struct TerminalDriverScriptTests {
   static func play(_ script: SessionScripts.Script) async throws -> Report {
     var report = Report()
     let terminal = ScriptedTerminal()
-    let (log, pending, clock) = (terminal.log, terminal.pending, terminal.clock)
+    let (log, pending) = (terminal.log, terminal.pending)
     var unstarted: ScriptedTerminal? = terminal
     var driver: Driver?
     var state = SessionScripts.PlayState()
@@ -82,7 +82,7 @@ struct TerminalDriverScriptTests {
         if step.step["kittyKeyboard"] != .bool(false) { modes.insert(.kittyKeyboard) }
         var started = Driver(
           value: ProgramSession(try SessionScripts.configuration(of: step.step)),
-          terminal: terminal, clock: clock, modes: modes, recorder: nil)
+          terminal: terminal, modes: modes, recorder: nil)
         startPending = true
         do {
           try await started.start()

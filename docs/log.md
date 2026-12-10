@@ -103,3 +103,4 @@
 ## 2026-12-09
 
 - The dashboard loop's tests no longer end a run on a 5 s wall-clock watchdog: it released the parked sleeps whatever the loop had done, so on a loaded Windows guest (the suite took 11 s of wall time) a quit that arrived late let the ticker tick a third time. `LoopTests` has `.timeLimit(.minutes(1))` as the other suites do, which cancels a run that hangs, and a sleeper parks until its task is cancelled.
+- A terminal tells the time its reads run by: `Terminal` gains an `Instant` and `now`, which the driver, the handshake and `connect` read in place of a clock handed in beside the terminal (decided by the owner, after the report on how a driver waits on a terminal whose time and the program's could differ). `Tty` and `TmuxTitledTerminal` give the system's monotonic time and `ScriptedTerminal` its `ManualClock`'s; `Session.connect(_:terminal:clock:)` is deprecated for `connect(_:terminal:)` and ignores its clock (see MIGRATING.md).
