@@ -142,3 +142,77 @@ reading: for try await input in session {
 ```
 
 A closure that returns an action does not send it. `Button("Refresh") { Action.refresh }` builds, as a closure that makes `.refresh` and drops it, so the click sends nothing and the compiler only warns that the result is unused. Give an action as a value: `Button("Refresh", action: .refresh)`.
+
+#### A handler that waits
+
+A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The loop's render after the closure draws the button disabled at once, and the task draws the rest when the work ends, while the loop waits for input. This program, from [`control-handler-that-waits-on-the-main-actor.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Tests/BuildFailures/control-handler-that-waits-on-the-main-actor.swift), which the build-failure checks compile with Swift 6.3 and 6.4, loads a list; `HandlerThatWaitsTests` plays the same page through the session loop over a scripted terminal:
+
+```swift
+@MainActor final class Model {
+  var items: [String] = []
+  var loading = false
+}
+
+@MainActor
+func run() async throws {
+  guard let session = try await Session<AppAction>.connect(app: "load") else {
+    return
+  }
+  let model = Model()
+  let surface = try await session.openSurface()
+
+  func page() -> Page<AppAction> {
+    Page(
+      main: Col {
+        Button("Load") {
+          guard !model.loading else {
+            return
+          }
+          model.loading = true
+          Task {
+            model.items = await load()
+            model.loading = false
+            // A render that fails, as it does when the session is closed by now, draws
+            // nothing; the loop's next render draws the model.
+            try? await session.render(page(), on: surface)
+          }
+        }
+        .disabled(model.loading)
+        for item in model.items {
+          Text(item)
+        }
+        Button("Quit", action: .quit)
+      })
+  }
+
+  do {
+    try await session.render(page(), on: surface)
+    reading: for try await input in session {
+      switch input {
+      case .action(.quit, _):
+        break reading
+      case .closureRan:
+        try await session.render(page(), on: surface)
+      default:
+        continue
+      }
+    }
+  } catch {
+    try? await session.close()
+    throw error
+  }
+  try await session.close()
+}
+```
+
+A task made inside a closure that runs on the main actor, or on an actor of the program's own (`self.items = await load()` in an actor's method; the build-failure case `control-handler-that-waits-on-an-actor-of-its-own.swift` is the same page there), runs on that actor too, so it holds the model and the session, which are not `Sendable`, and the compiler checks it. The page's closures hold the session, and the session its page, until the session is closed: a session that is dropped without `close()` is not freed, and its terminal is not restored by that. Close it on every path, as the `catch` above does.
+
+A program with no actor cannot write it. Its `Task { … }` is refused, with `passing closure as a 'sending' parameter risks causing data races`, because the task would run beside the loop and both would hold the model and the session (`handler-that-waits-with-no-actor.swift` keeps the message). Do not work round it with an `isolated (any Actor)? = #isolation` parameter: a task that captures one builds, through an open compiler bug ([swiftlang/swift#77301](https://github.com/swiftlang/swift/issues/77301)), and in a program with no actor runs beside its caller. Such a program lets the handler note that the load is wanted and waits in its loop, after the render that draws the button disabled (`control-handler-that-waits-in-the-read-loop.swift`): the loop is the program's own code, so it may hold the model. It reads no input while it waits, so a click that arrives meanwhile is handled after the load, and nothing else renders until then. Or the program takes an actor.
+
+What the handler does not decide is the app's to decide:
+
+- **A second click.** A button that is disabled or busy sends nothing in Tern, but the page the terminal holds is the last one the program rendered: a click that was on its way when the button was drawn disabled still arrives, as does one from a terminal that does not hold a button back, and the SDK drops no event. The closure runs for each, so it says what a second click does: here the `guard` ignores it, and a program that wants another load, or one that replaces the first, starts it there.
+- **Cancellation.** A task that nothing holds runs to its end, whether the user quit, the session closed or the program moved on. Keep the `Task` in the model and cancel it where the program stops or the work is replaced; the work must check for cancellation to end early, and a render after the session closed throws ``SessionError/closed``, which the sample drops with `try?`.
+- **Overlap.** The tasks of different handlers run beside one another, each rendering the whole model when it ends, so the render that comes last draws every change made before it. Tasks on one actor take turns only where they wait; a state that two of them change across a wait is changed in between, so a task rechecks what it relied on after it awaits.
+
+A change made outside a handler (a task's, a timer's, another part of the program's) is drawn when the program renders and not before: nothing renders for it, so the task that made it calls `session.render` itself, as the sample's does.
