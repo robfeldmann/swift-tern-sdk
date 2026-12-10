@@ -1,4 +1,5 @@
 import Foundation
+import TernComputeBound
 import Testing
 
 /// `TernWire` stays pure: it imports nothing, not even `Foundation`, so no UI framework
@@ -326,7 +327,8 @@ struct ImportBoundaryTests {
     }
   }
 
-  @Test func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
+  @Test(.computeBound)
+  func `TernWire imports nothing but CryptoKit, in one file, where it exists`()
     throws
   {
     let offenders = try Self.offenders(
@@ -337,7 +339,7 @@ struct ImportBoundaryTests {
     )
   }
 
-  @Test func `TernCore imports nothing but TernWire`() throws {
+  @Test(.computeBound) func `TernCore imports nothing but TernWire`() throws {
     let offenders = try Self.offenders(
       inTarget: "TernCore", allowed: Self.coreAllowedModules, exceptions: [:])
     #expect(
@@ -345,7 +347,8 @@ struct ImportBoundaryTests {
       "TernCore imports nothing but TernWire, but:\n\(offenders.joined(separator: "\n"))")
   }
 
-  @Test func `TernSDK imports nothing but TernCore and TernWire, but in its tty's files`()
+  @Test(.computeBound)
+  func `TernSDK imports nothing but TernCore and TernWire, but in its tty's files`()
     throws
   {
     let offenders = try Self.offenders(

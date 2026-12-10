@@ -82,7 +82,7 @@ struct SHA256BackendTests {
     SHA256Hasher.Digest(bytes: bytes).hexadecimal
   }
 
-  @Test(arguments: Implementation.allCases)
+  @Test(.computeBound, arguments: Implementation.allCases)
   func `the standard's vectors hash to their digests`(implementation: Implementation) {
     let vectors: [(String, String)] = [
       ("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
@@ -167,7 +167,7 @@ struct SHA256BackendTests {
     }
   }
 
-  @Test(arguments: Implementation.allCases)
+  @Test(.computeBound, arguments: Implementation.allCases)
   func `random bytes in random pieces hash as they do whole`(
     implementation: Implementation
   ) {
@@ -188,7 +188,7 @@ struct SHA256BackendTests {
     }
   }
 
-  @Test
+  @Test(.computeBound)
   func `the implementations agree on seeded random inputs of every small length`() {
     var generator = Generator(state: 0x2545_F491_4F6C_DD1D)
     for count in 0...700 {
@@ -204,7 +204,7 @@ struct SHA256BackendTests {
     }
   }
 
-  @Test
+  @Test(.computeBound)
   func `the public hasher and Blob id take the same bytes the Swift hash does`() {
     var generator = Generator(state: 0xDEAD_BEEF_CAFE_F00D)
     let bytes = generator.bytes(300_000)
@@ -217,7 +217,7 @@ struct SHA256BackendTests {
   }
 
   #if canImport(CryptoKit)
-    @Test
+    @Test(.computeBound)
     func `CryptoKit's own digest is the one both implementations give`() {
       var generator = Generator(state: 0x0123_4567_89AB_CDEF)
       for _ in 0..<100 {
@@ -245,7 +245,8 @@ struct SHA256BackendTests {
       #endif
     }
 
-    @Test(arguments: [0, 1, 63, 64, 65_535, 65_536, 65_537, 131_072, 200_001])
+    @Test(
+      .computeBound, arguments: [0, 1, 63, 64, 65_535, 65_536, 65_537, 131_072, 200_001])
     func `a span taken in 64 KiB pieces hashes as it does in place`(count: Int) {
       var generator = Generator(state: UInt64(count) &+ 0x51ED_2701)
       let bytes = generator.bytes(count)

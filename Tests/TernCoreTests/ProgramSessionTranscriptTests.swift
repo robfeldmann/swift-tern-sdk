@@ -1,4 +1,5 @@
 import CustomDump
+import TernComputeBound
 import TernCore
 import TernScripts
 import TernWire
@@ -409,7 +410,7 @@ struct ProgramSessionTranscriptTests {
 
   // MARK: The scripts
 
-  @Test(arguments: try scriptNames())
+  @Test(.computeBound, arguments: try scriptNames())
   func `the script plays through a terminal as the oracle recorded it`(name: String)
     throws
   {

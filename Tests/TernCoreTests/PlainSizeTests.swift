@@ -1,3 +1,4 @@
+import TernComputeBound
 import TernGrowth
 import Testing
 
@@ -23,7 +24,7 @@ struct PlainSizeTests {
     }
   }
 
-  @Test
+  @Test(.computeBound)
   func `an 8-bit OSC introducer repeated, with nothing to end it, strips in linear time`()
     async
   {
@@ -33,7 +34,7 @@ struct PlainSizeTests {
     #expect(linear)
   }
 
-  @Test
+  @Test(.computeBound)
   func
     `a DCS introducer and a letter repeated, with nothing to end them, strip in linear time`()
     async
@@ -45,7 +46,7 @@ struct PlainSizeTests {
     #expect(linear)
   }
 
-  @Test
+  @Test(.computeBound)
   func
     `an APC introducer repeated and an ESC with no backslash after it strip in linear time`()
     async

@@ -1,3 +1,4 @@
+import TernComputeBound
 import TernCore
 import TernScripts
 import TernWire
@@ -179,7 +180,8 @@ struct ReconcilerVectorTests {
     return true
   }
 
-  @Test(arguments: ["reconciler-pairs.jsonl", "reconciler-rust-pairs.jsonl"])
+  @Test(
+    .computeBound, arguments: ["reconciler-pairs.jsonl", "reconciler-rust-pairs.jsonl"])
   func `every pair derives the SDK's ids and gives its operations`(file: String) throws {
     let lines = try ReconcilerVectors.lines(file)
     #expect(lines.count == 144)
@@ -188,9 +190,11 @@ struct ReconcilerVectorTests {
     }
   }
 
-  @Test(arguments: [
-    ("reconciler-cases-rust.jsonl", true), ("reconciler-cases-typescript.jsonl", false),
-  ])
+  @Test(
+    .computeBound,
+    arguments: [
+      ("reconciler-cases-rust.jsonl", true), ("reconciler-cases-typescript.jsonl", false),
+    ])
   func `every case of a group held gives the port's ids, operations and refusals`(
     file: String, isRust: Bool
   ) throws {

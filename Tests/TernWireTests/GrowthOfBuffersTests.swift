@@ -1,3 +1,4 @@
+import TernComputeBound
 import Testing
 
 @testable import TernWire
@@ -6,7 +7,7 @@ import Testing
 /// per-byte work hides a quadratic copy at any size a test can afford.
 @Suite(.timeLimit(.minutes(1)))
 struct GrowthOfBuffersTests {
-  @Test
+  @Test(.computeBound)
   func `a joined body grows geometrically however large its chunks`() {
     let chunk = [UInt8](repeating: UInt8(ascii: "A"), count: 17 * 1_024)
     var body: [UInt8] = []

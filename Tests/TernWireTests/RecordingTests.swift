@@ -1,4 +1,5 @@
 import Foundation
+import TernComputeBound
 import TernWire
 import Testing
 
@@ -33,7 +34,7 @@ struct RecordingTests {
     )
   }
 
-  @Test(arguments: Recording.fixtureNames)
+  @Test(.computeBound, arguments: Recording.fixtureNames)
   func `every message of a fixture recording comes back equal`(name: String) throws {
     let url = try Recording.fixture(name, "jsonl")
     Self.expectReplays(ReplayReport(try Recording(contentsOf: url)), name)

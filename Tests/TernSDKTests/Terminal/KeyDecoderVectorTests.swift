@@ -1,5 +1,6 @@
 import CustomDump
 import Foundation
+import TernComputeBound
 import Testing
 
 @testable import TernSDK
@@ -268,7 +269,7 @@ struct KeyDecoderVectorTests {
     return (keys, pending)
   }
 
-  @Test
+  @Test(.computeBound)
   func `every line of the Rust vectors decodes as the vector says`() throws {
     let rust = try Self.lines("Tests/Vectors/key-decodings-rust.jsonl")
     let typescript = try Self.lines("Tests/Vectors/key-decodings-typescript.jsonl")
@@ -316,7 +317,7 @@ struct KeyDecoderVectorTests {
     #expect(compared == 5_245)
   }
 
-  @Test
+  @Test(.computeBound)
   func `the lines that follow neither name the key that only types, and keep its text`()
     throws
   {
@@ -344,7 +345,7 @@ struct KeyDecoderVectorTests {
     #expect(compared == 9)
   }
 
-  @Test
+  @Test(.computeBound)
   func `a clipboard packet in the lines of string-osc-5522-whole comes out whole`()
     throws
   {

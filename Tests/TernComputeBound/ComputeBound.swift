@@ -5,7 +5,8 @@ package import Testing
   import Synchronization
 #endif
 
-/// A test that computes for a second or more without suspending: on Apple's platforms its
+/// A test with a plain body that computes, or waits on a child process, for a tenth of a
+/// second or more without suspending: on Apple's platforms its
 /// body runs off the cooperative pool, as a task at utility priority.
 ///
 /// The pool has a thread for each core, three on a CI runner, and Swift Testing runs every
