@@ -103,3 +103,4 @@
 ## 2026-12-09
 
 - The dashboard loop's tests no longer end a run on a 5 s wall-clock watchdog: it released the parked sleeps whatever the loop had done, so on a loaded Windows guest (the suite took 11 s of wall time) a quit that arrived late let the ticker tick a third time. `LoopTests` has `.timeLimit(.minutes(1))` as the other suites do, which cancels a run that hangs, and a sleeper parks until its task is cancelled.
+- `TernSDKTesting`'s clock is swift-clocks' `TestClock` where it was a hand-written clock, a test-only dependency of that target (`Package.swift`), which is no product. `TestClock`'s `advance` is `async` and gives way to other tasks, so `ScriptedTerminal`'s reads await it, and a test that waits for a read on another task waits for the one that holds still, not the one that moves the clock (`SessionLoopCallTests`). An instant's `offset` is private, so the tests compare instants with `.init(offset:)`.

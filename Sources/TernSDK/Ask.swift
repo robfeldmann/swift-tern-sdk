@@ -83,7 +83,7 @@ public func ask<Action>(
 
 #if os(macOS) || os(Linux) || os(Windows)
   /// ``ask(_:submit:font:stylesheet:update:)`` over any terminal on any clock, connected
-  /// with `configuration`, which the tests give a scripted terminal and a manual clock,
+  /// with `configuration`, which the tests give a scripted terminal and a test clock,
   /// with `environment`, an `isTerminal` and a `tmux` that run no process.
   func ask<Action, T: Terminal & ~Copyable, C: Clock<Duration>>(
     _ page: Page<Action>, submit: Act, font: SurfaceFont?, stylesheet: String?,

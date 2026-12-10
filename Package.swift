@@ -64,7 +64,8 @@ let package = Package(
     .library(name: "TernWire", targets: ["TernWire"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.7.3")
+    .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.1.1"),
+    .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.7.3"),
   ] + issueReportingPackages,
   targets: [
     .executableTarget(
@@ -252,9 +253,15 @@ let package = Package(
       ] + issueReportingTestSupport,
       swiftSettings: settings + ttySettings
     ),
-    // A scripted terminal and a clock its tests move, for the tests of `TernSDK`'s
+    // A scripted terminal and the clock its tests move, for the tests of `TernSDK`'s
     // terminal: not a product.
-    .target(name: "TernSDKTesting", dependencies: ["TernSDK"], swiftSettings: settings),
+    .target(
+      name: "TernSDKTesting",
+      dependencies: [
+        "TernSDK",
+        .product(name: "Clocks", package: "swift-clocks"),
+      ],
+      swiftSettings: settings),
     .target(name: "TernWire", swiftSettings: settings),
     .testTarget(
       name: "TernWireTests",
