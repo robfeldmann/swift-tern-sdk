@@ -44,8 +44,37 @@ struct GrowthCheckTests {
     stop.value.store(true, ordering: .relaxed)
 
     #expect(!outcome.isLinear)
-    #expect(outcome.description.contains("wall backstop"), "\(outcome)")
+    #if canImport(Darwin)
+      #expect(outcome.description.contains("wall backstop"), "\(outcome)")
+    #else
+      // Where the processor time of the thread cannot be read, the limit stretches
+      // by what the runs show, which is nothing before the first ends.
+      #expect(
+        outcome.description.contains("over the hang limit of 0.200 s"), "\(outcome)")
+    #endif
   }
+
+  #if canImport(Darwin)
+    @Test
+    func `work that spins is given up on at its processor time, not the wall backstop`()
+      async
+    {
+      let stop = Flag()
+      let outcome = await GrowthCheck.isLinear(
+        at: 1, hangLimit: .milliseconds(500), stretchLimit: 10_000
+      ) { _ in
+        { [stop] in
+          while !stop.value.load(ordering: .relaxed) {}
+          return true
+        }
+      }
+      stop.value.store(true, ordering: .relaxed)
+
+      #expect(!outcome.isLinear)
+      #expect(
+        outcome.description.contains("of processor time without ending"), "\(outcome)")
+    }
+  #endif
 
   @Test
   func `work that is linear is accepted`() async {

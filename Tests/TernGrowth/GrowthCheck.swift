@@ -150,7 +150,7 @@ package enum GrowthCheck {
   /// times over is under the five minutes the size tests' suites allow. Where the
   /// thread's processor time cannot be read from outside, the wall limit is the stretch
   /// the machine has put on the runs so far, up to this.
-  private static let largestStretch = 6.0
+  package static let largestStretch = 6.0
 
   /// The calling thread's processor time, in nanoseconds, or `nil` where the platform
   /// gives none without a pointer. Apple's gives it exactly; Linux's gives it as the
@@ -212,12 +212,14 @@ package enum GrowthCheck {
   /// `hangLimit` of processor time, however long a busy machine keeps it waiting for a
   /// core (where one thread cannot read another's processor time, after `hangLimit` of
   /// wall time for every unit of the stretch the machine has put on the runs so far). Or
-  /// once `hangLimit` times `largestStretch` of wall time has passed, which ends work
+  /// once `hangLimit` times `largestStretch` (or `stretchLimit`, which a test of the
+  /// first sets high) of wall time has passed, which ends work
   /// that blocks without using the processor. The outcome says which. The limits only
   /// bound a hang: they are no measure of speed.
   package static func isLinear(
     at count: Int,
     hangLimit: Duration = .seconds(45),
+    stretchLimit: Double = largestStretch,
     _ make: (_ size: Int) -> @Sendable () -> Bool
   ) async -> Outcome {
     let small = make(count)
@@ -283,7 +285,7 @@ package enum GrowthCheck {
                   + "ending, over the hang limit of \(Record.seconds(hangLimit)) s")
             }
           #else
-            let scaled = hangLimit * min(record.stretch, Self.largestStretch)
+            let scaled = hangLimit * min(record.stretch, stretchLimit)
             if waited > scaled {
               end(
                 false,
@@ -292,13 +294,13 @@ package enum GrowthCheck {
                   + "times the stretch \(Record.seconds(.seconds(record.stretch))))")
             }
           #endif
-          let backstop = hangLimit * Self.largestStretch
+          let backstop = hangLimit * stretchLimit
           if waited > backstop {
             end(
               false,
               "no end after \(Record.seconds(waited)) s of wall time, over the wall "
                 + "backstop of \(Record.seconds(backstop)) s (\(Record.seconds(hangLimit)) "
-                + "s times \(Record.seconds(.seconds(Self.largestStretch))))")
+                + "s times \(Record.seconds(.seconds(stretchLimit))))")
           }
         }
       }
