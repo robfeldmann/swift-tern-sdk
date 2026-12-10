@@ -35,7 +35,7 @@ package struct ComputeBound: TestTrait, TestScoping {
         let body = Body(function)
         try await withTaskCancellationHandler {
           try await withCheckedThrowingContinuation { continuation in
-            body.start(
+            body.start {
               Task(
                 executorPreference: DispatchSerialQueue(label: "TernComputeBound"),
                 priority: .utility
@@ -46,7 +46,8 @@ package struct ComputeBound: TestTrait, TestScoping {
                 } catch {
                   continuation.resume(throwing: error)
                 }
-              })
+              }
+            }
           }
         } onCancel: {
           body.cancel()
@@ -86,12 +87,14 @@ package struct ComputeBound: TestTrait, TestScoping {
       try await function?()
     }
 
-    func start(_ task: Task<Void, Never>) {
-      let isCancelled = state.withLock { state in
+    /// Makes the task while holding the lock `run()` takes, so that the body cannot
+    /// start before a cancel that came first has reached its task.
+    func start(_ make: () -> Task<Void, Never>) {
+      state.withLock { state in
+        let task = make()
         state.task = task
-        return state.isCancelled
+        if state.isCancelled { task.cancel() }
       }
-      if isCancelled { task.cancel() }
     }
 
     func cancel() {
