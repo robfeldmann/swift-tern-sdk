@@ -125,7 +125,7 @@ package enum GrowthCheck {
     let stretch = Stretch()
     return await withCheckedContinuation { continuation in
       let first = First(continuation)
-      Thread {
+      let thread = Thread {
         // The first run of a body is slower than the rest; the rounds time the rest.
         var isRight = false
         _ = Self.measure(stretch) { isRight = small() }
@@ -148,7 +148,11 @@ package enum GrowthCheck {
           }
         }
         first.resume(false)
-      }.start()
+      }
+      // Below the cooperative pool's threads, so that on a machine of few cores the
+      // tests that suspend run first; the clock counts the thread's own time.
+      thread.qualityOfService = .utility
+      thread.start()
       Task {
         let clock = ContinuousClock()
         let start = clock.now
