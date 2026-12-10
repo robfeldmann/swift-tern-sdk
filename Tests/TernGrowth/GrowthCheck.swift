@@ -144,10 +144,12 @@ package enum GrowthCheck {
   /// How many times each size runs, at most, after the first run of the small one.
   private static let rounds = 5
 
-  /// The most that the wall limit on a hang stretches by where the thread's processor
-  /// time cannot be read from outside, so that one run a sleeping or paused machine held
-  /// back cannot put the limit past a suite's own: 45 seconds six times over is under the
-  /// five minutes the size tests' suites allow.
+  /// How many times `hangLimit` the wall limit on a hang is at most, so that work that
+  /// blocks without using the processor ends the check, and so that one run a sleeping
+  /// or paused machine held back cannot put the limit past a suite's own: 45 seconds six
+  /// times over is under the five minutes the size tests' suites allow. Where the
+  /// thread's processor time cannot be read from outside, the wall limit is the stretch
+  /// the machine has put on the runs so far, up to this.
   private static let largestStretch = 6.0
 
   /// The calling thread's processor time, in nanoseconds, or `nil` where the platform
@@ -205,12 +207,14 @@ package enum GrowthCheck {
   /// the work to time. The small size runs once more first, uncounted, because the first
   /// run of a body is slower than the rest.
   ///
-  /// The work runs on a thread of its own, and the check gives up on it once it has used
-  /// `hangLimit` of processor time, so a body that is quadratic by far fails instead of
-  /// hanging, however long a busy machine keeps it waiting for a core. Where one thread
-  /// cannot read another's processor time, the limit is wall time for every unit of the
-  /// stretch the machine has put on the runs so far, up to `largestStretch`. The limit
-  /// only bounds a hang: it is no measure of speed.
+  /// The work runs on a thread of its own, and the check gives up on it in either of two
+  /// ways, so a body that is quadratic by far fails instead of hanging. Once it has used
+  /// `hangLimit` of processor time, however long a busy machine keeps it waiting for a
+  /// core (where one thread cannot read another's processor time, after `hangLimit` of
+  /// wall time for every unit of the stretch the machine has put on the runs so far). Or
+  /// once `hangLimit` times `largestStretch` of wall time has passed, which ends work
+  /// that blocks without using the processor. The outcome says which. The limits only
+  /// bound a hang: they are no measure of speed.
   package static func isLinear(
     at count: Int,
     hangLimit: Duration = .seconds(45),
@@ -268,22 +272,33 @@ package enum GrowthCheck {
         let start = clock.now
         while !first.isResolved {
           try? await Task.sleep(for: .milliseconds(250))
-          if let processor = record.processorSoFar {
-            if processor > hangLimit {
+          let waited = clock.now - start
+          #if canImport(Darwin)
+            // Until the thread of the work has started there is no processor time to
+            // read, and the wall backstop alone bounds the wait.
+            if let processor = record.processorSoFar, processor > hangLimit {
               end(
                 false,
                 "the work used \(Record.seconds(processor)) s of processor time without "
                   + "ending, over the hang limit of \(Record.seconds(hangLimit)) s")
             }
-            continue
-          }
-          let limit = hangLimit * min(record.stretch, Self.largestStretch)
-          if clock.now - start > limit {
+          #else
+            let scaled = hangLimit * min(record.stretch, Self.largestStretch)
+            if waited > scaled {
+              end(
+                false,
+                "no end after \(Record.seconds(waited)) s of wall time, over the hang "
+                  + "limit of \(Record.seconds(scaled)) s (\(Record.seconds(hangLimit)) s "
+                  + "times the stretch \(Record.seconds(.seconds(record.stretch))))")
+            }
+          #endif
+          let backstop = hangLimit * Self.largestStretch
+          if waited > backstop {
             end(
               false,
-              "no end after \(Record.seconds(clock.now - start)) s of wall time, the hang "
-                + "limit of \(Record.seconds(limit)) s (\(Record.seconds(hangLimit)) s "
-                + "times the stretch \(Record.seconds(.seconds(record.stretch))))")
+              "no end after \(Record.seconds(waited)) s of wall time, over the wall "
+                + "backstop of \(Record.seconds(backstop)) s (\(Record.seconds(hangLimit)) "
+                + "s times \(Record.seconds(.seconds(Self.largestStretch))))")
           }
         }
       }
