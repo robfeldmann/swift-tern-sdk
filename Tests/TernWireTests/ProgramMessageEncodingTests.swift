@@ -1,5 +1,6 @@
 import CustomDump
 import Foundation
+import TernComputeBound
 import Testing
 
 @testable import TernWire
@@ -246,7 +247,7 @@ struct ProgramMessageEncodingTests {
 
   // MARK: Recordings
 
-  @Test(arguments: fixtureLimits)
+  @Test(.computeBound, arguments: fixtureLimits)
   func `a fixture's messages encoded again decode to the same messages`(
     name: String, limit: Int
   ) throws {
@@ -301,7 +302,7 @@ struct ProgramMessageEncodingTests {
     }
   }
 
-  @Test
+  @Test(.computeBound)
   func `a blob's chunker returns one chunk at a time and its chunks decode to the blob`()
     throws
   {

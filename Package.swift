@@ -202,6 +202,10 @@ let package = Package(
       ] + issueReportingTestSupport,
       swiftSettings: settings
     ),
+    // The trait of the tests of `TernSDK` and `TernWire` that compute for long without
+    // suspending, which runs each on a thread of its own: not a product.
+    .target(
+      name: "TernComputeBound", path: "Tests/TernComputeBound", swiftSettings: settings),
     // The check of the size tests of `TernCore` and `TernWire`, that a body takes time
     // that grows with its size, not its square: not a product.
     .target(name: "TernGrowth", path: "Tests/TernGrowth", swiftSettings: settings),
@@ -239,6 +243,7 @@ let package = Package(
     .testTarget(
       name: "TernSDKTests",
       dependencies: [
+        "TernComputeBound",
         "TernCore",
         "TernScripts",
         "TernSDK",
@@ -259,6 +264,7 @@ let package = Package(
     .testTarget(
       name: "TernWireTests",
       dependencies: [
+        "TernComputeBound",
         "TernGrowth",
         "TernWire",
         .product(name: "CustomDump", package: "swift-custom-dump"),
