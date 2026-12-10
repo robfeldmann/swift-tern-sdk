@@ -7,6 +7,7 @@ okf_version: '0.2'
 - [Start the package](plans/start-the-package.md): the repository's tooling, `TernWire`, and its tests.
 - [Give a test on the Windows runner its own time](plans/give-a-test-on-the-windows-runner-its-own-time.md): proposed; on CI's Windows runner every test starts at once and a test of microseconds reports 20 seconds or more.
 - [Run an SDK program natively on an iPhone](plans/run-an-sdk-program-natively-on-an-iphone.md): a spike that runs the dashboard example inside an iPhone app with no terminal, drawn by swift-tsp's native views.
+- [Make the repository ready for contributors](plans/make-the-repository-ready-for-contributors.md): proposed; a sample-code guide of its own and a check that teaches it, a contributing guide, a changelog with its process, and each contributor file Tessera has taken or declined.
 
 # Guides
 
