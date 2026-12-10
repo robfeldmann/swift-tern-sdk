@@ -49,6 +49,10 @@ STEPS = ("serve", "ready", "hello-probe", "surface", "key", "quit")
 OSC_REPLY = re.compile(r"\\x1b\]877;tsp;r;(?P<body>\{.*?\})(?:\\x1b\\\\|\\x07)")
 APC = "\\x1b_tsp;"
 DA1 = re.compile(r"\\x1b\[\?[0-9;]*c")
+# What the probe escaped: a backslash, a code point below 256 or one above.
+ESCAPE = re.compile(r"\\(?:\\|x([0-9a-f]{2})|u([0-9a-f]{4}))")
+# A path in the guest names its user; the summary keeps only its last component.
+GUEST_PATH = re.compile(r"(?P<key>exe|folder)=[A-Za-z]:\\(?:[^\\;\s]*\\)*(?P<name>[^\\;\s]*)")
 EXCERPT = 240
 
 
@@ -99,9 +103,19 @@ def holds_text(value: object, text: str) -> bool:
     return False
 
 
+def unescape(text: str) -> str:
+    """The probe's text as it read it: its escapes undone."""
+    return ESCAPE.sub(lambda match: chr(int(match[1] or match[2], 16)) if match[1] or match[2] else "\\", text)
+
+
+def unnamed(text: str) -> str:
+    """`text` with each guest path cut to its last component."""
+    return GUEST_PATH.sub(lambda match: f"{match['key']}={match['name']}", text)
+
+
 def hello_reply(body: str) -> bool:
     try:
-        reply = json.loads(body)
+        reply = json.loads(unescape(body))
     except ValueError:
         return False
     return isinstance(reply, dict) and reply.get("r") == "hello"
@@ -118,7 +132,7 @@ def judge(output: Output, status: int | None) -> tuple[list[str], list[str]]:
     failed: list[str] = []
     sections = output.sections
     if "tern" in sections:
-        summary.append("tern: " + " ".join(sections["tern"].split()))
+        summary.append("tern: " + unnamed(" ".join(sections["tern"].split())))
     for name in STEPS:
         if name in output.steps:
             ok, ms = output.steps[name]
@@ -218,7 +232,11 @@ def judge(output: Output, status: int | None) -> tuple[list[str], list[str]]:
     else:
         failed.append("the script did not say what was left running")
     cleanup = sections.get("cleanup", "")
-    summary.append("cleanup: " + (cleanup.strip() or "not reported"))
+    summary.append("cleanup: " + (unnamed(cleanup.strip()) or "not reported"))
+    if "cleanup-error" in sections:
+        errors = " ".join(sections["cleanup-error"].split())
+        summary.append("cleanup error: " + errors)
+        failed.append("the cleanup hit an error: " + errors)
     if not re.search(r"^removed=true;", cleanup, re.MULTILINE):
         failed.append("the run's folder was not removed" if "removed=false" in cleanup else "the script did not say whether the run's folder was removed")
     if status is None:

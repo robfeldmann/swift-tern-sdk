@@ -61,6 +61,7 @@ def output(
     report: bool = True,
     left: list[str] | None = [],
     cleanup: str | None = "removed=true;folder=C:\\Temp\\tern-check-0123456789ab",
+    cleanup_error: list[str] | None = None,
 ) -> str:
     """What the guest's script prints, with each part replaceable; `None` leaves a part out."""
 
@@ -76,7 +77,7 @@ def output(
 
     return "\r\n".join(
         [
-            section("tern", "tern 0.9.50 (7d93588)"),
+            section("tern", "tern 0.9.50 (7d93588)", "exe=C:\\Users\\someone\\AppData\\Local\\Programs\\Tern\\tern.exe"),
             step("serve"),
             section("serve-out", '{"control":{"host":"127.0.0.1","port":49928}}'),
             step("ready"),
@@ -97,6 +98,7 @@ def output(
             section("record", *record) if record is not None else "",
             section("left-running", *left) if left is not None else "",
             section("cleanup", cleanup) if cleanup is not None else "",
+            section("cleanup-error", *cleanup_error) if cleanup_error is not None else "",
             "",
         ]
     )
@@ -149,6 +151,8 @@ BROKEN = [
      "the run's folder was not removed"),
     ("no word on the folder", dict(cleanup=None), 0,
      "the script did not say whether the run's folder was removed"),
+    ("an error in the cleanup", dict(cleanup_error=["stopping serve: Access is denied."]), 0,
+     "the cleanup hit an error: stopping serve: Access is denied."),
     ("a command that ended 1", dict(), 1, "the command ended with status 1, not 0"),
     ("a command ended at its deadline", dict(), None, "the command did not end within its deadline, and was ended"),
 ]
@@ -159,6 +163,13 @@ class JudgeTests(unittest.TestCase):
         summary, failed = check.judge(check.parse(output()), 0)
         self.assertEqual(failed, [])
         self.assertIn("hello probe: DA1 answered after it: \\x1b[?62;52;c", summary)
+        self.assertIn("tern: tern 0.9.50 (7d93588) exe=tern.exe", summary)
+        self.assertIn("cleanup: removed=true;folder=tern-check-0123456789ab", summary)
+
+    def test_a_reply_with_an_escaped_quote_passes(self) -> None:
+        # A JSON string's `\"`, as the probe writes it: its backslash doubled.
+        probe = OSC_REPLY.replace('"ver":"0.9.50"', '"ver":"0.9.50 \\\\"beta\\\\""')
+        self.assertEqual(check.judge(check.parse(output(probe=probe)), 0)[1], [])
 
     def test_each_broken_condition_fails(self) -> None:
         for name, changes, status, line in BROKEN:

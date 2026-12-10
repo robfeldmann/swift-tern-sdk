@@ -12,10 +12,12 @@ around the program, which writes the console's modes before and after, the progr
 code and its recording to files. While the program runs it reads the surface with
 `tern ctl tree` until the counter shows, sends `+` with `tern ctl key`, reads the tree until
 the counter moved, takes `tern ctl dump`, and sends `q`. Each `tern ctl` call has a time
-limit. However the steps end, it stops `serve`, ends every process this run started that
-still runs (`serve`'s descendants, each known by its process ID and creation time, and any
-whose command line names the run's folder), and removes the folder; then it reports, in the
-sections `left-running` (what it had to end) and `cleanup` (`removed=BOOL`).
+limit. However the steps end, it stops `serve` and ends what still runs of two kinds of
+process: `serve`'s descendants as listed while it ran, each known by its process ID and
+creation time, and any process whose command line names the run's folder (a detached process
+that is neither is not caught). Then it removes the folder and reports, in the sections
+`left-running` (what it had to end), `cleanup` (`removed=BOOL`) and, when a part of the
+cleanup failed, `cleanup-error`.
 
 It prints sections, each between `TERN-CHECK-BEGIN;NAME;` and `TERN-CHECK-END;NAME;`
 lines, and steps as `TERN-CHECK-STEP;NAME;ok=BOOL;ms=N;` lines; a step that failed ends
@@ -399,5 +401,5 @@ finally {
     }
     catch { }
 }
-if (-not $passed -or $left.Count -or -not $removed) { exit 1 }
+if (-not $passed -or $left.Count -or -not $removed -or $kept["cleanup-error"]) { exit 1 }
 exit 0
