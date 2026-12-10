@@ -203,7 +203,8 @@ let package = Package(
       swiftSettings: settings
     ),
     // The trait of the tests of `TernSDK` and `TernWire` that compute for long without
-    // suspending, which runs each on a thread of its own: not a product.
+    // suspending, which runs each off the cooperative pool at utility priority: not a
+    // product.
     .target(
       name: "TernComputeBound", path: "Tests/TernComputeBound", swiftSettings: settings),
     // The check of the size tests of `TernCore` and `TernWire`, that a body takes time
