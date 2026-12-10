@@ -22,14 +22,14 @@ final class QuietCounts: Sendable {
   }
 }
 
-/// A terminal where nothing ever comes. A timed read times out at once, and moves `clock`
-/// on by its timeout when `moves`, as a scripted terminal does at the end of its script;
-/// the terminal tells the time of `clock`. After `limit` reads its input ends, so a
+/// A terminal where nothing ever comes. A timed read times out at once, and moves `moves`
+/// on by its timeout, when it has one, as a scripted terminal moves its clock at the end
+/// of its script; the terminal tells the time of `clock`, which `moves` may or may not be. After `limit` reads its input ends, so a
 /// driver that never gives up still returns.
 struct QuietTerminal: Terminal, ~Copyable {
   let counts: QuietCounts
   let clock: ManualClock
-  let moves: Bool
+  let moves: ManualClock?
   let limit: Int
 
   var now: ManualClock.Instant {
@@ -46,9 +46,7 @@ struct QuietTerminal: Terminal, ~Copyable {
     guard counts.read() < limit, let timeout else {
       return .closed
     }
-    if moves {
-      clock.advance(by: timeout)
-    }
+    moves?.advance(by: timeout)
     return .timedOut
   }
 
@@ -73,7 +71,7 @@ struct SessionTimeTests {
     let counts = QuietCounts()
     let clock = ManualClock()
     let terminal = QuietTerminal(
-      counts: counts, clock: clock, moves: true, limit: Self.limit)
+      counts: counts, clock: clock, moves: clock, limit: Self.limit)
 
     let session = try await Session<Never>.connect(Self.configuration, terminal: terminal)
 
@@ -90,7 +88,7 @@ struct SessionTimeTests {
     let counts = QuietCounts()
     let clock = ManualClock()
     let terminal = QuietTerminal(
-      counts: counts, clock: clock, moves: false, limit: Self.limit)
+      counts: counts, clock: clock, moves: nil, limit: Self.limit)
 
     let session = try await Session<Never>.connect(Self.configuration, terminal: terminal)
 
@@ -108,7 +106,7 @@ struct SessionTimeTests {
     let counts = QuietCounts()
     let clock = ManualClock()
     let terminal = QuietTerminal(
-      counts: counts, clock: clock, moves: true, limit: Self.limit)
+      counts: counts, clock: clock, moves: clock, limit: Self.limit)
 
     let session = try await Session<Never>.connect(
       Self.configuration, terminal: terminal, clock: given)
@@ -122,18 +120,21 @@ struct SessionTimeTests {
   @available(*, deprecated, message: "Tests the deprecated entry")
   @Test
   func
-    `the deprecated entry waits by the terminal even when the clock it is given stands still`()
+    `the deprecated entry waits by the terminal even when the clock it is given moves with each read`()
     async throws
   {
+    let given = ManualClock()
     let counts = QuietCounts()
     let clock = ManualClock()
     let terminal = QuietTerminal(
-      counts: counts, clock: clock, moves: false, limit: Self.limit)
+      counts: counts, clock: clock, moves: given, limit: Self.limit)
 
     let session = try await Session<Never>.connect(
-      Self.configuration, terminal: terminal, clock: ManualClock())
+      Self.configuration, terminal: terminal, clock: given)
 
+    // A session that kept time by `given` would have run out after one read.
     #expect(session == nil)
     #expect(counts.reads == Self.limit)
+    #expect(clock.now == .init(offset: .zero))
   }
 }

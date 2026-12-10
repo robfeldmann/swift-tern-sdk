@@ -35,7 +35,7 @@
 ///   restores when it ends restores once.
 public protocol Terminal: ~Copyable {
   /// The instants ``now`` gives, and ``read(timeout:)``'s timeouts are counted in.
-  associatedtype Instant: InstantProtocol<Duration> = ContinuousClock.Instant
+  associatedtype Instant: InstantProtocol<Duration>
 
   /// The time now, by which a ``read(timeout:)`` runs out: it moves on while a read
   /// waits, and never moves back. A session reads no other time.
