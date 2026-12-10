@@ -355,7 +355,7 @@ struct TerminalStreamDecoderTests {
 
   /// An `ESC` that ends nothing, before the terminator of a message dropped for its size,
   /// leaves the next byte to be read: here a second `ESC` that begins ST, or a BEL.
-  @Test(.computeBound, arguments: ["\u{1B}\u{1B}\\", "\u{1B}\u{07}"])
+  @Test(.serialized, .computeBound, arguments: ["\u{1B}\u{1B}\\", "\u{1B}\u{07}"])
   func `a dropped message ended after a stray ESC lets the next message be read`(
     end: String
   ) throws {
@@ -473,7 +473,7 @@ struct TerminalStreamDecoderTests {
     }
   }
 
-  @Test(.computeBound, arguments: ["\u{1B}_tsp;", "\u{1B}]877;tsp;"])
+  @Test(.serialized, .computeBound, arguments: ["\u{1B}_tsp;", "\u{1B}]877;tsp;"])
   func `finish gives a message dropped for its size as an introducer with no verb`(
     introducer: String
   ) {

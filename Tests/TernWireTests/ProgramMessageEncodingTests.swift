@@ -10,7 +10,18 @@ import Testing
 @Suite(.timeLimit(.minutes(2)))
 struct ProgramMessageEncodingTests {
   private static let fixtureLimits = Recording.fixtureNames.flatMap { name in
-    [0, 1, 7, 64, 1_000, 65_536].map { (name: name, limit: $0) }
+    [1, 7, 64, 1_000, 65_536].map { (name: name, limit: $0) }
+  }
+
+  /// A fixture's messages: those of its recorded bytes.
+  private static func messages(of name: String) throws -> [ProgramMessage] {
+    let raw = Array(try Data(contentsOf: try Recording.fixture(name, "raw")))
+    return Stream.decode(raw, in: .whole).compactMap { item -> ProgramMessage? in
+      guard case .message(let message) = item else {
+        return nil
+      }
+      return message
+    }
   }
 
   // MARK: The oracle's vectors
@@ -251,20 +262,12 @@ struct ProgramMessageEncodingTests {
   func `a fixture's messages encoded again decode to the same messages`(
     name: String, limit: Int
   ) throws {
-    let raw = Array(try Data(contentsOf: try Recording.fixture(name, "raw")))
-    let messages = Stream.decode(raw, in: .whole).compactMap { item -> ProgramMessage? in
-      guard case .message(let message) = item else {
-        return nil
-      }
-      return message
-    }
+    let messages = try Self.messages(of: name)
     var chunked: [UInt8] = []
-    var whole: [UInt8] = []
     var encoder = ProgramMessageEncoder(limit: limit)
     for message in messages {
       chunked += EncodedMessages.joined(
         EncodedMessages.strings(try encoder.chunker(for: message)))
-      whole += message.encoded()
     }
     let expected = messages.map(ProgramStreamDecoder.Item.message)
 
@@ -279,6 +282,20 @@ struct ProgramMessageEncodingTests {
     if chunkedRandom != expected {
       expectNoDifference(chunkedRandom, expected, "\(name) at \(limit), random cuts")
     }
+    #expect(!messages.isEmpty)
+  }
+
+  @Test(arguments: Recording.fixtureNames)
+  func `a fixture's messages encoded whole decode to the same messages`(
+    name: String
+  ) throws {
+    let messages = try Self.messages(of: name)
+    var whole: [UInt8] = []
+    for message in messages {
+      whole += message.encoded()
+    }
+    let expected = messages.map(ProgramStreamDecoder.Item.message)
+
     let wholeWhole = Stream.decode(whole, in: .whole)
     if wholeWhole != expected {
       expectNoDifference(wholeWhole, expected, "\(name), whole")

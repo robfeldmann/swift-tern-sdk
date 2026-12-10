@@ -49,6 +49,18 @@ struct InputItemsVectorTests {
     var item: TerminalStreamDecoder.Item
     var at: Int
     var byFlush: Bool
+
+    /// A bytes item is compared as `Data`, which Foundation compares with `memcmp`: the
+    /// synthesized comparison of two arrays of 32 MiB goes byte by byte in a debug build.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+      guard lhs.at == rhs.at, lhs.byFlush == rhs.byFlush else {
+        return false
+      }
+      if case .bytes(let left) = lhs.item, case .bytes(let right) = rhs.item {
+        return Data(left) == Data(right)
+      }
+      return lhs.item == rhs.item
+    }
   }
 
   private struct Line {
@@ -246,7 +258,8 @@ struct InputItemsVectorTests {
 
   private static func matches(_ mine: [Timed], _ rust: [Timed], _ line: Line) -> Bool {
     if joinsBytes(line.input) {
-      return others(mine) == others(rust) && joinedBytes(mine) == joinedBytes(rust)
+      return others(mine) == others(rust)
+        && Data(joinedBytes(mine)) == Data(joinedBytes(rust))
     }
     return mine == rust
   }
@@ -322,7 +335,7 @@ struct InputItemsVectorTests {
 
   /// The four size-cap streams of 32 MiB, each fed five ways, run apart to run at once.
   @Test(
-    .computeBound,
+    .serialized, .computeBound,
     arguments: [
       ("message-at-size-cap", 4), ("message-over-size-cap", 3),
       ("osc877-over-size-cap-bel", 2), ("clipboard-over-size-cap", 2),

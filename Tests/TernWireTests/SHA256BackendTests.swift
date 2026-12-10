@@ -121,10 +121,13 @@ struct SHA256BackendTests {
   func `a message of up to four blocks cut in two anywhere hashes as it does whole`(
     implementation: Implementation
   ) {
-    // The 137,000 cuts are collected and judged once: `#expect` costs more than a digest
-    // in a debug build.
+    // The cuts are collected and judged once: `#expect` costs more than a digest in a
+    // debug build. Every cut of every length to two blocks (0 to 130 bytes) takes each
+    // place a cut may fall in a block and each place the padding may start or end a
+    // block; the lengths each side of the third and fourth blocks' padding limit and
+    // end (181 to 194, 245 to 260) add the same with more blocks behind the cut.
     var differing: [String] = []
-    for count in 0...260 {
+    for count in Array(0...130) + Array(181...194) + Array(245...260) {
       let bytes = SHA256Tests.message(count)
       let whole = implementation.digest(bytes)
       for cut in 0...count {
