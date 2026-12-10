@@ -73,4 +73,4 @@ case .clipboard, .input, .key: continue
 try await session.render(page(), on: surface)
 ```
 
-A closure given where an action belongs no longer fails to build: it builds, and runs when the event comes. A closure that returns a value of another type than the page's action is taken for such a closure too, and the compiler only warns that its result is unused.
+A closure given where an action belongs no longer fails to build: it builds, and runs when the event comes. On a handler whose event carries no value, a closure that returns an action, of the page's own type or another, is taken for such a closure too: `Button("Refresh") { AppAction.refresh }` runs a closure that makes `.refresh` and drops it, so the click sends nothing, and the compiler only warns that its result is unused. Give the action as a value, `Button("Refresh", action: .refresh)`, and treat that warning as an error.

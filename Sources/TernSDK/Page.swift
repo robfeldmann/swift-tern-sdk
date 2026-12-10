@@ -95,7 +95,10 @@ public struct Rendering<Action> {
   public var handlers: Handlers<Action>
 
   /// The action the handler of the node `event` names sends for it, or nil when there is
-  /// none: what a session does with an event the terminal reports on this page.
+  /// none or the handler is a closure: what a session does with an event the terminal
+  /// reports on this page. A closure handler is reached only through a session, which
+  /// gives it back as ``PageSessionInput/closure(_:from:)``; a program that drives a
+  /// rendering itself cannot run one.
   public func action(for event: RoutedEvent) -> Action? {
     handlers.action(for: event)
   }

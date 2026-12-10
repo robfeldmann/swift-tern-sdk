@@ -140,3 +140,5 @@ reading: for try await input in session {
   }
 }
 ```
+
+A closure that returns an action does not send it. `Button("Refresh") { Action.refresh }` builds, as a closure that makes `.refresh` and drops it, so the click sends nothing and the compiler only warns that the result is unused. Give an action as a value: `Button("Refresh", action: .refresh)`.

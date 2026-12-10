@@ -42,6 +42,16 @@ private func clicks(
     count: count)
 }
 
+/// What the closures of the identity tests ran, in order.
+private final class Log {
+  var ran: [String] = []
+}
+
+/// The bytes of one click on the node `node`.
+private func click(_ node: String) -> ScriptedTerminal.Step {
+  .bytes(SessionLoop.event(#"{"ev":"action","sf":"s1","id":"\#(node)","act":"click"}"#))
+}
+
 /// Closure handlers over a scripted terminal: the read loop calls each one in the
 /// caller's isolation, in its turn among the inputs, and gives the event on as
 /// ``SessionInput/closureRan(from:)``, whoever owns the session.
@@ -132,6 +142,74 @@ struct ClosureHandlerTests {
     let owner = Owner()
     let count = try await owner.run(SessionLoop.terminal(clicks(100, on: "main.go")))
     #expect(count == 100)
+  }
+
+  @Test
+  func `a click after a re-render reaches the current render's closure`() async throws {
+    let log = Log()
+    func page(_ generation: Int, withButton: Bool = true) -> Page<SessionLoop.Action> {
+      let shared = { log.ran.append("shared\(generation)") }
+      return Page(
+        main: Col {
+          if withButton {
+            button { "Go" }.id("go").onClick { log.ran.append("go\(generation)") }
+          }
+          button { "A" }.id("a").onClick(shared)
+          button { "B" }.id("b").onClick(shared)
+        })
+    }
+    let session = try await SessionLoop.connected(
+      SessionLoop.terminal([
+        click("main.go"), click("main.go"), click("main.a"), click("main.b"),
+        click("main.go"),
+      ]))
+    let surface = try await session.openSurface()
+    var generation = 1
+    try await session.render(page(generation), on: surface)
+    var seen: [SessionLoop.Seen] = []
+    for try await input in session {
+      seen.append(SessionLoop.Seen(input))
+      if case .closureRan = input {
+        generation += 1
+        try await session.render(
+          page(generation, withButton: generation < 4), on: surface)
+      }
+    }
+    expectNoDifference(log.ran, ["go1", "go2", "shared3", "shared4"])
+    expectNoDifference(
+      seen,
+      [
+        .closureRan(node: "main.go"), .closureRan(node: "main.go"),
+        .closureRan(node: "main.a"), .closureRan(node: "main.b"),
+        .event(act: "click", node: "main.go", surface: "s1", routed: true),
+      ])
+  }
+
+  @Test
+  func `two clicks in one read both run the closure of the render they were on`()
+    async throws
+  {
+    let log = Log()
+    func page(_ generation: Int) -> Page<SessionLoop.Action> {
+      Page(
+        main: Col {
+          button { "Go" }.id("go").onClick { log.ran.append("go\(generation)") }
+        })
+    }
+    let both =
+      SessionLoop.event(#"{"ev":"action","sf":"s1","id":"main.go","act":"click"}"#)
+      + SessionLoop.event(#"{"ev":"action","sf":"s1","id":"main.go","act":"click"}"#)
+    let session = try await SessionLoop.connected(SessionLoop.terminal([.bytes(both)]))
+    let surface = try await session.openSurface()
+    var generation = 1
+    try await session.render(page(generation), on: surface)
+    for try await input in session {
+      if case .closureRan = input {
+        generation += 1
+        try await session.render(page(generation), on: surface)
+      }
+    }
+    expectNoDifference(log.ran, ["go1", "go1"])
   }
 }
 

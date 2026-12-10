@@ -29,6 +29,10 @@ extension Answer: Equatable where Action: Equatable {}
 /// and a page `update` returns is drawn in place of the last; the answer is returned
 /// once `update` has run for the event that submits and its page is drawn.
 ///
+/// A closure handler on the form runs, but nothing is drawn after it: `update` is
+/// given actions only, so what a closure changes never reaches the form the user sees.
+/// To change the form, give its handlers actions and return the new page from `update`.
+///
 /// ```swift
 /// let page = Page<Never>(
 ///   main: form {
