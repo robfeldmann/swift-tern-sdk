@@ -132,12 +132,14 @@ public struct Editor<Action>: Element {
   /// This editor sending `action` when the user clicks into it unfocused (the `focus`
   /// event). The later of two handlers for one event wins.
   public func onFocus(_ action: Action) -> Self {
-    answering(.focus) { event in
-      guard case .focus = event else {
-        return nil
-      }
-      return action
-    }
+    answeringFocus(.send { _ in action })
+  }
+
+  /// This editor running `action` when the user clicks into it unfocused, where the
+  /// overload above sends an action.
+  @_disfavoredOverload
+  public func onFocus(_ action: @escaping () -> Void) -> Self {
+    answeringFocus(.run { _ in action() })
   }
 
   /// This editor sending what `action` makes of an edit the terminal applied to its
@@ -145,34 +147,40 @@ public struct Editor<Action>: Element {
   /// text length the edit was computed against).
   /// The later of two handlers for one event wins.
   public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
-    answering(.edit) { event in
-      guard case .edit(let edit) = event else {
-        return nil
-      }
-      return action(edit)
-    }
+    answeringEdit(.send(action))
+  }
+
+  /// This editor running `action` with an edit the terminal applied to its selection,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onEdit(_ action: @escaping (EditEvent) -> Void) -> Self {
+    answeringEdit(.run(action))
   }
 
   /// This editor sending `action` when the user asks to undo (the `undo` event).
   /// The later of two handlers for one event wins.
   public func onUndo(_ action: Action) -> Self {
-    answering(.undo) { event in
-      guard case .undo = event else {
-        return nil
-      }
-      return action
-    }
+    answeringUndo(.send { _ in action })
+  }
+
+  /// This editor running `action` when the user asks to undo, where the overload above
+  /// sends an action.
+  @_disfavoredOverload
+  public func onUndo(_ action: @escaping () -> Void) -> Self {
+    answeringUndo(.run { _ in action() })
   }
 
   /// This editor sending what `action` makes of the text its owner sent it atomically
   /// (the `send` event's `text`). The later of two handlers for one event wins.
   public func onSend(_ action: @escaping (String) -> Action) -> Self {
-    answering(.send) { event in
-      guard case .send(let send) = event else {
-        return nil
-      }
-      return action(send.text)
-    }
+    answeringSend(.send(action))
+  }
+
+  /// This editor running `action` with the text its owner sent it atomically, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSend(_ action: @escaping (String) -> Void) -> Self {
+    answeringSend(.run(action))
   }
 }
 
@@ -222,7 +230,8 @@ public struct Input<Action>: Element {
   }
 
   /// This input with a circled × at its end while it has text and is not readonly, when
-  /// `clear` is true (`clear`); a click sends `action` `clear` (``onClear(_:)``).
+  /// `clear` is true (`clear`); a click sends `action` `clear`
+  /// (``onClear(_:)-(Action)``).
   public func clear(_ clear: Bool = true) -> Self {
     setting("clear", clear)
   }
@@ -243,7 +252,8 @@ public struct Input<Action>: Element {
   }
 
   /// This input with an attached ⌃⌄ segment when `stepper` is true (`stepper`); a click
-  /// sends `action` `inc` or `dec` (``onIncrement(_:)``, ``onDecrement(_:)``).
+  /// sends `action` `inc` or `dec` (``onIncrement(_:)-(Action)``,
+  /// ``onDecrement(_:)-(Action)``).
   public func stepper(_ stepper: Bool = true) -> Self {
     setting("stepper", stepper)
   }
@@ -266,9 +276,23 @@ public struct Input<Action>: Element {
     onAction("clear", action: action)
   }
 
+  /// This input running `action` when its × is clicked, where the overload above sends
+  /// an action.
+  @_disfavoredOverload
+  public func onClear(_ action: @escaping () -> Void) -> Self {
+    onAction("clear", action: action)
+  }
+
   /// This input sending `action` when the upper half of its stepper is clicked (`action`
   /// `inc`). The later of two handlers for one event wins.
   public func onIncrement(_ action: Action) -> Self {
+    onAction("inc", action: action)
+  }
+
+  /// This input running `action` when the upper half of its stepper is clicked, where
+  /// the overload above sends an action.
+  @_disfavoredOverload
+  public func onIncrement(_ action: @escaping () -> Void) -> Self {
     onAction("inc", action: action)
   }
 
@@ -277,6 +301,14 @@ public struct Input<Action>: Element {
   public func onDecrement(_ action: Action) -> Self {
     onAction("dec", action: action)
   }
+
+  /// This input running `action` when the lower half of its stepper is clicked, where
+  /// the overload above sends an action.
+  @_disfavoredOverload
+  public func onDecrement(_ action: @escaping () -> Void) -> Self {
+    onAction("dec", action: action)
+  }
+
   /// This input with its caret at `cursor`, a UTF-16 offset (`cursor`), clamped to the
   /// text; at its end without.
   public func cursor(_ cursor: Int) -> Self {
@@ -356,12 +388,14 @@ public struct Input<Action>: Element {
   /// This input sending `action` when the user clicks into it unfocused (the `focus`
   /// event). The later of two handlers for one event wins.
   public func onFocus(_ action: Action) -> Self {
-    answering(.focus) { event in
-      guard case .focus = event else {
-        return nil
-      }
-      return action
-    }
+    answeringFocus(.send { _ in action })
+  }
+
+  /// This input running `action` when the user clicks into it unfocused, where the
+  /// overload above sends an action.
+  @_disfavoredOverload
+  public func onFocus(_ action: @escaping () -> Void) -> Self {
+    answeringFocus(.run { _ in action() })
   }
 
   /// This input sending what `action` makes of an edit the terminal applied to its
@@ -369,33 +403,81 @@ public struct Input<Action>: Element {
   /// text length the edit was computed against).
   /// The later of two handlers for one event wins.
   public func onEdit(_ action: @escaping (EditEvent) -> Action) -> Self {
-    answering(.edit) { event in
-      guard case .edit(let edit) = event else {
-        return nil
-      }
-      return action(edit)
-    }
+    answeringEdit(.send(action))
+  }
+
+  /// This input running `action` with an edit the terminal applied to its selection,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onEdit(_ action: @escaping (EditEvent) -> Void) -> Self {
+    answeringEdit(.run(action))
   }
 
   /// This input sending `action` when the user asks to undo (the `undo` event).
   /// The later of two handlers for one event wins.
   public func onUndo(_ action: Action) -> Self {
-    answering(.undo) { event in
-      guard case .undo = event else {
-        return nil
-      }
-      return action
-    }
+    answeringUndo(.send { _ in action })
+  }
+
+  /// This input running `action` when the user asks to undo, where the overload above
+  /// sends an action.
+  @_disfavoredOverload
+  public func onUndo(_ action: @escaping () -> Void) -> Self {
+    answeringUndo(.run { _ in action() })
   }
 
   /// This input sending what `action` makes of the text its owner sent it atomically (the
   /// `send` event's `text`). The later of two handlers for one event wins.
   public func onSend(_ action: @escaping (String) -> Action) -> Self {
-    answering(.send) { event in
+    answeringSend(.send(action))
+  }
+
+  /// This input running `action` with the text its owner sent it atomically, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSend(_ action: @escaping (String) -> Void) -> Self {
+    answeringSend(.run(action))
+  }
+}
+
+extension Element {
+  /// This editor or input answering the `focus` event with `response`.
+  fileprivate func answeringFocus(_ response: Response<Void, Action>) -> Self {
+    answering(.focus, response) { event in
+      guard case .focus = event else {
+        return nil
+      }
+      return ()
+    }
+  }
+
+  /// This editor or input answering the `edit` event with `response` to its edit.
+  fileprivate func answeringEdit(_ response: Response<EditEvent, Action>) -> Self {
+    answering(.edit, response) { event in
+      guard case .edit(let edit) = event else {
+        return nil
+      }
+      return edit
+    }
+  }
+
+  /// This editor or input answering the `undo` event with `response`.
+  fileprivate func answeringUndo(_ response: Response<Void, Action>) -> Self {
+    answering(.undo, response) { event in
+      guard case .undo = event else {
+        return nil
+      }
+      return ()
+    }
+  }
+
+  /// This editor or input answering the `send` event with `response` to its text.
+  fileprivate func answeringSend(_ response: Response<String, Action>) -> Self {
+    answering(.send, response) { event in
       guard case .send(let send) = event else {
         return nil
       }
-      return action(send.text)
+      return send.text
     }
   }
 }

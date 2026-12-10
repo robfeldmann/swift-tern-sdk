@@ -165,7 +165,7 @@ public func ask<Action>(
           if let event = submission(routed) {
             return .submitted(event, action: action)
           }
-        case .input(.event(let routed))?:
+        case .closureRan(let routed)?, .input(.event(let routed))?:
           if let event = submission(routed) {
             return .submitted(event, action: nil)
           }

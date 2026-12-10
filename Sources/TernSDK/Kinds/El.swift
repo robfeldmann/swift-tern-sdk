@@ -51,11 +51,16 @@ public struct El<Action>: Element {
   /// element names no act of its own (`gestures(click:)`). Inside an `el` `form`, the
   /// values are the form's controls as drawn when clicked; outside every form they are
   /// empty. The later of two handlers for one event wins. This replaces an
-  /// ``Element/onClick(_:)`` given before it.
+  /// ``Element/onClick(_:)-(Self.Action)`` given before it.
   public func onSubmit(_ action: @escaping (FormValues) -> Action) -> Self {
-    answering(.click) { payload in
-      action(FormValues(payload.values))
-    }
+    answering(.click, .send(action)) { FormValues($0.values) }
+  }
+
+  /// This element running `action` with its form's values when it is clicked, where the
+  /// overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onSubmit(_ action: @escaping (FormValues) -> Void) -> Self {
+    answering(.click, .run(action)) { FormValues($0.values) }
   }
 }
 
@@ -91,7 +96,14 @@ public struct ElInput<Action>: Element {
   /// This control sending what `action` makes of its new checked state when the user
   /// flips it (`change`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Bool) -> Action) -> Self {
-    onChange { checked, _ in action(checked) }
+    onChange(.send { action($0.checked) })
+  }
+
+  /// This control running `action` with its new checked state when the user flips it,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (Bool) -> Void) -> Self {
+    onChange(.run { action($0.checked) })
   }
 
   /// This control sending what `action` makes of its new checked state and its form's
@@ -99,11 +111,25 @@ public struct ElInput<Action>: Element {
   /// the values are empty. A radio checked by the flip has unchecked its group first, so
   /// the values hold the new pick. The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Bool, FormValues) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send { action($0.checked, $0.values) })
+  }
+
+  /// This control running `action` with its new checked state and its form's values
+  /// after the flip, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (Bool, FormValues) -> Void) -> Self {
+    onChange(.run { action($0.checked, $0.values) })
+  }
+
+  /// The body of the four `onChange`s.
+  private func onChange(_ response: Response<(checked: Bool, values: FormValues), Action>)
+    -> Self
+  {
+    answering(.change, response) { event in
       guard case .change(let change) = event, let checked = change.checked else {
         return nil
       }
-      return action(checked, FormValues(change.values))
+      return (checked, FormValues(change.values))
     }
   }
 }

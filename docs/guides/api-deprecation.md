@@ -43,7 +43,7 @@ Some changes have no deprecated step, because Swift refuses the old declaration 
 
 ## Where old API lives
 
-- Each module keeps its old API, the declarations deprecated or made unavailable by this rule, in one file, `Sources/<Module>/Deprecations.swift`, grouped newest first under a banner naming the release that deprecated them: `// NB: Deprecated in 0.5.0:`. Deleting stubs at a major release is deleting banner sections. An `unavailable` declaration that is there to report a mistake, as the closure overloads of `ClosureHandlers.swift` are, is not old API and stays where it is.
+- Each module keeps its old API, the declarations deprecated or made unavailable by this rule, in one file, `Sources/<Module>/Deprecations.swift`, grouped newest first under a banner naming the release that deprecated them: `// NB: Deprecated in 0.5.0:`. Deleting stubs at a major release is deleting banner sections. An `unavailable` declaration that is there to report a mistake is not old API and stays where it is.
 - The declaration keeps its documentation comment, so the symbol still says what it did.
 - Each module lists its old API on the landing page of its catalog, `Sources/<Module>/<Module>.docc/<Module>.md`, under a last topic group, `Deprecated`, so that the declarations leave the groups a reader starts from; none has such a group while no module has old API. A declaration deprecated to report a mistake, as `CalendarView`'s `frame(minWidth:minHeight:maxWidth:maxHeight:)` is, is not old API and stays on its kind's page.
 

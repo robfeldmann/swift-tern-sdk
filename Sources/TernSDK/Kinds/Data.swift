@@ -317,10 +317,24 @@ public struct Attachment<Action>: Element {
     onAction("remove", action: action)
   }
 
+  /// This attachment running `action` when its × is clicked, where the overload above
+  /// sends an action.
+  @_disfavoredOverload
+  public func onRemove(_ action: @escaping () -> Void) -> Self {
+    onAction("remove", action: action)
+  }
+
   /// This attachment sending `action` when the retry an error adds, or one listed in its
   /// `actions`, is clicked: the `retry` act.
   /// The later of two handlers for one event wins.
   public func onRetry(_ action: Action) -> Self {
+    onAction("retry", action: action)
+  }
+
+  /// This attachment running `action` when its retry is clicked, where the overload
+  /// above sends an action.
+  @_disfavoredOverload
+  public func onRetry(_ action: @escaping () -> Void) -> Self {
     onAction("retry", action: action)
   }
 }
@@ -361,13 +375,25 @@ public struct Carousel<Action>: Element {
   /// This carousel sending what `action` makes of the index of the slide the user moves
   /// to (the `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Int) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send(action))
+  }
+
+  /// This carousel running `action` with the index of the slide the user moves to, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (Int) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<Int, Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event else {
         return nil
       }
       switch change.value {
-      case .integer(let index): return action(index)
-      case .number(let index): return action(Int(index))
+      case .integer(let index): return index
+      case .number(let index): return Int(index)
       default: return nil
       }
     }
@@ -391,13 +417,27 @@ public struct Tree<Action>: Element {
   /// The event's `id` is the tree: the handler is the tree's, not an item's.
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (String, Bool) -> Action) -> Self {
-    answering(.toggle) { event in
+    onToggle(.send { action($0.key, $0.collapsed) })
+  }
+
+  /// This tree running `action` with the id of the item whose chevron the user clicks
+  /// and whether it is now folded, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (String, Bool) -> Void) -> Self {
+    onToggle(.run { action($0.key, $0.collapsed) })
+  }
+
+  /// The body of both `onToggle`s.
+  private func onToggle(_ response: Response<(key: String, collapsed: Bool), Action>)
+    -> Self
+  {
+    answering(.toggle, response) { event in
       guard case .toggle(let toggle) = event, let key = toggle.key,
         let collapsed = toggle.collapsed
       else {
         return nil
       }
-      return action(key, collapsed)
+      return (key, collapsed)
     }
   }
 }

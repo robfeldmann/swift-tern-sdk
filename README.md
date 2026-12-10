@@ -43,7 +43,7 @@ Three modules exist, and `TernSDK` is what a program's author imports: it re-exp
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TernWire` | The wire both halves of the protocol share: messages, nodes, frame operations and events, and the framing that carries them on a pty, written and read both ways |
 | `TernCore` | The reconciler, and a program's session as a value: a view becomes frame operations, and the session plays the program's side of the protocol toward a terminal |
-| `TernSDK`  | What a program's author writes: `show` for a page shown once, `ask` for a question, and a `Session` that renders a `Page` of elements on a surface and hands back the user's actions and keys; the elements are the kinds of the protocol's reference, one group of types for each page, with their modifiers, spans and handlers |
+| `TernSDK`  | What a program's author writes: `show` for a page shown once, `ask` for a question, and a `Session` that renders a `Page` of elements on a surface and hands back the user's actions and keys, or runs the closures its handlers were given; the elements are the kinds of the protocol's reference, one group of types for each page, with their modifiers, spans and handlers |
 
 ## A framework on `TernWire` and `TernCore`
 

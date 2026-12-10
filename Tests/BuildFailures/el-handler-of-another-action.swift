@@ -10,13 +10,14 @@ enum OtherAction {
   case go
 }
 
-/// A tag inside a tag's content whose handler sends another action type than the page's is
-/// reported on its own line, and on the line of the tag that holds it, which names the
-/// node's type: `El<OtherAction>`.
+/// A tag inside a tag's content whose handler is given another action type than the
+/// page's is reported on its own line. (A closure that returns another action type is
+/// not: it is taken for a closure handler, and the compiler only warns that its result is
+/// unused.)
 func page() -> some Element<AppAction> {
   form {
-    div {  // error: 'El<OtherAction>' conform to 'StringProtocol'
-      button { "Go" }.onSubmit { _ in OtherAction.go }  // error: no exact matches in call
+    div {
+      button { "Go" }.onClick(OtherAction.go)  // error: cannot convert value of type
     }
   }
 }

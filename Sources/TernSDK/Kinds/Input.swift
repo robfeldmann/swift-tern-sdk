@@ -12,6 +12,14 @@ public struct Button<Action>: Element {
     anyElement.handle(.click, .send(action))
   }
 
+  /// A button labeled `title` after `icon`, which runs `action` when clicked: the
+  /// session's read loop calls it, then gives ``SessionInput/closureRan(from:)``.
+  @_disfavoredOverload
+  public init(_ title: String, icon: IconName? = nil, action: @escaping () -> Void) {
+    self.init(title, icon: icon)
+    anyElement.handle(.click, .run(action))
+  }
+
   /// A button labeled `title` after `icon`, which sends nothing of its own: give it a
   /// handler, or an act another node's handler answers.
   public init(_ title: String, icon: IconName? = nil) {
@@ -25,6 +33,13 @@ public struct Button<Action>: Element {
   public init(icon: IconName, action: Action) {
     self.init(icon: icon)
     anyElement.handle(.click, .send(action))
+  }
+
+  /// A button that shows only `icon`, which runs `action` when clicked.
+  @_disfavoredOverload
+  public init(icon: IconName, action: @escaping () -> Void) {
+    self.init(icon: icon)
+    anyElement.handle(.click, .run(action))
   }
 
   /// A button that shows only `icon` and sends nothing of its own: give it a handler,
@@ -161,11 +176,23 @@ public struct Switch<Action>: Element {
   /// This switch sending what `action` makes of its new state when the user flips it (the
   /// `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Bool) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send(action))
+  }
+
+  /// This switch running `action` with its new state when the user flips it, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (Bool) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<Bool, Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event, case .bool(let isOn)? = change.value else {
         return nil
       }
-      return action(isOn)
+      return isOn
     }
   }
 }
@@ -246,11 +273,23 @@ public struct Slider<Action>: Element {
   /// This slider sending what `action` makes of its new value when the user moves its one
   /// thumb (the `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Double) -> Action) -> Self {
-    answering(.change) { event in
-      guard case .change(let change) = event, let value = change.value?.asDouble else {
+    onChange(.send(action))
+  }
+
+  /// This slider running `action` with its new value when the user moves its one thumb,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (Double) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<Double, Action>) -> Self {
+    answering(.change, response) { event in
+      guard case .change(let change) = event else {
         return nil
       }
-      return action(value)
+      return change.value?.asDouble
     }
   }
 
@@ -258,14 +297,26 @@ public struct Slider<Action>: Element {
   /// the user moves a thumb (the `change` event's `value`, a pair).
   /// The later of two handlers for one event wins.
   public func onRangeChange(_ action: @escaping (ClosedRange<Double>) -> Action) -> Self {
-    answering(.change) { event in
+    onRangeChange(.send(action))
+  }
+
+  /// This range slider running `action` with its new values, low to high, when the user
+  /// moves a thumb, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onRangeChange(_ action: @escaping (ClosedRange<Double>) -> Void) -> Self {
+    onRangeChange(.run(action))
+  }
+
+  /// The body of both `onRangeChange`s.
+  private func onRangeChange(_ response: Response<ClosedRange<Double>, Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event, case .array(let pair)? = change.value,
         pair.count == 2, let low = pair[0].asDouble, let high = pair[1].asDouble,
         low <= high
       else {
         return nil
       }
-      return action(low...high)
+      return low...high
     }
   }
 }
@@ -362,12 +413,24 @@ public struct Select<Action>: Element {
   /// (the `change` event's `value`), only when it differs from the value shown.
   /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send(action))
+  }
+
+  /// This select running `action` with the value of the option the user picks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (String) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<String, Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event, case .string(let value)? = change.value
       else {
         return nil
       }
-      return action(value)
+      return value
     }
   }
 
@@ -375,11 +438,23 @@ public struct Select<Action>: Element {
   /// pointer opens or closes it (the `toggle` event's `open`).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answering(.toggle) { event in
-      guard case .toggle(let toggle) = event, let isOpen = toggle.open else {
+    onToggle(.send(action))
+  }
+
+  /// This select running `action` with whether the menu is now open, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    onToggle(.run(action))
+  }
+
+  /// The body of both `onToggle`s.
+  private func onToggle(_ response: Response<Bool, Action>) -> Self {
+    answering(.toggle, response) { event in
+      guard case .toggle(let toggle) = event else {
         return nil
       }
-      return action(isOpen)
+      return toggle.open
     }
   }
 }
@@ -450,11 +525,23 @@ public struct Otp<Action>: Element {
   /// clicks a cell (the `action` event `focus`'s `value`): the clicked one, or the first
   /// empty cell. The later of two handlers for one event wins.
   public func onFocus(_ action: @escaping (Int) -> Action) -> Self {
-    answering(act: "focus") { event in
+    onFocus(.send(action))
+  }
+
+  /// This code running `action` with the cell the caret went to when the user clicks a
+  /// cell, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onFocus(_ action: @escaping (Int) -> Void) -> Self {
+    onFocus(.run(action))
+  }
+
+  /// The body of both `onFocus`s.
+  private func onFocus(_ response: Response<Int, Action>) -> Self {
+    answering(act: "focus", response) { event in
       guard case .integer(let cell)? = event.value else {
         return nil
       }
-      return action(cell)
+      return cell
     }
   }
 }

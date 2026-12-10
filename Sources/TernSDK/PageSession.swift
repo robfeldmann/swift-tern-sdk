@@ -287,18 +287,20 @@ public struct PageSession<Action>: ~Copyable {
   }
 
   /// `response`, each event a handler of its surface's page answers turned into the
-  /// handler's action.
+  /// handler's action, or the closure it runs.
   private func resolve(_ response: ProgramSessionResponse) -> PageSessionResponse<Action>
   {
     PageSessionResponse(
       writes: response.writes,
       inputs: response.inputs.map { input in
-        if case .event(let event) = input, let surface = event.surface,
-          let action = tables[surface]?.action(for: event)
-        {
-          .action(action, from: event)
-        } else {
-          .input(input)
+        guard case .event(let event) = input, let surface = event.surface,
+          let outcome = tables[surface]?.outcome(for: event)
+        else {
+          return .input(input)
+        }
+        switch outcome {
+        case .send(let action): return .action(action, from: event)
+        case .run(let body): return .closure(body, from: event)
         }
       },
       waits: response.waits)
@@ -341,6 +343,10 @@ public enum PageSessionInput<Action> {
   /// The action a handler of the event's surface's page gives for `event`, which the
   /// handler took.
   case action(Action, from: RoutedEvent)
+  /// The closure a handler of the event's surface's page runs for `event`, with what the
+  /// event carries bound, which the handler took. The session's owner calls it, once,
+  /// in its turn among the inputs: the session never does.
+  case closure(() -> Void, from: RoutedEvent)
   /// Everything else, as ``/TernCore/ProgramSession`` gives it: the events no handler
   /// takes (on a node with none for it, an unknown node, a closed surface or none),
   /// bytes, blobs answers, capabilities, DA1 answers, failures, the handshake's end and

@@ -51,28 +51,49 @@ enum Route {
   }
 }
 
-/// What a handler sends.
+/// What a handler gives for an event: the action it sends, or the closure it runs.
+enum Outcome<Action> {
+  /// A closure, with what the event carries already bound, which the session's owner
+  /// calls in its turn among the inputs.
+  case run(() -> Void)
+  /// The program's action.
+  case send(Action)
+
+  /// This outcome with its action passed through `transform`; a closure stays as it is.
+  func map<Parent>(_ transform: (Action) -> Parent) -> Outcome<Parent> {
+    switch self {
+    case .send(let action): .send(transform(action))
+    case .run(let body): .run(body)
+    }
+  }
+}
+
+/// What a handler does.
 enum Reaction<Action> {
-  /// The action made from what the event carries, or nil when it carries nothing the
-  /// handler reads.
-  case derive((Event) -> Action?)
+  /// What the handler gives for the event, or nil when it carries nothing the handler
+  /// reads.
+  case derive((Event) -> Outcome<Action>?)
+  /// This closure, whatever the event carries.
+  case run(() -> Void)
   /// This action, whatever the event carries.
   case send(Action)
 
-  /// What the handler sends for `event`.
-  func action(for event: Event) -> Action? {
+  /// What the handler gives for `event`.
+  func outcome(for event: Event) -> Outcome<Action>? {
     switch self {
-    case .send(let action): action
+    case .send(let action): .send(action)
+    case .run(let body): .run(body)
     case .derive(let make): make(event)
     }
   }
 
   /// This reaction with its action passed through `transform` when it is made, so a
-  /// handler that never fires never runs it.
+  /// handler that never fires never runs it. A closure stays as it is.
   func map<Parent>(_ transform: @escaping (Action) -> Parent) -> Reaction<Parent> {
     switch self {
-    case .send(let action): .derive { _ in transform(action) }
-    case .derive(let make): .derive { make($0).map(transform) }
+    case .send(let action): .derive { _ in .send(transform(action)) }
+    case .run(let body): .run(body)
+    case .derive(let make): .derive { make($0)?.map(transform) }
     }
   }
 }
@@ -234,9 +255,9 @@ struct NodeHandlers<Action> {
     actions[name] = .array(menu)
   }
 
-  /// What the handlers send for `event`: an `action` event's `act` with its value
+  /// What the handlers give for `event`: an `action` event's `act` with its value
   /// (`sort=name`), then its `act` alone, routed to the latest handler of it.
-  func action(for event: Event) -> Action? {
+  func outcome(for event: Event) -> Outcome<Action>? {
     let routes: [Route]
     if case .action(let action) = event {
       if case .string(let value) = action.value {
@@ -251,7 +272,7 @@ struct NodeHandlers<Action> {
     }
     for route in routes {
       if let entry = entries.last(where: { $0.route.matches(route) }) {
-        return entry.reaction.action(for: event)
+        return entry.reaction.outcome(for: event)
       }
     }
     return nil
@@ -260,7 +281,7 @@ struct NodeHandlers<Action> {
 
 /// The handlers of a rendered page, by the id the reconciler derives for each node that
 /// has any: what turns an event the terminal reports on a node into the action its
-/// handler names.
+/// handler names, or the closure it runs.
 public struct Handlers<Action> {
   /// Each node's handlers, by its id compared by its scalars.
   var byID: [ScalarKey: NodeHandlers<Action>] = [:]
@@ -276,12 +297,22 @@ public struct Handlers<Action> {
   }
 
   /// The action the handler of the node `event` names sends for it, or nil when the
-  /// event names no node, or one with no handler for it.
+  /// event names no node, or one with no handler for it, or one whose handler for it is
+  /// a closure.
   public func action(for event: RoutedEvent) -> Action? {
+    guard case .send(let action) = outcome(for: event) else {
+      return nil
+    }
+    return action
+  }
+
+  /// What the handler of the node `event` names gives for it, or nil when the event
+  /// names no node, or one with no handler for it.
+  func outcome(for event: RoutedEvent) -> Outcome<Action>? {
     guard let node = event.node, let handlers = byID[ScalarKey(id: node)] else {
       return nil
     }
-    return handlers.action(for: event.event)
+    return handlers.outcome(for: event.event)
   }
 }
 

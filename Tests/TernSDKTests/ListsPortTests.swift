@@ -283,7 +283,7 @@ struct ListsPortTests {
     for input in response.inputs {
       switch input {
       case .action(let action, _): taken.append(action)
-      case .input(.event(let event)): left.append(event)
+      case .closure(_, let event), .input(.event(let event)): left.append(event)
       case .input: break
       }
     }

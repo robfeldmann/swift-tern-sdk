@@ -110,3 +110,33 @@ In Tern, the counter after one `+1` reads:
 ![The tty-example drawn by Tern: the text count 1 and two buttons, +1 and Quit](tty-example)
 
 Two larger examples run the same loop: [`Examples/chat`](https://github.com/robfeldmann/swift-tern-sdk/tree/main/Examples/chat) edits a message in an inline surface and reads lines on standard input where Tern is not, and [`Examples/dashboard`](https://github.com/robfeldmann/swift-tern-sdk/tree/main/Examples/dashboard) fills the terminal with tabs, a table and a menu whose actions are an `enum`, and renders from a timer as well as from the loop.
+
+### Run code when the user acts
+
+Every handler that takes an action also takes a closure, which runs when the event comes: `Button("+1") { counter.count += 1 }` beside `Button("Quit", action: .quit)`. A handler of an event that carries a value hands it to the closure, as `Select(options).onChange { model.size = $0 }`. The read loop calls the closure in the isolation of the code that reads the session, the main actor, an actor of the program's own or none, just before it gives ``SessionInput/closureRan(from:)``; render again then, as after an action. The model a closure changes need not be `Sendable`, and a session whose page holds a closure of an actor's state stays on that actor: the compiler refuses to hand it to code that reads it elsewhere. A closure is synchronous: work that waits starts a task of its own.
+
+```swift
+final class Counter {
+  var count = 0
+}
+
+func page(_ counter: Counter) -> Page<Action> {
+  Page(
+    main: Col {
+      Text("count \(counter.count)")
+      Button("+1") { counter.count += 1 }
+      Button("Quit", action: .quit)
+    })
+}
+
+reading: for try await input in session {
+  switch input {
+  case .action(.quit, _):
+    break reading
+  case .closureRan:
+    try await session.render(page(counter), on: surface)
+  default:
+    continue
+  }
+}
+```

@@ -22,12 +22,24 @@ public struct Tabs<Action>: Element {
   /// These tabs sending what `action` makes of the id of the tab the user picks (the
   /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// These tabs running `action` with the id of the tab the user picks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 }
@@ -72,13 +84,25 @@ public struct Breadcrumb<Action>: Element {
   /// shown crumb or in the fold's menu (the `select` event's `item`).
   /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (BreadcrumbID) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This trail running `action` with the id of the crumb the user picks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (BreadcrumbID) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<BreadcrumbID, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event,
         let id = BreadcrumbID(json: selection.item)
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 }
@@ -121,13 +145,25 @@ public struct Pager<Action>: Element {
   /// event's `value`, 1-based and in range).
   /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (Int) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send(action))
+  }
+
+  /// This pager running `action` with the page the user pages to, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (Int) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<Int, Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event else {
         return nil
       }
       switch change.value {
-      case .integer(let page): return action(page)
-      case .number(let page): return Int(exactly: page).map(action)
+      case .integer(let page): return page
+      case .number(let page): return Int(exactly: page)
       default: return nil
       }
     }
@@ -163,12 +199,24 @@ public struct Nav<Action>: Element {
   /// This nav sending what `action` makes of the id of the item or sub-item the user
   /// picks (the `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This nav running `action` with the id of the item or sub-item the user picks, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 }
@@ -214,35 +262,60 @@ public struct List<Action>: Element {
   /// This list sending what `action` makes of the id of the item the user clicks (the
   /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This list running `action` with the id of the item the user clicks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
   /// This list sending what `action` makes of the id of the item the user double-clicks
   /// (the `activate` event's `item`). The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    answering(.activate) { event in
+    onActivate(.send(action))
+  }
+
+  /// This list running `action` with the id of the item the user double-clicks, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping (String) -> Void) -> Self {
+    onActivate(.run(action))
+  }
+
+  /// The body of both `onActivate`s.
+  private func onActivate(_ response: Response<String, Action>) -> Self {
+    answering(.activate, response) { event in
       guard case .activate(let selection) = event,
         case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 }
 
 /// One row: an icon, a label, a dim detail, a value and keycaps (`item`). Inside a
 /// ``List`` a click sends `select` and a double-click `activate` carrying the list's id,
-/// with the item's as `item`, so ``List/onSelect(_:)`` and ``List/onActivate(_:)`` answer
-/// them and the item's own ``onSelect(_:)`` and ``onActivate(_:)`` are never reached. An
-/// item with its own `actions.click` (the common `onClick`) sends that in `select`'s
-/// place, and `onDoubleClick` in `activate`'s. Outside a list, `id` and `item` are both
+/// with the item's as `item`, so ``List/onSelect(_:)-((String)->Action)`` and
+/// ``List/onActivate(_:)-((String)->Action)`` answer them and the item's own
+/// ``onSelect(_:)-(Action)`` and ``onActivate(_:)-(Action)`` are never reached. An item
+/// with its own `actions.click` (the common `onClick`) sends that in `select`'s place,
+/// and `onDoubleClick` in `activate`'s. Outside a list, `id` and `item` are both
 /// the item's own id and the item's handlers answer.
 public struct Item<Action>: Element {
   /// This item, as a node of any kind.
@@ -288,20 +361,34 @@ public struct Item<Action>: Element {
 
   /// This item, outside a list, sending `action` when the user clicks it (`select`, whose
   /// `id` is then this item's own). Inside a list the event carries the list's id, so the
-  /// list's ``List/onSelect(_:)`` answers it and this handler is never reached; an item
-  /// with its own `onClick` sends that in `select`'s place.
+  /// list's ``List/onSelect(_:)-((String)->Action)`` answers it and this handler is never
+  /// reached; an item with its own `onClick` sends that in `select`'s place.
   /// The later of two handlers for one event wins.
   public func onSelect(_ action: Action) -> Self {
     modified { $0.handle(.event(.select), .send(action)) }
   }
 
+  /// This item, outside a list, running `action` when the user clicks it, where the
+  /// overload above sends an action.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping () -> Void) -> Self {
+    modified { $0.handle(.event(.select), .run(action)) }
+  }
+
   /// This item, outside a list, sending `action` when the user double-clicks it
   /// (`activate`). Inside a list the event carries the list's id, so the list's
-  /// ``List/onActivate(_:)`` answers it and this handler is never reached; an item with
-  /// its own `onDoubleClick` sends that in `activate`'s place.
+  /// ``List/onActivate(_:)-((String)->Action)`` answers it and this handler is never
+  /// reached; an item with its own `onDoubleClick` sends that in `activate`'s place.
   /// The later of two handlers for one event wins.
   public func onActivate(_ action: Action) -> Self {
     modified { $0.handle(.event(.activate), .send(action)) }
+  }
+
+  /// This item, outside a list, running `action` when the user double-clicks it, where
+  /// the overload above sends an action.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping () -> Void) -> Self {
+    modified { $0.handle(.event(.activate), .run(action)) }
   }
 }
 
@@ -370,11 +457,23 @@ public struct Menu<Action>: Element {
   /// This menu sending what `action` makes of whether its popover is now open (the
   /// `toggle` event's `open`). The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answering(.toggle) { event in
+    onToggle(.send(action))
+  }
+
+  /// This menu running `action` with whether its popover is now open, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    onToggle(.run(action))
+  }
+
+  /// The body of both `onToggle`s.
+  private func onToggle(_ response: Response<Bool, Action>) -> Self {
+    answering(.toggle, response) { event in
       guard case .toggle(let toggle) = event, let open = toggle.open else {
         return nil
       }
-      return action(open)
+      return open
     }
   }
 }
@@ -420,13 +519,28 @@ public struct Menubar<Action>: Element {
   public func onToggle(_ action: @escaping (_ menu: String, _ open: Bool) -> Action)
     -> Self
   {
-    answering(.toggle) { event in
+    onToggle(.send { action($0.menu, $0.open) })
+  }
+
+  /// This menubar running `action` with the id of the menu that opened or closed and
+  /// whether it is now open, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (_ menu: String, _ open: Bool) -> Void)
+    -> Self
+  {
+    onToggle(.run { action($0.menu, $0.open) })
+  }
+
+  /// The body of both `onToggle`s.
+  private func onToggle(_ response: Response<(menu: String, open: Bool), Action>) -> Self
+  {
+    answering(.toggle, response) { event in
       guard case .toggle(let toggle) = event, let menu = toggle.item,
         let open = toggle.open
       else {
         return nil
       }
-      return action(menu, open)
+      return (menu, open)
     }
   }
 }

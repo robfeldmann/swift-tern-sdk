@@ -49,3 +49,28 @@ let session = try await Session<Action>.connect(configuration, terminal: termina
 ```
 
 The deprecated entry is removed in 0.7.0, where it stays as an unavailable stub until 1.0.
+
+### Handlers take closures
+
+Every handler that takes an action also takes a closure, which the read loop runs when the event comes. Two public enums gain a case for it, so a `switch` over either that lists every case stops building until it handles the new one:
+
+- `SessionInput` gains `closureRan(from:)`: the read loop ran a handler's closure, just before handing this on. Render again what the closure changed, as after an action.
+- `PageSessionInput` gains `closure(_:from:)`: the closure a handler runs, which the owner of a `PageSession` calls itself, in order with the other inputs.
+
+```swift
+// Before
+switch input {
+case .action(let action, _): apply(action)
+case .clipboard, .input, .key: continue
+}
+
+// After
+switch input {
+case .action(let action, _): apply(action)
+case .closureRan: break
+case .clipboard, .input, .key: continue
+}
+try await session.render(page(), on: surface)
+```
+
+A closure given where an action belongs no longer fails to build: it builds, and runs when the event comes. A closure that returns a value of another type than the page's action is taken for such a closure too, and the compiler only warns that its result is unused.

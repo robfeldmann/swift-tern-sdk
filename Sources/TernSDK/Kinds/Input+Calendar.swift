@@ -33,14 +33,27 @@ public struct CalendarView<Action>: Element {
   /// (the `select` event's `item`). Set `value` and `preset` to apply it.
   /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This calendar running `action` with the id of the preset the user chooses, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
+
   /// This calendar choosing a range of two days instead of one (`range`).
   public func range(_ range: Bool = true) -> Self {
     setting("range", range)
@@ -93,25 +106,28 @@ public struct CalendarView<Action>: Element {
   /// `change` event's `value`): a day, or a range's two ends, sorted.
   /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (CalendarValue) -> Action) -> Self {
-    answering(.change) { event in
-      guard case .change(let change) = event, let selection = CalendarValue(change.value)
-      else {
-        return nil
-      }
-      return action(selection)
-    }
+    answeringCalendarChange(.send(action))
+  }
+
+  /// This calendar running `action` with the selection the user picks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (CalendarValue) -> Void) -> Self {
+    answeringCalendarChange(.run(action))
   }
 
   /// This calendar sending what `action` makes of the month, `"YYYY-MM"`, the user
   /// stepped to with ‹ › (`action` `month`'s `value`). Load that month's marks if you
   /// draw them. The later of two handlers for one event wins.
   public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
-    answering(act: "month") { event in
-      guard case .string(let month)? = event.value else {
-        return nil
-      }
-      return action(month)
-    }
+    answeringMonth(.send(action))
+  }
+
+  /// This calendar running `action` with the month the user stepped to, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onMonthChange(_ action: @escaping (String) -> Void) -> Self {
+    answeringMonth(.run(action))
   }
 
   /// Not for a day picker: its `min` and `max` are the days it accepts, which
@@ -157,13 +173,26 @@ public struct DateView<Action>: Element {
   /// it opens or closes (the `toggle` event's `collapsed`, negated).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answering(.toggle) { event in
+    onToggle(.send(action))
+  }
+
+  /// This date field running `action` with whether its popover is now open, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    onToggle(.run(action))
+  }
+
+  /// The body of both `onToggle`s.
+  private func onToggle(_ response: Response<Bool, Action>) -> Self {
+    answering(.toggle, response) { event in
       guard case .toggle(let toggle) = event, let collapsed = toggle.collapsed else {
         return nil
       }
-      return action(!collapsed)
+      return !collapsed
     }
   }
+
   /// This date field choosing a range of two days instead of one (`range`).
   public func range(_ range: Bool = true) -> Self {
     setting("range", range)
@@ -217,25 +246,28 @@ public struct DateView<Action>: Element {
   /// `change` event's `value`): a day, or a range's two ends, sorted.
   /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (CalendarValue) -> Action) -> Self {
-    answering(.change) { event in
-      guard case .change(let change) = event, let selection = CalendarValue(change.value)
-      else {
-        return nil
-      }
-      return action(selection)
-    }
+    answeringCalendarChange(.send(action))
+  }
+
+  /// This date field running `action` with the selection the user picks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (CalendarValue) -> Void) -> Self {
+    answeringCalendarChange(.run(action))
   }
 
   /// This date field sending what `action` makes of the month, `"YYYY-MM"`, the user
   /// stepped to with ‹ › (`action` `month`'s `value`). Load that month's marks if you
   /// draw them. The later of two handlers for one event wins.
   public func onMonthChange(_ action: @escaping (String) -> Action) -> Self {
-    answering(act: "month") { event in
-      guard case .string(let month)? = event.value else {
-        return nil
-      }
-      return action(month)
-    }
+    answeringMonth(.send(action))
+  }
+
+  /// This date field running `action` with the month the user stepped to, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onMonthChange(_ action: @escaping (String) -> Void) -> Self {
+    answeringMonth(.run(action))
   }
 
   /// Not for a day picker: its `min` and `max` are the days it accepts, which
@@ -251,5 +283,31 @@ public struct DateView<Action>: Element {
     maxWidth: Extent? = nil, maxHeight: Extent? = nil
   ) -> Self {
     self
+  }
+}
+
+extension Element {
+  /// This calendar or date field answering the `change` event with `response` to the
+  /// selection it carries.
+  fileprivate func answeringCalendarChange(_ response: Response<CalendarValue, Action>)
+    -> Self
+  {
+    answering(.change, response) { event in
+      guard case .change(let change) = event else {
+        return nil
+      }
+      return CalendarValue(change.value)
+    }
+  }
+
+  /// This calendar or date field answering `action` `month` with `response` to the month
+  /// it carries.
+  fileprivate func answeringMonth(_ response: Response<String, Action>) -> Self {
+    answering(act: "month", response) { event in
+      guard case .string(let month)? = event.value else {
+        return nil
+      }
+      return month
+    }
   }
 }

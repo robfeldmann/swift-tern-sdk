@@ -185,12 +185,24 @@ public struct Picker<Action>: Element {
   /// This picker sending what `action` makes of the id of the row the user clicks (the
   /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This picker running `action` with the id of the row the user clicks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
@@ -198,13 +210,25 @@ public struct Picker<Action>: Element {
   /// clicks again or double-clicks, never a disabled one (the `activate` event's `item`).
   /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    answering(.activate) { event in
+    onActivate(.send(action))
+  }
+
+  /// This picker running `action` with the id of the row the user activates, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping (String) -> Void) -> Self {
+    onActivate(.run(action))
+  }
+
+  /// The body of both `onActivate`s.
+  private func onActivate(_ response: Response<String, Action>) -> Self {
+    answering(.activate, response) { event in
       guard case .activate(let selection) = event,
         case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
@@ -212,30 +236,51 @@ public struct Picker<Action>: Element {
   /// `action` event of the act `scope`, its `value`). A value that is not a string sends
   /// nothing. The later of two handlers for one event wins.
   public func onScope(_ action: @escaping (String) -> Action) -> Self {
-    onValue(of: "scope", action)
+    onValue(of: "scope", .send(action))
+  }
+
+  /// This picker running `action` with the id of the scope the user clicks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onScope(_ action: @escaping (String) -> Void) -> Self {
+    onValue(of: "scope", .run(action))
   }
 
   /// This picker sending what `action` makes of the id of the tab the user clicks (the
   /// `action` event of the act `tab`, its `value`). A value that is not a string sends
   /// nothing. The later of two handlers for one event wins.
   public func onTab(_ action: @escaping (String) -> Action) -> Self {
-    onValue(of: "tab", action)
+    onValue(of: "tab", .send(action))
+  }
+
+  /// This picker running `action` with the id of the tab the user clicks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onTab(_ action: @escaping (String) -> Void) -> Self {
+    onValue(of: "tab", .run(action))
   }
 
   /// This picker sending what `action` makes of the id of the strip chip the user clicks
   /// (the `action` event of the act `strip`, its `value`). A value that is not a string
   /// sends nothing. The later of two handlers for one event wins.
   public func onStrip(_ action: @escaping (String) -> Action) -> Self {
-    onValue(of: "strip", action)
+    onValue(of: "strip", .send(action))
   }
 
-  private func onValue(of act: String, _ action: @escaping (String) -> Action) -> Self {
-    answering(act: Act(rawValue: act)) { payload in
+  /// This picker running `action` with the id of the strip chip the user clicks, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onStrip(_ action: @escaping (String) -> Void) -> Self {
+    onValue(of: "strip", .run(action))
+  }
+
+  private func onValue(of act: String, _ response: Response<String, Action>) -> Self {
+    answering(act: Act(rawValue: act), response) { payload in
       guard case .string(let id)? = payload.value
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 }

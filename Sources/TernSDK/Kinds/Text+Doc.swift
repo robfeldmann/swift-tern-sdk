@@ -6,8 +6,9 @@ import TernWire
 /// The kind is omp's and the wire's, outside the reference's pages (Tern's `hello` does
 /// not list it), and it is a text kind. The source is the node's `text`, which the
 /// program owns: an edit the user makes arrives as a `change` event with the whole new
-/// source (``onChange(_:)``), and a program that wants the edit kept sends it back as the
-/// `text`, which a document ignores when it equals its own current source. A document
+/// source (``onChange(_:)-((String)->Action)``), and a program that wants the edit kept
+/// sends it back as the `text`, which a document ignores when it equals its own current
+/// source. A document
 /// has no children, and no event of its own beyond the four it answers: `change`,
 /// `comment`, `uncomment` and `editing`. A terminal that does not draw documents draws
 /// the node as the plain text of its source.
@@ -48,26 +49,50 @@ public struct Doc<Action>: Element {
   /// user edits it in place (the `change` event's `text`), about 300 ms after typing
   /// pauses and when editing ends. The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String) -> Action) -> Self {
-    answering(.change) { event in
-      guard case .change(let change) = event, let text = change.text else {
+    onChange(.send(action))
+  }
+
+  /// This document running `action` with its whole new Markdown source when the user
+  /// edits it in place, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (String) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<String, Action>) -> Self {
+    answering(.change, response) { event in
+      guard case .change(let change) = event else {
         return nil
       }
-      return action(text)
+      return change.text
     }
   }
 
   /// This document sending what `action` makes of a comment the user made or edited (the
   /// `comment` event). The later of two handlers for one event wins.
   public func onComment(_ action: @escaping (DocCommentRequest) -> Action) -> Self {
-    answering(.comment) { event in
+    onComment(.send(action))
+  }
+
+  /// This document running `action` with a comment the user made or edited, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onComment(_ action: @escaping (DocCommentRequest) -> Void) -> Self {
+    onComment(.run(action))
+  }
+
+  /// The body of both `onComment`s.
+  private func onComment(_ response: Response<DocCommentRequest, Action>) -> Self {
+    answering(.comment, response) { event in
       guard case .comment(let comment) = event else {
         return nil
       }
       switch comment.target {
       case .quote(let quote, let at):
-        return action(.new(quote: quote, at: at, note: comment.note))
+        return .new(quote: quote, at: at, note: comment.note)
       case .existing(let id):
-        return action(.note(id: id, note: comment.note))
+        return .note(id: id, note: comment.note)
       }
     }
   }
@@ -75,22 +100,46 @@ public struct Doc<Action>: Element {
   /// This document sending what `action` makes of the id of a comment the user deleted
   /// (the `uncomment` event's `comment`). The later of two handlers for one event wins.
   public func onUncomment(_ action: @escaping (String) -> Action) -> Self {
-    answering(.uncomment) { event in
+    onUncomment(.send(action))
+  }
+
+  /// This document running `action` with the id of a comment the user deleted, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onUncomment(_ action: @escaping (String) -> Void) -> Self {
+    onUncomment(.run(action))
+  }
+
+  /// The body of both `onUncomment`s.
+  private func onUncomment(_ response: Response<String, Action>) -> Self {
+    answering(.uncomment, response) { event in
       guard case .uncomment(let uncomment) = event else {
         return nil
       }
-      return action(uncomment.comment)
+      return uncomment.comment
     }
   }
 
   /// This document sending what `action` makes of whether in-place editing started or
   /// ended (the `editing` event's `on`). The later of two handlers for one event wins.
   public func onEditing(_ action: @escaping (Bool) -> Action) -> Self {
-    answering(.editing) { event in
+    onEditing(.send(action))
+  }
+
+  /// This document running `action` with whether in-place editing started or ended,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onEditing(_ action: @escaping (Bool) -> Void) -> Self {
+    onEditing(.run(action))
+  }
+
+  /// The body of both `onEditing`s.
+  private func onEditing(_ response: Response<Bool, Action>) -> Self {
+    answering(.editing, response) { event in
       guard case .editing(let editing) = event else {
         return nil
       }
-      return action(editing.on)
+      return editing.on
     }
   }
 }

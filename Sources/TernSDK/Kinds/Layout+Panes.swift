@@ -40,7 +40,14 @@ public struct Section<Action>: Element {
   /// unfolded it (the `toggle` event's `collapsed`).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answeringCollapsed(action)
+    answeringCollapsed(.send(action))
+  }
+
+  /// This section running `action` with whether the user folded it, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    answeringCollapsed(.run(action))
   }
 }
 
@@ -96,13 +103,25 @@ public struct Split<Action>: Element {
   /// handle that moved is released and when a double click puts the panes back to `sizes`
   /// (the `change` event's `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping ([Double]) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send(action))
+  }
+
+  /// This split running `action` with every pane's share, where the overload above sends
+  /// an action made of them.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping ([Double]) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<[Double], Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event, case .array(let values) = change.value
       else {
         return nil
       }
       let shares = values.compactMap(\.asDouble)
-      return shares.count == values.count ? action(shares) : nil
+      return shares.count == values.count ? shares : nil
     }
   }
 }

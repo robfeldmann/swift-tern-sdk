@@ -31,6 +31,8 @@ struct PageSessionTests {
   enum Seen: Equatable {
     /// A handler took the event on `node` and gave `action`.
     case action(AppAction, node: String?)
+    /// A handler took the event on `node` and gave its closure.
+    case closure(node: String?)
     /// Any other input.
     case input(ProgramSessionInput)
   }
@@ -106,6 +108,7 @@ struct PageSessionTests {
     response.inputs.map { input in
       switch input {
       case .action(let action, let event): .action(action, node: event.node)
+      case .closure(_, let event): .closure(node: event.node)
       case .input(let input): .input(input)
       }
     }
@@ -118,7 +121,7 @@ struct PageSessionTests {
     response.inputs.compactMap { input -> AppAction?? in
       switch input {
       case .action(let action, _): action
-      case .input(.event): .some(nil)
+      case .closure, .input(.event): .some(nil)
       case .input: nil
       }
     }
@@ -173,6 +176,31 @@ struct PageSessionTests {
     expectNoDifference(
       second.flatMap(\.operations),
       [.set(id: "main", props: ["tone": .null, "hint": .null])])
+  }
+
+  /// The session is pure: a closure a handler gives comes back for its owner to call, in
+  /// order with the other inputs, and is never called by the session itself.
+  @Test
+  func `a closure handler's event comes back as its closure, uncalled`() throws {
+    var session = Self.connected()
+    let (surface, _) = try session.openSurface()
+    var clicks = 0
+    _ = try session.render(
+      Page(
+        main: Col { Text("Go").onClick { clicks += 1 }.onMenu("rerun", action: .refresh) }
+      ),
+      on: surface)
+
+    let response = session.read(
+      Self.act("click", on: "main.0") + Self.act("rerun", on: "main.0"))
+
+    expectNoDifference(
+      Self.seen(response), [.closure(node: "main.0"), .action(.refresh, node: "main.0")])
+    #expect(clicks == 0)
+    for case .closure(let body, _) in response.inputs {
+      body()
+    }
+    #expect(clicks == 1)
   }
 
   // MARK: Handled events

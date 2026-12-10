@@ -77,6 +77,9 @@ import TernSDK
       switch input {
       case .action(let given, from: _): action = given
       case .key(let key): action = Action(key: key)
+      case .closureRan:
+        try await render()
+        continue
       case .clipboard, .input: continue
       }
       switch dashboard.apply(action) {
