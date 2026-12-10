@@ -466,8 +466,15 @@ extension Array where Element == UInt8 {
   ///
   /// The loop counts with an integer, not through `bytes.indices`, which a debug build
   /// walks at about five times the cost.
+  ///
+  /// No bytes append nothing: `append(addingCapacity: 0)` on an empty array writes its
+  /// count into the empty array storage every empty array shares, a data race between
+  /// two decoders on different threads.
   mutating func append(copying bytes: Span<UInt8>) {
     let added = bytes.count
+    guard added > 0 else {
+      return
+    }
     if count + added > capacity {
       reserveCapacity(Swift.max(count + added, 2 * capacity))
     }
