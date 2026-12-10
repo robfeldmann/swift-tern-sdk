@@ -90,6 +90,7 @@ PROVISION_TIMEOUT = 3600  # one pass: the Visual Studio workload alone takes a l
 LOCK_TIMEOUT = 2400  # another command of this guest, a test run at most
 CONSOLE_BUILD_TIMEOUT = 600  # `swift build --product tty-example` in the guest
 CONSOLE_CHECK_TIMEOUT = 300  # the console check: ssh, PowerShell compiling its probe, the program
+TERN_CHECK_TIMEOUT = 1200  # the Tern check: Tern starts in minutes on the guest's CPU renderer
 DEFAULT_TEST_MINUTES = 30  # as long as CI gives its Windows job (.github/workflows/ci.yml)
 
 WINDOWS_DEFAULT_NAME = "swift-tern-sdk-windows-11"
@@ -1729,12 +1730,9 @@ def guest_session(name: str, *, keep: bool, wait_ssh: bool = True) -> Iterator[N
             print(f"vm: {name} is running; `mise run vm:windows-stop --quit` stops it")
 
 
-def windows_console_check(name: str) -> int:
-    """Build `tty-example` in the guest, then run `scripts/windows-console-check.ps1` in
-    its real console, over `ssh -tt`, under `scripts/windows-console-check.py`, which
-    judges what that printed. At most CONSOLE_BUILD_TIMEOUT seconds for the build and
-    CONSOLE_CHECK_TIMEOUT for the check."""
-    started = time.monotonic()
+def windows_build_tty_example(name: str, purpose: str) -> int:
+    """Build `tty-example` in the guest's checkout, in at most CONSOLE_BUILD_TIMEOUT
+    seconds; its exit status."""
     built = windows_guest(
         name,
         f"""
@@ -1751,14 +1749,40 @@ exit $LASTEXITCODE
 """,
         check=False,
         timeout=CONSOLE_BUILD_TIMEOUT,
-        step=f"building tty-example in {name} for the console check",
+        step=f"building tty-example in {name} for the {purpose}",
         hint="the guest is stopped",
     )
     if built.returncode:
-        print(
-            f"vm: console check in {name} failed: building tty-example exited {built.returncode}"
-        )
-        return built.returncode
+        print(f"vm: {purpose} in {name} failed: building tty-example exited {built.returncode}")
+    return built.returncode
+
+
+def judged(name: str, purpose: str, command: list[str], timeout: int, started: float) -> int:
+    """Run a Mac-side judge of a guest's script, in at most `timeout` seconds."""
+    process = subprocess.Popen(command)
+    try:
+        returncode = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stop_process(process)
+        raise VMError(
+            timeout_message(f"the {purpose} in {name}", timeout, "the guest is stopped")
+        ) from None
+    except BaseException:
+        stop_process(process)
+        raise
+    outcome = "passed" if returncode == 0 else f"failed (exit {returncode})"
+    print(f"vm: {purpose} in {name} {outcome} ({time.monotonic() - started:.1f} s)")
+    return returncode
+
+
+def windows_console_check(name: str) -> int:
+    """Build `tty-example` in the guest, then run `scripts/windows-console-check.ps1` in
+    its real console, over `ssh -tt`, under `scripts/windows-console-check.py`, which
+    judges what that printed. At most CONSOLE_BUILD_TIMEOUT seconds for the build and
+    CONSOLE_CHECK_TIMEOUT for the check."""
+    started = time.monotonic()
+    if status := windows_build_tty_example(name, "console check"):
+        return status
     command = [
         sys.executable,
         str(ROOT / "scripts/windows-console-check.py"),
@@ -1773,22 +1797,34 @@ exit $LASTEXITCODE
         "-File",
         f"{WINDOWS_CHECKOUT}/scripts/windows-console-check.ps1",
     ]
-    process = subprocess.Popen(command)
-    try:
-        returncode = process.wait(timeout=CONSOLE_CHECK_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        stop_process(process)
-        raise VMError(
-            timeout_message(
-                f"the console check in {name}", CONSOLE_CHECK_TIMEOUT, "the guest is stopped"
-            )
-        ) from None
-    except BaseException:
-        stop_process(process)
-        raise
-    outcome = "passed" if returncode == 0 else f"failed (exit {returncode})"
-    print(f"vm: console check in {name} {outcome} ({time.monotonic() - started:.1f} s)")
-    return returncode
+    return judged(name, "console check", command, CONSOLE_CHECK_TIMEOUT, started)
+
+
+def windows_tern_check(name: str) -> int:
+    """Push, build `tty-example`, then run `scripts/windows-tern-check.ps1`, which runs it
+    in a headless Tern (`tern serve`, driven by `tern ctl`) installed in the guest, under
+    `scripts/windows-tern-check.py`, which judges what that printed. Outside the gate:
+    neither CI nor `windows-check` has Tern."""
+    with guest_session(name, keep=False):
+        started = time.monotonic()
+        windows_deliver(name)
+        if status := windows_build_tty_example(name, "Tern check"):
+            return status
+        command = [
+            sys.executable,
+            str(ROOT / "scripts/windows-tern-check.py"),
+            "--timeout",
+            str(TERN_CHECK_TIMEOUT - 30),
+            "--",
+            *ssh_args(name),
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            f"{WINDOWS_CHECKOUT}/scripts/windows-tern-check.ps1",
+        ]
+        return judged(name, "Tern check", command, TERN_CHECK_TIMEOUT, started)
 
 
 def windows_check(
@@ -1947,6 +1983,11 @@ def parser() -> argparse.ArgumentParser:
             windows.add_argument("snapshot")
     passthrough(commands, "windows-ssh")
     passthrough(commands, "windows-check")
+    tern = commands.add_parser(
+        "windows-tern-check",
+        help="run tty-example in a headless Tern installed in the guest (outside the gate)",
+    )
+    tern.add_argument("--name", help="UTM guest (default: $TERN_SDK_WINDOWS_VM_NAME)")
     return parser
 
 
@@ -1977,6 +2018,8 @@ def windows_command(args: argparse.Namespace, name: str, test_timeout: int) -> i
             windows_restore(name, args.snapshot)
         elif command == "windows-delete":
             windows_delete(name)
+        elif command == "windows-tern-check":
+            return windows_tern_check(name)
         elif command == "windows-ssh":
             with guest_session(name, keep=True):
                 return run([*ssh_args(name), *args.args], check=False).returncode

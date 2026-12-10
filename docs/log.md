@@ -103,3 +103,4 @@
 ## 2026-12-09
 
 - The dashboard loop's tests no longer end a run on a 5 s wall-clock watchdog: it released the parked sleeps whatever the loop had done, so on a loaded Windows guest (the suite took 11 s of wall time) a quit that arrived late let the ticker tick a third time. `LoopTests` has `.timeLimit(.minutes(1))` as the other suites do, which cancels a run that hangs, and a sleeper parks until its task is cancelled.
+- Tern runs `tty-example` on Windows: `mise run vm:windows-tern-check` starts `tern serve` headless in the guest (no sign-in, no desktop, the CPU renderer, a free control port), runs the program in its pane and checks that the `hello` reply arrives as OSC 877, the counter draws, `tern ctl key +` moves it, `q` ends the program with status 0 and the console's modes are kept. Tern 0.9.50 passed it; the task is outside the gate and CI, which have no Tern, and the [Windows guide](guides/windows-vm.md#in-tern) says what it needs.

@@ -16,13 +16,19 @@ redirected, and runs without the other variables `Session.connect` reads, as
 `scripts/tty-example-check.py` runs it. Without `-Exe` the script asks
 `swift build --show-bin-path` in its checkout where the program is; it never builds, so
 `swift build --product tty-example` comes first.
+
+In a console whose text nobody reads whole, such as a Tern pane that
+`scripts/windows-tern-check.ps1` drives, `-Report FILE` also writes the three marked lines
+to FILE, and `-Record FILE` keeps the program's whole recording there instead of removing it.
 #>
 
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
     [string]$Exe = "",
-    [int]$TimeoutSeconds = 60
+    [int]$TimeoutSeconds = 60,
+    [string]$Report = "",
+    [string]$Record = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -155,7 +161,19 @@ function Format-ConsoleState($state) {
 
 # The program's recording of the session (`TERN_TSP_RECORD`): the recorder opens it only
 # once the program has opened the terminal, and writes the program's `hello` first.
-$record = [System.IO.Path]::GetTempFileName()
+$record = if ($Record) { [System.IO.Path]::GetFullPath($Record) } else { [System.IO.Path]::GetTempFileName() }
+if ($Report) {
+    $Report = [System.IO.Path]::GetFullPath($Report)
+    [System.IO.File]::WriteAllText($Report, "")
+}
+
+# A marked line, on a line of its own, and in the report when there is one.
+function Write-Marked([string]$line) {
+    Write-Host ""
+    Write-Host $line
+    Write-Host ""
+    if ($Report) { [System.IO.File]::AppendAllText($Report, $line + "`n") }
+}
 
 $info = New-Object System.Diagnostics.ProcessStartInfo
 $info.FileName = $Exe
@@ -166,9 +184,7 @@ foreach ($name in $cleared) {
 $info.EnvironmentVariables["TERN_TSP_RECORD"] = $record
 
 try {
-    Write-Host ""
-    Write-Host ("TERN-CONSOLE-BEFORE;" + (Format-ConsoleState (Get-ConsoleState)))
-    Write-Host ""
+    Write-Marked ("TERN-CONSOLE-BEFORE;" + (Format-ConsoleState (Get-ConsoleState)))
 
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $process = [System.Diagnostics.Process]::Start($info)
@@ -184,18 +200,15 @@ try {
     $process.Dispose()
 
     $after = Get-ConsoleState
-    Write-Host ""
-    Write-Host ("TERN-CONSOLE-AFTER;" + (Format-ConsoleState $after) + "exit=" + $exitText + ";ms=" + $clock.ElapsedMilliseconds + ";")
-    Write-Host ""
+    Write-Marked ("TERN-CONSOLE-AFTER;" + (Format-ConsoleState $after) + "exit=" + $exitText + ";ms=" + $clock.ElapsedMilliseconds + ";")
 
     # The first 8 KiB of the recording as base64, so no byte of it is one a console treats
     # as an escape; the program's `hello` is its first line.
     $bytes = [System.IO.File]::ReadAllBytes($record)
     $kept = [Math]::Min($bytes.Length, 8192)
-    Write-Host ("TERN-CONSOLE-RECORD;bytes=" + $bytes.Length + ";b64=" + [Convert]::ToBase64String($bytes, 0, $kept) + ";")
-    Write-Host ""
+    Write-Marked ("TERN-CONSOLE-RECORD;bytes=" + $bytes.Length + ";b64=" + [Convert]::ToBase64String($bytes, 0, $kept) + ";")
 }
 finally {
-    Remove-Item -LiteralPath $record -Force -ErrorAction SilentlyContinue
+    if (-not $Record) { Remove-Item -LiteralPath $record -Force -ErrorAction SilentlyContinue }
 }
 exit 0
