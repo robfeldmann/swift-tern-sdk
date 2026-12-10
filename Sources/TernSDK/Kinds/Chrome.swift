@@ -88,11 +88,17 @@ public struct Toast<Action>: Element {
   /// or its event; Stencil's four SDKs send both.
   /// The later of two handlers for one event wins. The props are the later call's.
   public func onAction(_ act: Act, label: String? = nil, action: Action) -> Self {
-    modified { element in
-      element.set("action", act.rawValue)
-      element.set("label", label)
-      element.handle(.act(act), .send(action))
-    }
+    button(act, label: label).modified { $0.handle(.act(act), .send(action)) }
+  }
+
+  /// This toast with one button after its text, which runs `action` when pressed, where
+  /// ``onAction(_:label:action:)-(_,_,Action)`` sends an action, and setting the button
+  /// as that one does.
+  @_disfavoredOverload
+  public func onAction(_ act: Act, label: String? = nil, action: @escaping () -> Void)
+    -> Self
+  {
+    button(act, label: label).modified { $0.handle(.act(act), .run(action)) }
   }
 
   /// This toast with one button after its text, as the value form sets it, which sends
@@ -103,11 +109,25 @@ public struct Toast<Action>: Element {
   public func onAction(
     _ act: Act, label: String? = nil, action: @escaping (ActionEvent) -> Action
   ) -> Self {
+    button(act, label: label).answering(act: act, .send(action)) { $0 }
+  }
+
+  /// This toast with one button after its text, which runs `action` with the `action`
+  /// event of `act` a press sends, where the overload above sends the action it makes of
+  /// the event.
+  @_disfavoredOverload
+  public func onAction(
+    _ act: Act, label: String? = nil, action: @escaping (ActionEvent) -> Void
+  ) -> Self {
+    button(act, label: label).answering(act: act, .run(action)) { $0 }
+  }
+
+  /// This toast with its button's props set: the part the four `onAction`s share.
+  private func button(_ act: Act, label: String?) -> Self {
     modified { element in
       element.set("action", act.rawValue)
       element.set("label", label)
     }
-    .answering(act: act, action)
   }
 }
 

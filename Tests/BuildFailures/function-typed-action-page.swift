@@ -1,8 +1,8 @@
 import TernSDK
 
-/// A page whose action is a function takes closures where the action belongs: the SDK's
-/// unavailable closure overloads are not chosen for it, those of the kinds' own handlers
-/// and of the icon button among them. This must build.
+/// A page whose action is a function takes closures where the action belongs as its
+/// actions: the closure handlers, disfavored, are not ambiguous with them, those of the
+/// kinds' own handlers and of the icon button among them. This must build.
 func page() -> some Element<() -> Void> {
   Col {
     // swiftlint:disable:next trailing_closure

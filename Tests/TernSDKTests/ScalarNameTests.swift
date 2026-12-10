@@ -66,7 +66,7 @@ struct ScalarNameTests {
     response.inputs.compactMap { input -> AppAction?? in
       switch input {
       case .action(let action, _): action
-      case .input(.event): .some(nil)
+      case .closure, .input(.event): .some(nil)
       case .input: nil
       }
     }

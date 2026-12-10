@@ -82,13 +82,25 @@ public struct Table<Action>: Element {
   /// table's. A table picked with `multi` that is also selectable sends it after
   /// `change`. The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This table running `action` with the id of the row the user clicks, where the
+  /// overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event,
         case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
@@ -96,13 +108,25 @@ public struct Table<Action>: Element {
   /// (the `activate` event's `item`). The event's node is the table, so the handler is
   /// the table's. The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    answering(.activate) { event in
+    onActivate(.send(action))
+  }
+
+  /// This table running `action` with the id of the row the user double-clicks, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping (String) -> Void) -> Self {
+    onActivate(.run(action))
+  }
+
+  /// The body of both `onActivate`s.
+  private func onActivate(_ response: Response<String, Action>) -> Self {
+    answering(.activate, response) { event in
       guard case .activate(let activation) = event,
         case .string(let id) = activation.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
@@ -110,7 +134,19 @@ public struct Table<Action>: Element {
   /// change (the `change` event's `value`, a list, or an empty object after Clear).
   /// The later of two handlers for one event wins.
   public func onChange(_ action: @escaping ([String]) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send(action))
+  }
+
+  /// This table running `action` with the ids of the picked rows when the picks change,
+  /// where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping ([String]) -> Void) -> Self {
+    onChange(.run(action))
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<[String], Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event else {
         return nil
       }
@@ -118,18 +154,17 @@ public struct Table<Action>: Element {
       // are one `{}`; swift-tsp's table sends `[]` after Clear. An empty object is
       // taken so a terminal that encodes an empty Lua table as an object is read.
       if case .object(let fields) = change.value, fields.isEmpty {
-        return action([])
+        return []
       }
       guard case .array(let values) = change.value else {
         return nil
       }
-      return action(
-        values.compactMap { value in
-          guard case .string(let id) = value else {
-            return nil
-          }
-          return id
-        })
+      return values.compactMap { value in
+        guard case .string(let id) = value else {
+          return nil
+        }
+        return id
+      }
     }
   }
 
@@ -139,7 +174,19 @@ public struct Table<Action>: Element {
   /// `col` is declined, and any `dir` but `desc` reads as ascending.
   /// The later of two handlers for one event wins.
   public func onSort(_ action: @escaping (TableSort) -> Action) -> Self {
-    answering(act: "sort") { payload in
+    onSort(.send(action))
+  }
+
+  /// This table running `action` with the sort a click on a sortable column's header
+  /// asks for, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSort(_ action: @escaping (TableSort) -> Void) -> Self {
+    onSort(.run(action))
+  }
+
+  /// The body of both `onSort`s.
+  private func onSort(_ response: Response<TableSort, Action>) -> Self {
+    answering(act: "sort", response) { payload in
       guard case .object(let fields) = payload.value,
         case .string(let column) = fields["col"]
       else {
@@ -149,7 +196,7 @@ public struct Table<Action>: Element {
       if case .string("desc") = fields["dir"] {
         direction = .descending
       }
-      return action(TableSort(column, direction))
+      return TableSort(column, direction)
     }
   }
 }

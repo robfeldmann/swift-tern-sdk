@@ -46,8 +46,9 @@ public final class Session<Action>: AsyncSequence {
 
   /// The driver.
   private let box: SessionDriverBox<Action>
-  /// What the latest read gave and the loop has not handed on yet.
-  private var inHand: [SessionInput<Action>] = []
+  /// What the latest read gave and the loop has not handed on yet, each with the closure
+  /// a handler runs for it, called as the loop hands it on.
+  private var inHand: [(input: SessionInput<Action>, run: (() -> Void)?)] = []
   /// Whether the input ended, or the session was closed.
   private var inputEnded = false
   /// The surfaces marked stale since the last turn of a call, in the order they were
@@ -364,7 +365,9 @@ public final class Session<Action>: AsyncSequence {
         return nil
       }
       if !inHand.isEmpty {
-        return inHand.removeFirst()
+        let (input, run) = inHand.removeFirst()
+        run?()
+        return input
       }
       if inputEnded {
         return nil
@@ -386,10 +389,14 @@ public final class Session<Action>: AsyncSequence {
       isReading = false
       passTurn()
       for input in inputs {
-        if let input = SessionInput(input) {
-          inHand.append(input)
-        } else {
+        guard let sessionInput = SessionInput(input) else {
           inputEnded = true
+          continue
+        }
+        if case .session(.closure(let body, _)) = input {
+          inHand.append((sessionInput, body))
+        } else {
+          inHand.append((sessionInput, nil))
         }
       }
     }

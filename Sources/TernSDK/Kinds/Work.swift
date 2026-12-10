@@ -26,6 +26,13 @@ public struct Checklist<Action>: Element {
   public func onActivate(_ action: Action) -> Self {
     modified { $0.handle(.event(.activate), .send(action)) }
   }
+
+  /// This checklist running `action` when the user clicks the `hud` pill, where the
+  /// overload above sends an action.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping () -> Void) -> Self {
+    modified { $0.handle(.event(.activate), .run(action)) }
+  }
 }
 
 /// Prompts to ask next (`suggestions`): chips, numbered rows or small cards. It takes no
@@ -46,13 +53,25 @@ public struct Suggestions<Action>: Element {
   /// (the `activate` event's `item`: its `id`, else its text).
   /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    answering(.activate) { event in
+    onActivate(.send(action))
+  }
+
+  /// These suggestions running `action` with the id of the one the user clicks, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping (String) -> Void) -> Self {
+    onActivate(.run(action))
+  }
+
+  /// The body of both `onActivate`s.
+  private func onActivate(_ response: Response<String, Action>) -> Self {
+    answering(.activate, response) { event in
       guard case .activate(let activation) = event,
         case .string(let id) = activation.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 }

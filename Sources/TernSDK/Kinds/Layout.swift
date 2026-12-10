@@ -136,7 +136,14 @@ public struct Card<Action>: Element {
   /// unfolded it (the `toggle` event's `collapsed`).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answeringCollapsed(action)
+    answeringCollapsed(.send(action))
+  }
+
+  /// This card running `action` with whether the user folded it, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    answeringCollapsed(.run(action))
   }
 
   /// This card's lines shown while it is collapsed (`preview`): ``CardPreview/auto`` or

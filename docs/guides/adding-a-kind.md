@@ -26,7 +26,7 @@ Each page of the reference has these files, and a kind's code goes in its page's
 
 `<Page>` is the page's file name in `spec/elements/` with a capital: `Chrome`, `Data`, `El`, `Input`, `Layout`, `Lists`, `Motion`, `Text`, `Work`. A page that needs more than one file of kinds adds `Kinds/<Page>+<Topic>.swift`, still its own.
 
-Adding or changing a kind does not edit what the pages share: `AGENTS.md`, another page's files, `Answering.swift`, `BuilderCoverageTests.swift`, `ClosureHandlers.swift`, `docs/index.md`, `docs/log.md`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Package.swift`, `Page.swift`, `PropValues.swift`, `RecordedPage.swift` or `Spans.swift`. What a kind needs there (a shared value, a common modifier, a fix to the helper) is a change to that file for every page that needs it, made on its own; until then the prop is set with `.prop("<name>", <json>)`.
+Adding or changing a kind does not edit what the pages share: `AGENTS.md`, another page's files, `Answering.swift`, `BuilderCoverageTests.swift`, `docs/index.md`, `docs/log.md`, `Element.swift`, `ElementBuilder.swift`, `Handlers.swift`, `Modifiers.swift`, `Package.swift`, `Page.swift`, `PropValues.swift`, `RecordedPage.swift` or `Spans.swift`. What a kind needs there (a shared value, a common modifier, a fix to the helper) is a change to that file for every page that needs it, made on its own; until then the prop is set with `.prop("<name>", <json>)`.
 
 A kind outside the reference's pages is the exception to `AGENTS.md` and `docs/log.md`: `AGENTS.md` and this guide name each such kind, and it gets its line in `docs/log.md`.
 
@@ -100,22 +100,31 @@ What a handler sends is the program's `Action`. A handler is never stored in a n
 
 - A kind without children may take `action:` in its initializer (`Button("Refresh", action: .refresh)`), as `.click` with `.send(action)`.
 
-- A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so a closure handler added later is a new overload of the modifier and not a second trailing closure beside `content`.
+- A kind with children takes a handler only as a modifier (`.onClick(.refresh)` on a `Card`), never as an initializer argument, so its closure handler is an overload of the modifier and not a second trailing closure beside `content`.
 
-- A closure given where an action belongs (`.onClick { … }`, `Button("Save") { … }`) is a build error that says so, until closures arrive: `ClosureHandlers.swift` declares an unavailable closure overload of each handler that takes an action and has no other overload, the common ones in an extension of `Element` and each kind's own (`Item.onSelect`, `Editor.onFocus`, `Checklist.onActivate`) in an extension of that kind. A new handler of that kind adds its overload there, with a case in `Tests/BuildFailures/closure-for-kind-handler.swift` (the common ones have theirs in `closure-for-click-handler*.swift`). A handler with another overload already (`onAction`, `Toast.onAction`) or one that takes a function (`Tabs.onSelect`) has none; the file's comment says why. A value of another action type given to a handler inside a tag is reported as not convertible to `() -> Void`, the closure of these overloads being the compiler's best failing match; where a handler has none, it reads "no exact matches in call".
+- Every handler that takes an action has a twin that takes a closure, marked `@_disfavoredOverload` so that an action wins wherever both fit (a page whose action is a function takes its closures as actions): `.onClick(.refresh)` sends, `.onClick { model.refresh() }` runs. Both call one private body that takes a `Response` (`Answering.swift`): `.send(action)` or `.run(body)`. The read loop calls the closure in its caller's isolation when it hands the event on, as `SessionInput.closureRan(from:)`, and never on its own. A new handler adds both overloads, with its kind's case in `Tests/BuildFailures/closure-handlers-page.swift`.
 
 - Every kind already takes `onClick`, `onDoubleClick`, `onMenu(_:label:action:)`, `onHold(_:label:action:)` and `onAction(_:action:)` (`Modifiers.swift`). A kind adds a modifier for each event of its own the reference lists: `on<Event>` named as SwiftUI names it where it has one (`onSelect`, `onChange`, `onToggle`, `onSubmit`).
 
-- An event that carries a value takes a function from that value to an action, built with `answering` (`Answering.swift`), which every page's handlers use: `answering(_:_:)` for an event, `answering(act:_:)` for the `action` event of an act, `answering(_:_:)` with a `Trigger` for the `action` event a click or a double click answers, and `answeringCollapsed(_:)` for the `onToggle` of each kind that folds (the event's `collapsed`). The closure gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other, and then nothing is sent. `JSONValue.asDouble` reads a number the terminal wrote as an integer or not. `Tabs.onSelect` is the pattern:
+- An event that carries a value takes a function from that value to an action, or a closure of that value, built with `answering` (`Answering.swift`), which every page's handlers use: `answering(_:_:_:)` for an event, `answering(act:_:_:)` for the `action` event of an act, `answering(_:_:_:)` with a `Trigger` for the `action` event a click or a double click answers, and `answeringCollapsed(_:)` for the `onToggle` of each kind that folds (the event's `collapsed`). Each takes the `Response` and a function that gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other, and then nothing is sent or run. `JSONValue.asDouble` reads a number the terminal wrote as an integer or not. `Tabs.onSelect` is the pattern:
 
   ``` swift
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
   ```
@@ -191,7 +200,7 @@ A tag function is a global function named as an HTML tag, so a name in scope can
 
 ## What no kind promises
 
-No kind conforms to `Codable`, `Equatable`, `Hashable` or `Sendable`, and nothing asks any of these of `Action`: a closure handler, which a later release adds, holds a closure, and none of these conformances survives one. A test compares the lowered nodes (`Page.render().regions`) and the action a handler gives for an event (`Rendering.action(for:)`), never two kinds.
+No kind conforms to `Codable`, `Equatable`, `Hashable` or `Sendable`, and nothing asks any of these of `Action`: a closure handler holds a closure, and none of these conformances survives one. A test compares the lowered nodes (`Page.render().regions`) and the action a handler gives for an event (`Rendering.action(for:)`), never two kinds.
 
 ## Text among children
 

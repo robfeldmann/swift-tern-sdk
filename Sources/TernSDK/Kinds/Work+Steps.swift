@@ -68,7 +68,14 @@ public struct Agent<Action>: Element {
   /// unfolded it (the `toggle` event's `collapsed`).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answeringCollapsed(action)
+    answeringCollapsed(.send(action))
+  }
+
+  /// This agent running `action` with whether the user folded it, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    answeringCollapsed(.run(action))
   }
 }
 
@@ -189,35 +196,62 @@ public struct Tool<Action>: Element {
   /// unfolded it (the `toggle` event's `collapsed`).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (Bool) -> Action) -> Self {
-    answeringCollapsed(action)
+    answeringCollapsed(.send(action))
+  }
+
+  /// This tool running `action` with whether the user folded it, where the overload
+  /// above sends an action made of it.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (Bool) -> Void) -> Self {
+    answeringCollapsed(.run(action))
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
   /// Allow (the `action` event of the act `allow`, whose `value` is the scope).
   /// The later of two handlers for one event wins.
   public func onAllow(_ action: @escaping (String?) -> Action) -> Self {
-    onApproval("allow", action)
+    onApproval("allow", .send(action))
+  }
+
+  /// This tool running `action` with the scope selected when the person pressed Allow,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onAllow(_ action: @escaping (String?) -> Void) -> Self {
+    onApproval("allow", .run(action))
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
   /// Deny (the act `deny`). The later of two handlers for one event wins.
   public func onDeny(_ action: @escaping (String?) -> Action) -> Self {
-    onApproval("deny", action)
+    onApproval("deny", .send(action))
+  }
+
+  /// This tool running `action` with the scope selected when the person pressed Deny,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onDeny(_ action: @escaping (String?) -> Void) -> Self {
+    onApproval("deny", .run(action))
   }
 
   /// This tool sending what `action` makes of the scope selected when the person pressed
   /// Always (the act `always`). The later of two handlers for one event wins.
   public func onAlways(_ action: @escaping (String?) -> Action) -> Self {
-    onApproval("always", action)
+    onApproval("always", .send(action))
   }
 
-  private func onApproval(_ act: Act, _ action: @escaping (String?) -> Action) -> Self {
-    onAction(act) { event in
-      if case .string(let scope)? = event.value {
-        action(scope)
-      } else {
-        action(nil)
+  /// This tool running `action` with the scope selected when the person pressed Always,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onAlways(_ action: @escaping (String?) -> Void) -> Self {
+    onApproval("always", .run(action))
+  }
+
+  private func onApproval(_ act: Act, _ response: Response<String?, Action>) -> Self {
+    answering(act: act, response) { event in
+      guard case .string(let scope)? = event.value else {
+        return .some(nil)
       }
+      return scope
     }
   }
 }
@@ -281,13 +315,25 @@ public struct Message<Action>: Element {
   /// local user's reaction is now on, when the user flips a reaction chip (the `change`
   /// event's `value` and `on`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String, Bool) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send { action($0.text, $0.on) })
+  }
+
+  /// This message running `action` with the reaction's `text` and whether the local
+  /// user's reaction is now on, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (String, Bool) -> Void) -> Self {
+    onChange(.run { action($0.text, $0.on) })
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<(text: String, on: Bool), Action>) -> Self {
+    answering(.change, response) { event in
       guard case .change(let change) = event, case .string(let text)? = change.value,
         let on = change.on
       else {
         return nil
       }
-      return action(text, on)
+      return (text, on)
     }
   }
 }
@@ -319,18 +365,32 @@ public struct Stacktrace<Action>: Element {
   /// clicks (the `select` event's `item`), which shows selected at once.
   /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (Int) -> Action) -> Self {
-    onFrame(.select, action)
+    onFrame(.select, .send(action))
+  }
+
+  /// This stack trace running `action` with the index of the frame the user clicks,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (Int) -> Void) -> Self {
+    onFrame(.select, .run(action))
   }
 
   /// This stack trace sending what `action` makes of the index of the frame the user
   /// double clicks (the `activate` event's `item`), as Tern opens its file at its line.
   /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (Int) -> Action) -> Self {
-    onFrame(.activate, action)
+    onFrame(.activate, .send(action))
   }
 
-  private func onFrame(_ event: EventName, _ action: @escaping (Int) -> Action) -> Self {
-    answering(event) { event in
+  /// This stack trace running `action` with the index of the frame the user double
+  /// clicks, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping (Int) -> Void) -> Self {
+    onFrame(.activate, .run(action))
+  }
+
+  private func onFrame(_ event: EventName, _ response: Response<Int, Action>) -> Self {
+    answering(event, response) { event in
       let item: JSONValue
       switch event {
       case .select(let found), .activate(let found): item = found.item
@@ -339,7 +399,7 @@ public struct Stacktrace<Action>: Element {
       guard case .integer(let index) = item else {
         return nil
       }
-      return action(index)
+      return index
     }
   }
 }
@@ -404,11 +464,25 @@ public struct Trace<Action>: Element {
   /// for the head, and whether it is now open (the `toggle` event's `item` and `open`).
   /// The later of two handlers for one event wins.
   public func onToggle(_ action: @escaping (String?, Bool) -> Action) -> Self {
-    answering(.toggle) { event in
+    onToggle(.send { action($0.item, $0.open) })
+  }
+
+  /// This trace running `action` with the id of the line the user flipped, nil for the
+  /// head, and whether it is now open, where the overload above sends an action made of
+  /// them.
+  @_disfavoredOverload
+  public func onToggle(_ action: @escaping (String?, Bool) -> Void) -> Self {
+    onToggle(.run { action($0.item, $0.open) })
+  }
+
+  /// The body of both `onToggle`s.
+  private func onToggle(_ response: Response<(item: String?, open: Bool), Action>) -> Self
+  {
+    answering(.toggle, response) { event in
       guard case .toggle(let toggle) = event, let open = toggle.open else {
         return nil
       }
-      return action(toggle.item, open)
+      return (toggle.item, open)
     }
   }
 }
@@ -444,44 +518,93 @@ public struct Questions<Action>: Element {
   /// answered and its new answer (the `change` event's `item` and `value`), when a choice
   /// is picked or flipped. The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String, QuestionAnswer) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send { action($0.item, $0.answer) })
+  }
+
+  /// This questionnaire running `action` with the id of the question the user answered
+  /// and its new answer, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (String, QuestionAnswer) -> Void) -> Self {
+    onChange(.run { action($0.item, $0.answer) })
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(
+    _ response: Response<(item: String, answer: QuestionAnswer), Action>
+  )
+    -> Self
+  {
+    answering(.change, response) { event in
       guard case .change(let change) = event, let item = change.item,
         let value = change.value, let answer = QuestionAnswer(json: value)
       else {
         return nil
       }
-      return action(item, answer)
+      return (item, answer)
     }
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
   /// left, when Next is clicked. The later of two handlers for one event wins.
   public func onNext(_ action: @escaping (String) -> Action) -> Self {
-    onStep("next", action)
+    onStep("next", .send(action))
+  }
+
+  /// This questionnaire running `action` with the id of the question the user left, when
+  /// Next is clicked, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onNext(_ action: @escaping (String) -> Void) -> Self {
+    onStep("next", .run(action))
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
   /// left, when Back is clicked. The later of two handlers for one event wins.
   public func onBack(_ action: @escaping (String) -> Action) -> Self {
-    onStep("back", action)
+    onStep("back", .send(action))
+  }
+
+  /// This questionnaire running `action` with the id of the question the user left, when
+  /// Back is clicked, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onBack(_ action: @escaping (String) -> Void) -> Self {
+    onStep("back", .run(action))
   }
 
   /// This questionnaire sending what `action` makes of the id of the question the user
   /// left, when Skip is clicked. The later of two handlers for one event wins.
   public func onSkip(_ action: @escaping (String) -> Action) -> Self {
-    onStep("skip", action)
+    onStep("skip", .send(action))
+  }
+
+  /// This questionnaire running `action` with the id of the question the user left, when
+  /// Skip is clicked, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSkip(_ action: @escaping (String) -> Void) -> Self {
+    onStep("skip", .run(action))
   }
 
   /// This questionnaire sending what `action` makes of every answer, the user's over the
   /// `answers` prop, when Submit is clicked with every required question answered.
   /// The later of two handlers for one event wins.
   public func onSubmit(_ action: @escaping ([String: QuestionAnswer]) -> Action) -> Self {
-    answering(act: Act(rawValue: "submit")) { submit in
+    onSubmit(.send(action))
+  }
+
+  /// This questionnaire running `action` with every answer when Submit is clicked, where
+  /// the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onSubmit(_ action: @escaping ([String: QuestionAnswer]) -> Void) -> Self {
+    onSubmit(.run(action))
+  }
+
+  /// The body of both `onSubmit`s.
+  private func onSubmit(_ response: Response<[String: QuestionAnswer], Action>) -> Self {
+    answering(act: Act(rawValue: "submit"), response) { submit in
       guard case .object(let fields)? = submit.value
       else {
         return nil
       }
-      return action(fields.compactMapValues(QuestionAnswer.init(json:)))
+      return fields.compactMapValues(QuestionAnswer.init(json:))
     }
   }
 
@@ -489,21 +612,30 @@ public struct Questions<Action>: Element {
   /// clicked, a folded one of a `list` (the `select` event's `item`).
   /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This questionnaire running `action` with the id of the question the user clicked,
+  /// where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (String) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<String, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
       else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
-  private func onStep(_ act: String, _ action: @escaping (String) -> Action) -> Self {
-    answering(act: Act(rawValue: act)) { step in
-      guard let item = step.item else {
-        return nil
-      }
-      return action(item)
+  private func onStep(_ act: String, _ response: Response<String, Action>) -> Self {
+    answering(act: Act(rawValue: act), response) { step in
+      step.item
     }
   }
 }
@@ -546,11 +678,23 @@ public struct Prefs<Action>: Element {
   /// from the nav or a search result heading, never a disabled one.
   /// The later of two handlers for one event wins.
   public func onPage(_ action: @escaping (String) -> Action) -> Self {
-    answering(act: Act(rawValue: "page")) { page in
+    onPage(.send(action))
+  }
+
+  /// This settings page running `action` with the id of the page the user opened, where
+  /// the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onPage(_ action: @escaping (String) -> Void) -> Self {
+    onPage(.run(action))
+  }
+
+  /// The body of both `onPage`s.
+  private func onPage(_ response: Response<String, Action>) -> Self {
+    answering(act: Act(rawValue: "page"), response) { page in
       guard case .string(let id)? = page.value else {
         return nil
       }
-      return action(id)
+      return id
     }
   }
 
@@ -558,11 +702,24 @@ public struct Prefs<Action>: Element {
   /// closed, nil for the Close button or the sheet's x (the `close` act).
   /// The later of two handlers for one event wins.
   public func onClose(_ action: @escaping (String?) -> Action) -> Self {
-    answering(act: Act(rawValue: "close")) { close in
-      if case .string(let row)? = close.value {
-        return action(row)
+    onClose(.send(action))
+  }
+
+  /// This settings page running `action` with the row whose popup the user closed, nil
+  /// for the Close button or the sheet's x, where the overload above sends an action
+  /// made of it.
+  @_disfavoredOverload
+  public func onClose(_ action: @escaping (String?) -> Void) -> Self {
+    onClose(.run(action))
+  }
+
+  /// The body of both `onClose`s.
+  private func onClose(_ response: Response<String?, Action>) -> Self {
+    answering(act: Act(rawValue: "close"), response) { close in
+      guard case .string(let row)? = close.value else {
+        return .some(nil)
       }
-      return action(nil)
+      return row
     }
   }
 
@@ -570,14 +727,28 @@ public struct Prefs<Action>: Element {
   /// changed and the new value, a Reset included (the `change` event's `item` and
   /// `value`). The later of two handlers for one event wins.
   public func onChange(_ action: @escaping (String, PrefsValue) -> Action) -> Self {
-    answering(.change) { event in
+    onChange(.send { action($0.row, $0.value) })
+  }
+
+  /// This settings page running `action` with the row whose control the user changed
+  /// and the new value, where the overload above sends an action made of them.
+  @_disfavoredOverload
+  public func onChange(_ action: @escaping (String, PrefsValue) -> Void) -> Self {
+    onChange(.run { action($0.row, $0.value) })
+  }
+
+  /// The body of both `onChange`s.
+  private func onChange(_ response: Response<(row: String, value: PrefsValue), Action>)
+    -> Self
+  {
+    answering(.change, response) { event in
       guard case .change(let change) = event, let row = change.item,
         let json = change.value,
         let value = PrefsValue(json: json)
       else {
         return nil
       }
-      return action(row, value)
+      return (row, value)
     }
   }
 
@@ -585,13 +756,25 @@ public struct Prefs<Action>: Element {
   /// field the user clicked (the `activate` event's `item`).
   /// The later of two handlers for one event wins.
   public func onActivate(_ action: @escaping (String) -> Action) -> Self {
-    answering(.activate) { event in
+    onActivate(.send(action))
+  }
+
+  /// This settings page running `action` with the row whose popup button or text field
+  /// the user clicked, where the overload above sends an action made of it.
+  @_disfavoredOverload
+  public func onActivate(_ action: @escaping (String) -> Void) -> Self {
+    onActivate(.run(action))
+  }
+
+  /// The body of both `onActivate`s.
+  private func onActivate(_ response: Response<String, Action>) -> Self {
+    answering(.activate, response) { event in
       guard case .activate(let activation) = event,
         case .string(let row) = activation.item
       else {
         return nil
       }
-      return action(row)
+      return row
     }
   }
 
@@ -600,19 +783,31 @@ public struct Prefs<Action>: Element {
   /// at its first `=` into the row and the option).
   /// The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (PrefsSelection) -> Action) -> Self {
-    answering(.select) { event in
+    onSelect(.send(action))
+  }
+
+  /// This settings page running `action` with a click on a row off its control, or the
+  /// pointer on an option of an open menu, where the overload above sends an action
+  /// made of it.
+  @_disfavoredOverload
+  public func onSelect(_ action: @escaping (PrefsSelection) -> Void) -> Self {
+    onSelect(.run(action))
+  }
+
+  /// The body of both `onSelect`s.
+  private func onSelect(_ response: Response<PrefsSelection, Action>) -> Self {
+    answering(.select, response) { event in
       guard case .select(let selection) = event,
         case .string(let item) = selection.item
       else {
         return nil
       }
       guard let split = item.firstIndex(of: "=") else {
-        return action(.row(item))
+        return .row(item)
       }
-      return action(
-        .option(
-          row: String(item[..<split]),
-          value: String(item[item.index(after: split)...])))
+      return .option(
+        row: String(item[..<split]),
+        value: String(item[item.index(after: split)...]))
     }
   }
 }

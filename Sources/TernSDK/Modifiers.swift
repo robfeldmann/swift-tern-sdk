@@ -174,12 +174,27 @@ extension Element {
     modified { $0.handle(.click, .send(action)) }
   }
 
+  /// This node running `action` when clicked, where ``onClick(_:)-(Self.Action)`` sends an
+  /// action, and answering as that one does. The session's read loop calls it, then
+  /// gives ``SessionInput/closureRan(from:)``.
+  @_disfavoredOverload
+  public func onClick(_ action: @escaping () -> Void) -> Self {
+    modified { $0.handle(.click, .run(action)) }
+  }
+
   /// This node sending `action` when double-clicked: its `actions.dblclick`, which is
   /// `dblclick` when the node names no act of its own.
   /// The later of two handlers for one event wins. A double click whose act the terminal
   /// runs itself sends no event.
   public func onDoubleClick(_ action: Action) -> Self {
     modified { $0.handle(.doubleClick, .send(action)) }
+  }
+
+  /// This node running `action` when double-clicked, where
+  /// ``onDoubleClick(_:)-(Self.Action)`` sends an action, and answering as that one does.
+  @_disfavoredOverload
+  public func onDoubleClick(_ action: @escaping () -> Void) -> Self {
+    modified { $0.handle(.doubleClick, .run(action)) }
   }
 
   /// This node sending `action` when the row of its right-click menu that runs `act` is
@@ -192,6 +207,18 @@ extension Element {
     let row =
       label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
     return modified { $0.handle(.menu(act, row), .send(action)) }
+  }
+
+  /// This node running `action` when the row of its right-click menu that runs `act` is
+  /// chosen, where ``onMenu(_:label:action:)-(_,_,Self.Action)`` sends an action, and adding
+  /// and answering its row as that one does.
+  @_disfavoredOverload
+  public func onMenu(_ act: Act, label: String? = nil, action: @escaping () -> Void)
+    -> Self
+  {
+    let row =
+      label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
+    return modified { $0.handle(.menu(act, row), .run(action)) }
   }
 
   /// This node sending `action` when the row of its hold menu that runs `act` is chosen,
@@ -207,6 +234,18 @@ extension Element {
     return modified { $0.handle(.hold(act, row), .send(action)) }
   }
 
+  /// This node running `action` when the row of its hold menu that runs `act` is chosen,
+  /// where ``onHold(_:label:action:)-(_,_,Self.Action)`` sends an action, and adding and
+  /// answering its row as that one does.
+  @_disfavoredOverload
+  public func onHold(_ act: Act, label: String? = nil, action: @escaping () -> Void)
+    -> Self
+  {
+    let row =
+      label.map { MenuItem(act, label: $0) } ?? MenuItem(stringLiteral: act.rawValue)
+    return modified { $0.handle(.hold(act, row), .run(action)) }
+  }
+
   /// This node sending `action` when the terminal sends an `action` event of `act` on it,
   /// from whatever runs it: a pointer action, a menu or hold row, a control. An act
   /// written `name=value` answers that value alone, and wins over `name`.
@@ -220,12 +259,28 @@ extension Element {
     modified { $0.handle(.act(act), .send(action)) }
   }
 
+  /// This node running `action` when the terminal sends an `action` event of `act` on
+  /// it, where ``onAction(_:action:)-(_,Self.Action)`` sends an action, and answering as that
+  /// one does.
+  @_disfavoredOverload
+  public func onAction(_ act: Act, action: @escaping () -> Void) -> Self {
+    modified { $0.handle(.act(act), .run(action)) }
+  }
+
   /// This node sending what `action` makes of the `action` event of `act` the terminal
   /// sends on it: its value, its checked state, the form's values. It answers as the
   /// `onAction` that sends one action does. The later of two handlers for one event wins.
   /// An act the terminal runs itself sends no `action` event.
   public func onAction(_ act: Act, action: @escaping (ActionEvent) -> Action) -> Self {
-    answering(act: act, action)
+    answering(act: act, .send(action)) { $0 }
+  }
+
+  /// This node running `action` with the `action` event of `act` the terminal sends on
+  /// it, where ``onAction(_:action:)-(_,(ActionEvent)->Self.Action)`` sends the action it
+  /// makes of the event, and answering as that one does.
+  @_disfavoredOverload
+  public func onAction(_ act: Act, action: @escaping (ActionEvent) -> Void) -> Self {
+    answering(act: act, .run(action)) { $0 }
   }
 }
 

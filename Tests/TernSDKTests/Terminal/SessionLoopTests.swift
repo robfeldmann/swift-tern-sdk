@@ -30,6 +30,8 @@ enum SessionLoop {
     case action(Action, node: String?)
     /// A clipboard packet.
     case clipboard([UInt8])
+    /// A handler took the event on `node` and its closure ran.
+    case closureRan(node: String?)
     /// An `action` event of `act` on `node` of the surface `surface` (its wire id) that
     /// no handler took, routed to an open surface or not.
     case event(act: String, node: String, surface: String, routed: Bool)
@@ -45,6 +47,8 @@ enum SessionLoop {
         self = .action(action, node: event.node)
       case .clipboard(let packet):
         self = .clipboard(packet.payload)
+      case .closureRan(let event):
+        self = .closureRan(node: event.node)
       case .input(.event(let routed)):
         guard case .action(let event) = routed.event else {
           self = .input(.event(routed))
