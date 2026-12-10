@@ -14,11 +14,10 @@ package import Testing
 /// their time limits. On a thread of its own the body shares the cores with the rest, and
 /// the pool stays free for the tests that suspend.
 ///
-/// The thread is a serial dispatch queue's, one for each test case, which Dispatch gives a
-/// thread however busy the cores are. Its quality of service is utility, below the pool's,
-/// so when cores are short the tests that suspend run first. Elsewhere Dispatch has no
-/// queue that is a task executor, and a task executor of threads takes code marked
-/// `unsafe`, so the body stays on the pool.
+/// The thread is that of a serial dispatch queue made for each test case. A body isolated
+/// to an actor stays on that actor, so the trait does nothing in a `@MainActor` suite.
+/// Elsewhere than Apple's platforms the body runs as it is: the stall has been seen on the
+/// macOS runner only.
 package struct ComputeBound: TestTrait, TestScoping {
   @concurrent
   package func provideScope(
@@ -26,7 +25,7 @@ package struct ComputeBound: TestTrait, TestScoping {
     performing function: @concurrent @Sendable () async throws -> Void
   ) async throws {
     #if canImport(Darwin)
-      let queue = DispatchSerialQueue(label: "TernComputeBound", qos: .utility)
+      let queue = DispatchSerialQueue(label: "TernComputeBound")
       try await withTaskExecutorPreference(queue, operation: function)
     #else
       try await function()
