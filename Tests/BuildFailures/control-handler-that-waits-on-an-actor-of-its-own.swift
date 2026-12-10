@@ -43,16 +43,21 @@ actor Program {
       return
     }
     let surface = try await session.openSurface()
-    try await session.render(page(session, surface), on: surface)
-    reading: for try await input in session {
-      switch input {
-      case .action(.quit, _):
-        break reading
-      case .closureRan:
-        try await session.render(page(session, surface), on: surface)
-      default:
-        continue
+    do {
+      try await session.render(page(session, surface), on: surface)
+      reading: for try await input in session {
+        switch input {
+        case .action(.quit, _):
+          break reading
+        case .closureRan:
+          try await session.render(page(session, surface), on: surface)
+        default:
+          continue
+        }
       }
+    } catch {
+      try? await session.close()
+      throw error
     }
     try await session.close()
   }

@@ -145,7 +145,7 @@ A closure that returns an action does not send it. `Button("Refresh") { Action.r
 
 #### A handler that waits
 
-A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The handler draws what it can at once (the closure's render, in the loop, shows the button disabled), and the task draws the rest when the work ends, while the loop waits for input. This page, from [`control-handler-that-waits-on-the-main-actor.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Tests/BuildFailures/control-handler-that-waits-on-the-main-actor.swift), which the build-failure checks compile with Swift 6.3 and 6.4, and whose loop `HandlerThatWaitsTests` plays over a scripted terminal, loads a list:
+A closure is synchronous, so a handler that must wait starts a task of its own, and the task renders when it is done. The loop's render after the closure draws the button disabled at once, and the task draws the rest when the work ends, while the loop waits for input. This program, from [`control-handler-that-waits-on-the-main-actor.swift`](https://github.com/robfeldmann/swift-tern-sdk/blob/main/Tests/BuildFailures/control-handler-that-waits-on-the-main-actor.swift), which the build-failure checks compile with Swift 6.3 and 6.4, loads a list; `HandlerThatWaitsTests` plays the same page through the session loop over a scripted terminal:
 
 ```swift
 @MainActor final class Model {
@@ -154,35 +154,60 @@ A closure is synchronous, so a handler that must wait starts a task of its own, 
 }
 
 @MainActor
-func page(
-  _ model: Model, _ session: Session<AppAction>, _ surface: SurfaceID
-) -> Page<AppAction> {
-  Page(
-    main: Col {
-      Button("Load") {
-        guard !model.loading else {
-          return
+func run() async throws {
+  guard let session = try await Session<AppAction>.connect(app: "load") else {
+    return
+  }
+  let model = Model()
+  let surface = try await session.openSurface()
+
+  func page() -> Page<AppAction> {
+    Page(
+      main: Col {
+        Button("Load") {
+          guard !model.loading else {
+            return
+          }
+          model.loading = true
+          Task {
+            model.items = await load()
+            model.loading = false
+            // A render that fails, as it does when the session is closed by now, draws
+            // nothing; the loop's next render draws the model.
+            try? await session.render(page(), on: surface)
+          }
         }
-        model.loading = true
-        Task {
-          model.items = await load()
-          model.loading = false
-          // A session that is closed by now refuses the render, and nothing is left to draw.
-          try? await session.render(page(model, session, surface), on: surface)
+        .disabled(model.loading)
+        for item in model.items {
+          Text(item)
         }
+        Button("Quit", action: .quit)
+      })
+  }
+
+  do {
+    try await session.render(page(), on: surface)
+    reading: for try await input in session {
+      switch input {
+      case .action(.quit, _):
+        break reading
+      case .closureRan:
+        try await session.render(page(), on: surface)
+      default:
+        continue
       }
-      .disabled(model.loading)
-      for item in model.items {
-        Text(item)
-      }
-      Button("Quit", action: .quit)
-    })
+    }
+  } catch {
+    try? await session.close()
+    throw error
+  }
+  try await session.close()
 }
 ```
 
-The loop is the one above, which renders on ``SessionInput/closureRan(from:)``. A task made inside a closure that runs on the main actor, or on an actor of the program's own (`self.items = await load()` in an actor's method; the build-failure case `control-handler-that-waits-on-an-actor-of-its-own.swift` is the same page there), runs on that actor too, so it holds the model and the session, which are not `Sendable`, and the compiler checks it.
+A task made inside a closure that runs on the main actor, or on an actor of the program's own (`self.items = await load()` in an actor's method; the build-failure case `control-handler-that-waits-on-an-actor-of-its-own.swift` is the same page there), runs on that actor too, so it holds the model and the session, which are not `Sendable`, and the compiler checks it. The page's closures hold the session, and the session its page, until the session is closed: a session that is dropped without `close()` is not freed, and its terminal is not restored by that. Close it on every path, as the `catch` above does.
 
-A program with no actor cannot write it. Its `Task { … }` is refused, with `passing closure as a 'sending' parameter risks causing data races between code in the current task and concurrent execution of the closure`, because the task would run beside the loop and both would hold the model and the session (`handler-that-waits-with-no-actor.swift` keeps the message). Do not work round it with an `isolation` parameter threaded through the page: that builds, and the task then runs beside its caller. Such a program lets the handler note that the load is wanted and waits in its loop, after the render that draws the button disabled (`control-handler-that-waits-in-the-read-loop.swift`): the loop is the program's own code, so it may hold the model. It reads no input while it waits, so a click that arrives meanwhile is handled after the load, and nothing else renders until then. Or the program takes an actor.
+A program with no actor cannot write it. Its `Task { … }` is refused, with `passing closure as a 'sending' parameter risks causing data races`, because the task would run beside the loop and both would hold the model and the session (`handler-that-waits-with-no-actor.swift` keeps the message). Do not work round it with an `isolated (any Actor)? = #isolation` parameter: a task that captures one builds, through an open compiler bug ([swiftlang/swift#77301](https://github.com/swiftlang/swift/issues/77301)), and in a program with no actor runs beside its caller. Such a program lets the handler note that the load is wanted and waits in its loop, after the render that draws the button disabled (`control-handler-that-waits-in-the-read-loop.swift`): the loop is the program's own code, so it may hold the model. It reads no input while it waits, so a click that arrives meanwhile is handled after the load, and nothing else renders until then. Or the program takes an actor.
 
 What the handler does not decide is the app's to decide:
 

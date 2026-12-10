@@ -187,12 +187,20 @@ private struct Report: Sendable {
   var atSecondWait = 0
   /// How many times the loop waited.
   var waits = 0
+  /// What the task's render threw, in the test that closes the session while the load waits.
+  var renderError: SessionError?
+  /// Whether the terminal took a write after the session closed.
+  var writtenAfterClose = false
 
   init(_ watch: Watch, closures: Int, loadsStarted: Int) {
     self.closures = closures
     self.loadsStarted = loadsStarted
-    afterClick = watch.frames(watch.afterFirstRender, watch.atFirstWait)
-    whileWaiting = watch.frames(watch.atFirstWait, watch.atSecondWait)
+    // A loop that did not wait twice (a cancelled one, or one that was not woken) has no
+    // marks to slice by, and fails `waits == 2` below.
+    if watch.waits == 2 {
+      afterClick = watch.frames(watch.afterFirstRender, watch.atFirstWait)
+      whileWaiting = watch.frames(watch.atFirstWait, watch.atSecondWait)
+    }
     entries = watch.log.entries.count
     atSecondWait = watch.atSecondWait
     waits = watch.waits
@@ -229,12 +237,15 @@ private let itemsFrame =
   + #"["set","main.load",{"disabled":false}]],"s":3,"sf":"s1"}"#
   + "\u{1B}\\"
 
-/// The sample of the getting-started guide, in a program on the main actor.
+/// The page of the getting-started guide's sample, in a program on the main actor, with an
+/// id on the button, a count of the loads, and the load held at a gate.
 @MainActor
 private final class MainProgram {
   var items: [String] = []
   var loading = false
   var loadsStarted = 0
+  var renderError: SessionError?
+  var task: Task<Void, Never>?
   let gate: Gate
 
   init(gate: Gate) {
@@ -246,54 +257,73 @@ private final class MainProgram {
     return ["one", "two"]
   }
 
-  func page(_ session: Session<SessionLoop.Action>, _ surface: SurfaceID) -> Page<
-    SessionLoop.Action
-  > {
-    Page(
-      main: Col {
-        Button("Load") {
-          guard !self.loading else {
-            return
-          }
-          self.loading = true
-          self.loadsStarted += 1
-          Task {
-            self.items = await self.load()
-            self.loading = false
-            try? await session.render(self.page(session, surface), on: surface)
-          }
-        }
-        .id("load")
-        .disabled(loading)
-        for item in items {
-          Text(item)
-        }
-      })
-  }
-
-  func run(_ clicks: LoadClicks) async throws -> Report {
+  func run(_ clicks: LoadClicks, closingAfterClick: Bool = false) async throws -> Report {
     let terminal = LoadTerminal(clicks, gate: gate, actor: MainActor.shared)
     let watch = terminal.watch
     let session = try await SessionLoop.connected(terminal)
     let surface = try await session.openSurface()
-    try await session.render(page(session, surface), on: surface)
+
+    func page() -> Page<SessionLoop.Action> {
+      Page(
+        main: Col {
+          Button("Load") {
+            guard !self.loading else {
+              return
+            }
+            self.loading = true
+            self.loadsStarted += 1
+            self.task = Task {
+              self.items = await self.load()
+              self.loading = false
+              do {
+                try await session.render(page(), on: surface)
+              } catch {
+                self.renderError = error as? SessionError
+              }
+            }
+          }
+          .id("load")
+          .disabled(self.loading)
+          for item in self.items {
+            Text(item)
+          }
+        })
+    }
+
+    try await session.render(page(), on: surface)
     watch.afterFirstRender = watch.log.entries.count
     var closures = 0
     for try await input in session {
       if case .closureRan = input {
         closures += 1
-        try await session.render(page(session, surface), on: surface)
+        try await session.render(page(), on: surface)
+        if closingAfterClick {
+          break
+        }
       }
     }
-    return Report(watch, closures: closures, loadsStarted: loadsStarted)
+    var report = Report(watch, closures: closures, loadsStarted: loadsStarted)
+    if closingAfterClick {
+      // The user quits while the load waits: the session closes, then the load ends and the
+      // task renders.
+      try await session.close()
+      let atClose = watch.log.entries
+      gate.open()
+      await task?.value
+      report.renderError = renderError
+      report.writtenAfterClose = watch.log.entries != atClose
+    }
+    return report
   }
 }
 
-/// The same sample, in a program on an actor of its own.
+/// The same page, in a program on an actor of its own.
 private actor OwnProgram {
   var items: [String] = []
   var loading = false
   var loadsStarted = 0
+  var renderError: SessionError?
+  var task: Task<Void, Never>?
   let gate: Gate
 
   init(gate: Gate) {
@@ -305,47 +335,64 @@ private actor OwnProgram {
     return ["one", "two"]
   }
 
-  func page(_ session: Session<SessionLoop.Action>, _ surface: SurfaceID) -> Page<
-    SessionLoop.Action
-  > {
-    Page(
-      main: Col {
-        Button("Load") {
-          self.preconditionIsolated("the closure ran off the program's actor")
-          guard !self.loading else {
-            return
-          }
-          self.loading = true
-          self.loadsStarted += 1
-          Task {
-            self.items = await self.load()
-            self.loading = false
-            try? await session.render(self.page(session, surface), on: surface)
-          }
-        }
-        .id("load")
-        .disabled(loading)
-        for item in items {
-          Text(item)
-        }
-      })
-  }
-
-  func run(_ clicks: LoadClicks) async throws -> Report {
+  func run(_ clicks: LoadClicks, closingAfterClick: Bool = false) async throws -> Report {
     let terminal = LoadTerminal(clicks, gate: gate, actor: self)
     let watch = terminal.watch
     let session = try await SessionLoop.connected(terminal)
     let surface = try await session.openSurface()
-    try await session.render(page(session, surface), on: surface)
+
+    func page() -> Page<SessionLoop.Action> {
+      Page(
+        main: Col {
+          Button("Load") {
+            self.preconditionIsolated("the closure ran off the program's actor")
+            guard !self.loading else {
+              return
+            }
+            self.loading = true
+            self.loadsStarted += 1
+            self.task = Task {
+              self.items = await self.load()
+              self.loading = false
+              do {
+                try await session.render(page(), on: surface)
+              } catch {
+                self.renderError = error as? SessionError
+              }
+            }
+          }
+          .id("load")
+          .disabled(self.loading)
+          for item in self.items {
+            Text(item)
+          }
+        })
+    }
+
+    try await session.render(page(), on: surface)
     watch.afterFirstRender = watch.log.entries.count
     var closures = 0
     for try await input in session {
       if case .closureRan = input {
         closures += 1
-        try await session.render(page(session, surface), on: surface)
+        try await session.render(page(), on: surface)
+        if closingAfterClick {
+          break
+        }
       }
     }
-    return Report(watch, closures: closures, loadsStarted: loadsStarted)
+    var report = Report(watch, closures: closures, loadsStarted: loadsStarted)
+    if closingAfterClick {
+      // The user quits while the load waits: the session closes, then the load ends and the
+      // task renders.
+      try await session.close()
+      let atClose = watch.log.entries
+      gate.open()
+      await task?.value
+      report.renderError = renderError
+      report.writtenAfterClose = watch.log.entries != atClose
+    }
+    return report
   }
 }
 
@@ -417,6 +464,7 @@ private func runWithNoActor(_ clicks: LoadClicks, gate: Gate) async throws -> (
 /// A handler that waits starts a task of its own, which renders when the load is done:
 /// the page is drawn at the click with the button disabled, and again, while the loop
 /// waits for input, with the items.
+@Suite(.timeLimit(.minutes(1)))
 struct HandlerThatWaitsTests {
   @Test(arguments: LoadClicks.allCases)
   @MainActor
@@ -454,5 +502,15 @@ struct HandlerThatWaitsTests {
     // The terminal sent the second click while the first load was awaited, and the loop,
     // which read nothing then, gave it after: the load had ended, so it started another.
     #expect(loads == 2)
+  }
+
+  @Test @MainActor
+  func `a task that renders after the session closed is refused and writes nothing`()
+    async throws
+  {
+    let report = try await MainProgram(gate: Gate()).run(.one, closingAfterClick: true)
+    #expect(report.closures == 1)
+    #expect(report.renderError == .closed)
+    #expect(!report.writtenAfterClose)
   }
 }
