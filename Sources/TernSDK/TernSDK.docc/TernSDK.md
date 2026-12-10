@@ -10,6 +10,7 @@ Describe a program's interface as data, and let Tern draw it natively in the ter
 
 This program shows a finished deploy as a card that stays in the scrollback:
 
+<!-- snippet: Snippets/landing-page.swift#program -->
 ```swift
 import TernSDK
 

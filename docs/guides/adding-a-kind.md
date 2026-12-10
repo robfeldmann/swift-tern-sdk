@@ -48,6 +48,7 @@ Inside an extension of `Array`, `Sequence` or `Collection`, `Element` names the 
 ## Spans
 
 Text made of styled runs (`spec/elements/text.md`, "Spans") is written with `TextSpan`, in `Spans.swift`:
+<!-- not compiled: the forms a span is written in, with `{ … }` for a card's content -->
 
 ``` swift
 Text(TextSpan("2 min", .muted), " ago")
@@ -107,17 +108,23 @@ What a handler sends is the program's `Action`. A handler is never stored in a n
 - Every kind already takes `onClick`, `onDoubleClick`, `onMenu(_:label:action:)`, `onHold(_:label:action:)` and `onAction(_:action:)` (`Modifiers.swift`). A kind adds a modifier for each event of its own the reference lists: `on<Event>` named as SwiftUI names it where it has one (`onSelect`, `onChange`, `onToggle`, `onSubmit`).
 
 - An event that carries a value takes a function from that value to an action, or a closure of that value, built with `answering` (`Answering.swift`), which every page's handlers use: `answering(_:_:_:)` for an event, `answering(act:_:_:)` for the `action` event of an act, `answering(_:_:_:)` with a `Trigger` for the `action` event a click or a double click answers, and `answeringCollapsed(_:)` for the `onToggle` of each kind that folds (the event's `collapsed`). Each takes the `Response` and a function that gets the decoded `Event` (`TernWire`), picks its case and fields, and returns `nil` for any other, and then nothing is sent or run. `JSONValue.asDouble` reads a number the terminal wrote as an integer or not. `Tabs.onSelect` is the pattern:
+  <!-- snippet: Sources/TernSDK/Kinds/Lists.swift#tabs-on-select -->
 
   ``` swift
+  /// These tabs sending what `action` makes of the id of the tab the user picks (the
+  /// `select` event's `item`). The later of two handlers for one event wins.
   public func onSelect(_ action: @escaping (String) -> Action) -> Self {
     onSelect(.send(action))
   }
 
+  /// These tabs running `action` with the id of the tab the user picks, where the
+  /// overload above sends an action made of it.
   @_disfavoredOverload
   public func onSelect(_ action: @escaping (String) -> Void) -> Self {
     onSelect(.run(action))
   }
 
+  /// The body of both `onSelect`s.
   private func onSelect(_ response: Response<String, Action>) -> Self {
     answering(.select, response) { event in
       guard case .select(let selection) = event, case .string(let id) = selection.item
@@ -209,6 +216,7 @@ A string among a node's children is a `text` child. `ElementBuilder` takes it as
 ## Its test
 
 A page's test rebuilds the page of the reference with the SDK's builders and compares it with what the TypeScript program sent. `RecordedPage("<page>")` replays the recording `tern-sdk-0.2.0-elements-<page>` (`Tests/TernWireTests/Fixtures/`) frame by frame into the regions, and keeps the regions after each frame. The program sends each screen of the page (`{ name, main, dock, layer, next }` in `<page>.ts`, `next` its later frames, each with its own `main`, `dock` and `layer`) as a `rule` keyed `<key>-rule` and a `col` keyed `<key>`, `gap` `sm`, holding the frame's `main` nodes, where the key is the screen's name lowercased with each run of other characters a `-`; a later frame of a screen replaces its nodes, and `dock` and `layer` are each frame's own.
+<!-- not compiled: a page's test cut down to show its parts; `LayoutPageTests.swift` holds the whole -->
 
 ``` swift
 @Suite(.timeLimit(.minutes(1)))
@@ -242,9 +250,11 @@ struct LayoutPageTests {
 ### Coverage
 
 `BuilderCoverageTests` holds the reference's 74 kinds by page, the kinds of `Kind.reference` (the list the terminal offers in its `hello` reply), and fails when a page's kind is neither written nor listed as not written. Each page's list is in its own file, as `KindCoverage.<page>` at the top of `<Page>PageTests.swift`:
+<!-- snippet: Tests/TernSDKTests/LayoutPageTests.swift#kind-coverage -->
 
 ``` swift
 extension KindCoverage {
+  /// The layout page's kinds: each written kind's sample, and the kinds not written yet.
   static var layout: PageKinds {
     PageKinds(unwritten: []) {
       Col {}

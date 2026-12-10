@@ -1,6 +1,6 @@
 ---
 type: guide
-description: The Swift versions the package is built and tested with, the gate's two test runs, and what each CI job does
+description: The Swift versions the package is built and tested with, the gate's two test runs, how shown sample code is held to compiled code, and what each CI job does
 ---
 
 # Toolchains and CI
@@ -56,6 +56,33 @@ A module's archive is built from that module's symbol graphs alone, `<Module>.sy
 The documentation is published at <https://robfeldmann.com/swift-tern-sdk/documentation/> by GitHub Pages, from `main`. `.github/workflows/pages.yml` runs on every push to `main` and when started by hand, and has two jobs. The first, on macOS with Xcode 26.6, runs `mise run docs-site`: `mise run docs`, then `docc process-archive transform-for-static-hosting` on the merged archive with the hosting base path `/swift-tern-sdk`, the repository's name, under which GitHub serves a repository's site on its owner's domain. The site, in `.build/docs/site/`, holds a page for every route of the documentation, so the host needs no rewrite rule. The transform leaves the root's page loading its scripts from the host's root, where they are not, so the task writes a root page that sends a reader on to `documentation/`. The job packs the site with GNU tar, which follows links as GitHub Pages requires, and uploads it as the artifact `github-pages`; the second job deploys that artifact. The repository's Pages setting names GitHub Actions as its source, and its `github-pages` environment lets `main` alone deploy. A deployment that has started is never cancelled by a later push, and a run that fails leaves the published site as it was: a link that resolves to nothing fails `mise run docs`, so it stops the publication and no job of `ci.yml`. `mise run docs-preview` serves the same site on this machine, at `http://localhost:8000/swift-tern-sdk/documentation/`; `SWIFT_TERN_SDK_DOCS_PORT` names another port and `SWIFT_TERN_SDK_DOCS_BASE_PATH` another base path for both tasks.
 
 The catalog's `Resources/` holds the pictures of what Tern draws of the landing program and of six examples, `<name>@2x.png` and `<name>~dark@2x.png`, which DocC serves as the light and dark variants of a page's `![alt](name)`; the README shows them by the fragments `#gh-light-mode-only` and `#gh-dark-mode-only`. `mise run focus:watch -- mise run docs-pictures -- <path of a swift-tsp checkout>` (or `SWIFT_TSP_PATH`) makes them: it builds the examples, plays each through swift-tsp's `mise run tern:shot` in both themes with `TERN_EXAMPLE_NOW` and `TERN_EXAMPLE_SEED` pinned, and crops each picture to the drawn surface's box in its layout file (sideways everything the surface drew, clamped inside the pane; vertically a block in the scrollback from its own top to its own bottom, or its dock's if it has one, so that the shell's typed command is never in it, and a cover everything it drew), and refuses a crop whose four edges are not the pane's plain background, so that none of Tern's own interface is in it. Every picture is shot in a viewport 860 CSS pixels wide at scale 2, so that its crop is about 1,660 pixels wide: GitHub shows an image at its pixel size up to the README's column (about 830 CSS pixels), ignoring `@2x`, and so shows the pictures at about the size Tern draws them. It needs Tern on a Mac with a desktop session, so it is run by hand, outside `mise run check`, and CI never runs it; this repository's `focus:watch` wraps it, lets it end, and then exits 70 if the frontmost app changed, by which time the pictures are written, so a run that exits 70 is run again before its pictures are committed; a non-zero status of `tern:shot` fails the task with nothing written; the committed pictures are what the documentation and the README use. Its cropping alone is in the gate: `mise run test-scripts` runs `scripts/docs-pictures.py --self-check`, which needs no Tern and no swift-tsp, on made-up layouts and images.
+
+## Sample code
+
+Every `swift` block shown to a reader, in a page (the README, `MIGRATING.md`, the catalogs' articles, the guides) or in a documentation comment, is either code that a build of the gate compiles or says why it is not. The last line before its opening fence that is not blank is one of two HTML comments, which GitHub, DocC and Xcode render as nothing:
+
+- `<!-- snippet: <file>#<slice> -->` names a slice of a Swift file under `Examples/`, `Snippets/`, `Sources/` or `Tests/`, and the block shows that slice line for line.
+- `<!-- not compiled: <why> -->` says why the block is compiled nowhere: the code before a change, which no longer builds; a line of a client's `Package.swift`; a sketch with `…` in it. The reason may not be empty.
+
+A slice is marked in its file as SwiftPM's snippets mark one ([SE-0356](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0356-swift-snippets.md)): `// snippet.<id>` starts it, and the next `// snippet.<id>`, `// snippet.end` or the end of the file ends it; `// snippet.hide` and `// snippet.show` leave out the lines between them, such as the setup a fragment needs to build. The marker lines are not shown, the blank lines at either end are dropped, and the indentation every line of the slice has is removed, so a method of a type is shown from the column of its declaration. A marker never stands between a documentation comment and its declaration, where SwiftLint reports the comment as orphaned: a slice starts above the comment and shows it.
+
+`scripts/check-snippets.py` holds each block to its comment, and fails on a block with neither, on a block that differs from its slice, with a unified diff of the two, and on a slice that no block shows:
+
+``` text
+check-snippets: README.md:15: differs from Snippets/landing-page.swift#program; `scripts/check-snippets.py --fix` writes the compiled slice over the block
+--- Snippets/landing-page.swift#program (compiled)
++++ README.md:15 (shown)
+```
+
+`scripts/check-snippets.py --fix` writes each slice over the block that shows it, so a change is made in the compiled file and carried to the pages. The check compares text: the builds compile the slices. `swift build` builds `Examples/` and `Snippets/`, the package's SwiftPM snippets, which no client of the package builds; `swift test` builds `Sources/` and `Tests/`; and `mise run build-failures` builds `Tests/BuildFailures/`, whose `control-*` cases must build. The check is the step `snippets` of `hk check`, which `mise run quality:lint` runs in `mise run check` and in CI's lint job; since it reads text alone, its result is the same on every system, and the test jobs build the files it names on each.
+
+A sample that is in no example or test is a snippet: a whole program in `Snippets/<name>.swift`, built with the package's libraries, as `landing-page.swift` is for the README and the landing page. To add a sample:
+
+1. Put the code in a compiled file: an example, a test, a build-failure case or a new snippet, so that it builds, and runs where a test runs it.
+2. Mark the slice to show with `// snippet.<id>` and `// snippet.end`, hiding with `// snippet.hide` and `// snippet.show` what the reader does not need.
+3. Write `<!-- snippet: <file>#<id> -->` above an empty `swift` block in the page or comment, and run `scripts/check-snippets.py --fix`.
+
+DocC's own `@Snippet` directive is not used: it renders only in DocC, from a build with the `swift-docc-plugin`, which every client of the package would resolve, and the README and the documentation comments would still need a rule of their own. A fence's info string holds only the language: `docc --warnings-as-errors` refuses a second word after `swift`, and `iwe normalize` removes a Markdown link reference definition, the other comment that renders as nothing.
 
 ## CI
 

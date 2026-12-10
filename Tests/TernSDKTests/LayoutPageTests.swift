@@ -3,6 +3,7 @@ import TernSDK
 import TernWire
 import Testing
 
+// snippet.kind-coverage
 extension KindCoverage {
   /// The layout page's kinds: each written kind's sample, and the kinds not written yet.
   static var layout: PageKinds {
@@ -19,6 +20,7 @@ extension KindCoverage {
     }
   }
 }
+// snippet.end
 
 /// The reference's layout page, rebuilt with the SDK's builders, against the recording of
 /// the page as Tern's TypeScript SDK sent it.

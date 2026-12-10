@@ -55,6 +55,7 @@ Some changes have no deprecated step, because Swift refuses the old declaration 
 ## Package traits for staging a major release
 
 The package does not use package traits for deprecation. When a major release needs a long lead-in, a trait can let callers opt into its deprecations early, as the Composable Architecture does for 2.0:
+<!-- not compiled: a package trait the package does not use -->
 
 ``` swift
 #if TernSDK2Deprecations

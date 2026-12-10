@@ -14,6 +14,7 @@ A session keeps its waits on the time its terminal tells, and no longer takes a 
 
 A terminal that waits on the system, as `Tty` does, gives the system's monotonic time:
 
+<!-- not compiled: a change's code before and after, where the before no longer builds -->
 ```swift
 // Before
 struct MyTerminal: Terminal {
@@ -29,6 +30,7 @@ struct MyTerminal: Terminal {
 
 A terminal that wraps another gives the time of the one it wraps:
 
+<!-- not compiled: a requirement of a type that conforms to `Terminal`, out of its type -->
 ```swift
 var now: Inner.Instant { inner.now }
 ```
@@ -39,6 +41,7 @@ A terminal a test scripts keeps a clock of its own, which its reads move, and gi
 
 `connect(_:terminal:)` replaces it. The clock the old entry takes is ignored: it calls the new one, and a wait runs out by the terminal's `now`. A program that gave a clock to move a scripted terminal's time moves the terminal's own clock instead.
 
+<!-- not compiled: a change's code before and after, where the before no longer builds -->
 ```swift
 // Before
 let session = try await Session<Action>.connect(
@@ -57,6 +60,7 @@ Every handler that takes an action also takes a closure, which the read loop run
 - `SessionInput` gains `closureRan(from:)`: the read loop ran a handler's closure, just before handing this on. Render again what the closure changed, as after an action.
 - `PageSessionInput` gains `closure(_:from:)`: the closure a handler runs, which the owner of a `PageSession` calls itself, in order with the other inputs.
 
+<!-- not compiled: a change's code before and after, where the before no longer builds -->
 ```swift
 // Before
 switch input {

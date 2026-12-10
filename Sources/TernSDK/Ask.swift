@@ -33,6 +33,7 @@ extension Answer: Equatable where Action: Equatable {}
 /// given actions only, so what a closure changes never reaches the form the user sees.
 /// To change the form, give its handlers actions and return the new page from `update`.
 ///
+/// <!-- snippet: Tests/TernSDKTests/AskTests.swift#ask -->
 /// ```swift
 /// let page = Page<Never>(
 ///   main: form {
