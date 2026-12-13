@@ -120,3 +120,4 @@
 ## 2026-12-13
 
 - Added [the plans page](plans.md), an overview of every plan by stage that `scripts/plans.py` renders from the plans' frontmatter and the checks keep current.
+- [Start the package](plans/start-the-package.md) is closed: its last steps were built under swift-tsp's SDK plan. `docs/index.md` no longer lists each plan; it links [the plans page](plans.md).
