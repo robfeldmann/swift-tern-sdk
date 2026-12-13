@@ -25,7 +25,16 @@ local swiftFormat = new Step {
   fix = "scripts/swift-format.sh format --configuration .swift-format --in-place {{files}}"
 }
 
+// `docs/plans.md` is rendered from the plans' frontmatter, so it is checked and rewritten
+// whichever plan changed, before rumdl and iwe read the pages.
+local plans = new Step {
+  glob = List("docs/plans/*.md", "docs/plans.md", "scripts/plans.py")
+  check = "scripts/plans.py --check"
+  fix = "scripts/plans.py"
+}
+
 local rumdl = new Step {
+  depends = "plans"
   glob = List("**/*.md")
   check = "rumdl check {{files}}"
   // rumdl returns 1 when it fixed findings; re-check so unfixable violations are
@@ -89,6 +98,7 @@ local iwe = new Step {
 local fixSteps = new Mapping<String, Step | Group> {
   ["swiftlint"] = swiftlint
   ["swift-format"] = swiftFormat
+  ["plans"] = plans
   ["rumdl"] = rumdl
   ["taplo"] = taplo
   ["iwe"] = iwe

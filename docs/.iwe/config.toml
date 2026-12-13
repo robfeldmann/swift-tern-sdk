@@ -17,6 +17,9 @@ match = "index"
 [schemas.okf-log]
 match = "log"
 
+[schemas.hub]
+match = "plans"
+
 [schemas.plan]
 match = "plans/**"
 

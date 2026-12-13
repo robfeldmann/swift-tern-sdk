@@ -2,6 +2,10 @@
 okf_version: '0.2'
 ---
 
+# Plans
+
+- [Plans](plans.md): every plan by stage (active, planned, proposed, done), rendered from the plans' frontmatter.
+
 # Work
 
 - [Start the package](plans/start-the-package.md): the repository's tooling, `TernWire`, and its tests.

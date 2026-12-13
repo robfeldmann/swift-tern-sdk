@@ -116,3 +116,7 @@
 - The sample code check refuses an unclosed block, which `--fix` leaves alone, and a `swift` fence in a blockquote or a `/** */` comment, and sees `Swift` in any case and a fence indented in a nested list. Each snippet builds with warnings as errors in `mise run build-snippets`, in the gate and in CI's test jobs. "A handler that waits" is the snippet `Snippets/handler-that-waits.swift`, which its build-failure control mirrors, and `LandingPageTests` mirrors the landing program so the iOS build compiles it; the check holds each mirror to its slice. `MIGRATING.md`'s wrapped clock and the `RecordedPage` calls are compiled slices.
 - A proposed plan, [Make the repository ready for contributors](plans/make-the-repository-ready-for-contributors.md), holds the sample-code guide, a contributing guide, a changelog and its process, and the comparison with Tessera, as work for later.
 - The README names 0.6.0 as the newest release: closure handlers on every handler, a terminal that tells the time, and the check of shown sample code; `MIGRATING.md` holds what a client changes.
+
+## 2026-12-13
+
+- Added [the plans page](plans.md), an overview of every plan by stage that `scripts/plans.py` renders from the plans' frontmatter and the checks keep current.
